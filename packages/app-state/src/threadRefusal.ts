@@ -104,6 +104,32 @@ export const todoRepeatRefusal = (
     : undefined;
 };
 
+/**
+ * Why a turn cannot give a to-do what its list keeps none of — a time,
+ * an alert, a repeat — or a rule the form cannot show, or undefined.
+ * Nothing where the form offers no to-do kind (`offered` false: no list
+ * at all, or none loaded yet): the item lands as an event there
+ * (`useEditorKinds.apply`), which keeps them all.
+ */
+export const todoKeepsRefusal = (
+  before: QuickAddItem,
+  after: QuickAddItem,
+  {
+    alerts,
+    offered,
+    rule,
+  }: {
+    readonly alerts: boolean;
+    readonly offered: boolean;
+    readonly rule: { readonly editable: boolean; readonly kept: boolean };
+  },
+): string | undefined =>
+  offered
+    ? (todoTimeRefusal(before, after, rule.kept) ??
+      todoAlertRefusal(after, alerts, rule.kept) ??
+      todoRepeatRefusal(before, after, rule))
+    : undefined;
+
 /** What a to-do draft holds that only a Reminders list keeps. */
 export interface ReminderOnly {
   readonly alarms: number;

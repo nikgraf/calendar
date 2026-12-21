@@ -73,10 +73,8 @@ import {
   guestsRefusal,
   type ReminderOnly,
   reminderOnlyAfter,
-  todoAlertRefusal,
-  todoRepeatRefusal,
+  todoKeepsRefusal,
   todoMoveRefusal,
-  todoTimeRefusal,
   turnInvites,
   type TurnLimits,
   turnRefusal,
@@ -1213,12 +1211,14 @@ export const useThreadEditor = ({
     });
     const moves = container?.kind === 'calendar' && container.key !== calendarOf(draft);
     return (
-      todoTimeRefusal(draft.item, after, timed) ??
-      todoAlertRefusal(after, alerts, timed) ??
-      todoRepeatRefusal(draft.item, after, {
-        // A saved reminder's rule the form cannot show stays as stored.
-        editable: !(draft.id === focusedDraft?.id && taskModel.recurrenceUnsupported),
-        kept: timed,
+      todoKeepsRefusal(draft.item, after, {
+        alerts,
+        offered: kinds.available.some((kind) => kind !== 'event'),
+        rule: {
+          // A saved reminder's rule the form cannot show stays as stored.
+          editable: !(draft.id === focusedDraft?.id && taskModel.recurrenceUnsupported),
+          kept: timed,
+        },
       }) ??
       (container?.kind === 'list' && draft.item.kind === 'task'
         ? todoMoveRefusal(reminderOnly(draft, after, reminders), {

@@ -5,6 +5,7 @@ import {
   guestsRefusal,
   reminderOnlyAfter,
   todoAlertRefusal,
+  todoKeepsRefusal,
   todoMoveRefusal,
   todoRepeatRefusal,
   todoTimeRefusal,
@@ -345,5 +346,25 @@ describe('todoRepeatRefusal', () => {
       LOCKED,
     );
     expect(todoRepeatRefusal(plants(), plants(), locked)).toBeUndefined();
+  });
+});
+
+describe('todoKeepsRefusal', () => {
+  const vitamins = plants({ freq: 'daily' });
+  const google = { editable: true, kept: false };
+
+  it('holds a to-do to what its list keeps where the form offers a to-do', () => {
+    expect(
+      todoKeepsRefusal(plants(), vitamins, { alerts: false, offered: true, rule: google }),
+    ).toBe('This list keeps no repeat — a repeat can’t be saved here.');
+  });
+
+  it('refuses nothing where the form offers no to-do: the phrase lands as an event, which keeps it', () => {
+    // Review: with no list at all (or none loaded yet), "vitamins every day at
+    // 8" was refused for a list that does not exist.
+    const timed: QuickAddItem = { kind: 'task', prefill: { ...vitamins.prefill, time: '08:00' } };
+    expect(
+      todoKeepsRefusal(plants(), timed, { alerts: true, offered: false, rule: google }),
+    ).toBeUndefined();
   });
 });

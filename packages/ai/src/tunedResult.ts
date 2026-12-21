@@ -196,6 +196,7 @@ const byDayOf = (value: unknown): ReadonlyArray<ByDay> => {
 const repeatOf = (
   raw: unknown,
   date: string,
+  held?: QuickAddPrefill['recurrence'],
 ): { readonly date: string; readonly recurrence: QuickAddPrefill['recurrence'] } => {
   if (!isRecord(raw)) {
     return { date, recurrence: undefined };
@@ -214,7 +215,14 @@ const repeatOf = (
   }
   const said = Array.isArray(raw['byDay']) ? raw['byDay'].flatMap(byDayOf) : [];
   const byDay = byDayError({ byDay: said, freq: rule.freq }) === undefined ? said : [];
-  const placed = startOnRule(date, { ...rule, ...(byDay.length > 0 ? { byDay } : {}) });
+  const asked = { ...rule, ...(byDay.length > 0 ? { byDay } : {}) };
+  // The draft's own rule written back moves no day: a reminder due on a
+  // Tuesday that repeats on Mondays stays due Tuesday through a rename.
+  // Only a rule the turn gives starts on the first day it falls on.
+  if (held !== undefined && ruleKey(asked) === ruleKey(held)) {
+    return { date, recurrence: held };
+  }
+  const placed = startOnRule(date, asked);
   const kept = placed.recurrence;
   // One weekday of a weekly rule is the date's own: the editor lists none.
   if (kept?.freq === 'weekly' && kept.byDay?.length === 1) {
@@ -223,6 +231,19 @@ const repeatOf = (
   }
   return placed;
 };
+
+/**
+ * A rule by what it repeats, as the editor compares two (`recurrenceKey`
+ * in app-state): an interval of one is the default, the weekdays a set.
+ */
+const ruleKey = (rule: NonNullable<QuickAddPrefill['recurrence']>): string =>
+  JSON.stringify([
+    rule.freq,
+    rule.interval ?? 1,
+    rule.count ?? null,
+    rule.untilDate ?? null,
+    (rule.byDay ?? []).map((day) => `${String(day.ordinal ?? '')}${day.weekday}`).sort(),
+  ]);
 
 const sameNumbers = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): boolean =>
   [...a].sort((x, y) => x - y).join(',') === [...b].sort((x, y) => x - y).join(',');
@@ -545,7 +566,7 @@ export const answerResult = (
   const named = containersOf(answer, { calendars, lists });
   const { list } = named;
   const onList = list !== undefined && named.calendar === undefined;
-  const { date, recurrence } = repeatOf(answer['repeat'], said);
+  const { date, recurrence } = repeatOf(answer['repeat'], said, before?.recurrence);
   if (draft === undefined && (answer['kind'] === 'task' || onList)) {
     return {
       kind: 'task',

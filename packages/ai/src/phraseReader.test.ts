@@ -473,6 +473,37 @@ describe('answerResult', () => {
     ).toEqual({ kind: 'task', prefill: { date: TODAY, title: 'Vitamins' } });
   });
 
+  it('moves no day for the draft’s own rule a later turn writes back: only a new rule starts on its first day', () => {
+    // Review: a reminder due Tuesday the 17th that repeats on Mondays (the
+    // form and Reminders make one) moved to Monday the 23rd through a rename.
+    const onMonday = { byDay: [{ weekday: 'MO' as const }], freq: 'weekly' as const, interval: 1 };
+    const plants: TurnDraft = {
+      guests: [],
+      kind: 'task',
+      prefill: {
+        date: '2026-11-17',
+        endTime: '00:00',
+        isAllDay: true,
+        recurrence: onMonday,
+        startTime: '00:00',
+        title: 'Water the plants',
+      },
+    };
+    const turn = (repeat: Record<string, unknown>, title = 'Water the plants') =>
+      answerResult(
+        { date: '2026-11-17', kind: 'task', repeat, title },
+        { draft: plants, referenceDate: TODAY },
+      );
+    expect(turn({ byDay: ['MO'], freq: 'weekly', interval: 1 }, 'Water the ferns')).toMatchObject({
+      kind: 'parsed',
+      prefill: { date: '2026-11-17', recurrence: onMonday, title: 'Water the ferns' },
+    });
+    // A rule the turn changes still starts on the first day it falls on: Friday the 20th.
+    expect(turn({ byDay: ['FR'], freq: 'weekly' })).toMatchObject({
+      prefill: { date: '2026-11-20', recurrence: { freq: 'weekly' } },
+    });
+  });
+
   it('gives up the calendar’s default for a first phrase’s empty list, and keeps it for none', () => {
     const lunch = { kind: 'event', startTime: '13:00', title: 'Lunch' };
     expect(
