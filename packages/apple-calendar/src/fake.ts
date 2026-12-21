@@ -693,18 +693,24 @@ export const makeFakeAppleCalendarClient = (
   };
   const answer = (event: AppleEventJson): AppleEventJson =>
     answeredIn(state.calendars.get(event.calendarId), event);
+  /** The write as the calendar takes it: without an availability it does not keep. */
+  const taken = (calendarId: string | undefined, write: EventWrite): EventWrite => {
+    const { availability, ...rest } = write;
+    const keeps = calendarId !== undefined && state.calendars.get(calendarId)?.supportsFree;
+    return keeps ? { ...rest, availability } : rest;
+  };
   const bridge: AppleCalendarBridgeShape = {
     ...stored,
-    create: ({ calendarId, event }) => {
-      const { availability, ...write } = event;
-      const kept = state.calendars.get(calendarId)?.supportsFree ? { availability } : {};
-      return Effect.map(stored.create({ calendarId, event: { ...write, ...kept } }), answer);
-    },
+    create: ({ calendarId, event }) =>
+      Effect.map(stored.create({ calendarId, event: taken(calendarId, event) }), answer),
     events: (params) => Effect.map(stored.events(params), (events) => events.map(answer)),
     move: (params) => Effect.map(stored.move(params), answer),
     series: (params) =>
       Effect.map(stored.series(params), (series) => ({ ...series, first: answer(series.first) })),
-    update: (params) => Effect.map(stored.update(params), answer),
+    update: ({ changes, ref, span }) => {
+      const calendarId = byId(ref.id)?.series.event.calendarId;
+      return Effect.map(stored.update({ changes: taken(calendarId, changes), ref, span }), answer);
+    },
   };
   return { bridge, client: withSeriesIdentity(bridge), state };
 };

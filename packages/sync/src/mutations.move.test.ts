@@ -30,6 +30,7 @@ import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { DateTime, Effect, Fiber, Layer, Result, Scheduler } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
+import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
@@ -1120,6 +1121,34 @@ describe('moving an event marked free', () => {
       });
       expect(yield* preview(standup, 'ek-local')).toMatchObject({ freeMark: true });
       expect(yield* preview(standup, 'ek-work')).toMatchObject({ freeMark: false });
+
+      // A series years old: this year's mark counts, however far from its start.
+      const WEEK = 7 * 24 * HOUR;
+      yield* TestClock.setTime(base);
+      const old = base - 300 * WEEK;
+      yield* apple.client.create({
+        calendarId: 'ek-home',
+        event: {
+          endUtc: old + HOUR,
+          recurrence: [{ freq: 'weekly', interval: 1 }],
+          startUtc: old,
+          timeZone: 'UTC',
+          title: 'Choir',
+        },
+      });
+      const choir = [...apple.state.series.keys()].at(-1)!;
+      const choirRef = [APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', choir] satisfies [
+        string,
+        string,
+        string,
+      ];
+      expect(yield* preview(choirRef, 'ek-local')).toMatchObject({ freeMark: false });
+      yield* apple.client.update({
+        changes: { availability: 'free' },
+        ref: { id: choir, originalStartUtc: base },
+        span: 'thisEvent',
+      });
+      expect(yield* preview(choirRef, 'ek-local')).toMatchObject({ freeMark: true });
     }).pipe(Effect.provide(testLayer(recordingGoogle([]), apple)));
   });
 

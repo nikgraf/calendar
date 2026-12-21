@@ -3074,7 +3074,8 @@ const make: Effect.Effect<
       }
       if (withinApple) {
         // The rest comes along, changed occurrences too: only the mark is asked for.
-        const marked = yield* isAppleEventMarkedFree(appleClient, params.eventId);
+        const now = yield* Clock.currentTimeMillis;
+        const marked = yield* isAppleEventMarkedFree(appleClient, params.eventId, now);
         const transparency = marked ? 'transparent' : 'opaque';
         return moveLoss({ isAllDay: false, transparency }, route, 0, targetKeepsFree);
       }

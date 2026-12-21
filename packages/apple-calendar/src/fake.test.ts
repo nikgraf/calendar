@@ -139,6 +139,11 @@ describe('fake EventKit availability', () => {
     // Written where it is not kept, it is gone for good.
     const ignored = await run(client.create({ calendarId: 'cal-work', event: focus }));
     expect(ignored.availability).toBeUndefined();
+    const ref = { id: ignored.id };
+    await run(client.update({ changes: { availability: 'free' }, ref, span: 'thisEvent' }));
+    await run(
+      client.applyBatch({ ops: [{ changes: { availability: 'free' }, kind: 'update', ref }] }),
+    );
     const later = await run(client.move({ calendarId: 'cal-home', id: ignored.id }));
     expect(later.availability).toBe('busy');
   });
