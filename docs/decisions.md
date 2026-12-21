@@ -311,8 +311,7 @@ These choices still shape Solunivo. For how they work, see the
   repeat surfaces only weeks later. Checked against where the to-do lands
   (`todoLanding`). A rule written back unchanged stays whole, day and end.
   Rejected: `ReminderFields.repeat` as its home, a second place for one rule;
-  leaving it off the card like a first phrase's time (#315). Open: from the
-  event form, naming the Reminders list the form holds is ignored.
+  leaving it off the card like a first phrase's time (#315).
 - **Task order** (2026-10-15, #210, #211, #217). Use the list's update time
   to detect reordering. Moving a task between lists may not leave a deletion
   record in the old list. Check both lists and keep children with their parent.
