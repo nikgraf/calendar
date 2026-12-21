@@ -760,12 +760,14 @@ const dayOf = (
     : { date: change.item.prefill.date, saidDay: change.saidDay === true };
 
 /**
- * A to-do the form held undated, as a turn that gave it a day or a time
- * leaves it: dated — the day is the words' now, no placeholder the form
- * may clear again (and undated once more with Undo). The day counts as
- * given when it is another one, and when the words said it (`saidDay`):
- * the placeholder is today, and "today" leaves it as it reads. A turn
- * about neither leaves the state alone.
+ * A to-do the form held undated, as a turn that gave it a day, a time or
+ * a repeat leaves it: dated — the day is the words' now, no placeholder
+ * the form may clear again (and undated once more with Undo). The day
+ * counts as given when it is another one, and when the words said it
+ * (`saidDay`): the placeholder is today, and "today" leaves it as it
+ * reads. A repeat starts on a day ("every day" from today): an undated
+ * to-do saves none, so a card that showed one would promise a rule never
+ * written. A turn about none of them leaves the state alone.
  */
 const datedBy = (draft: Draft, change: DraftChange): Pick<Draft, 'extras'> | undefined => {
   const before = draft.item;
@@ -775,7 +777,9 @@ const datedBy = (draft: Draft, change: DraftChange): Pick<Draft, 'extras'> | und
     after.kind === 'task' &&
     (change.saidDay === true ||
       before.prefill.date !== after.prefill.date ||
-      before.prefill.time !== after.prefill.time)
+      before.prefill.time !== after.prefill.time ||
+      (after.prefill.recurrence !== undefined &&
+        recurrenceKey(before.prefill.recurrence) !== recurrenceKey(after.prefill.recurrence)))
     ? { extras: { ...draft.extras, undated: false } }
     : undefined;
 };

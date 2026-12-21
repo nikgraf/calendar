@@ -2053,6 +2053,13 @@ describe('a turn on a to-do the form holds undated', () => {
     expect(said({ time: '17:00' }).drafts[0]?.extras?.undated).toBe(false);
   });
 
+  it('dates it when the words gave a repeat: a rule starts on a day, and an undated one saves none', () => {
+    const daily = said({ recurrence: { freq: 'daily' } });
+    expect(daily.drafts[0]?.item.prefill.date).toBe('2026-08-28');
+    expect(daily.drafts[0]?.extras?.undated).toBe(false);
+    expect(undoTurn(daily).drafts[0]?.extras?.undated).toBe(true);
+  });
+
   it('leaves it undated when the words left the day and the time alone', () => {
     const landed = said({ title: 'Call the bank about the card' });
     expect(landed.drafts[0]?.extras?.undated).toBe(true);
