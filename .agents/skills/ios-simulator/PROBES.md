@@ -173,6 +173,16 @@ Disconnect and `clean` afterwards. What this finds is the simulator's
 local source only (macOS, iCloud and Exchange stay unverified); record
 it in `docs/google-sync-and-testing.md` → Apple Calendar semantics.
 
+To put the app's own bridge in front of the store, before and after a
+fix, compile `packages/reminders/swift/RemindersBridge.swift` (or
+`git show origin/main:` of it) beside `main.swift` and call
+`RemindersDispatch.invoke(method:params:)`. Add `-swift-version 5`, or
+Swift 6 refuses the script's top-level globals. Parameters parsed with
+`JSONSerialization` arrive as `NSNumber`, which `JSONNode(any:)` reads
+as a Bool for 0 and 1: `alarms: [0]` is refused there. The Mac helper
+and the iOS module pass Swift `Int`s and take it (an "At time" save from
+the iOS app landed on the iOS 27.2 simulator).
+
 ## Checking a local notification end to end
 
 Maestro cannot see Notification Center, so this stays a manual check.

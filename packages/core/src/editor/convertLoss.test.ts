@@ -116,6 +116,7 @@ describe('taskToEventLoss', () => {
     expect(loss).toEqual({
       alarmsAfterDue: 2,
       completed: true,
+      locationAlarms: 0,
       priority: true,
       recurrence: true,
       subtasks: 0,
@@ -123,6 +124,19 @@ describe('taskToEventLoss', () => {
     expect(isTaskToEventLossy(loss)).toBe(true);
     expect(taskToEventLossSummary(loss, 'Converting this task to an event')).toBe(
       'Converting this task to an event drops the priority, 2 alerts after the due time, the repeat rule and the completed status.',
+    );
+  });
+
+  it('names an alert at a place: an event alerts only at times', () => {
+    const loss = taskToEventLoss({
+      alarms: [-15],
+      locationAlarms: [{ proximity: 'enter', title: 'Home' }],
+      status: 'needsAction',
+    });
+    expect(loss.locationAlarms).toBe(1);
+    expect(isTaskToEventLossy(loss)).toBe(true);
+    expect(taskToEventLossSummary(loss, 'Converting this task to an event')).toBe(
+      'Converting this task to an event drops 1 alert at a place.',
     );
   });
 

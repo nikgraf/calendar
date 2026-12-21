@@ -104,7 +104,8 @@ throw site and read the final `Caused by:` before matching error prefixes.
 - `calendarItemIdentifier` can change after iCloud sync. Reconcile snapshots by list and ID. Use `calendarItemExternalIdentifier` for portable mirror identity. An already missing reminder counts as deleted.
 - Fetch all IDs, including completed and undated reminders. Send full rows for changes since the watermark minus 60 seconds. Apply only newer versions.
 - No hour means all-day. Timed reminders use the device zone. Keep start and due components equal. Clearing the date clears both and the time. A repeating reminder needs a due date.
-- Write high, medium, low and no priority as `1`, `5`, `9` and `0`. Preserve absolute alarms when changing relative alarms.
+- Write high, medium, low and no priority as `1`, `5`, `9` and `0`. Preserve absolute alarms and alarms at a place when changing relative alarms.
+- An alarm at a place (arriving or leaving) has no absolute date and a relative offset of 0, with `proximity` `.enter` or `.leave` and a `structuredLocation` (title, coordinates, radius). Read it apart from the offsets, or it shows as an alert at the due time. A write that rebuilt every alarm without an absolute date from the offsets deleted it. A place saved without coordinates reads back at 0,0 with radius 0, so the bridge reads 0,0 as none. Alarm order can change on save. Probed on the iOS 27.2 simulator with a local list; the [real-helper spec](../apps/desktop/e2e/remindersReal.e2e.ts) covers the Mac on CI. Once, the first read of a just-saved reminder after a simulator boot threw `-[EKFrozenReminderReminder alarms]` "object cannot be nil"; eight later runs did not repeat it.
 - Support frequency, interval, count or end date, weekly weekdays and a single ordinal weekday per month. Show unsupported rules read-only. Never replace them with a simpler rule.
 
 ### Apple Calendar
@@ -141,6 +142,10 @@ with TestClock for Effect code and `it.prop` or `it.effect.prop` for properties.
 Give each generated case and shrink a fresh mutable layer. Check an independent
 invariant, not the function under test. For queue tests, inject a failure, prove
 it fired, let the drain settle and read the snapshot under the mutation lock.
+A test that acts on a mutation's queued op before the drain runs pins the yield
+cadence with `noYield` (`Scheduler.MaxOpsBeforeYield`): the test layer runs the
+migrations in the test's fiber, so a new migration moves where Effect yields
+and lets the detached drain run first.
 
 ### The fake Google server
 

@@ -20,6 +20,7 @@ import {
   SyncState,
   TaskListInfo,
   TaskRecord,
+  TaskLocationAlarm,
   TaskRecurrence,
 } from '@calendar/core';
 import { Schema } from 'effect';
@@ -155,6 +156,8 @@ export const TaskRow = Schema.Struct({
   list_id: Schema.String,
   /** Joined from task_lists.provider by getWindow; plain SELECTs leave it absent (= google). */
   list_provider: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** Reminders only: JSON TaskLocationAlarm[]. */
+  location_alarms: Schema.NullOr(Schema.String),
   notes: Schema.NullOr(Schema.String),
   /** Google only. */
   parent_id: Schema.NullOr(Schema.String),
@@ -234,8 +237,11 @@ export const isOpKind = Schema.is(PendingOp.fields.kind);
 const isPriority = (value: string | null): value is TaskRecord['priority'] & string =>
   value === 'high' || value === 'medium' || value === 'low';
 
+const TaskLocationAlarms = Schema.Array(TaskLocationAlarm);
+
 export const taskFromRow = (row: TaskRow): TaskRecord => {
   const alarms = parseJson(row.alarms);
+  const locationAlarms = decodeOr(TaskLocationAlarms, parseJson(row.location_alarms));
   const stored = parseJson(row.recurrence);
   const unsupported = isRecord(stored) && stored['unsupported'] === true;
   const recurrence = unsupported ? undefined : decodeOr(TaskRecurrence, stored);
@@ -249,6 +255,7 @@ export const taskFromRow = (row: TaskRow): TaskRecord => {
     externalId: row.external_id ?? undefined,
     id: row.id,
     listId: row.list_id,
+    ...(locationAlarms === undefined || locationAlarms.length === 0 ? {} : { locationAlarms }),
     notes: row.notes ?? undefined,
     parentId: row.parent_id ?? undefined,
     position: row.position ?? undefined,
@@ -271,8 +278,12 @@ export const taskFromPayload = (text: string | null): TaskRecord | undefined =>
 
 export const taskJsonColumns = (
   task: TaskRecord,
-): { alarms: string | null; recurrence: string | null } => ({
+): { alarms: string | null; locationAlarms: string | null; recurrence: string | null } => ({
   alarms: task.alarms === undefined ? null : JSON.stringify(task.alarms),
+  locationAlarms:
+    task.locationAlarms === undefined || task.locationAlarms.length === 0
+      ? null
+      : JSON.stringify(task.locationAlarms),
   recurrence: task.recurrenceUnsupported
     ? JSON.stringify({ unsupported: true })
     : task.recurrence === undefined

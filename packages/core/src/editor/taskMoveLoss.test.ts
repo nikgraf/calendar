@@ -20,6 +20,7 @@ describe('taskMoveLoss', () => {
       alarms: 2,
       dueTime: true,
       leavesParent: false,
+      locationAlarms: 0,
       priority: true,
       recurrence: true,
       subtasksUnnested: 0,
@@ -29,6 +30,25 @@ describe('taskMoveLoss', () => {
     expect(taskMoveLossSummary(loss)).toBe(
       'Moving this task to Google Tasks drops the due time, 2 alerts, the priority, the repeat rule and the URL.',
     );
+  });
+
+  it('names an alert at a place apart from the alerts at a time', () => {
+    const loss = taskMoveLoss(
+      { alarms: [-15], locationAlarms: [{ proximity: 'enter', title: 'Home' }] },
+      { sameAccount: false, source: 'apple', target: 'google' },
+    );
+    expect(loss).toMatchObject({ alarms: 1, locationAlarms: 1 });
+    expect(isTaskMoveLossy(loss)).toBe(true);
+    expect(taskMoveLossSummary(loss)).toBe(
+      'Moving this task to Google Tasks drops 1 alert and 1 alert at a place.',
+    );
+    // Between two Reminders lists the reminder keeps it.
+    expect(
+      taskMoveLoss(
+        { locationAlarms: [{ proximity: 'leave', title: 'Office' }] },
+        { sameAccount: true, source: 'apple', target: 'apple' },
+      ).locationAlarms,
+    ).toBe(0);
   });
 
   it('counts a repeat rule the app cannot express as a repeat rule', () => {

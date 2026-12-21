@@ -139,6 +139,8 @@ export const TaskToEventLoss = Schema.Struct({
   /** Alerts after the due time; event notifications only fire before the start. */
   alarmsAfterDue: Schema.Finite,
   completed: Schema.Boolean,
+  /** Alerts on arriving at or leaving a place: an event alerts only at times. */
+  locationAlarms: Schema.Finite,
   priority: Schema.Boolean,
   /** A repeat rule the app cannot express (it is never carried). */
   recurrence: Schema.Boolean,
@@ -152,6 +154,7 @@ export type TaskToEventLoss = typeof TaskToEventLoss.Type;
 
 export interface TaskConvertSource {
   readonly alarms?: ReadonlyArray<number> | undefined;
+  readonly locationAlarms?: ReadonlyArray<unknown> | undefined;
   readonly priority?: TaskPriority | undefined;
   readonly recurrenceUnsupported?: boolean | undefined;
   readonly status?: TaskRecord['status'] | undefined;
@@ -161,6 +164,7 @@ export interface TaskConvertSource {
 export const taskToEventLoss = (source: TaskConvertSource, subtasks = 0): TaskToEventLoss => ({
   alarmsAfterDue: (source.alarms ?? []).filter((offset) => offset > 0).length,
   completed: source.status === 'completed',
+  locationAlarms: source.locationAlarms?.length ?? 0,
   priority: source.priority !== undefined,
   recurrence: source.recurrenceUnsupported === true,
   subtasks,
@@ -169,6 +173,7 @@ export const taskToEventLoss = (source: TaskConvertSource, subtasks = 0): TaskTo
 export const isTaskToEventLossy = (loss: TaskToEventLoss): boolean =>
   loss.alarmsAfterDue > 0 ||
   loss.completed ||
+  loss.locationAlarms > 0 ||
   loss.priority ||
   loss.recurrence ||
   loss.subtasks > 0;
@@ -187,6 +192,9 @@ export const taskToEventLossSummary = (loss: TaskToEventLoss, verb: string): str
     items.push(
       plural(loss.alarmsAfterDue, 'alert after the due time', 'alerts after the due time'),
     );
+  }
+  if (loss.locationAlarms > 0) {
+    items.push(plural(loss.locationAlarms, 'alert at a place', 'alerts at a place'));
   }
   if (loss.recurrence) {
     items.push('the repeat rule');

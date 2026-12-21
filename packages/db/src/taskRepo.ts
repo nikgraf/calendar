@@ -347,7 +347,7 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
               INSERT INTO tasks (account_id, list_id, id, title, notes, status, due_date,
                                  completed_at, web_view_link, updated_at, synced_at,
                                  sync_status, due_time, priority, url, alarms, recurrence,
-                                 external_id, due_utc, parent_id, position)
+                                 external_id, due_utc, parent_id, position, location_alarms)
               SELECT ${task.accountId}, ${task.listId}, ${task.id}, ${task.title},
                      ${task.notes ?? null}, ${task.status}, ${task.dueDate ?? null},
                      ${task.completedAt ?? null}, ${task.webViewLink ?? null},
@@ -355,7 +355,7 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
                      ${task.dueTime ?? null}, ${task.priority ?? null}, ${task.url ?? null},
                      ${json.alarms}, ${json.recurrence},
                      ${task.externalId ?? null}, ${task.dueUtc ?? null},
-                     ${task.parentId ?? null}, ${task.position ?? null}
+                     ${task.parentId ?? null}, ${task.position ?? null}, ${json.locationAlarms}
               ${accountGuard(sql, task.accountId)}
               ON CONFLICT (account_id, list_id, id) DO UPDATE SET
                 sync_status = 'synced',
@@ -375,7 +375,8 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
                 external_id = excluded.external_id,
                 due_utc = excluded.due_utc,
                 parent_id = excluded.parent_id,
-                position = excluded.position
+                position = excluded.position,
+                location_alarms = excluded.location_alarms
               WHERE ${guard} (tasks.sync_status IS NOT 'synced'
                 OR tasks.title IS NOT excluded.title
                 OR tasks.notes IS NOT excluded.notes
@@ -392,7 +393,8 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
                 OR tasks.external_id IS NOT excluded.external_id
                 OR tasks.due_utc IS NOT excluded.due_utc
                 OR tasks.parent_id IS NOT excluded.parent_id
-                OR tasks.position IS NOT excluded.position)
+                OR tasks.position IS NOT excluded.position
+                OR tasks.location_alarms IS NOT excluded.location_alarms)
               RETURNING 1`);
       // The mirror's guard never wrote an unchanged row (its updated_at is
       // not newer): neither does this. The others moved `synced_at` on
@@ -575,7 +577,7 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
             INSERT INTO tasks (account_id, list_id, id, title, notes, status, due_date,
                                completed_at, web_view_link, updated_at, synced_at, sync_status,
                                due_time, priority, url, alarms, recurrence, external_id, due_utc,
-                               parent_id, position)
+                               parent_id, position, location_alarms)
             VALUES (${task.accountId}, ${task.listId}, ${task.id}, ${task.title},
                     ${task.notes ?? null}, ${task.status}, ${task.dueDate ?? null},
                     ${task.completedAt ?? null}, ${task.webViewLink ?? null},
@@ -583,7 +585,8 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
                     ${task.dueTime ?? null}, ${task.priority ?? null}, ${task.url ?? null},
                     ${taskJsonColumns(task).alarms}, ${taskJsonColumns(task).recurrence},
                     ${task.externalId ?? null}, ${task.dueUtc ?? null},
-                    ${task.parentId ?? null}, ${task.position ?? null})`,
+                    ${task.parentId ?? null}, ${task.position ?? null},
+                    ${taskJsonColumns(task).locationAlarms})`,
           ),
         ),
       listCopies: (accountId) =>

@@ -125,7 +125,8 @@ export const todoMoveRefusal = (held: ReminderOnly, move: TodoMove): string | un
   if (move.stored || !move.fromReminders || move.toReminders) {
     return undefined;
   }
-  const loss = { ...held, leavesParent: false, subtasksUnnested: 0, url: false };
+  // A new to-do holds no alert at a place: only Reminders sets one.
+  const loss = { ...held, leavesParent: false, locationAlarms: 0, subtasksUnnested: 0, url: false };
   const summary = taskMoveLossSummary(loss, `Moving it to ${move.name}`);
   return isTaskMoveLossy(loss) && summary ? `${summary} Choose “Task” to move it.` : undefined;
 };

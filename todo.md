@@ -8,21 +8,6 @@ was written; re-verify before starting one.
 
 ## Tier 0 — bugs
 
-- [ ] An alert change turns a reminder's location alarm into an "At
-      time" alert (it sat among the Reminders follow-ups; a field dropped
-      silently is a bug). The bridge reads every alarm without an
-      absolute date as an offset, so a location alarm (offset 0) shows as
-      "At time", and a write that carries `alarms` (the form's or the
-      Assistant's alert change) keeps only the absolute alarms and makes
-      the rest from the offsets (`RemindersBridge.swift`: `reminderDTO`,
-      `apply`): the place is gone. A reminder made again after Google
-      turned its copy down (`restoreSource`) comes back the same way, its
-      snapshot holding only the offsets, and a conversion to an event
-      carries the alarm as an alert at the time. Read from the code, never
-      seen on EventKit: probe it first (`ios-simulator` skill). Keep
-      location alarms through the write and out of the offsets. Swift in
-      both native hosts: the iOS fingerprint moves.
-
 ## Tier 1 — AI features
 
 - [ ] The Assistant's own model, follow-ups (#307, v2 in #321) — v3 (#395) reads
@@ -216,8 +201,8 @@ was written; re-verify before starting one.
       `docs/decisions.md`) — measure on a phone with a large calendar: the
       index is built on the JS thread on iOS, on the first search after
       every change, and each word scans the whole vocabulary.
-- [ ] Reminders follow-ups — subtasks/flags/tags; location alarms shown
-      and set in the form (the Tier 0 fix only keeps them through a
+- [ ] Reminders follow-ups — subtasks/flags/tags; location alarms set
+      in the form (#504 shows them read-only and keeps them through a
       write); multiple editable alarms in the form (`alarms` is `number[]`
       end to end, and the Assistant changes every one since #315, but the
       picker only the first); an alert said for an undated reminder (a

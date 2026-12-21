@@ -289,6 +289,16 @@ These choices still shape Solunivo. For how they work, see the
   runs during sync rather than at sign-in, so caches left behind by older
   revocations go too. An account signed out as a whole keeps its cache, like
   its events, until it signs in again or is removed.
+- **Reminders' alerts at a place** (2026-12-21, #504). The bridge reads an
+  alarm with a proximity as its own kind, `locationAlarms`, beside the minute
+  offsets, and each write replaces only its own kind, so an alert change keeps
+  the place. The forms show it read-only and point to Reminders. A move to
+  Google Tasks or into an event names it as lost; a Google create refuses it.
+  The update reads every reminder once: the watermark goes and each stored
+  version steps back 1 ms past the mirror's newer-only guard. Rejected: a union
+  inside `alarms`, which every reader would carry for a Reminders-only field;
+  version 0, read elsewhere as a completion time. Open: setting one in the
+  form; Apple Calendar events' alarms at a place, not probed.
 - **Task order** (2026-10-15, #210, #211, #217). Use the list's update time
   to detect reordering. Moving a task between lists may not leave a deletion
   record in the old list. Check both lists and keep children with their parent.

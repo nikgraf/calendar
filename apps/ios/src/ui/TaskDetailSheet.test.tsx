@@ -24,6 +24,7 @@ vi.mock('./theme.ts', () => ({ BOX_FONT_SCALE: 1.35, useStyles: () => ({}) }));
 vi.mock('./EventEditSheet.tsx', () => ({ confirmEditorRequest: vi.fn() }));
 vi.mock('@calendar/app-state', async () => ({
   reminderAlarmLabel: () => '',
+  reminderLocationAlarmLabel: () => '',
   taskDetailAction: (await import('../../../../packages/app-state/src/taskDetailActions.ts'))
     .taskDetailAction,
   useAction: () => ({

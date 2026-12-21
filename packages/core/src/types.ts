@@ -239,6 +239,22 @@ export class TaskListInfo extends Schema.Class<TaskListInfo, { readonly brand: u
   title: Schema.String,
 }) {}
 
+/**
+ * Reminders only: an alarm that rings on arriving at or leaving a place,
+ * not at a time. The app shows it and carries it through every write but
+ * does not edit it; Google Tasks and events cannot hold one. `radius` is
+ * metres, absent for EventKit's default; coordinates are absent for a
+ * place saved without them.
+ */
+export const TaskLocationAlarm = Schema.Struct({
+  lat: Schema.optional(Schema.Finite),
+  lng: Schema.optional(Schema.Finite),
+  proximity: Schema.Literals(['enter', 'leave']),
+  radius: Schema.optional(Schema.Finite),
+  title: Schema.String,
+});
+export type TaskLocationAlarm = typeof TaskLocationAlarm.Type;
+
 export class TaskRecord extends Schema.Class<TaskRecord, { readonly brand: unique symbol }>(
   'TaskRecord',
 )({
@@ -268,6 +284,8 @@ export class TaskRecord extends Schema.Class<TaskRecord, { readonly brand: uniqu
   /** Task id, unique within its list. */
   id: Schema.String,
   listId: Schema.String,
+  /** Reminders only: the alarms at a place, which `alarms` (the offsets) leaves out. */
+  locationAlarms: Schema.optional(Schema.Array(TaskLocationAlarm)),
   notes: Schema.optional(Schema.String),
   /**
    * Google only: the task this one is a subtask of, in the same list.

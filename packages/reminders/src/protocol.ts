@@ -16,6 +16,10 @@ import { Schema } from 'effect';
  * - `priority` is EventKit's raw 0…9 (0 none, 1–4 high, 5 medium, 6–9 low).
  * - `alarms` are minutes relative to the due date (≤ 0 = before/at);
  *   absolute-date alarms are neither surfaced nor touched.
+ * - `locationAlarms` are the alarms at a place (arriving or leaving).
+ *   EventKit reads one back at offset 0, so `alarms` leaves them out, and
+ *   a write of `alarms` keeps them; a write of `locationAlarms` replaces
+ *   them and keeps the rest. Absent when there are none.
  * - `recurrence` is our RecurrenceRuleSpec subset: frequency, interval,
  *   an end, and `byDay` — plain weekdays on a weekly rule, one "Nth
  *   weekday" (ordinal 1…4 or -1) on a monthly rule. Anything else EventKit
@@ -53,6 +57,20 @@ export const ReminderRecurrenceJson = Schema.Union([
 ]);
 export type ReminderRecurrenceJson = typeof ReminderRecurrenceJson.Type;
 
+/**
+ * An alarm at a place: EventKit's proximity alarm with its structured
+ * location. Coordinates are absent for a place saved without them (EventKit
+ * reads those back at 0,0); `radius` is metres, absent for EventKit's default.
+ */
+export const ReminderLocationAlarmJson = Schema.Struct({
+  lat: Schema.optional(Schema.Finite),
+  lng: Schema.optional(Schema.Finite),
+  proximity: Schema.Literals(['enter', 'leave']),
+  radius: Schema.optional(Schema.Finite),
+  title: Schema.String,
+});
+export type ReminderLocationAlarmJson = typeof ReminderLocationAlarmJson.Type;
+
 export const ReminderJson = Schema.Struct({
   alarms: Schema.Array(Schema.Finite),
   completed: Schema.Boolean,
@@ -73,6 +91,7 @@ export const ReminderJson = Schema.Struct({
   externalId: Schema.optional(Schema.String),
   id: Schema.String,
   listId: Schema.String,
+  locationAlarms: Schema.optional(Schema.Array(ReminderLocationAlarmJson)),
   notes: Schema.optional(Schema.String),
   priority: Schema.Finite,
   recurrence: Schema.optional(ReminderRecurrenceJson),
@@ -91,6 +110,8 @@ export interface ReminderWrite {
   readonly alarms?: ReadonlyArray<number> | null | undefined;
   readonly dueDate?: string | null | undefined;
   readonly dueTime?: string | null | undefined;
+  /** Replaces the alarms at a place (null = none); the other alarms stay. */
+  readonly locationAlarms?: ReadonlyArray<ReminderLocationAlarmJson> | null | undefined;
   readonly notes?: string | null | undefined;
   readonly priority?: number | undefined;
   readonly recurrence?:
