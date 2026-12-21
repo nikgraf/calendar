@@ -1,5 +1,7 @@
+import { BackendError } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  askingMutation,
   guardMutation,
   type MutationNotice,
   publishMutationNotice,
@@ -26,14 +28,12 @@ describe('guardMutation', () => {
     const seen: Array<MutationNotice> = [];
     const unsubscribe = subscribeMutationNotices((notice) => seen.push(notice));
     const guarded = guardMutation('reschedule the event', () =>
-      Promise.reject(new Error('SqlError: database is locked')),
+      Promise.reject(BackendError.make({ message: 'database is locked', tag: 'SqlError' })),
     );
     // Must not throw — the whole point.
     await guarded();
     unsubscribe();
-    expect(seen).toEqual([
-      { action: 'reschedule the event', detail: 'SqlError: database is locked' },
-    ]);
+    expect(seen).toEqual([{ action: 'reschedule the event', detail: 'database is locked' }]);
   });
 
   it('truncates long failure details and stringifies non-Error rejections', async () => {
@@ -65,5 +65,43 @@ describe('guardMutation', () => {
     unsubscribe();
     await guardMutation('save', () => Promise.reject(new Error('nope')))();
     expect(seen).toEqual([]);
+  });
+});
+
+describe('askingMutation', () => {
+  it('hands the backend’s question back instead of a notice', async () => {
+    const seen: Array<MutationNotice> = [];
+    const unsubscribe = subscribeMutationNotices((notice) => seen.push(notice));
+    const question =
+      'The original calendar can no longer be found, so this event will be deleted for good.';
+    const asking = askingMutation('discard the change', () =>
+      Promise.reject(BackendError.make({ message: question, tag: 'ConfirmSourceLossError' })),
+    );
+    expect(await asking()).toBe(question);
+    unsubscribe();
+    expect(seen).toEqual([]);
+  });
+
+  it('reports any other failure as a notice, and asks nothing', async () => {
+    const seen: Array<MutationNotice> = [];
+    const unsubscribe = subscribeMutationNotices((notice) => seen.push(notice));
+    const asking = askingMutation('remove the account', () =>
+      Promise.reject(
+        BackendError.make({
+          message: 'Apple Calendar did not take it back',
+          tag: 'SourceNotRestoredError',
+        }),
+      ),
+    );
+    expect(await asking()).toBeUndefined();
+    unsubscribe();
+    expect(seen).toEqual([
+      { action: 'remove the account', detail: 'Apple Calendar did not take it back' },
+    ]);
+  });
+
+  it('asks nothing when it goes through', async () => {
+    const asking = askingMutation('discard the change', () => Promise.resolve());
+    expect(await asking()).toBeUndefined();
   });
 });

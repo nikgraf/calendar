@@ -1,12 +1,11 @@
 import { Schema } from 'effect';
 import {
   ModelUnavailableError,
-  parseCapture,
+  type CaptureJob,
   type CaptureMissing,
   type CapturePhase,
   type CaptureResult,
   type CaptureSource,
-  type LanguageModel,
   type TextRecognizer,
 } from '@calendar/ai';
 import { Temporal } from '@calendar/core';
@@ -74,12 +73,12 @@ export const captureMissingNote = (missing: CaptureMissing): string => {
  */
 export const runCapture = async (
   {
-    model,
+    capture,
     recognizer,
     signal,
     timeZone,
   }: {
-    model: LanguageModel;
+    capture: CaptureJob;
     recognizer: TextRecognizer;
     /** Aborted when the capture is dismissed or replaced: the model is asked nothing more. */
     signal?: AbortSignal | undefined;
@@ -90,8 +89,9 @@ export const runCapture = async (
 ): Promise<void> => {
   let result: CaptureResult;
   try {
-    result = await parseCapture({ model, recognizer }, source, {
+    result = await capture(source, {
       onPhase: (phase) => emit({ kind: 'phase', phase }),
+      recognizer,
       referenceDate: Temporal.Now.plainDateISO(timeZone).toString(),
       signal,
       timeZone,
@@ -161,14 +161,14 @@ export const markCaptureRowAdded = (state: CaptureState, id: string): CaptureSta
  * `onSingle`, and the caller opens its editor exactly as for quick-add.
  */
 export const useCaptureModel = ({
-  model,
+  capture,
   onMany,
   onSingle,
   recognizer,
   timeZone,
 }: {
-  /** The Assistant's own model: capture is one of its jobs (`parseCapture`). */
-  readonly model: LanguageModel;
+  /** How a text is read: the Assistant's job set's `capture`. */
+  readonly capture: CaptureJob;
   /**
    * Takes several found events instead of the review list (both apps
    * open them as one thread of drafts); without it the state goes to
@@ -205,27 +205,31 @@ export const useCaptureModel = ({
     const controller = new AbortController();
     running.current = controller;
     setState({ kind: source.kind === 'image' ? 'reading' : 'extracting' });
-    void runCapture({ model, recognizer, signal: controller.signal, timeZone }, source, (event) => {
-      if (event.kind !== 'phase') {
-        onSettled?.();
-      }
-      if (current !== run.current) {
-        return;
-      }
-      if (event.kind === 'single') {
-        onSingle(event.prefill, event.notes);
-      }
-      if (event.kind === 'review' && onMany) {
-        onMany(
-          event.drafts,
-          event.missing === undefined ? undefined : captureMissingNote(event.missing),
-          event.notes,
-        );
-        setState(IDLE);
-        return;
-      }
-      setState(applyCaptureEvent(event));
-    });
+    void runCapture(
+      { capture, recognizer, signal: controller.signal, timeZone },
+      source,
+      (event) => {
+        if (event.kind !== 'phase') {
+          onSettled?.();
+        }
+        if (current !== run.current) {
+          return;
+        }
+        if (event.kind === 'single') {
+          onSingle(event.prefill, event.notes);
+        }
+        if (event.kind === 'review' && onMany) {
+          onMany(
+            event.drafts,
+            event.missing === undefined ? undefined : captureMissingNote(event.missing),
+            event.notes,
+          );
+          setState(IDLE);
+          return;
+        }
+        setState(applyCaptureEvent(event));
+      },
+    );
   };
 
   const markAdded = (id: string) => {

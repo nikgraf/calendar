@@ -14,13 +14,13 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { hasScript } from './checkout.ts';
 
 const RELAY = 'scripts/effect-language-server.ts';
 const TSGO = 'node_modules/@effect/tsgo/dist/effect-tsgo.cjs';
 const base = process.env['CLAUDE_PROJECT_DIR'] ?? process.cwd();
 
-const usable = (folder: string) =>
-  existsSync(join(folder, RELAY)) && existsSync(join(folder, TSGO));
+const usable = (folder: string) => hasScript(folder, RELAY) && existsSync(join(folder, TSGO));
 
 const newestSibling = (): string | undefined => {
   try {

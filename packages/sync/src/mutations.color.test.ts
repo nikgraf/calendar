@@ -96,7 +96,7 @@ const colorOf = (accountId: string) =>
   });
 
 /**
- * The mutation kicks the queue drain detached right after its transaction
+ * The mutation kicks the queue drain right after its transaction
  * commits; a fiber yield there would let the push land before this test's
  * "pull while queued" step. Pin the yield cadence (see tasks.test.ts).
  */

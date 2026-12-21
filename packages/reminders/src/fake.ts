@@ -1,4 +1,4 @@
-import { changesFromSubscription } from '@calendar/core';
+import { changesFromSubscription, errorMessage } from '@calendar/core';
 import { Effect, Schema } from 'effect';
 import {
   RemindersAccessError,
@@ -34,7 +34,12 @@ const apply = (base: ReminderJson, changes: object, now: number): ReminderJson =
       if (key === 'alarms') {
         next['alarms'] = [];
       }
+    } else if (key === 'locationAlarms' && Array.isArray(value) && value.length === 0) {
+      // Like the bridge: no alarm at a place is no key at all.
+      delete next[key];
     } else if (value !== undefined) {
+      // Each kind of alarm is its own key, as on the bridge: a write of
+      // `alarms` (the offsets) leaves `locationAlarms` as they are.
       next[key] = value;
     }
   }
@@ -80,7 +85,7 @@ export const makeFakeRemindersClient = (
       return Effect.try({
         catch: (error) =>
           RemindersRequestError.make({
-            message: error instanceof Error ? error.message : String(error),
+            answer: errorMessage(error),
             method,
           }),
         try: run,
@@ -104,6 +109,10 @@ export const makeFakeRemindersClient = (
     }),
     create: ({ listId, reminder }) =>
       guard('create', () => {
+        // Like the bridge: EventKit has no list at an unknown identifier.
+        if (!state.lists.has(listId)) {
+          throw new Error(`notFound: list ${listId}`);
+        }
         const id = `rem-${String(state.nextId++)}`;
         const now = Date.now();
         const created = apply(
@@ -159,6 +168,9 @@ export const makeFakeRemindersClient = (
     }),
     update: ({ changes, id }) =>
       guard('update', () => {
+        if (changes.listId !== undefined && !state.lists.has(changes.listId)) {
+          throw new Error(`notFound: list ${changes.listId}`);
+        }
         const next = apply(find(id), changes, Date.now());
         state.reminders.set(id, next);
         return next;

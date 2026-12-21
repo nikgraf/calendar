@@ -1,6 +1,7 @@
+import { DesktopRpcs, HostRpcs, type HostHandlers } from '../hostRpcs.ts';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { AppBackendRpcs, type BackendHandlers, Temporal } from '@calendar/core';
+import { type AddAccountParams, type BackendHandlers, failureText, Temporal } from '@calendar/core';
 import { forwardingReactivity, makeInvalidationBus, reposLayer, runMigrations } from '@calendar/db';
 import {
   GoogleCalendarClient,
@@ -10,12 +11,13 @@ import {
   TokenManager,
 } from '@calendar/google';
 import {
+  addGoogleAccount,
+  answerInvitations,
   AppleCalendarEvents,
   commonBackendHandlers,
   type CommonBackendServices,
   DeviceContacts,
   EventMutations,
-  finishAddAccount,
   LocalNotifications,
   makeAppBackendLayer,
   makeSyncKicker,
@@ -40,7 +42,7 @@ import {
   desktopGoogleLayer,
   seedDesktopGoogleAccounts,
 } from './googleClient.ts';
-import { desktopNotificationSink } from './notifications.ts';
+import { desktopNotificationSink, setInvitationAnswerHandler } from './notifications.ts';
 import { desktopRemindersLayer } from './remindersClient.ts';
 import { rpcServerProtocol } from './rpcProtocol.ts';
 
@@ -75,7 +77,7 @@ export interface BackendHost {
   readonly subscribeInvalidations: (listener: (keys: ReadonlyArray<string>) => void) => () => void;
 }
 
-export const startBackendHost = (): BackendHost => {
+export const startBackendHost = (controls: Effect.Effect<HostHandlers>): BackendHost => {
   console.log('[backend] starting host');
   const oauth = loadOAuthConfig();
   const invalidations = makeInvalidationBus();
@@ -139,22 +141,23 @@ export const startBackendHost = (): BackendHost => {
         ),
   );
 
+  const signIn = (options: AddAccountParams) =>
+    Effect.gen(function* () {
+      // The fake API (e2e): the fixture's account, no browser.
+      if (desktopFixtureSignIn) {
+        return yield* desktopFixtureSignIn(options);
+      }
+      const config = yield* requireOAuth;
+      return yield* runGoogleSignIn(config.clientId, options);
+    });
+
   const handlers: BackendHandlers<CommonBackendServices | TokenManager> = {
     ...commonBackendHandlers,
 
-    addAccount: ({ loginHint, tasks }) =>
-      Effect.gen(function* () {
-        // The fake API (e2e): the fixture's account, no browser.
-        if (desktopFixtureSignIn) {
-          return yield* finishAddAccount(desktopFixtureSignIn({ loginHint, tasks }), randomUUID);
-        }
-        const config = yield* requireOAuth;
-        const result = yield* runGoogleSignIn(config.clientId, { loginHint, tasks });
-        return yield* finishAddAccount(result, randomUUID);
-      }),
+    addAccount: (options) => addGoogleAccount(signIn(options), randomUUID),
   };
 
-  const rpcLayer = RpcServer.layer(AppBackendRpcs, {
+  const rpcLayer = RpcServer.layer(DesktopRpcs, {
     disableFatalDefects: true,
   }).pipe(
     Layer.provide(
@@ -163,12 +166,20 @@ export const startBackendHost = (): BackendHost => {
         subscribeInvalidations: invalidations.subscribe,
       }),
     ),
+    Layer.provide(HostRpcs.toLayer(controls)),
     Layer.provide(rpcServerProtocol),
     Layer.provide(RpcSerialization.layerNdjson),
     Layer.provide(appLayer),
   );
 
   const runtime = ManagedRuntime.make(Layer.provideMerge(rpcLayer, appLayer));
+  // An invitation answered with its notification's button: queued, then
+  // synced at once, as the inspector's answer would be.
+  setInvitationAnswerHandler((answer) => {
+    runtime.runPromise(answerInvitations([answer], '30 seconds')).catch(() => {
+      // answerInvitations never fails; a runtime that is shutting down must not surface here.
+    });
+  });
 
   // Building the runtime starts the rpc server; then start the scheduler.
   const ready = runtime.runPromise(
@@ -182,14 +193,15 @@ export const startBackendHost = (): BackendHost => {
     }),
   );
   ready.catch((error: unknown) => {
-    console.error('[backend] bootstrap failed:', error);
+    // As text too: the log file writes an Error as `{}`, and the dialog shows only its message.
+    console.error('[backend] bootstrap failed:', failureText(error), error);
   });
 
   // The steady-state poll misses the moments staleness is most visible:
   // right after wake, unlock, or refocusing the window. Queued changes
-  // backing off go out with it too (syncNow).
+  // backing off go out with it too (requestSyncNow).
   const kickSync = makeSyncKicker(() =>
-    runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.syncNow)),
+    runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.requestSyncNow)),
   );
   powerMonitor.on('resume', kickSync);
   powerMonitor.on('unlock-screen', kickSync);

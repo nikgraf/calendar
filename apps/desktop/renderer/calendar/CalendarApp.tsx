@@ -20,6 +20,7 @@ import {
   Temporal,
   toZonedDateTime,
   utcMsToPlainDate,
+  weekStart,
 } from '@calendar/core';
 import {
   type AskActOpening,
@@ -45,6 +46,7 @@ import {
   useOverdueTasksStable,
   useGridRefreshing,
   useRequestDraftFocus,
+  useRequestDraftShift,
   useSearch,
   useSearchField,
   useTaskLists,
@@ -67,7 +69,7 @@ import {
   useState,
 } from 'react';
 import { backend } from '../backend.ts';
-import { desktopAssistantModel } from '../ai/assistantModel.ts';
+import { useAssistant } from '../ai/assistantModel.ts';
 import { desktopTextRecognizer } from '../ai/desktopTextRecognizer.ts';
 import { Dialog, isDialogOpen, openDialogCount } from '../Dialog.tsx';
 import { NoticeStack } from '../NoticeStack.tsx';
@@ -80,11 +82,12 @@ import { CaptureDialog } from './CaptureDialog.tsx';
 import { requestCodeImport } from '../settingsCode/codeImportRequests.ts';
 import { captureSourceOf, isCapturable, readPaste, settingsCodeOf } from './captureClipboard.ts';
 import { makeColorLookup } from './colors.ts';
+import { useGridAnchor } from './gridAnchor.ts';
 import { MonthView } from './MonthView.tsx';
 import { DragGhost } from './panel/DragGhost.tsx';
 import { closeEnded, closeWaits, type PendingClose } from './editorClose.ts';
 import { EditorPanel } from './panel/EditorPanel.tsx';
-import { EventInspector } from './panel/EventInspector.tsx';
+import { EventInspector, type InspectorActions } from './panel/EventInspector.tsx';
 import { LessonPanel, type PanelLessonId } from './panel/LessonPanel.tsx';
 import { SearchOrAsk, useAskMode } from './panel/SearchOrAsk.tsx';
 import { type TodayColumnInputs, todayScope, todayShown } from './panel/todayColumn.ts';
@@ -92,7 +95,7 @@ import { TodayRail } from './panel/TodayRail.tsx';
 import { Sidebar } from './sidebar/Sidebar.tsx';
 import { Toolbar } from './Toolbar.tsx';
 import { useEventDrag } from './useEventDrag.ts';
-import { HOUR_HEIGHT, useWeekStrip, WeekView } from './WeekView.tsx';
+import { HOUR_HEIGHT, useWeekStrip, visibleColumns, WeekView } from './WeekView.tsx';
 
 type MainView = 'day' | 'month' | 'week';
 
@@ -241,10 +244,13 @@ function CalendarBody({
     focused,
     goToDay,
     goToday,
+    jump,
+    onMonthWeeks,
     panByDays,
     range,
     scrollToDay,
     setFocused,
+    showMonth,
     slide,
     step,
     switchView,
@@ -405,8 +411,9 @@ function CalendarBody({
   };
   // Several events found: the same thread, with a draft each (the review
   // list the dialog used to show), and its warning when some may be missing.
+  const { jobs } = useAssistant();
   const capture = useCaptureModel({
-    model: desktopAssistantModel,
+    capture: jobs.capture,
     onMany: (prefills, missingNote, notes) =>
       openThread(
         prefills.map((prefill) => ({ kind: 'event', prefill })),
@@ -579,17 +586,24 @@ function CalendarBody({
   const gridRef = useRef<HTMLDivElement>(null);
   const laneRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // The open inspector, for the Delete key.
+  const inspector = useRef<InspectorActions>(null);
+  const gridAnchor = useGridAnchor();
   const strip = useWeekStrip(days, slide);
+  const visible = visibleColumns(days.length, slide);
+  const requestDraftShift = useRequestDraftShift();
   const drag = useEventDrag({
     gridRef,
     hourHeight: HOUR_HEIGHT,
     isEventReadOnly,
     laneRef,
+    onDraftShift: requestDraftShift,
     onEventClick: (event) => setPanel({ event, kind: 'inspector' }),
     onTaskClick: (task) => setPanel({ kind: 'editTask', opening: nextOpening(), task }),
     scrollerRef: scrollRef,
     strip,
     timeZone,
+    visible,
   });
 
   const captureOpen = capture.state.kind !== 'idle';
@@ -664,6 +678,14 @@ function CalendarBody({
         step(-1);
       } else if (!command && key.key === 'ArrowRight') {
         step(1);
+      } else if ((key.key === 'Backspace' || key.key === 'Delete') && !key.repeat) {
+        // Delete on the selected event (the one its inspector shows) asks
+        // first, beside its block: the eyes and the pointer are there.
+        // Without one, the key is left alone.
+        if (inspector.current) {
+          key.preventDefault();
+          inspector.current.askDelete();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -786,7 +808,7 @@ function CalendarBody({
     setSearchFocus((count) => count + 1);
   };
   // A Getting started lesson, from the sidebar card or the settings
-  // window (`lesson:open`): Create with AI is the editor on today with
+  // window (`openLesson`): Create with AI is the editor on today with
   // the phrase in its quick-add field; Ask your calendar is the Ask
   // thread asking its question; the rest frame a settings section in the panel.
   const openLesson = (id: LessonId) => {
@@ -835,17 +857,29 @@ function CalendarBody({
   // out of the time grid's view is scrolled into it, so its outlined block
   // shows (the grid rests on the morning).
   const openSearchEvent = (event: EventRecord) => {
-    goToDay(eventStartDay(event, timeZone));
+    const day = eventStartDay(event, timeZone);
+    goToDay(day);
     setPanel({ event, fromSearch: true, kind: 'inspector' });
     const scroller = scrollRef.current;
     if (scroller && !event.isAllDay && view !== 'month') {
       const start = toZonedDateTime(event.startUtc, timeZone);
       const top = (start.hour + start.minute / 60) * HOUR_HEIGHT;
+      // Other days than these bring an all-day lane of their own, still to
+      // be laid out: whether the block shows now says nothing, so it goes
+      // an hour below the grid's top anyway.
+      const sameDays =
+        isNonEmpty(days) &&
+        Temporal.PlainDate.compare(view === 'week' ? weekStart(day) : day, days[0]) === 0;
       if (
+        !sameDays ||
         top < scroller.scrollTop ||
         top + HOUR_HEIGHT > scroller.scrollTop + scroller.clientHeight
       ) {
-        scroller.scrollTo({ top: Math.max(0, top - HOUR_HEIGHT) });
+        // The grid's place is the code's now: as the lane fills in, the
+        // grid goes back to this offset, so the hour stays where it is put.
+        const scrollTop = Math.max(0, top - HOUR_HEIGHT);
+        gridAnchor.byCode(scrollTop);
+        scroller.scrollTo({ top: scrollTop });
       }
     }
   };
@@ -910,6 +944,8 @@ function CalendarBody({
               colorOf={colorOf}
               drafts={drafts}
               events={events}
+              focused={focused}
+              jump={jump}
               listColorOf={listColorOf}
               onBirthdayClick={(birthday) => setViewBirthday(birthday)}
               onDraftClick={requestDraftFocus}
@@ -918,14 +954,15 @@ function CalendarBody({
                 setFocused(date);
                 changeView('day');
               }}
+              onShowMonth={showMonth}
               onTaskClick={(task) => setPanel({ kind: 'editTask', opening: nextOpening(), task })}
               onToggleTask={toggleTask}
+              onWeeks={onMonthWeeks}
               overdue={overdue}
               selectedKey={selectedKey}
               tasks={tasks}
               timeZone={timeZone}
               today={today}
-              yearMonth={Temporal.PlainYearMonth.from(focused)}
             />
           ) : isNonEmpty(days) ? (
             <WeekView
@@ -935,11 +972,15 @@ function CalendarBody({
               drafts={drafts}
               drag={drag}
               events={events}
+              gridAnchor={gridAnchor}
               gridRef={gridRef}
               isEventReadOnly={isEventReadOnly}
               isTaskReadOnly={isTaskReadOnly}
               laneRef={laneRef}
               listColorOf={listColorOf}
+              onAllDayDrag={(first, last) =>
+                openEditor({ initialAllDay: { endDate: last.toString() }, initialDate: first })
+              }
               onBirthdayClick={(birthday) => setViewBirthday(birthday)}
               onDraftClick={requestDraftFocus}
               onEventClick={(event) => setPanel({ event, kind: 'inspector' })}
@@ -957,6 +998,7 @@ function CalendarBody({
               tasks={tasks}
               timeZone={timeZone}
               today={today}
+              visible={visible}
             />
           ) : null}
           <NoticeStack conflicts dropped placement="column" />
@@ -1000,6 +1042,7 @@ function CalendarBody({
                 />
               ) : panel.kind === 'inspector' ? (
                 <EventInspector
+                  actions={inspector}
                   calendars={calendars}
                   event={panel.event}
                   onBack={panel.fromSearch ? () => setPanel(RESULTS) : undefined}
@@ -1069,9 +1112,15 @@ function CalendarBody({
             data-testid="today-panel"
           >
             <TodayRail
+              colorOf={colorOf}
               drag={drag}
               onEditTask={(task) => setPanel({ kind: 'editTask', opening: nextOpening(), task })}
               onOpenEvent={(event) => setPanel({ event, kind: 'inspector' })}
+              onShowInvitation={({ event }) =>
+                setPanel({ event, kind: 'inspector' }, () =>
+                  goToDay(eventStartDay(event, timeZone)),
+                )
+              }
               timeZone={timeZone}
             />
           </aside>

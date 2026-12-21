@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
 import { bridgeMessage } from '@calendar/core';
-import { makeRemindersClient } from './client.ts';
+import { makeRemindersClient, RemindersRequestError } from './client.ts';
 
 describe('bridgeMessage', () => {
   it('passes the helper wire message through and unwraps the Expo exception envelope', () => {
@@ -80,10 +80,19 @@ describe('makeRemindersClient error mapping', () => {
     expect(result._tag).toBe('Failure');
     if (result._tag === 'Failure') {
       expect(result.failure._tag).toBe('RemindersRequestError');
-      expect(result.failure._tag === 'RemindersRequestError' && result.failure.message).toBe(
+      expect(result.failure._tag === 'RemindersRequestError' && result.failure.answer).toBe(
         'notFound: rem-1',
       );
     }
+  });
+
+  it.each([
+    ['notFound: rem-1', 'This reminder can no longer be found.'],
+    ['notFound: list list-1', 'This list can no longer be found.'],
+    ['saveFailed: The list is full.', 'The list is full.'],
+    ['timed out', 'timed out'],
+  ])('reads the answer %j as "%s"', (answer, words) => {
+    expect(RemindersRequestError.make({ answer, method: 'update' }).message).toBe(words);
   });
 
   it('trusts an answered prompt over a stale notDetermined status', async () => {

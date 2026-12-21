@@ -1,4 +1,5 @@
 import {
+  BackendError,
   type PreviewEventToTaskParams,
   type RecurringScope,
   type TaskConvertValues,
@@ -229,13 +230,16 @@ describe('switchEditorMode on an occurrence of a series', () => {
     const { adopted, asked, scopes, shown, switched } = await convertAt(
       'instance',
       undefined,
-      new Error('EventNotFoundError'),
+      BackendError.make({
+        message: 'This event can no longer be found.',
+        tag: 'EventNotFoundError',
+      }),
     );
     expect(switched).toBe(false);
     expect(asked).toHaveLength(1);
     expect(adopted).toEqual([]);
     expect(scopes).toEqual([]);
-    expect(shown).toEqual(['Error: EventNotFoundError']);
+    expect(shown).toEqual(['This event can no longer be found.']);
   });
 
   it('a switch that goes through takes an earlier refusal off the event form', async () => {

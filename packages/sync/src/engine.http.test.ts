@@ -29,6 +29,7 @@ import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, Layer, Scheduler } from 'effect';
+import { HttpClient, HttpClientRequest } from 'effect/http';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
@@ -1305,5 +1306,38 @@ describe('the fake Google: repeating events', () => {
         'events.patch of series: its rule draws series_20260708T090000Z again',
       ]);
     }).pipe(Effect.provide(engineLayer(google)));
+  });
+
+  it.effect('the Google scenarios’ routes say where they answer unrecorded', () => {
+    const google = newFake();
+    putSeries(google);
+    const base = 'https://www.googleapis.com/calendar/v3';
+    return Effect.gen(function* () {
+      const http = yield* HttpClient.HttpClient;
+      const status = (request: HttpClientRequest.HttpClientRequest) =>
+        Effect.map(http.execute(request), (response) => response.status);
+      const instances = (id: string) =>
+        status(HttpClientRequest.get(`${base}/calendars/cal-1/events/${id}/instances`));
+      const colour = (url: string) =>
+        status(
+          HttpClientRequest.bodyJsonUnsafe(HttpClientRequest.patch(url), {
+            backgroundColor: '#0b8043',
+            foregroundColor: '#ffffff',
+          }),
+        );
+      // Recorded: a live series' instances, a colour sent as RGB.
+      expect(yield* instances('series')).toBe(200);
+      expect(yield* colour(`${base}/users/me/calendarList/cal-1?colorRgbFormat=true`)).toBe(200);
+      expect(yield* instances('unknown')).toBe(404);
+      expect(google.unverified).toEqual([]);
+      // Not recorded: a colour without the RGB flag, a deleted series' instances.
+      expect(yield* colour(`${base}/users/me/calendarList/cal-1`)).toBe(200);
+      google.deleteEventServerSide('cal-1', 'series');
+      expect(yield* instances('series')).toBe(404);
+      expect(google.unverified).toEqual([
+        'calendarList.patch of cal-1 without colorRgbFormat=true',
+        'events.instances of series, a deleted event or no series',
+      ]);
+    }).pipe(Effect.provide(google.httpLayer));
   });
 });

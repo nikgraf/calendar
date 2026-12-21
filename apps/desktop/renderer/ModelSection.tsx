@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { errorMessage, useLatest, useLoaded } from '@calendar/app-state';
+import { useRef, useState } from 'react';
 import type { EndpointProbe, ModelProviderKind, ModelProviderView } from './backend.ts';
 import { Button } from './ui/Button.tsx';
 import { FIELD_CLASS as field, LABEL_CLASS } from './ui/fieldStyles.ts';
+import { LoadFailed } from './ui/LoadFailed.tsx';
 import { SegmentedControl } from './ui/SegmentedControl.tsx';
 
 const KIND_OPTIONS: ReadonlyArray<{ readonly label: string; readonly value: ModelProviderKind }> = [
-  { label: 'Apple Intelligence', value: 'apple' },
+  { label: 'On this Mac', value: 'own' },
   { label: 'Ollama', value: 'ollama' },
   { label: 'Custom endpoint', value: 'openai' },
 ];
@@ -45,14 +47,21 @@ const sameInputs = (left: ProbeInputs, right: ProbeInputs): boolean =>
   left.baseUrl === right.baseUrl && left.kind === right.kind && left.apiKey === right.apiKey;
 
 /**
- * Which model answers the AI features: Apple's on-device one (nothing to
- * set up), Ollama on this Mac, or any OpenAI-compatible endpoint. The
+ * Which model the Assistant asks, for all its jobs (Settings › AI Model,
+ * inside `AssistantModelSection`): its own, on this Mac (the phrases
+ * model, downloaded once), Ollama, or any OpenAI-compatible endpoint. The
  * kind applies at once; the endpoint fields are saved together, after a
- * test if wanted. A host that is not this Mac gets a notice: what is
- * typed into the AI fields leaves the device then.
+ * test if wanted. A host that is not this Mac gets a notice: what is said
+ * to the Assistant leaves the device then.
  */
 export function ModelSection() {
-  const [view, setView] = useState<ModelProviderView | null>(null);
+  const {
+    error: readError,
+    reload,
+    value: view,
+  } = useLoaded(() => window.calendarBridge.modelProviderGet(), {
+    subscribe: ({ take }) => window.calendarBridge.onModelProviderChanged(take),
+  });
   const [baseUrl, setBaseUrl] = useState('');
   const [model, setModel] = useState('');
   const [apiKey, setApiKey] = useState('');
@@ -61,43 +70,33 @@ export function ModelSection() {
   const probeId = useRef(0);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Each new view (the first, one saved here or in another window) fills
+  // the fields again, while rendering: none is ever drawn beside the last
+  // one's fields.
+  const [filledFrom, setFilledFrom] = useState<ModelProviderView | null>(null);
+  if (view !== null && view !== filledFrom) {
+    setFilledFrom(view);
+    setBaseUrl(view.baseUrl);
+    setModel(view.model);
+    setApiKey('');
+    setProbe({ kind: 'idle' });
+  }
   // What the fields say now, and the latest render's copy of it for a
   // probe landing after an edit.
-  const kind = view?.kind ?? 'apple';
+  const kind = view?.kind ?? 'own';
   const now: ProbeInputs = { apiKey, baseUrl, kind };
-  const fields = useRef(now);
-  useEffect(() => {
-    fields.current = { apiKey, baseUrl, kind };
-  }, [apiKey, baseUrl, kind]);
+  const fields = useLatest(now);
 
-  useEffect(() => {
-    let mounted = true;
-    const take = (next: ModelProviderView) => {
-      if (!mounted) {
-        return;
-      }
-      setView(next);
-      setBaseUrl(next.baseUrl);
-      setModel(next.model);
-      setApiKey('');
-      setProbe({ kind: 'idle' });
-    };
-    void window.calendarBridge.modelProviderGet().then(take);
-    const unsubscribe = window.calendarBridge.onModelProviderChanged(take);
-    return () => {
-      mounted = false;
-      unsubscribe();
-    };
-  }, []);
-
-  if (!view) {
-    return null;
+  if (view === null) {
+    return readError === null ? null : (
+      <LoadFailed error={readError} onRetry={reload} testId="model-failed" />
+    );
   }
 
   const chooseKind = (kind: ModelProviderKind) => {
     setError(null);
     void window.calendarBridge.modelProviderSet({ kind }).catch((error: unknown) => {
-      setError(String(error));
+      setError(errorMessage(error));
     });
   };
 
@@ -118,7 +117,7 @@ export function ModelSection() {
         kind: asked.kind,
       });
     } catch (error) {
-      result = { error: String(error), models: [], reachable: false };
+      result = { error: errorMessage(error), models: [], reachable: false };
     }
     if (mine !== probeId.current) {
       return;
@@ -141,11 +140,11 @@ export function ModelSection() {
       });
       setSaved(true);
     } catch (error) {
-      setError(String(error));
+      setError(errorMessage(error));
     }
   };
 
-  const served = view.kind !== 'apple';
+  const served = view.kind !== 'own';
   // The probe on show: the one for the fields as they are now.
   const shownProbe: Probe =
     probe.kind !== 'idle' && sameInputs(probe.for, now) ? probe : { kind: 'idle' };
@@ -154,16 +153,11 @@ export function ModelSection() {
   const dirty = baseUrl !== view.baseUrl || model !== view.model || apiKey !== '';
 
   return (
-    <section className="rounded-popover bg-surface-subtle p-4" data-testid="model-section">
-      <p className="text-sm text-ink-secondary">
-        What finds a time until the phrases model is on this Mac. Apple Intelligence runs on this
-        Mac with nothing to set up; Ollama or another server on this Mac can run a larger model,
-        such as Gemma 4.
-      </p>
+    <div data-testid="model-section">
       <SegmentedControl
-        className="mt-3 w-full"
+        className="w-full"
         grow
-        label="AI model"
+        label="The Assistant’s model"
         onChange={chooseKind}
         options={KIND_OPTIONS.map((option) => ({
           label: option.label,
@@ -240,7 +234,9 @@ export function ModelSection() {
               className="rounded-control bg-fill p-2 text-xs text-ink"
               data-testid="model-remote-notice"
             >
-              This server is not on this Mac: what you type into find a time is sent to it.
+              This server is not on this Mac: what you say to the Assistant with the draft and your
+              calendar and list names, find a time’s sentences, your questions and the text you
+              paste are sent to it.
             </p>
           ) : null}
           <div className="flex items-center gap-2">
@@ -283,16 +279,12 @@ export function ModelSection() {
             ) : null}
           </div>
         </div>
-      ) : (
-        <p className="mt-3 text-xs text-ink-secondary">
-          Needs Apple Intelligence switched on. Nothing leaves this Mac.
-        </p>
-      )}
+      ) : null}
       {error ? (
         <p className="mt-2 text-xs text-danger" data-testid="model-error">
           {error}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }

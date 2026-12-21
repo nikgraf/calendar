@@ -6,6 +6,7 @@ import {
   useGuardedMutations,
   usePendingOpsRead,
   useSyncStatus,
+  errorMessage,
 } from '@calendar/app-state';
 import {
   type Account,
@@ -16,7 +17,9 @@ import {
 import { useState } from 'react';
 import { CalendarColorButton } from './CalendarColorButton.tsx';
 import { CALLOUT_CLASS } from './ui/calloutStyles.ts';
-import { TEXT_ACTION_CLASS, TEXT_LINK_CLASS } from './ui/buttonStyles.ts';
+import { LossConfirm } from './ui/LossConfirm.tsx';
+import { TEXT_LINK_CLASS } from './ui/buttonStyles.ts';
+import { Button } from './ui/Button.tsx';
 
 /** The connected accounts and their calendars: the top of the settings window's Accounts pane. */
 export function AccountsView() {
@@ -42,13 +45,31 @@ export function AccountsView() {
   const [error, setError] = useState<string | null>(null);
   /** The account whose Remove is waiting for a yes (see removeAccountQuestion). */
   const [confirmingRemove, setConfirmingRemove] = useState<string | null>(null);
+  /**
+   * A removal that would lose items for good (their Apple calendar or list
+   * was deleted), waiting for a yes: the backend's question.
+   */
+  const [losing, setLosing] = useState<{
+    readonly accountId: string;
+    readonly question: string;
+  } | null>(null);
+
+  // Never rejects (askingMutation): what it resolves to is a question, or done.
+  const removeNow = (accountId: string, confirmSourceLoss?: true) => {
+    setLosing(null);
+    void guarded.removeAccount({ accountId, confirmSourceLoss }).then((question) => {
+      if (question !== undefined) {
+        setLosing({ accountId, question });
+      }
+    });
+  };
 
   const remove = (account: Account) => {
     if (removeAccountQuestion(account, pendingOps)) {
       setConfirmingRemove(account.id);
       return;
     }
-    void guarded.removeAccount({ accountId: account.id });
+    removeNow(account.id);
   };
 
   /** `loginHint`: the account being reconnected — Google opens on it. */
@@ -60,7 +81,7 @@ export function AccountsView() {
     } catch (error) {
       // Cancelled in the browser or here: nothing went wrong.
       if (!isSignInCancelled(error)) {
-        setError(String(error));
+        setError(errorMessage(error));
       }
     } finally {
       setBusy(false);
@@ -74,23 +95,18 @@ export function AccountsView() {
         {busy ? (
           <span className="flex items-center gap-2 text-sm text-ink-secondary">
             Waiting for Google in your browser…
-            <button
-              className="rounded-lg px-2 py-1 text-ink-secondary hover:bg-fill"
+            <Button
               data-testid="sign-in-cancel"
               onClick={() => void window.calendarBridge.authCancel()}
-              type="button"
+              size="sm"
             >
               Cancel
-            </button>
+            </Button>
           </span>
         ) : (
-          <button
-            className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover"
-            onClick={() => void addAccount()}
-            type="button"
-          >
+          <Button onClick={() => void addAccount()} variant="primary">
             Add Google Account
-          </button>
+          </Button>
         )}
       </header>
 
@@ -141,24 +157,34 @@ export function AccountsView() {
                 ) : null}
               </p>
             </div>
-            <button
-              className={`text-sm ${TEXT_ACTION_CLASS.danger}`}
+            <Button
               data-testid={`remove-account-${account.id}`}
               onClick={() => remove(account)}
-              type="button"
+              size="sm"
+              variant="danger"
             >
               Remove
-            </button>
+            </Button>
           </div>
           {confirmingRemove === account.id ? (
             <RemoveAccountConfirm
               onCancel={() => setConfirmingRemove(null)}
               onRemove={() => {
                 setConfirmingRemove(null);
-                void guarded.removeAccount({ accountId: account.id });
+                removeNow(account.id);
               }}
               question={removeAccountQuestion(account, pendingOps)}
             />
+          ) : null}
+          {losing?.accountId === account.id ? (
+            <div className="mt-3">
+              <LossConfirm
+                confirmLabel="Delete and Remove"
+                onCancel={() => setLosing(null)}
+                onConfirm={() => removeNow(account.id, true)}
+                question={losing.question}
+              />
+            </div>
           ) : null}
           <ul className="mt-3 space-y-1">
             {calendars
@@ -214,24 +240,19 @@ function RemoveAccountConfirm({
       <p className="font-medium">{question?.title}</p>
       <p className="mt-1 text-ink-secondary">{question?.message}</p>
       <div className="mt-3 flex justify-end gap-2">
-        <button
-          autoFocus
-          className="rounded-md px-3 py-1 text-ink-secondary hover:bg-fill"
-          onClick={onCancel}
-          type="button"
-        >
+        <Button autoFocus onClick={onCancel} size="sm">
           Cancel
-        </button>
-        <button
-          className="rounded-md bg-danger px-3 py-1 font-medium text-on-danger hover:bg-danger/90 disabled:opacity-50"
+        </Button>
+        <Button
           data-testid="remove-account-yes"
           // Only once the unsynced changes were counted (removeAccountQuestion).
           disabled={!question?.canRemove}
           onClick={onRemove}
-          type="button"
+          size="sm"
+          variant="destructive"
         >
           Remove
-        </button>
+        </Button>
       </div>
     </div>
   );

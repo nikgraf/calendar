@@ -20,6 +20,28 @@ export interface DropGeometry {
   readonly stripLeft: number;
 }
 
+/** The day columns a pointer's x is judged against. */
+export interface DayColumns {
+  readonly columnWidth: number;
+  /** The first and last column it may land in. */
+  readonly first: number;
+  readonly last: number;
+  /** x of the strip's first column, the live pan offset included. */
+  readonly stripLeft: number;
+}
+
+/** The strip's day column under x, held between `first` and `last`. A worklet, like `dropTargetAt`. */
+export const dayColumnAt = (x: number, columns: DayColumns): number => {
+  'worklet';
+  if (columns.columnWidth <= 0) {
+    return columns.first;
+  }
+  return Math.min(
+    Math.max(Math.floor((x - columns.stripLeft) / columns.columnWidth), columns.first),
+    columns.last,
+  );
+};
+
 const DAY_MINUTES = 24 * 60;
 const LAST_SLOT_MINUTE = DAY_MINUTES - DRAG_SNAP_MINUTES;
 
@@ -36,10 +58,12 @@ export const dropTargetAt = (x: number, y: number, geometry: DropGeometry): Drop
   if (geometry.columnWidth <= 0 || geometry.dayCount <= 0) {
     return null;
   }
-  const dayIndex = Math.min(
-    Math.max(Math.floor((x - geometry.stripLeft) / geometry.columnWidth), 0),
-    geometry.dayCount - 1,
-  );
+  const dayIndex = dayColumnAt(x, {
+    columnWidth: geometry.columnWidth,
+    first: 0,
+    last: geometry.dayCount - 1,
+    stripLeft: geometry.stripLeft,
+  });
   if (y >= geometry.lane.top && y < geometry.lane.bottom) {
     return { dayIndex, kind: 'allDay' };
   }

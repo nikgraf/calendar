@@ -656,7 +656,7 @@ describe('search handler', () => {
       ...apple.client,
       events: (params) =>
         failing
-          ? Effect.fail(AppleCalendarRequestError.make({ message: 'timed out', method: 'events' }))
+          ? Effect.fail(AppleCalendarRequestError.make({ answer: 'timed out', method: 'events' }))
           : apple.client.events(params),
     };
     return Effect.gen(function* () {

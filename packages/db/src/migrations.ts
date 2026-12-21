@@ -2,14 +2,11 @@ import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 
-// The whole schema in one migration. The incremental migrations that
-// accreted while building were collapsed before the first release, three
-// times (2026-09-15, 2026-10-15, and 2026-11-22 when Google's copy of a
-// held item replaced the snapshots each queued change kept); a database
-// from before a collapse holds migration rows this build does not know, so
-// it refuses to open (see the runner's identity guard; the desktop says so
-// in its startup failure dialog) and is reset with `pnpm reset:local`.
-// From here on, schema changes are new migrations appended below.
+// The whole schema in one migration. A database from before a collapse
+// holds migration rows this build does not know, so it refuses to open (see
+// the runner's identity guard; the desktop says so in its startup failure
+// dialog) and is reset with `pnpm reset:local`. Schema changes are new
+// migrations appended below.
 const baseline = Effect.gen(function* () {
   const sql = yield* SqlClient;
 
@@ -343,14 +340,23 @@ const baseline = Effect.gen(function* () {
     )`;
 });
 
-// The names migration 1 had before each collapse: a database whose first
-// row names one of them was made by an earlier build (DatabaseMismatchError's
-// `earlier`). A collapse adds the name it replaces.
-export const formerFirstMigrations: ReadonlyArray<string> = [
-  'init',
-  'baseline',
-  'baseline-2026-10-15',
-];
+/**
+ * A reminder's alarms at a place get a column of their own (JSON
+ * TaskLocationAlarm[], NULL for none and for Google rows). Until now the
+ * Reminders bridge read such an alarm as an alert at the due time, and a
+ * delta pass reads again only what changed in Reminders since its
+ * watermark: the watermark goes, so the next pass reads every reminder.
+ * That pass writes a row only when its version is newer, and a reminder
+ * nobody changed keeps its version: each stored reminder steps back one
+ * millisecond, so the pass rewrites it and the shown dates do not move.
+ */
+const taskLocationAlarms = Effect.gen(function* () {
+  const sql = yield* SqlClient;
+  yield* sql`ALTER TABLE tasks ADD COLUMN location_alarms TEXT`;
+  yield* sql`UPDATE sync_state SET last_sync_at = NULL WHERE scope = 'reminders'`;
+  yield* sql`UPDATE tasks SET updated_at = updated_at - 1
+    WHERE account_id IN (SELECT id FROM accounts WHERE provider = 'apple')`;
+});
 
 /**
  * A migration as the runner takes it: id, name and a *loader* whose result
@@ -366,4 +372,5 @@ export type Migration = readonly [
 // A migration is never renamed: the runner matches applied rows by id and name.
 export const migrations: ReadonlyArray<Migration> = [
   [1, 'baseline-2026-11-22', Effect.succeed(baseline)],
+  [2, 'task-location-alarms', Effect.succeed(taskLocationAlarms)],
 ];

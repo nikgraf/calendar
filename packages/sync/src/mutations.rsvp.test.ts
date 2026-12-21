@@ -223,6 +223,35 @@ describe('EventMutations.respondToEvent', () => {
     }).pipe(Effect.provide(layer));
   });
 
+  it.effect('answers an occurrence invited to alone when its series is not stored', () =>
+    Effect.gen(function* () {
+      yield* seed;
+      // Google's copy of one occurrence of someone's series: its own id,
+      // the series named but never stored on this calendar.
+      const alone = EventRecord.make({
+        ...invited,
+        id: 'series_20260708T100000Z',
+        originalStartUtc: invited.startUtc,
+        recurringEventId: 'series',
+      });
+      yield* (yield* EventRepo).upsertMany([alone]);
+      const mutations = yield* EventMutations;
+      const target = { accountId: 'acc-1', calendarId: 'cal-1', eventId: 'series' } as const;
+      // Without the occurrence the series is all there is to answer: not stored.
+      const failed = yield* Effect.exit(
+        mutations.respondToEvent({ ...target, response: 'accepted' }),
+      );
+      expect(failed._tag).toBe('Failure');
+      yield* mutations.respondToEvent({ ...target, occurrenceId: alone.id, response: 'accepted' });
+      const row = yield* (yield* EventRepo).getById('acc-1', 'cal-1', alone.id);
+      expect(
+        row?.attendees?.find((attendee) => attendee.email === 'nik@example.com')?.responseStatus,
+      ).toBe('accepted');
+      const ops = yield* (yield* PendingOpRepo).listAll;
+      expect(ops.map((op) => [op.kind, op.eventId])).toEqual([['rsvp', alone.id]]);
+    }).pipe(Effect.provide(makeLayer({}))),
+  );
+
   it.effect('a later content edit does not coalesce away the queued RSVP', () =>
     Effect.gen(function* () {
       yield* seed;

@@ -1,5 +1,6 @@
 import {
   draftOf,
+  errorMessage,
   type MirrorDraft,
   refLabel,
   useBackendMutations,
@@ -52,14 +53,14 @@ export function MirrorPage() {
   const run = (task: Promise<unknown>) =>
     void task.then(
       () => setFailure(null),
-      (error: unknown) => setFailure(String(error)),
+      (error: unknown) => setFailure(errorMessage(error)),
     );
   const edit = () => setEditing(draftOf(definition));
   // Back to the list once it is gone; a failure keeps the page up and says so.
   const remove = (removeCopies: boolean) =>
     void mutations.deleteMirror({ id: definition.id, removeCopies }).then(
       () => router.back(),
-      (error: unknown) => setFailure(String(error)),
+      (error: unknown) => setFailure(errorMessage(error)),
     );
   const confirmDelete = () =>
     Alert.alert(

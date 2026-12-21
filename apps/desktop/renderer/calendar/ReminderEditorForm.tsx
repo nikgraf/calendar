@@ -2,6 +2,7 @@ import { SegmentedControl } from '../ui/SegmentedControl.tsx';
 import {
   REMINDER_PRIORITY_OPTIONS,
   reminderAlarmOptions,
+  reminderLocationAlarmsNote,
   type useTaskEditorModel,
 } from '@calendar/app-state';
 import type { TaskRecord } from '@calendar/core';
@@ -34,6 +35,7 @@ export function ReminderEditorForm({
   const timeFlash = useFieldFlash<HTMLInputElement>(
     taskModel.dated && taskModel.timed ? 'time' : null,
   );
+  const placeNote = reminderLocationAlarmsNote(task?.locationAlarms);
   return (
     <fieldset className="flex flex-col gap-4" disabled={taskModel.readOnly}>
       {taskModel.error ? (
@@ -129,6 +131,11 @@ export function ReminderEditorForm({
           ))}
         </select>
       </label>
+      {placeNote === null ? null : (
+        <p className="text-xs text-ink-secondary" data-testid="reminder-location-alarm">
+          {placeNote}
+        </p>
+      )}
       {taskModel.recurrenceUnsupported ? (
         <p className="text-xs text-ink-secondary">
           This reminder repeats on a schedule Solunivo cannot edit — change it in Reminders.

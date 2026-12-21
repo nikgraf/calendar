@@ -7,8 +7,9 @@
  *
  * Effect-free and free of workspace imports on purpose: Node 24 runs this
  * file as-is (type stripping), so the iOS sidecar
- * (`scripts/google-live-scratch.ts`) shares it with the Effect wrapper in
- * `liveGoogle.ts` and the desktop e2e harness.
+ * (`scripts/google-live-scratch.ts`) shares it with the Effect wrapper
+ * `OtherDevice` (`otherDevice.ts`), which sends the same calls over the
+ * app's own HttpClient so they reach the fake Google under `pnpm test`.
  */
 
 const CALENDAR_BASE = 'https://www.googleapis.com/calendar/v3';
@@ -32,6 +33,19 @@ const SCRATCH_PREFIX = 'e2e-';
 const SCRATCH_NAME = new RegExp(String.raw`^e2e-(\d{10})-(${RUN_TAG})(?:-[a-z0-9]+)*$`);
 /** Every title a run writes starts `live-<runTag>-`. */
 const LIVE_TITLE = new RegExp(`^live-${RUN_TAG}-`);
+
+/** How a call reaches Google: `fetch` sends it, as itself or over the app's own HttpClient. */
+export type RestFetch = (url: string, init: RequestInit) => Promise<Response>;
+
+/**
+ * What every call below sends with: the transport and the access token.
+ * Global `fetch` is the real Google; `OtherDevice` passes the app's own
+ * HttpClient, so under `pnpm test` the same calls reach the fake.
+ */
+export interface RestAccess {
+  readonly fetch: RestFetch;
+  readonly token: string;
+}
 
 export interface LiveOAuth {
   readonly clientId: string;
@@ -191,15 +205,15 @@ const isRateLimited = (error: unknown): boolean =>
     (error.status === 403 && /ateLimitExceeded|quotaExceeded|usageLimits/.test(error.body)));
 
 const request = async <A>(
-  token: string,
+  access: RestAccess,
   method: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT',
   url: string,
   body?: unknown,
 ): Promise<A> => {
-  const response = await fetch(url, {
+  const response = await access.fetch(url, {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     headers: {
-      authorization: `Bearer ${token}`,
+      authorization: `Bearer ${access.token}`,
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     method,
@@ -242,17 +256,20 @@ const listUrl = (listId: string, suffix = ''): string =>
 
 // ---- calendars and task lists ----
 
-export const createCalendar = (token: string, summary: string): Promise<{ readonly id: string }> =>
+export const createCalendar = (
+  access: RestAccess,
+  summary: string,
+): Promise<{ readonly id: string }> =>
   withRateLimitRetry(() =>
-    request<{ id: string }>(token, 'POST', `${CALENDAR_BASE}/calendars`, { summary }),
+    request<{ id: string }>(access, 'POST', `${CALENDAR_BASE}/calendars`, { summary }),
   );
 
 /** calendars.delete — removes a secondary calendar outright (not just the subscription). */
-export const deleteCalendar = (token: string, calendarId: string): Promise<void> =>
-  withRateLimitRetry(() => request<void>(token, 'DELETE', calendarUrl(calendarId)));
+export const deleteCalendar = (access: RestAccess, calendarId: string): Promise<void> =>
+  withRateLimitRetry(() => request<void>(access, 'DELETE', calendarUrl(calendarId)));
 
 export const listCalendarList = async (
-  token: string,
+  access: RestAccess,
 ): Promise<ReadonlyArray<LiveCalendarListEntry>> => {
   const items: Array<LiveCalendarListEntry> = [];
   let pageToken: string | undefined;
@@ -265,7 +282,7 @@ export const listCalendarList = async (
     const page = await request<{
       items?: ReadonlyArray<LiveCalendarListEntry>;
       nextPageToken?: string;
-    }>(token, 'GET', url.toString());
+    }>(access, 'GET', url.toString());
     items.push(...(page.items ?? []));
     pageToken = page.nextPageToken;
   } while (pageToken);
@@ -273,22 +290,29 @@ export const listCalendarList = async (
 };
 
 export const getCalendarListEntry = (
-  token: string,
+  access: RestAccess,
   calendarId: string,
 ): Promise<LiveCalendarListEntry> =>
-  request(token, 'GET', `${CALENDAR_BASE}/users/me/calendarList/${encodeURIComponent(calendarId)}`);
-
-export const createTaskList = (token: string, title: string): Promise<{ readonly id: string }> =>
-  withRateLimitRetry(() =>
-    request<{ id: string }>(token, 'POST', `${TASKS_BASE}/users/@me/lists`, { title }),
+  request(
+    access,
+    'GET',
+    `${CALENDAR_BASE}/users/me/calendarList/${encodeURIComponent(calendarId)}`,
   );
 
-export const deleteTaskList = (token: string, listId: string): Promise<void> =>
+export const createTaskList = (
+  access: RestAccess,
+  title: string,
+): Promise<{ readonly id: string }> =>
   withRateLimitRetry(() =>
-    request<void>(token, 'DELETE', `${TASKS_BASE}/users/@me/lists/${encodeURIComponent(listId)}`),
+    request<{ id: string }>(access, 'POST', `${TASKS_BASE}/users/@me/lists`, { title }),
   );
 
-export const listTaskLists = async (token: string): Promise<ReadonlyArray<LiveTaskList>> => {
+export const deleteTaskList = (access: RestAccess, listId: string): Promise<void> =>
+  withRateLimitRetry(() =>
+    request<void>(access, 'DELETE', `${TASKS_BASE}/users/@me/lists/${encodeURIComponent(listId)}`),
+  );
+
+export const listTaskLists = async (access: RestAccess): Promise<ReadonlyArray<LiveTaskList>> => {
   const items: Array<LiveTaskList> = [];
   let pageToken: string | undefined;
   do {
@@ -298,7 +322,7 @@ export const listTaskLists = async (token: string): Promise<ReadonlyArray<LiveTa
       url.searchParams.set('pageToken', pageToken);
     }
     const page = await request<{ items?: ReadonlyArray<LiveTaskList>; nextPageToken?: string }>(
-      token,
+      access,
       'GET',
       url.toString(),
     );
@@ -315,9 +339,9 @@ export const listTaskLists = async (token: string): Promise<ReadonlyArray<LiveTa
  * one read, so a 5xx or a dropped connection is tried again: a blip here
  * would otherwise fail a whole nightly job before it began.
  */
-export const tokenEmail = async (token: string): Promise<string | undefined> => {
+export const tokenEmail = async (access: RestAccess): Promise<string | undefined> => {
   const info = await withRateLimitRetry(
-    () => request<{ readonly email?: string } | undefined>(token, 'GET', USERINFO_ENDPOINT),
+    () => request<{ readonly email?: string } | undefined>(access, 'GET', USERINFO_ENDPOINT),
     isTransient,
   );
   return info?.email;
@@ -341,10 +365,10 @@ const sameAddress = (a: string, b: string): boolean =>
  * account agrees: the check cannot tell.
  */
 export const sweep = async (
-  token: string,
+  access: RestAccess,
   options: { readonly email: string; readonly maxAgeMs: number; readonly now?: number },
 ): Promise<{ readonly calendars: number; readonly lists: number }> => {
-  const signedInAs = await tokenEmail(token);
+  const signedInAs = await tokenEmail(access);
   if (signedInAs === undefined || !sameAddress(signedInAs, options.email)) {
     // Neither address is named: this lands in CI logs.
     throw new Error(
@@ -361,10 +385,10 @@ export const sweep = async (
     return parsed !== null && parsed.createdAt < cutoff;
   };
   let calendars = 0;
-  for (const entry of await listCalendarList(token)) {
+  for (const entry of await listCalendarList(access)) {
     if (!entry.primary && stale(entry.summary)) {
       try {
-        await deleteCalendar(token, entry.id);
+        await deleteCalendar(access, entry.id);
         calendars++;
       } catch {
         // Leave it for the next sweep.
@@ -372,10 +396,10 @@ export const sweep = async (
     }
   }
   let lists = 0;
-  for (const list of await listTaskLists(token)) {
+  for (const list of await listTaskLists(access)) {
     if (stale(list.title)) {
       try {
-        await deleteTaskList(token, list.id);
+        await deleteTaskList(access, list.id);
         lists++;
       } catch {
         // Leave it for the next sweep.
@@ -386,10 +410,10 @@ export const sweep = async (
     // list pick missed) would otherwise stay forever: tasks titled
     // `live-<runTag>-…` in the account's own lists go once they are stale too.
     try {
-      for (const task of await listTasks(token, list.id)) {
+      for (const task of await listTasks(access, list.id)) {
         const updated = Date.parse(task.updated ?? '');
         if (!task.deleted && isLiveTitle(task.title) && updated < cutoff) {
-          await deleteTask(token, list.id, task.id).catch(() => undefined);
+          await deleteTask(access, list.id, task.id).catch(() => undefined);
         }
       }
     } catch {
@@ -401,40 +425,47 @@ export const sweep = async (
 
 // ---- "the other device": raw event and task writes, never If-Match, never mail ----
 
-export const getEvent = (token: string, calendarId: string, eventId: string): Promise<LiveEvent> =>
-  request(token, 'GET', eventUrl(calendarId, eventId));
+export const getEvent = (
+  access: RestAccess,
+  calendarId: string,
+  eventId: string,
+): Promise<LiveEvent> => request(access, 'GET', eventUrl(calendarId, eventId));
 
 /** events.insert; forwards `id` when given (a client-generated id can be re-posted for a 409). */
 export const insertEvent = (
-  token: string,
+  access: RestAccess,
   calendarId: string,
   event: Record<string, unknown>,
 ): Promise<LiveEvent> =>
-  request(token, 'POST', calendarUrl(calendarId, '/events?sendUpdates=none'), event);
+  request(access, 'POST', calendarUrl(calendarId, '/events?sendUpdates=none'), event);
 
 export const patchEvent = (
-  token: string,
+  access: RestAccess,
   calendarId: string,
   eventId: string,
   changes: Record<string, unknown>,
 ): Promise<LiveEvent> =>
-  request(token, 'PATCH', eventUrl(calendarId, eventId, '?sendUpdates=none'), changes);
+  request(access, 'PATCH', eventUrl(calendarId, eventId, '?sendUpdates=none'), changes);
 
 /** events.update — a full replace: a field the body leaves out is cleared, unlike PATCH. */
 export const putEvent = (
-  token: string,
+  access: RestAccess,
   calendarId: string,
   eventId: string,
   event: Record<string, unknown>,
 ): Promise<LiveEvent> =>
-  request(token, 'PUT', eventUrl(calendarId, eventId, '?sendUpdates=none'), event);
+  request(access, 'PUT', eventUrl(calendarId, eventId, '?sendUpdates=none'), event);
 
-export const deleteEvent = (token: string, calendarId: string, eventId: string): Promise<void> =>
-  request<void>(token, 'DELETE', eventUrl(calendarId, eventId, '?sendUpdates=none'));
+export const deleteEvent = (
+  access: RestAccess,
+  calendarId: string,
+  eventId: string,
+): Promise<void> =>
+  request<void>(access, 'DELETE', eventUrl(calendarId, eventId, '?sendUpdates=none'));
 
 /** events.list with a free-text `q` — how the UI suites find what they just saved. */
 export const findEvents = async (
-  token: string,
+  access: RestAccess,
   calendarId: string,
   q: string,
 ): Promise<ReadonlyArray<LiveEvent>> => {
@@ -442,7 +473,7 @@ export const findEvents = async (
   url.searchParams.set('q', q);
   url.searchParams.set('showDeleted', 'true');
   url.searchParams.set('maxResults', '50');
-  const page = await request<{ items?: ReadonlyArray<LiveEvent> }>(token, 'GET', url.toString());
+  const page = await request<{ items?: ReadonlyArray<LiveEvent> }>(access, 'GET', url.toString());
   return page.items ?? [];
 };
 
@@ -451,7 +482,7 @@ export const findEvents = async (
  * every exception Google holds for it, cancelled ones too.
  */
 export const listSeries = async (
-  token: string,
+  access: RestAccess,
   calendarId: string,
   iCalUID: string,
 ): Promise<ReadonlyArray<LiveEvent>> => {
@@ -459,36 +490,36 @@ export const listSeries = async (
   url.searchParams.set('iCalUID', iCalUID);
   url.searchParams.set('showDeleted', 'true');
   url.searchParams.set('maxResults', '250');
-  const page = await request<{ items?: ReadonlyArray<LiveEvent> }>(token, 'GET', url.toString());
+  const page = await request<{ items?: ReadonlyArray<LiveEvent> }>(access, 'GET', url.toString());
   return page.items ?? [];
 };
 
 /** events.instances: a series' occurrences as Google expands them (cancelled ones left out). */
 export const listInstances = async (
-  token: string,
+  access: RestAccess,
   calendarId: string,
   eventId: string,
 ): Promise<ReadonlyArray<LiveEvent>> => {
   const page = await request<{ items?: ReadonlyArray<LiveEvent> }>(
-    token,
+    access,
     'GET',
     eventUrl(calendarId, eventId, '/instances?maxResults=250'),
   );
   return page.items ?? [];
 };
 
-export const getTask = (token: string, listId: string, taskId: string): Promise<LiveTask> =>
-  request(token, 'GET', listUrl(listId, `/tasks/${encodeURIComponent(taskId)}`));
+export const getTask = (access: RestAccess, listId: string, taskId: string): Promise<LiveTask> =>
+  request(access, 'GET', listUrl(listId, `/tasks/${encodeURIComponent(taskId)}`));
 
 /** `parent`: inserted as a subtask of that task. */
 export const insertTask = (
-  token: string,
+  access: RestAccess,
   listId: string,
   task: Record<string, unknown>,
   parent?: string,
 ): Promise<LiveTask> =>
   request(
-    token,
+    access,
     'POST',
     listUrl(
       listId,
@@ -498,19 +529,19 @@ export const insertTask = (
   );
 
 export const patchTask = (
-  token: string,
+  access: RestAccess,
   listId: string,
   taskId: string,
   changes: Record<string, unknown>,
 ): Promise<LiveTask> =>
-  request(token, 'PATCH', listUrl(listId, `/tasks/${encodeURIComponent(taskId)}`), changes);
+  request(access, 'PATCH', listUrl(listId, `/tasks/${encodeURIComponent(taskId)}`), changes);
 
 /**
  * `tasks.move`: to `destination` (another list), or inside the list under
  * `parent` (absent: the top level) right after `previous` (absent: first).
  */
 export const moveTask = (
-  token: string,
+  access: RestAccess,
   listId: string,
   taskId: string,
   place: {
@@ -525,18 +556,18 @@ export const moveTask = (
     ...(place.previous === undefined ? {} : { previous: place.previous }),
   }).toString();
   return request(
-    token,
+    access,
     'POST',
     listUrl(listId, `/tasks/${encodeURIComponent(taskId)}/move${query ? `?${query}` : ''}`),
   );
 };
 
-export const deleteTask = (token: string, listId: string, taskId: string): Promise<void> =>
-  request<void>(token, 'DELETE', listUrl(listId, `/tasks/${encodeURIComponent(taskId)}`));
+export const deleteTask = (access: RestAccess, listId: string, taskId: string): Promise<void> =>
+  request<void>(access, 'DELETE', listUrl(listId, `/tasks/${encodeURIComponent(taskId)}`));
 
 /** Every task in the list, deleted and hidden ones included. */
 export const listTasks = async (
-  token: string,
+  access: RestAccess,
   listId: string,
 ): Promise<ReadonlyArray<LiveTask>> => {
   const items: Array<LiveTask> = [];
@@ -551,7 +582,7 @@ export const listTasks = async (
       url.searchParams.set('pageToken', pageToken);
     }
     const page = await request<{ items?: ReadonlyArray<LiveTask>; nextPageToken?: string }>(
-      token,
+      access,
       'GET',
       url.toString(),
     );

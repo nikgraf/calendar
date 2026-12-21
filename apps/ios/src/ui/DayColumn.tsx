@@ -6,6 +6,7 @@ import {
   layoutDayColumn,
   minuteOfDay,
   moveEventTimes,
+  type PositionedBox,
   resizeEventEnd,
   slotFromHold,
   type SlotRange,
@@ -14,25 +15,47 @@ import {
   Temporal,
   timedEventBox,
   timedTaskSlot,
+  type UtcRange,
 } from '@calendar/core';
 import { useState } from 'react';
 import { StyleSheet, Text, View, type DimensionValue } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, {
+  type SharedValue,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { DraggableEventBlock } from './DraggableEventBlock.tsx';
+import { DraggableEventBlock, type HeadPlace } from './DraggableEventBlock.tsx';
 import { NowIndicator } from './NowIndicator.tsx';
 import { TimedTaskBlock } from './TimedTaskBlock.tsx';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme } from './theme.ts';
-import { blockHeights, HOUR_HEIGHT } from './timelineLayout.ts';
+import { blockHeights, HEAD_MINUTES, HOLD_TO_CREATE_MS, HOUR_HEIGHT } from './timelineLayout.ts';
+import type { DayColumns } from './useDayColumns.ts';
 import type { EdgeScroll } from './useEdgeScroll.ts';
 import type { TaskDrag } from './useTaskDrag.ts';
 
 /** What a rail leaves free to its right, so two side by side stay two. */
 const RAIL_GAP = 2;
 
-/** Hold this long on empty space before a drag draws a slot instead of scrolling. */
-const HOLD_TO_CREATE_MS = 300;
+/** A rail's head in the column's points; none for a block or a stripe. */
+const headPlace = (box: PositionedBox, width: number, ground: string): HeadPlace | null => {
+  if (box.head === undefined) {
+    return null;
+  }
+  return {
+    clearHeight: box.head.clearHeight * 24 * HOUR_HEIGHT,
+    earlierEnds: box.head.earlierEnds.map((end) => end * 24 * HOUR_HEIGHT),
+    ground,
+    height: box.head.height * 24 * HOUR_HEIGHT,
+    joined: box.head.joined,
+    layer: box.head.layer,
+    left: box.head.left * width,
+    most: (1 - box.left) * width - 3,
+    rank: box.head.rank,
+    width: box.head.width * width - 3,
+  };
+};
 
 /**
  * Writes a shared value from a gesture callback; a helper keeps the write
@@ -46,6 +69,8 @@ const setShared = (shared: SharedValue<number>, value: number) => {
 /** One day's timed events, sized against that day's own range. */
 export function DayColumn({
   colorOf,
+  columnIndex,
+  columns,
   compact,
   date,
   divided,
@@ -61,6 +86,7 @@ export function DayColumn({
   onEventPress,
   onTaskPress,
   onToggleTask,
+  range,
   secondaryZones,
   shaded,
   taskDrag,
@@ -69,6 +95,10 @@ export function DayColumn({
   width,
 }: {
   colorOf: (event: EventRecord) => string;
+  /** This column's place in the strip. */
+  columnIndex: number;
+  /** The strip's columns, for an event dragged to another day. */
+  columns: DayColumns;
   /** Week-narrow column: smaller block text, no slot time label. */
   compact: boolean;
   date: Temporal.PlainDate;
@@ -94,6 +124,8 @@ export function DayColumn({
   onEventPress: (event: EventRecord) => void;
   onTaskPress: (task: TaskRecord) => void;
   onToggleTask: (task: TaskRecord) => void;
+  /** The day's start and end. */
+  range: UtcRange;
   /** The non-primary zones; a tall block adds their start–end as a third line. */
   secondaryZones: ReadonlyArray<string>;
   /** A weekend column: drawn on the weekend's ground, not the canvas. */
@@ -109,7 +141,7 @@ export function DayColumn({
   const ground = shaded ? colors.weekend : colors.canvas;
   const boxes = layoutDayColumn(
     events
-      .map((event) => timedEventBox(event, eventIdentity(event), date, timeZone))
+      .map((event) => timedEventBox(event, eventIdentity(event), range, timeZone))
       .concat(
         timedTasks.flatMap((task) => {
           const slot = timedTaskSlot(task);
@@ -117,6 +149,7 @@ export function DayColumn({
         }),
       ),
     width,
+    HEAD_MINUTES,
   );
   const byId = new Map(events.map((event) => [eventIdentity(event), event]));
   const tasksById = new Map(timedTasks.map((task) => [calendarTaskKey(task), task]));
@@ -174,9 +207,17 @@ export function DayColumn({
       }
     },
   });
+  // The column a block is dragged out of is drawn over its neighbours.
+  const iso = date.toString();
+  const { raised } = columns;
+  const raisedStyle = useAnimatedStyle(() => ({
+    zIndex: raised.value.startsWith(`${iso}/`) ? 1 : 0,
+  }));
 
   return (
-    <View style={[styles.dayColumn, divided && styles.dayColumnDivided, { width }]}>
+    <Animated.View
+      style={[styles.dayColumn, divided && styles.dayColumnDivided, { width }, raisedStyle]}
+    >
       <GestureDetector gesture={createPan}>
         <View style={StyleSheet.absoluteFill} />
       </GestureDetector>
@@ -186,10 +227,13 @@ export function DayColumn({
         if (task?.dueTime !== undefined) {
           return (
             <TimedTaskBlock
+              clearHeight={blockHeights(box).clearHeight}
               compact={compact}
               dimmed={draggingKey === box.id}
               dueTime={task.dueTime}
+              height={blockHeights(box).height}
               key={box.id}
+              layer={box.layer}
               layerGap={box.layer > 0 ? ground : null}
               left={`${box.left * 100}%` as DimensionValue}
               listColor={listColorOf(task)}
@@ -214,16 +258,21 @@ export function DayColumn({
           <DraggableEventBlock
             clearHeight={heights.clearHeight}
             color={colorOf(event)}
+            columnDate={iso}
+            columnIndex={columnIndex}
+            columns={columns}
             compact={compact}
             edgeScroll={edgeScroll}
             event={event}
+            head={headPlace(box, width, ground)}
             height={heights.height}
             key={box.id}
             kind={box.kind}
+            layer={box.layer}
             layerGap={box.layer > 0 ? ground : null}
             left={rail ? box.left * width : (`${box.left * 100}%` as DimensionValue)}
-            onCommitMove={(deltaMinutes) =>
-              onCommit(event, moveEventTimes(event, timeZone, deltaMinutes))
+            onCommitMove={(deltaMinutes, deltaDays) =>
+              onCommit(event, moveEventTimes(event, timeZone, deltaMinutes, deltaDays))
             }
             onCommitResize={(deltaMinutes) =>
               onCommit(event, resizeEventEnd(event, timeZone, deltaMinutes))
@@ -260,7 +309,7 @@ export function DayColumn({
           )}
         </View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 

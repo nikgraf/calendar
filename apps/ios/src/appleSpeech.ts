@@ -1,3 +1,4 @@
+import { failureText } from '@calendar/core';
 import {
   heardFromSegments,
   listenedLocale,
@@ -57,7 +58,7 @@ const prepareIn = async (native: Native) => {
     // Distinguish "this device or locale never will" from "that attempt
     // failed" — installing models needs the network, and a download
     // failure must stay retryable rather than hiding dictation for good.
-    const message = String(error);
+    const message = failureText(error);
     if (/not supported|unsupported|unavailable/i.test(message)) {
       throw SpeechUnsupportedError.make({ message });
     }

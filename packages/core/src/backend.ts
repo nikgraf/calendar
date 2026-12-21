@@ -1,4 +1,4 @@
-import { Cause, Effect, Schema } from 'effect';
+import { Cause, Context, Effect, Schema } from 'effect';
 import { Rpc, RpcGroup } from 'effect/rpc';
 import type { RpcClientError } from 'effect/rpc/RpcClientError';
 import {
@@ -10,7 +10,8 @@ import { EventToTaskPreview, TaskToEventLoss } from './editor/convertLoss.ts';
 import { MoveLoss } from './editor/moveLoss.ts';
 import { SeriesEditLoss } from './editor/seriesEditLoss.ts';
 import { TaskMoveLoss } from './editor/taskMoveLoss.ts';
-import { failureText } from './failureText.ts';
+import { errorMessage } from './failureText.ts';
+import { Invitation } from './invitations.ts';
 import { PlaceCandidate } from './geo/candidates.ts';
 import { PlaceSuggestion } from './geo/location.ts';
 import { MirrorCalendarRef, MirrorDefinition } from './mirror/definition.ts';
@@ -106,6 +107,12 @@ export const UpdateEventChanges = Schema.Struct({
    */
   reminders: Schema.optional(EventReminders),
   startDate: Schema.optional(Schema.String),
+  /**
+   * The zone a timed start's wall clock is read in (IANA). It rides with
+   * the times; what a repeating series turning timed keeps its time of day
+   * in across DST.
+   */
+  startTimeZone: Schema.optional(Schema.String),
   startUtc: Schema.optional(Schema.Finite),
   title: Schema.optional(Schema.String),
 });
@@ -358,8 +365,8 @@ export class AppBackendRpcs extends RpcGroup.make(
   }),
   /**
    * A new calendar for a mirror to copy into: in a Google account (needs
-   * the calendar-creation scope — an account signed in before the app asked
-   * for it fails with tag 'needsSignIn') or in the device's default Apple
+   * the calendar-creation scope — an account that did not allow it fails
+   * with tag 'needsSignIn') or in the device's default Apple
    * account. Resolves to the ref a definition names it by.
    */
   Rpc.make('createMirrorCalendar', {
@@ -447,9 +454,14 @@ export class AppBackendRpcs extends RpcGroup.make(
       taskListId: Schema.String,
     },
   }),
+  /**
+   * `confirmSourceLoss`: the user agreed to lose a copy's Apple source
+   * whose calendar or list is gone; without it, such a discard fails with
+   * the question (`ConfirmSourceLossError`) and changes nothing.
+   */
   Rpc.make('discardPendingOp', {
     error: BackendError,
-    payload: { opId: Schema.String },
+    payload: { confirmSourceLoss: Schema.optional(Schema.Boolean), opId: Schema.String },
   }),
   Rpc.make('deleteRecurring', {
     error: BackendError,
@@ -529,6 +541,19 @@ export class AppBackendRpcs extends RpcGroup.make(
       strictApple: Schema.optional(Schema.Boolean),
     },
     success: Schema.Array(EventRecord),
+  }),
+  /**
+   * The invitations awaiting the user's reply on shown calendars, soonest
+   * first (`loadInvitations`): Google's on the accounts' primary calendars,
+   * Apple Calendar's on any (answered in Apple's UI). A
+   * series once, by its next occurrence, with the titles of what each
+   * collides with. An all-day one is over at the end of its day in
+   * `timeZone` (the primary zone).
+   */
+  Rpc.make('getInvitations', {
+    error: BackendError,
+    payload: { timeZone: Schema.String },
+    success: Schema.Array(Invitation),
   }),
   /** The calendar new events start in (travels in the settings document). */
   Rpc.make('getNewEventSettings', {
@@ -749,9 +774,10 @@ export class AppBackendRpcs extends RpcGroup.make(
     payload: TaskAddressParams,
     success: TaskToEventLoss,
   }),
+  /** `confirmSourceLoss` as for `discardPendingOp`, for the account's queued copies. */
   Rpc.make('removeAccount', {
     error: BackendError,
-    payload: { accountId: Schema.String },
+    payload: { accountId: Schema.String, confirmSourceLoss: Schema.optional(Schema.Boolean) },
   }),
   /**
    * Settles a parked 412: 'mine' re-sends the queued change without
@@ -798,12 +824,18 @@ export class AppBackendRpcs extends RpcGroup.make(
     payload: { location: Schema.String, suggestion: Schema.optional(PlaceSuggestion) },
     success: Schema.NullOr(GeoLocation),
   }),
+  /**
+   * The user's answer to an invitation: to the series `eventId` names, or
+   * to `occurrenceId` (the stored occurrence answered from) when that
+   * series is not stored, an invitation to the one occurrence.
+   */
   Rpc.make('respondToEvent', {
     error: BackendError,
     payload: {
       accountId: Schema.String,
       calendarId: Schema.String,
       eventId: Schema.String,
+      occurrenceId: Schema.optional(Schema.String),
       response: RsvpResponse,
     },
   }),
@@ -1041,7 +1073,10 @@ export type BackendHandlers<R = never, E = unknown> = {
   ) => Effect.Effect<BackendSuccess<M>, E, R>;
 };
 
-/** Collapses any failure cause into the wire-format BackendError. */
+/**
+ * Collapses any failure cause into the wire-format BackendError: `message`
+ * is what the user reads, the error's name is only in `tag`.
+ */
 export const mapToBackendError = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, BackendError, R> =>
@@ -1052,10 +1087,13 @@ export const mapToBackendError = <A, E, R>(
       return Effect.fail(error);
     }
     const tag =
-      typeof error === 'object' && error !== null && '_tag' in error
-        ? String(error._tag)
+      typeof error === 'object' &&
+      error !== null &&
+      '_tag' in error &&
+      typeof error._tag === 'string'
+        ? error._tag
         : 'UnknownError';
-    const message = error === undefined || error === null ? String(cause) : failureText(error);
+    const message = errorMessage(error ?? Cause.squash(cause));
     return Effect.fail(BackendError.make({ message, tag }));
   });
 
@@ -1063,20 +1101,18 @@ export const mapToBackendError = <A, E, R>(
  * In-process client: wraps handlers directly (no serialization hop) — used on
  * iOS where the backend runs inside the app.
  */
-export const makeDirectBackendClient = <R, E>(
+export const makeDirectBackendClient = <R, E, Failure>(
   handlers: BackendHandlers<R, E>,
-  run: <A>(effect: Effect.Effect<A, BackendError, R>) => Promise<A>,
+  services: Effect.Effect<Context.Context<R>, Failure>,
 ): BackendClient => {
   const method =
     <M extends BackendMethodName>(name: M) =>
     (payload: BackendPayload<M>): Effect.Effect<BackendSuccess<M>, BackendError> =>
-      Effect.tryPromise({
-        catch: (error) =>
-          Schema.is(BackendError)(error)
-            ? error
-            : BackendError.make({ message: String(error), tag: 'UnknownError' }),
-        try: () => run(mapToBackendError(handlers[name](payload))),
-      });
+      mapToBackendError(
+        Effect.flatMap(services, (context) =>
+          Effect.provideContext(handlers[name](payload), context),
+        ),
+      );
   // Derived record: per-method types are guaranteed by `method` itself; the
   // cast only reassembles them into the mapped BackendClient shape.
   // eslint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries cannot type a record mapped over the method names.

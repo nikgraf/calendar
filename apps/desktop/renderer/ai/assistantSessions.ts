@@ -44,7 +44,7 @@ export const useSessionsState = (): SessionsState | undefined =>
 export const sessionSink = (): SessionSink => {
   follow();
   return {
-    // Main stamps the app's version and the model it serves (`sessions:keep`).
+    // Main stamps the app's version and the model it serves (`sessionsKeep`).
     about: () => ({ app: { platform: 'Mac', version: '' }, model: '' }),
     keep: (session) => {
       void window.calendarBridge.sessionsKeep(session).catch(() => undefined);

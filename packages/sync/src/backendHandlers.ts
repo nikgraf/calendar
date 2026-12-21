@@ -35,7 +35,7 @@ import {
   TaskRepo,
 } from '@calendar/db';
 import { GeoClient } from '@calendar/geo';
-import { TokenStore } from '@calendar/google';
+import { GoogleCalendarClient, TokenManager, TokenStore } from '@calendar/google';
 import { RemindersClient } from '@calendar/reminders';
 import { Clock, Effect, Queue, Stream } from 'effect';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
@@ -45,6 +45,7 @@ import { DeviceContacts } from './deviceContacts.ts';
 import { loadDictationVocabulary } from './dictationVocabulary.ts';
 import { loadRecentEvents } from './recentEvents.ts';
 import { loadEventsInRange, loadEventsInRangeOrFail } from './eventsInRange.ts';
+import { loadInvitations } from './invitations.ts';
 import { LocalNotifications } from './localNotifications.ts';
 import {
   readBirthdayReminderOverrides,
@@ -111,6 +112,8 @@ export type CommonBackendServices =
   | EventMutations
   | EventRepo
   | GeoClient
+  // The calendar list's client, for a calendar an agent asks for (createCalendar).
+  | GoogleCalendarClient
   | LocationGeoRepo
   | NotificationSink
   | PendingOpRepo
@@ -120,6 +123,9 @@ export type CommonBackendServices =
   | SyncEngine
   | SyncStateRepo
   | TaskRepo
+  | TokenManager
+  // Read only, for the scopes a new calendar needs (createCalendar). Token
+  // writes go through the TokenManager.
   | TokenStore;
 
 /**
@@ -203,8 +209,7 @@ export const commonBackendHandlers = {
           tasksEnabled: false,
         }),
       );
-      const engine = yield* SyncEngine;
-      yield* Effect.forkDetach(engine.syncAll);
+      yield* (yield* SyncEngine).requestSync;
       return { granted: true };
     }),
 
@@ -236,8 +241,7 @@ export const commonBackendHandlers = {
           tasksEnabled: true,
         }),
       );
-      const engine = yield* SyncEngine;
-      yield* Effect.forkDetach(engine.syncAll);
+      yield* (yield* SyncEngine).requestSync;
       return { granted: true };
     }),
 
@@ -288,10 +292,10 @@ export const commonBackendHandlers = {
 
   dictationVocabulary: () => loadDictationVocabulary,
 
-  discardPendingOp: ({ opId }) =>
+  discardPendingOp: ({ confirmSourceLoss, opId }) =>
     Effect.gen(function* () {
       const mutations = yield* EventMutations;
-      yield* mutations.discardPendingOp(opId);
+      yield* mutations.discardPendingOp(opId, { confirmSourceLoss });
     }),
 
   exportSettings: () => buildSettingsDocument,
@@ -315,6 +319,12 @@ export const commonBackendHandlers = {
     strictApple === true
       ? loadEventsInRangeOrFail(rangeStartUtc, rangeEndUtc)
       : loadEventsInRange(rangeStartUtc, rangeEndUtc),
+
+  getInvitations: ({ timeZone }) =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      return yield* loadInvitations(now, timeZone);
+    }),
 
   getNewEventSettings: () => readNewEventSettings,
 
@@ -548,17 +558,20 @@ export const commonBackendHandlers = {
       return yield* mutations.previewTaskToEvent(params);
     }),
 
-  removeAccount: ({ accountId }) =>
+  removeAccount: ({ accountId, confirmSourceLoss }) =>
     Effect.gen(function* () {
       const accountRepo = yield* AccountRepo;
       const account = (yield* accountRepo.list).find((candidate) => candidate.id === accountId);
+      // Its queued ops go with it: the sources of its queued copies stay.
+      // First: an Apple source EventKit will not take back keeps the
+      // account as it was, signed in, its copy still queued.
+      // One whose calendar or list is gone asks first (ConfirmSourceLossError).
+      yield* (yield* EventMutations).releaseAccountCopies(accountId, { confirmSourceLoss });
       if (account?.provider !== 'apple') {
         // The Apple accounts hold no tokens; their data is the cascade below.
-        const tokenStore = yield* TokenStore;
-        yield* tokenStore.remove(accountId);
+        // Through the manager: a refresh in flight would restore them.
+        yield* (yield* TokenManager).removeTokens(accountId);
       }
-      // Its queued ops go with it: the sources of its queued copies stay.
-      yield* (yield* EventMutations).releaseAccountCopies(accountId);
       yield* accountRepo.remove(accountId);
       if (account) {
         // Preferences an import parked for it would otherwise keep the

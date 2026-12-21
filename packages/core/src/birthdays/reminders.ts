@@ -1,6 +1,5 @@
 import { Schema } from 'effect';
 import { formatPlainTime } from '../format.ts';
-import { isRecord } from '../guards.ts';
 import type { PlannedNotification } from '../notifications/planned.ts';
 import { parseTimeOfDay } from '../notifications/timeOfDay.ts';
 import { Temporal } from '../time/temporal.ts';
@@ -158,52 +157,6 @@ export const withBirthdayOverride = (
           { day: person.day, displayName: person.displayName, month: person.month, reminders },
         ],
   );
-};
-
-/** A value in the shape before each reminder had its own time: `{ leadDays: [0, 7], … }`. */
-const isLegacy = (
-  value: unknown,
-): value is Record<string, unknown> & { leadDays: Array<unknown> } =>
-  isRecord(value) && Array.isArray(value['leadDays']) && !('reminders' in value);
-
-/**
- * Birthday settings as stored or exported before each reminder had its
- * own time — general `{ enabled, leadDays, time }`, per person
- * `{ …, leadDays }` — in today's shape: every lead at the one time the
- * general settings had (a person's too, since they shared it). Values in
- * today's shape, and anything unrecognised, pass through for the schema
- * to judge; `undefined` stays `undefined`.
- */
-export const upgradeBirthdayReminderData = (stored: {
-  readonly overrides: unknown;
-  readonly settings: unknown;
-}): { readonly overrides: unknown; readonly settings: unknown } => {
-  const { settings } = stored;
-  const firstTime =
-    isRecord(settings) && Array.isArray(settings['reminders'])
-      ? (settings['reminders'] as ReadonlyArray<unknown>).find(isRecord)?.['time']
-      : undefined;
-  const sharedTime = isLegacy(settings) ? settings['time'] : firstTime;
-  const time = typeof sharedTime === 'string' ? sharedTime : DEFAULT_BIRTHDAY_REMINDER_TIME;
-  const remindersOf = (leadDays: ReadonlyArray<unknown>) =>
-    leadDays.map((lead) => ({ leadDays: lead, time }));
-  return {
-    overrides: Array.isArray(stored.overrides)
-      ? stored.overrides.map((override: unknown) =>
-          isLegacy(override)
-            ? {
-                day: override['day'],
-                displayName: override['displayName'],
-                month: override['month'],
-                reminders: remindersOf(override.leadDays),
-              }
-            : override,
-        )
-      : stored.overrides,
-    settings: isLegacy(settings)
-      ? { enabled: settings['enabled'], reminders: remindersOf(settings.leadDays) }
-      : settings,
-  };
 };
 
 /** "On the day at 9:00 AM, 1 week before at 6:00 PM" / "No reminder" — a person's list in Settings. */

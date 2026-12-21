@@ -56,6 +56,7 @@ import {
   Effect,
   Layer,
   Schedule,
+  type Scope,
   Semaphore,
   Stream,
 } from 'effect';
@@ -74,6 +75,7 @@ import {
 } from './taskOrder.ts';
 import { holdPulledExceptions, settlePulledSeries } from './takenExceptions.ts';
 import { cancelledOverrideTombstone } from './tombstone.ts';
+import { makeTrigger } from './trigger.ts';
 
 const CALENDAR_LIST_SCOPE = 'calendarList';
 /** updatedMin has no tombstone guarantees forever — reconcile fully daily. */
@@ -169,15 +171,30 @@ export interface SyncEngineShape {
    * Never call `syncAll` from inside it.
    */
   readonly exclusive: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
-  /** Starts the polling scheduler (initial pass + every 90s) in the scope. */
+  /**
+   * Asks for a pass (`syncAll`) without waiting for it: one runs at a time,
+   * and however many ask while it runs get one more pass after it.
+   */
+  readonly requestSync: Effect.Effect<void>;
+  /**
+   * `requestSync` for a pass the user caused — the app came back, the
+   * machine woke, an account reconnected: queued changes waiting out a
+   * backoff (up to 30 minutes) are made due first, so they go in it
+   * rather than sit it out. The timed poll keeps the backoff.
+   */
+  readonly requestSyncNow: Effect.Effect<void>;
+  /**
+   * Starts the polling scheduler (a pass now and every 90 s) and the Apple
+   * change passes, once: a later call does nothing. They run in the
+   * layer's scope and stop when it closes.
+   */
   readonly start: Effect.Effect<void>;
   /** Full pass over every account; failures are logged, not thrown. */
   readonly syncAll: Effect.Effect<void>;
   /**
-   * A pass the user caused — the app came back, the machine woke, an
-   * account reconnected: queued changes waiting out a backoff (up to 30
-   * minutes) are tried in it rather than sat out. The timed poll keeps
-   * the backoff.
+   * A pass with queued changes backing off made due first, as in
+   * `requestSyncNow`, for a caller that waits for it: an invitation
+   * answer that has to reach Google.
    */
   readonly syncNow: Effect.Effect<void>;
 }
@@ -200,9 +217,12 @@ const make: Effect.Effect<
   | PendingOpRepo
   | RemindersClient
   | SqlClient
+  | Scope.Scope
   | SyncStateRepo
   | TaskRepo
 > = Effect.gen(function* () {
+  // The layer's: the loops `start` forks stop when it closes.
+  const scope = yield* Effect.scope;
   const sql = yield* SqlClient;
   const mutations = yield* EventMutations;
   const client = yield* GoogleCalendarClient;
@@ -1182,17 +1202,57 @@ const make: Effect.Effect<
       );
     });
 
+  /**
+   * Contacts access is gone (a token without the People scopes, or a
+   * sign-in that unticks them): what the People API gave stops being
+   * shown, typeahead and birthdays alike. The tier sync states mark a
+   * cache to drop, so they go last: a pass that fails midway finishes the
+   * job next time, a pass with nothing cached writes nothing, and a later
+   * grant starts with a full pass rather than an increment on the emptied
+   * cache. A revoked session (`reauth_required`) is not synced at all and
+   * keeps its cache, like its events, until it signs in again.
+   */
+  const dropContacts = (accountId: string): Effect.Effect<void, SqlError> =>
+    Effect.gen(function* () {
+      const states = yield* Effect.forEach(
+        CONTACT_TIERS,
+        (tier) => syncStateRepo.get(accountId, tier.scope),
+        { concurrency: 1 },
+      );
+      if (states.every((state) => state === null)) {
+        return;
+      }
+      const syncedAt = yield* Clock.currentTimeMillis;
+      yield* Effect.forEach(
+        CONTACT_TIERS,
+        (tier) =>
+          contactRepo.replaceTier({ accountId, contacts: [], isOther: tier.isOther, syncedAt }),
+        { concurrency: 1, discard: true },
+      );
+      yield* birthdayRepo.replaceForAccount({ accountId, birthdays: [], syncedAt });
+      yield* Effect.forEach(CONTACT_TIERS, (tier) => syncStateRepo.remove(accountId, tier.scope), {
+        concurrency: 1,
+        discard: true,
+      });
+    });
+
   const syncContacts = (account: Account): Effect.Effect<void, SyncError> =>
     Effect.forEach(CONTACT_TIERS, (tier) => syncContactTier(account, tier), {
       concurrency: 1,
       discard: true,
     }).pipe(
-      // Granted without the contacts scopes after all (stale flag, consent
-      // revoked): disable rather than fail the account. A 403 for a People
-      // API that is not enabled in the GCP project is a plain
-      // GoogleApiError and stays visible in the logs instead.
+      // Granted without the contacts scopes after all (stale flag, the
+      // scopes taken back): disable and drop the cache rather than fail
+      // the account. A 403 for a People API that is not enabled in the GCP
+      // project is a plain GoogleApiError and stays visible in the logs
+      // instead.
       Effect.catchTag('InsufficientScopeError', () =>
-        Effect.orDie(accountRepo.setContactsEnabled(account.id, false)),
+        Effect.orDie(
+          Effect.andThen(
+            accountRepo.setContactsEnabled(account.id, false),
+            dropContacts(account.id),
+          ),
+        ),
       ),
     );
 
@@ -1383,6 +1443,11 @@ const make: Effect.Effect<
 
   const syncAccount = (account: Account): Effect.Effect<void, SyncError> =>
     Effect.gen(function* () {
+      // First: it needs no network, so a calendar or task failure that
+      // ends the pass every time cannot keep the contacts showing.
+      if (!account.contactsEnabled) {
+        yield* dropContacts(account.id);
+      }
       yield* syncCalendarList(account);
       const calendars = yield* calendarRepo.list(account.id);
       yield* Effect.forEach(
@@ -1517,25 +1582,35 @@ const make: Effect.Effect<
         ),
       );
 
-  const start: Effect.Effect<void> = Effect.gen(function* () {
-    const interval = yield* SyncInterval;
-    yield* Effect.forkDetach(Effect.repeat(syncAll, Schedule.spaced(interval)));
-    yield* Effect.forkDetach(
-      appleCalendarClient.changes.pipe(
-        Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
-        Stream.runForEach(() => syncAppleCalendarOnly()),
-      ),
-    );
-    yield* Effect.forkDetach(
-      remindersClient.changes.pipe(
-        Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
-        Stream.runForEach(() => syncRemindersOnly()),
-      ),
-    );
-  });
+  // Cached: a second call (a screen mounted again) joins the first and
+  // starts nothing more.
+  const start: Effect.Effect<void> = yield* Effect.cached(
+    Effect.gen(function* () {
+      const interval = yield* SyncInterval;
+      yield* Effect.forkIn(Effect.repeat(syncAll, Schedule.spaced(interval)), scope);
+      yield* Effect.forkIn(
+        appleCalendarClient.changes.pipe(
+          Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
+          Stream.runForEach(() => syncAppleCalendarOnly()),
+        ),
+        scope,
+      );
+      yield* Effect.forkIn(
+        remindersClient.changes.pipe(
+          Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
+          Stream.runForEach(() => syncRemindersOnly()),
+        ),
+        scope,
+      );
+    }),
+  );
+
+  const { request: requestSync } = yield* makeTrigger('sync pass', syncAll);
 
   return {
     exclusive: (effect) => gate.withPermits(1)(effect),
+    requestSync,
+    requestSyncNow: Effect.andThen(mutations.retryPendingOps, requestSync),
     start,
     syncAll,
     syncNow: Effect.andThen(mutations.retryPendingOps, syncAll),

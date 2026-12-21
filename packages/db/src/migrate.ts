@@ -1,21 +1,19 @@
 import { Effect, Schema } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
-import { formerFirstMigrations, type Migration, migrations } from './migrations.ts';
+import { type Migration, migrations } from './migrations.ts';
 import { rowsOf } from './sqlRows.ts';
 
 /**
- * The runner's refusal of a database this build did not make. `earlier`
- * only when its first row names a baseline this schema replaced, so the
- * data is known to be older; `other` for the rest, which a later build, a
- * branch's build or a later re-collapse could have written alike. The
- * desktop says which on its startup failure dialog.
+ * The runner's refusal of a database this build did not make: a later
+ * build, a branch's build or a re-collapsed baseline wrote it. The desktop
+ * says so on its startup failure dialog, the iPhone in place of its
+ * tabs.
  */
 export class DatabaseMismatchError extends Schema.TaggedError<
   DatabaseMismatchError,
   { readonly brand: unique symbol }
 >()('DatabaseMismatchError', {
-  madeBy: Schema.Literals(['earlier', 'other']),
   message: Schema.String,
 }) {}
 
@@ -29,10 +27,11 @@ export const isDatabaseMismatchError = (value: unknown): value is DatabaseMismat
   (value as { readonly name?: unknown }).name === 'DatabaseMismatchError';
 
 /**
- * Minimal migration runner. Replaces effect's Migrator because that module
- * carries a dynamic-import glob loader Metro cannot parse; this uses the same
- * table shape (effect_sql_migrations), so databases migrated by either
- * implementation stay compatible.
+ * Minimal migration runner. Replaces effect's Migrator, which runs the ids
+ * above the latest applied one and goes on past a migration it does not
+ * know, and whose file-system loader has a dynamic import Metro cannot
+ * parse (the lint rejects both imports). It keeps Effect's table shape
+ * (effect_sql_migrations).
  *
  * Each migration and its bookkeeping row commit in one transaction: a
  * mid-migration failure rolls back to the last fully-applied migration
@@ -44,7 +43,6 @@ export const isDatabaseMismatchError = (value: unknown): value is DatabaseMismat
  */
 export const runMigrationsWith = (
   list: ReadonlyArray<Migration>,
-  formerFirstNames: ReadonlyArray<string> = [],
 ): Effect.Effect<void, SqlError, SqlClient> =>
   Effect.gen(function* () {
     const sql = yield* SqlClient;
@@ -72,7 +70,7 @@ export const runMigrationsWith = (
     // Every applied row must be a migration this build knows, by id and
     // name. One it does not know was written by a newer build (the binary
     // was downgraded), by another branch's migration under the same id, or
-    // before a schema baseline replaced the migrations it came from.
+    // before the schema baseline was collapsed again.
     // Running this code against a schema it did not build is undefined
     // behavior — refuse loudly instead.
     const known = new Map(list.map(([id, name]) => [id, name]));
@@ -84,17 +82,13 @@ export const runMigrationsWith = (
         latest === undefined ? 'no migrations' : `up to ${String(latest[0])} "${latest[1]}"`;
       return yield* Effect.die(
         DatabaseMismatchError.make({
-          madeBy:
-            stranger.migration_id === list[0]?.[0] && formerFirstNames.includes(stranger.name)
-              ? 'earlier'
-              : 'other',
           message:
             `Database does not match this build: it has migration ` +
             `${String(stranger.migration_id)} "${stranger.name}", which this build ` +
             (ours === undefined ? `does not know (it knows ${knows}). ` : `names "${ours}". `) +
-            'Update the app instead of downgrading it; a database from before the ' +
-            'schema baseline is reset with `pnpm reset:local`, or on an iPhone by deleting ' +
-            'the app.',
+            'Update the app instead of downgrading it, or start fresh: ' +
+            '`pnpm reset:local` (add `--beta` or `--production` for those builds), ' +
+            'or on an iPhone delete the app.',
         }),
       );
     }
@@ -130,7 +124,5 @@ export const runMigrationsWith = (
     }
   });
 
-export const runMigrations: Effect.Effect<void, SqlError, SqlClient> = runMigrationsWith(
-  migrations,
-  formerFirstMigrations,
-);
+export const runMigrations: Effect.Effect<void, SqlError, SqlClient> =
+  runMigrationsWith(migrations);

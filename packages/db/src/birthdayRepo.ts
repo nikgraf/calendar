@@ -1,6 +1,7 @@
 import { type GoogleBirthday } from '@calendar/core';
 import { Context, Effect, Layer } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
+import { committedReactivity } from './committedReactivity.ts';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { BIRTHDAYS_KEY } from './keys.ts';
@@ -30,7 +31,7 @@ export interface BirthdayRepoShape {
 const makeBirthdayRepo: Effect.Effect<BirthdayRepoShape, never, Reactivity | SqlClient> =
   Effect.gen(function* () {
     const sql = yield* SqlClient;
-    const reactivity = yield* Reactivity;
+    const reactivity = yield* committedReactivity;
     const mutation = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       reactivity.mutation([BIRTHDAYS_KEY], effect);
 

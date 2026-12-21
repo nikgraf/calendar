@@ -1,4 +1,10 @@
-import { TaskListInfo, type TaskPriority, TaskRecord, sortByDay } from '@calendar/core';
+import {
+  TaskListInfo,
+  type TaskLocationAlarm,
+  type TaskPriority,
+  TaskRecord,
+  sortByDay,
+} from '@calendar/core';
 import type { ReminderJson, ReminderListJson, ReminderWrite } from './protocol.ts';
 
 /**
@@ -56,6 +62,9 @@ export const mapReminder = (reminder: ReminderJson, accountId: string): TaskReco
     ...(reminder.externalId === undefined ? {} : { externalId: reminder.externalId }),
     id: reminder.id,
     listId: reminder.listId,
+    ...(reminder.locationAlarms === undefined || reminder.locationAlarms.length === 0
+      ? {}
+      : { locationAlarms: reminder.locationAlarms }),
     ...(reminder.notes === undefined || reminder.notes === '' ? {} : { notes: reminder.notes }),
     ...(priority === undefined ? {} : { priority }),
     provider: 'apple',
@@ -87,6 +96,8 @@ export interface TaskWriteFields {
   readonly alarms?: ReadonlyArray<number> | null | undefined;
   readonly dueDate?: string | null | undefined;
   readonly dueTime?: string | null | undefined;
+  /** Only a reminder made again from its own copy carries these: the forms do not edit them. */
+  readonly locationAlarms?: ReadonlyArray<TaskLocationAlarm> | null | undefined;
   readonly notes?: string | null | undefined;
   readonly priority?: TaskPriority | null | undefined;
   readonly recurrence?: TaskRecord['recurrence'] | null | undefined;
@@ -102,6 +113,7 @@ export const toReminderWrite = (fields: TaskWriteFields): ReminderWrite => ({
   ...(fields.alarms === undefined ? {} : { alarms: fields.alarms }),
   ...(fields.dueDate === undefined ? {} : { dueDate: fields.dueDate }),
   ...(fields.dueTime === undefined ? {} : { dueTime: fields.dueTime }),
+  ...(fields.locationAlarms === undefined ? {} : { locationAlarms: fields.locationAlarms }),
   ...(fields.notes === undefined ? {} : { notes: fields.notes === '' ? null : fields.notes }),
   ...(fields.priority === undefined ? {} : { priority: priorityToEventKit(fields.priority) }),
   ...(fields.recurrence === undefined ? {} : { recurrence: fields.recurrence }),

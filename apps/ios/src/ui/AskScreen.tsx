@@ -1,4 +1,4 @@
-import { lessonDemoModel } from '@calendar/ai';
+import { lessonDemoModel, tunedJobs } from '@calendar/ai';
 import {
   type AskThreadTurn,
   useAskThread,
@@ -28,16 +28,11 @@ import {
   View,
 } from 'react-native';
 import { OwnSafeAreaView } from './OwnSafeAreaView.ts';
-import {
-  assistantDownload,
-  runAssistantModelAction,
-  useAsker,
-  useAssistantModelState,
-} from '../assistantRuntime.ts';
+import { useAssistant } from '../assistantRuntime.ts';
 import { backendClient } from '../backend.ts';
 import { speech } from '../speech.ts';
 import { AssistantBar } from './assistant/AssistantBar.tsx';
-import { AssistantModelNotice } from './assistant/AssistantModelNotice.tsx';
+import { AssistantModelNotice, ServerStandInNote } from './assistant/AssistantModelNotice.tsx';
 import { useEditorHost } from './EditorHost.tsx';
 import { handToSearch } from './searchHandoff.ts';
 import { LessonBanner } from './lesson/LessonBanner.tsx';
@@ -45,6 +40,9 @@ import { EventRow, TaskRow } from './SearchRows.tsx';
 import { actionText, type ThemeColors, useStyles, useTheme } from './theme.ts';
 
 const NO_MOTION = {};
+
+/** The Ask lesson's answers, for its question before the model is here. */
+const lessonJobs = tunedJobs(lessonDemoModel);
 
 const NO_MARKS: ReturnType<typeof queryTerms> = [];
 
@@ -173,9 +171,8 @@ export function AskScreen() {
   const timeZone = zones.loaded ? zones.primary : Temporal.Now.timeZoneId();
   const calendars = useCalendars();
   const taskLists = useTaskLists();
-  const asker = useAsker();
-  const modelState = useAssistantModelState();
-  const ready = asker.status === 'ready';
+  const assistant = useAssistant();
+  const ready = assistant.status === 'ready';
   const { at, q } = params;
   // The lesson's question is the demo's until the model is here.
   const demo = !ready && params.lesson === '1' && q === LESSON_ASK_QUESTION;
@@ -192,9 +189,9 @@ export function AskScreen() {
     };
   }, [focused]);
   const thread = useAskThread({
+    ask: demo ? lessonJobs.ask : assistant.jobs.ask,
     backend: backendClient,
     calendars,
-    model: demo ? lessonDemoModel : asker.model,
     // Words that say what to do with an answer's entry: its editor, over
     // this screen. Read once the screen is no longer in front, or a row's
     // sheet was asked for, they open nothing, and the thread says so.
@@ -252,7 +249,6 @@ export function AskScreen() {
     }
   }, [asking, keepInView]);
   const names: SearchNames = { calendars, taskLists, today: thread.today };
-  const download = assistantDownload();
   return (
     <View style={styles.screen} testID="ask-screen">
       <OwnSafeAreaView pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -309,25 +305,21 @@ export function AskScreen() {
           </View>
         )}
       </ScrollView>
-      {asker.status === null || ready ? (
+      <ServerStandInNote assistant={assistant} style={styles.standIn} />
+      {assistant.status === null || ready ? (
         <AssistantBar
           hasDrafts={false}
           micStyle={NO_MOTION}
           onTyping={setTyping}
           previewing={false}
           quick={bar}
-          status={asker.status}
+          status={assistant.status}
           typing={typing}
           words={{ label: 'Type a question', placeholder: 'Type a question' }}
         />
       ) : (
         <View style={styles.notice}>
-          <AssistantModelNotice
-            network={download.network()}
-            onAction={runAssistantModelAction}
-            size={download.size()}
-            state={modelState}
-          />
+          <AssistantModelNotice assistant={assistant} />
         </View>
       )}
     </View>
@@ -478,6 +470,11 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.text,
       fontSize: 16,
       paddingBottom: 4,
+    },
+    // Over the bar, the width of its field.
+    standIn: {
+      paddingBottom: 6,
+      paddingHorizontal: 16,
     },
     turn: {
       gap: 8,

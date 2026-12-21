@@ -1,4 +1,5 @@
 import {
+  errorMessage,
   applyWallClockDelta,
   changesFromSubscription,
   expandRecurringEvent,
@@ -355,7 +356,7 @@ export const makeFakeAppleCalendarClient = (
       return Effect.try({
         catch: (error) =>
           AppleCalendarRequestError.make({
-            message: error instanceof Error ? error.message : String(error),
+            answer: errorMessage(error),
             method,
           }),
         try: run,
@@ -490,7 +491,7 @@ export const makeFakeAppleCalendarClient = (
       Effect.gen(function* () {
         if (ops.length > APPLE_BATCH_MAX) {
           return yield* AppleCalendarRequestError.make({
-            message: `badRequest: ops: at most ${APPLE_BATCH_MAX}`,
+            answer: `badRequest: ops: at most ${APPLE_BATCH_MAX}`,
             method: 'applyBatch',
           });
         }
@@ -504,7 +505,7 @@ export const makeFakeAppleCalendarClient = (
                 : bridge.delete({ ref: op.ref, span: 'thisEvent' });
           const failure = yield* write.pipe(
             Effect.as(undefined),
-            Effect.catchTag('AppleCalendarRequestError', (error) => Effect.succeed(error.message)),
+            Effect.catchTag('AppleCalendarRequestError', (error) => Effect.succeed(error.answer)),
           );
           if (failure !== undefined) {
             failures.push({ index, message: failure });

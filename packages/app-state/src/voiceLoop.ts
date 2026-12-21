@@ -1,5 +1,7 @@
 import type { WordsSource } from '@calendar/ai';
-import type { VoiceState } from './quickAddModel.ts';
+
+/** What the microphone is doing, as the editors show it (`Mic` in `dictation.ts` has what is behind it). */
+export type VoiceState = 'idle' | 'preparing' | 'recording' | 'transcribing';
 
 /** Where hands-free dictation stands, as the microphone button sees it. */
 export interface VoiceLoopState {
@@ -198,22 +200,6 @@ export const grewSince = ({
   const after = { accurate: now.accurate - landed.accurate, quick: now.quick - landed.quick };
   return after.quick > before.quick || after.accurate > Math.max(before.accurate, before.quick);
 };
-
-/**
- * Hands-free opens the microphone once nothing else is under way: on the
- * first press, and not while the form still takes a phrase in (`hold` is
- * the editor still applying it). Once open it stays open, phrase after
- * phrase, until hands-free ends.
- */
-export const shouldListen = ({
-  handsFree,
-  hold,
-  voice,
-}: {
-  readonly handsFree: boolean;
-  readonly hold: boolean;
-  readonly voice: VoiceState;
-}): boolean => handsFree && !hold && voice === 'idle';
 
 /**
  * What the thread shows for the phrase on its way, if anything: a typed

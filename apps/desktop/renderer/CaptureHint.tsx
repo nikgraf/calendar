@@ -29,7 +29,7 @@ export function CaptureHint() {
 
   // A window shown in captures again (its pause, or one started from the
   // other window's hint) drops the hint at once: lingering would say
-  // "hidden" about a window the capture now includes. privacy:changed
+  // "hidden" about a window the capture now includes. onPrivacyChanged
   // arrives before the capture's end, so that end finds the hint off.
   useEffect(
     () =>
@@ -72,7 +72,7 @@ export function CaptureHint() {
           your own display.
         </p>
         <div className="mt-2 flex gap-2">
-          <Button onClick={() => setPhase('off')} size="sm" variant="ghost">
+          <Button onClick={() => setPhase('off')} size="sm">
             Keep hidden
           </Button>
           <Button

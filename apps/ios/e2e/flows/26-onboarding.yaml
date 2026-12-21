@@ -218,3 +218,6 @@ tags:
       - extendedWaitUntil:
           visible: '0 of 6'
           timeout: 5000
+- assertTrue:
+    condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.onboarding === true}
+    label: Ran the first launch setup and lessons

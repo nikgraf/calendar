@@ -57,8 +57,8 @@ export interface GoogleCalendarClientShape {
   }) => Effect.Effect<GcalEvent, GoogleRequestError>;
   /**
    * calendars.insert: a new secondary calendar the account owns. Needs the
-   * `calendar.app.created` scope — an account signed in before the app
-   * asked for it fails with InsufficientScopeError until it signs in again.
+   * `calendar.app.created` scope — an account that did not allow it fails
+   * with InsufficientScopeError until it signs in again.
    */
   readonly insertCalendar: (params: {
     readonly accountId: string;

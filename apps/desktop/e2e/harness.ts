@@ -15,6 +15,7 @@ import {
 } from '@calendar/core';
 import {
   type AgentPolicy,
+  type AgentRecord,
   AgentRepo,
   AgentRequestRepo,
   type AgentRequestRecord,
@@ -299,6 +300,26 @@ export const readEvents = async (userDataDir: string): Promise<ReadonlyArray<Eve
   );
 };
 
+/** Takes a seeded event or to-do out of the running app's database, which is not told. */
+export const removeStored = async (
+  userDataDir: string,
+  gone: { readonly eventId: string } | { readonly taskId: string },
+): Promise<void> => {
+  const dbLayer = reposLayer.pipe(
+    Layer.provideMerge(SqliteClient.layer({ filename: join(userDataDir, 'calendar.db') })),
+    Layer.provideMerge(reactivityLayer),
+  );
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      if ('eventId' in gone) {
+        yield* (yield* EventRepo).deleteEvent('acc-e2e', 'cal-e2e', gone.eventId);
+      } else {
+        yield* (yield* TaskRepo).removeTask('acc-e2e', 'list-e2e', gone.taskId);
+      }
+    }).pipe(Effect.provide(dbLayer)),
+  );
+};
+
 /**
  * The stored rows a range is drawn from, as the views read them: masters,
  * their exceptions (cancelled ones included, in any range) and singles.
@@ -374,6 +395,14 @@ export const readAgentRequests = (
   Effect.runPromise(
     Effect.gen(function* () {
       return yield* (yield* AgentRequestRepo).list(100);
+    }).pipe(Effect.provide(agentsLayer(userDataDir))),
+  );
+
+/** The agents in the profile's agents.db, their grants included. */
+export const readAgents = (userDataDir: string): Promise<ReadonlyArray<AgentRecord>> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      return yield* (yield* AgentRepo).list;
     }).pipe(Effect.provide(agentsLayer(userDataDir))),
   );
 
@@ -979,6 +1008,37 @@ export class Cdp {
     await this.send('Input.insertText', { text });
   }
 
+  /** The Delete key (⌫), as the key itself, to whatever has the focus. */
+  async pressDelete(): Promise<void> {
+    await this.send('Input.dispatchKeyEvent', {
+      code: 'Backspace',
+      key: 'Backspace',
+      type: 'rawKeyDown',
+      windowsVirtualKeyCode: 8,
+    });
+  }
+
+  /** The down arrow, as the key itself: the browser moves a radio group's pick as it would. */
+  async pressArrowDown(): Promise<void> {
+    await this.send('Input.dispatchKeyEvent', {
+      code: 'ArrowDown',
+      key: 'ArrowDown',
+      type: 'rawKeyDown',
+      windowsVirtualKeyCode: 40,
+    });
+  }
+
+  /**
+   * Return with its character, as the keyboard sends it: a focused button
+   * is pressed and a form submits, which `pressEnter`'s bare key-down
+   * (enough for a field that handles the key itself) does not do.
+   */
+  async pressReturn(): Promise<void> {
+    const key = { code: 'Enter', key: 'Enter', windowsVirtualKeyCode: 13 };
+    await this.send('Input.dispatchKeyEvent', { ...key, text: '\r', type: 'keyDown' });
+    await this.send('Input.dispatchKeyEvent', { ...key, type: 'keyUp' });
+  }
+
   /** Return, as the key itself, to whatever has the focus. */
   async pressEnter(): Promise<void> {
     await this.send('Input.dispatchKeyEvent', {
@@ -1012,10 +1072,10 @@ export class Cdp {
     }, view);
   }
 
-  /** Answers an editor's delete confirmation (MoveConfirm) with Delete. */
+  /** Answers a delete's question (the `DeleteConfirm` popover) with Delete. */
   async confirmDelete(): Promise<void> {
-    await this.waitUntil(($) => $.has('[data-testid="move-confirm-yes"]'));
-    await this.evaluate(($) => $.el('[data-testid="move-confirm-yes"]')!.click());
+    await this.waitUntil(($) => $.has('[data-testid="delete-confirm-yes"]'));
+    await this.evaluate(($) => $.el('[data-testid="delete-confirm-yes"]')!.click());
   }
 
   /**
@@ -1219,14 +1279,16 @@ const assistantModelEnv = (
 ): Readonly<Record<string, string>> =>
   choice === undefined || choice === 'off'
     ? { CALENDAR_ASSISTANT_MODEL: 'off' }
-    : 'file' in choice
-      ? { CALENDAR_ASSISTANT_MODEL_FILE: choice.file }
-      : {
-          CALENDAR_ASSISTANT_MANIFEST: choice.manifest,
-          ...(choice.llamaServer === undefined
-            ? {}
-            : { CALENDAR_LLAMA_SERVER: choice.llamaServer }),
-        };
+    : choice === 'fixture'
+      ? { CALENDAR_ASSISTANT_MODEL: 'fixture' }
+      : 'file' in choice
+        ? { CALENDAR_ASSISTANT_MODEL_FILE: choice.file }
+        : {
+            CALENDAR_ASSISTANT_MANIFEST: choice.manifest,
+            ...(choice.llamaServer === undefined
+              ? {}
+              : { CALENDAR_LLAMA_SERVER: choice.llamaServer }),
+          };
 
 export interface LaunchOptions {
   /**
@@ -1244,13 +1306,16 @@ export interface LaunchOptions {
   /**
    * 'off' (default): the Assistant's own model is left out — nothing
    * offered, nothing downloaded (`CALENDAR_ASSISTANT_MODEL=off`); under
-   * `model: 'fixture'` the fixture answers it anyway. `{ file }`: that
+   * `model: 'fixture'` the fixture answers it anyway. 'fixture': the
+   * fixture answers the own model alone, ready, while a `modelProvider`
+   * is still asked over HTTP (`CALENDAR_ASSISTANT_MODEL=fixture`). `{ file }`: that
    * GGUF in place of the download, run by the built llama-server.
    * `{ manifest }`: the download from that manifest (a file served from
    * this Mac); `llamaServer` stands in for the built llama-server, which
    * CI's build has none of (`CALENDAR_LLAMA_SERVER`).
    */
   readonly assistantModel?:
+    | 'fixture'
     | 'off'
     | { readonly file: string }
     | { readonly llamaServer?: string; readonly manifest: string };
@@ -1325,10 +1390,12 @@ export interface LaunchOptions {
     readonly readMs?: number;
   };
   /**
-   * Absent (default): the real helper, so the ⌘K bar shows whatever this
-   * machine's Apple Intelligence allows. 'fixture': the deterministic model
-   * and text recognizer from @calendar/ai answer in the main process, so a
-   * spec can paste a text in the fixture grammar and assert the events.
+   * Absent (default): the Assistant's own model as `CALENDAR_ASSISTANT_MODEL`
+   * leaves it (off: not available) and the real helper's text recognizer.
+   * 'fixture': the deterministic model and text recognizer from
+   * @calendar/ai answer in the main process — for the own model and for
+   * any server chosen — so a spec can type or paste words in the fixture
+   * grammar and assert the events.
    */
   readonly model?: 'fixture';
   /**
@@ -1359,6 +1426,15 @@ export interface LaunchOptions {
    * in-memory Reminders client so mutation e2e tests never touch personal data.
    */
   readonly reminders?: 'off' | 'real' | { readonly fixture: RemindersFixture };
+  /**
+   * 'hidden' (default): the page draws no scrollbar, whatever the Mac's
+   * setting. An overlay scrollbar (the default with a trackpad) takes the
+   * presses and hit tests on the 16 px it covers for up to a second after
+   * a scroll. In the week grid those lie over the last column, so specs
+   * about today failed on Sundays. 'classic': scrollbars that take their
+   * own width, as with a mouse, for a spec on the layout beside one.
+   */
+  readonly scrollbars?: 'classic' | 'hidden';
   /**
    * Initial text of the watched settings file. The file always lives under
    * the run's temp profile (CALENDAR_SETTINGS_FILE), never at the
@@ -1582,7 +1658,12 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
           })();
 
   if (options.modelProvider) {
-    writeFileSync(join(userDataDir, 'model-provider.json'), JSON.stringify(options.modelProvider));
+    // As the app saves a server chosen for all four jobs (`jobs`, the mark
+    // an older file lacks).
+    writeFileSync(
+      join(userDataDir, 'model-provider.json'),
+      JSON.stringify({ ...options.modelProvider, jobs: 'all' }),
+    );
   }
 
   const microphoneEnv: Record<string, string> = options.microphone
@@ -1623,7 +1704,15 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
   // until the dialog was answered).
   const child: ChildProcess = spawn(
     electronPath,
-    [appDir, '--remote-debugging-port=0', '--use-mock-keychain'],
+    [
+      appDir,
+      '--remote-debugging-port=0',
+      '--use-mock-keychain',
+      // The second form overrides the Mac's setting for this process alone.
+      ...(options.scrollbars === 'classic'
+        ? ['-AppleShowScrollBars', 'Always']
+        : ['--hide-scrollbars']),
+    ],
     {
       env: {
         ...process.env,

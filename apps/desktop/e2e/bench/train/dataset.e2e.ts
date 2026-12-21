@@ -11,12 +11,16 @@ import { fileURLToPath } from 'node:url';
 import {
   type AskContext,
   askReadingOf,
-  askTurnAfter,
   askSaid,
   type AskTurn,
+  askTurnAfter,
+  buildGeneralAskPrompt,
+  buildGeneralCapturePrompt,
+  buildGeneralFinderPrompt,
   buildTunedAskPrompt,
   buildTunedFinderPrompt,
   capturePieces,
+  GENERAL_FINDER_SCHEMA,
   type LanguageModel,
   prepareCaptureText,
   tunedAskAnswer,
@@ -52,13 +56,7 @@ import {
   type SaidForm,
   saidOf,
 } from './asSaid.ts';
-import { buildAskLabelPrompt } from './askLabel.ts';
-import {
-  buildCaptureLabelPrompt,
-  captureExample,
-  captureVoteKey,
-  isCurrentLabel,
-} from './captureLabel.ts';
+import { captureExample, captureVoteKey, isCurrentLabel } from './captureLabel.ts';
 import { leftOutForItsName } from './namesSaid.ts';
 import {
   buildCaptureGeneratorPrompt,
@@ -68,7 +66,6 @@ import {
   captureDateOf,
   captureTextsOf,
 } from './captureTexts.ts';
-import { buildFinderLabelPrompt, FINDER_LABEL_SCHEMA } from './finderLabel.ts';
 import {
   type AskBrief,
   askBriefExamples,
@@ -99,6 +96,7 @@ import {
   namesOf,
   nearBench,
   ownsContainers,
+  clockOf,
   referenceDateOf,
   repeatsExample,
   sentencesOf,
@@ -142,7 +140,7 @@ import { agreedAnswer } from './votes.ts';
  *             now and then with follow-ups, one batch per ask brief
  *                                                      → askThreads.jsonl
  *   askLabel  the teacher writes each question's plan on its own prompt
- *             (`askLabel.ts`), a follow-up shown the plan before it as
+ *             (`generalAsk.ts`), a follow-up shown the plan before it as
  *             the app keeps it; asked TRAIN_VOTES times like a turn
  *                                                     → askLabelled.jsonl
  *   captureGenerate  the generator writes texts for capture, one batch
@@ -356,6 +354,8 @@ interface LabelledTurn {
 }
 
 interface LabelledThread extends Brief, TunedContainers {
+  /** The time of day the teacher was told the words are said at (`clockOf`); none before model v8. */
+  readonly clock?: string | undefined;
   readonly id: number;
   readonly referenceDate: string;
   readonly turns: ReadonlyArray<LabelledTurn>;
@@ -539,6 +539,7 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
   let apart = 0;
   await pooled(todo, numberOf('TRAIN_CONCURRENCY', 8), async (thread) => {
     const referenceDate = referenceDateOf(thread.id);
+    const clock = clockOf(thread.id);
     const turns: Array<LabelledTurn> = [];
     const earlier: Array<string> = [];
     // The calendars and lists the thread's person has, where its generator wrote them.
@@ -547,6 +548,7 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
     for (const [index, text] of thread.turns.entries()) {
       const turn = {
         ...own,
+        clock,
         draft,
         earlier: [...earlier],
         referenceDate,
@@ -615,7 +617,7 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
     const { briefIndex: _brief, id, turns: _said, ...brief } = thread;
     appendFileSync(
       path,
-      `${JSON.stringify({ ...brief, id, referenceDate, turns } satisfies LabelledThread)}\n`,
+      `${JSON.stringify({ ...brief, clock, id, referenceDate, turns } satisfies LabelledThread)}\n`,
     );
   });
   log(
@@ -890,8 +892,8 @@ const finderLabel = async (dir: string, log: (line: string) => void): Promise<vo
     let error: string | undefined;
     try {
       answer = await labeller.model.generateJson({
-        jsonSchema: FINDER_LABEL_SCHEMA,
-        prompt: buildFinderLabelPrompt({
+        jsonSchema: GENERAL_FINDER_SCHEMA,
+        prompt: buildGeneralFinderPrompt({
           phrase: sentence.text,
           referenceDate,
           timeZone: TIME_ZONE,
@@ -1076,7 +1078,7 @@ const askLabel = async (dir: string, log: (line: string) => void): Promise<void>
     const turns: Array<AskLabelledTurn> = [];
     let before: AskTurn | undefined;
     for (const text of thread.turns) {
-      const prompt = buildAskLabelPrompt({ before, question: text });
+      const prompt = buildGeneralAskPrompt({ before, question: text });
       const answerOnce = async (): Promise<Readonly<Record<string, unknown>> | undefined> => {
         try {
           return tunedAskAnswer(
@@ -1276,7 +1278,7 @@ const captureLabel = async (dir: string, log: (line: string) => void): Promise<v
   await pooled(todo, numberOf('TRAIN_CONCURRENCY', 8), async (written) => {
     const { briefIndex, id, piece, text, ...brief } = written;
     const referenceDate = captureDateOf(briefIndex);
-    const prompt = buildCaptureLabelPrompt({ referenceDate, text });
+    const prompt = buildGeneralCapturePrompt({ referenceDate, text });
     const answerOnce = async (): Promise<unknown> => {
       try {
         const answer = await labeller.model.generateJson({ jsonSchema: undefined, prompt });
@@ -1438,6 +1440,7 @@ const turnExample = (
   const state = turn.draft === undefined ? undefined : plainState(turn.draft);
   const written = isRecord(turn.answer)
     ? asSaid(turn.answer, what, {
+        clock: thread.clock,
         draftDate: state?.date,
         draftTimes:
           state?.startTime === undefined || state.endTime === undefined
@@ -1463,6 +1466,7 @@ const turnExample = (
       ? tunedExample(
           {
             ...shown,
+            clock: thread.clock,
             draft: turn.draft,
             earlier: turn.earlier,
             referenceDate: thread.referenceDate,
@@ -1521,7 +1525,12 @@ const unfitOf = (what: Said | undefined, forms: ReadonlyArray<SaidForm>): Readon
   const timeSaid = what.start?.how === 'shift' || (what.end?.how ?? 'other') !== 'other';
   const lastSaid = what.last?.how === 'number' || what.last?.how === 'length';
   const unfit: Array<Unfit> = [];
-  if (what.day.how !== 'other' && !wrote('day', 'monthDay', 'noDay', 'offset', 'stretch')) {
+  // A weekday stays a whole date unless it is today's: the prompt lists its day.
+  if (
+    what.day.how !== 'other' &&
+    what.day.how !== 'weekday' &&
+    !wrote('day', 'monthDay', 'noDay', 'offset', 'stretch')
+  ) {
     unfit.push('unfit');
   }
   if (timeSaid && !wrote('shift', 'length')) {
@@ -1575,6 +1584,7 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     stretch: 0,
     timeUnfit: 0,
     unfit: 0,
+    weekday: 0,
   };
   const byLanguage: Record<string, number> = {};
   for (const thread of threads) {

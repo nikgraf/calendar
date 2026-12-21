@@ -1,3 +1,4 @@
+import { errorMessage } from '@calendar/core';
 import { useReducer, useRef } from 'react';
 import { runOneWrite, type WriteSlot } from './oneWrite.ts';
 
@@ -38,9 +39,7 @@ export const actionReducer = <A>(state: ActionState<A>, event: ActionEvent<A>): 
     : { kind: 'failed', message: event.message };
 };
 
-/** What a thrown value says, as the line a failed action shows. */
-export const errorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+export { errorMessage };
 
 /**
  * One run of `task`, told to `dispatch` as it goes. A run already under

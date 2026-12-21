@@ -64,7 +64,7 @@ export const VARIANT_FIELD = 'solunivoVariant';
 
 /**
  * Which packaged variant an app's `package.json` names. Anything but Beta
- * is production, so a build from before the field existed stays itself.
+ * is production.
  */
 export const packagedVariant = (packageJson: unknown): PackagedVariant =>
   typeof packageJson === 'object' &&

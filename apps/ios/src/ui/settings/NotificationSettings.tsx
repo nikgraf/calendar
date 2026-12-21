@@ -1,4 +1,5 @@
 import {
+  errorMessage,
   useBackendMutations,
   useBirthdayReminderSettings,
   useEventNotificationSettings,
@@ -70,7 +71,7 @@ const useNotificationEditor = <A extends { readonly enabled: boolean }>(
         setRefused(!notificationsGranted);
         recheck();
       },
-      (error: unknown) => setFailure(String(error)),
+      (error: unknown) => setFailure(errorMessage(error)),
     );
   return { failure, refused, save, settings };
 };

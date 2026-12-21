@@ -8,6 +8,7 @@ import {
 } from '@calendar/apple-calendar';
 import {
   Account,
+  addDaysToPlainDate,
   APPLE_CALENDAR_ACCOUNT_ID,
   encodeMirrorUrl,
   EventReminders,
@@ -16,6 +17,7 @@ import {
   plainDateToUtcMs,
   ReminderOverride,
   Temporal,
+  utcMsToPlainDate,
 } from '@calendar/core';
 import { AccountRepo, CalendarRepo, reposLayer, runMigrations } from '@calendar/db';
 import { EVENTS_KEY } from '@calendar/db/keys';
@@ -336,9 +338,7 @@ describe('Apple Calendar mirror and read-through', () => {
         ...fake.client,
         events: (params) =>
           failing
-            ? Effect.fail(
-                AppleCalendarRequestError.make({ message: 'timed out', method: 'events' }),
-              )
+            ? Effect.fail(AppleCalendarRequestError.make({ answer: 'timed out', method: 'events' }))
             : fake.client.events(params),
       };
       return Effect.gen(function* () {
@@ -528,25 +528,353 @@ describe('Apple Calendar mutations', () => {
     }).pipe(Effect.provide(testLayer(fake)));
   });
 
-  it.effect('refuses to switch a series or an occurrence between timed and all-day', () => {
+  it.effect('switches one occurrence between timed and all-day, written twice', () => {
+    const fake = fakeWith();
+    return Effect.gen(function* () {
+      yield* connected;
+      const slot = seriesStart + 7 * DAY;
+      const day = utcMsToPlainDate(slot);
+      const updates = () => fake.state.calls.filter((call) => call === 'update').length;
+      // What one occurrence write asks the bridge (finding it by its slot included).
+      const start = updates();
+      yield* (yield* EventMutations).updateRecurring({
+        ...standup,
+        changes: { title: 'Standup (late)' },
+        originalStartUtc: seriesStart + 21 * DAY,
+        scope: 'instance',
+      });
+      const once = updates() - start;
+      const before = updates();
+      yield* (yield* EventMutations).updateRecurring({
+        ...standup,
+        changes: {
+          endDate: addDaysToPlainDate(day, 1),
+          endUtc: plainDateToUtcMs(addDaysToPlainDate(day, 1)),
+          isAllDay: true,
+          startDate: day,
+          startUtc: plainDateToUtcMs(day),
+        },
+        originalStartUtc: slot,
+        scope: 'instance',
+      });
+      // EventKit lands the first write of a switch wrong on an occurrence:
+      // it is written again (found by its slot as the detached one now).
+      expect(updates() - before).toBeGreaterThan(once);
+      expect(series(fake).map((entry) => entry.isAllDay)).toEqual([false, true, false, false]);
+    }).pipe(Effect.provide(testLayer(fake)));
+  });
+
+  it.effect('switches the series as a whole on its days', () => {
+    const fake = fakeWith();
+    return Effect.gen(function* () {
+      yield* connected;
+      const slot = seriesStart + 7 * DAY;
+      const day = utcMsToPlainDate(slot);
+      yield* (yield* EventMutations).updateRecurring({
+        ...standup,
+        changes: {
+          endDate: addDaysToPlainDate(day, 1),
+          endUtc: plainDateToUtcMs(addDaysToPlainDate(day, 1)),
+          isAllDay: true,
+          startDate: day,
+          startUtc: plainDateToUtcMs(day),
+        },
+        originalStartUtc: slot,
+        scope: 'series',
+      });
+      const all = series(fake);
+      expect(all.every((entry) => entry.isAllDay)).toBe(true);
+      expect(all.map((entry) => entry.startDate)).toEqual(
+        [0, 1, 2, 3].map((week) => utcMsToPlainDate(seriesStart + week * 7 * DAY)),
+      );
+    }).pipe(Effect.provide(testLayer(fake)));
+  });
+
+  it.effect('takes a rule edited in the same save as the switch', () =>
+    // Review (Opus): the series' old rule, switched, overwrote the new one.
+    Effect.gen(function* () {
+      const fake = fakeWith();
+      yield* Effect.gen(function* () {
+        yield* connected;
+        const day = utcMsToPlainDate(seriesStart);
+        const allDay = {
+          endDate: addDaysToPlainDate(day, 1),
+          endUtc: plainDateToUtcMs(addDaysToPlainDate(day, 1)),
+          isAllDay: true,
+          startDate: day,
+          startUtc: plainDateToUtcMs(day),
+        };
+        yield* (yield* EventMutations).updateRecurring({
+          ...standup,
+          changes: { ...allDay, recurrence: ['RRULE:FREQ=WEEKLY;COUNT=2'] },
+          originalStartUtc: seriesStart,
+          scope: 'series',
+        });
+        expect(series(fake).map((entry) => [entry.isAllDay, entry.startDate])).toEqual([
+          [true, day],
+          [true, addDaysToPlainDate(day, 7)],
+        ]);
+      }).pipe(Effect.provide(testLayer(fake)));
+      // "Does not repeat" with the switch: one all-day event is left.
+      const single = fakeWith();
+      yield* Effect.gen(function* () {
+        yield* connected;
+        const day = utcMsToPlainDate(seriesStart);
+        yield* (yield* EventMutations).updateRecurring({
+          ...standup,
+          changes: {
+            endDate: addDaysToPlainDate(day, 1),
+            endUtc: plainDateToUtcMs(addDaysToPlainDate(day, 1)),
+            isAllDay: true,
+            recurrence: null,
+            startDate: day,
+            startUtc: plainDateToUtcMs(day),
+          },
+          originalStartUtc: seriesStart,
+          scope: 'series',
+        });
+        expect(series(single).map((entry) => [entry.isAllDay, entry.hasRecurrence])).toEqual([
+          [true, false],
+        ]);
+      }).pipe(Effect.provide(testLayer(single)));
+    }),
+  );
+
+  it.effect('reads a rule edited with a following switch as the kind it switches to', () =>
+    // Review (Opus): an all-day series turned timed west of UTC took its
+    // new UNTIL (the last day's end, in Los Angeles) as an all-day date,
+    // the next day, and drew one occurrence more.
+    Effect.gen(function* () {
+      const fake = fakeWith();
+      yield* Effect.gen(function* () {
+        yield* connected;
+        const mutations = yield* EventMutations;
+        const day = utcMsToPlainDate(seriesStart);
+        const created = yield* mutations.createEvent({
+          accountId: APPLE_CALENDAR_ACCOUNT_ID,
+          calendarId: 'ek-home',
+          endDate: addDaysToPlainDate(day, 1),
+          endUtc: plainDateToUtcMs(addDaysToPlainDate(day, 1)),
+          isAllDay: true,
+          recurrence: [`RRULE:FREQ=DAILY;UNTIL=${addDaysToPlainDate(day, 5).replaceAll('-', '')}`],
+          startDate: day,
+          startUtc: plainDateToUtcMs(day),
+          title: 'Standup daily',
+        });
+        const nine = Temporal.PlainDate.from(day).toZonedDateTime({
+          plainTime: Temporal.PlainTime.from('09:00'),
+          timeZone: 'America/Los_Angeles',
+        }).epochMilliseconds;
+        // The editor's rule for the timed series: until the end of day + 2 there.
+        const until = Temporal.PlainDate.from(addDaysToPlainDate(day, 2))
+          .toZonedDateTime({
+            plainTime: Temporal.PlainTime.from('23:59:59'),
+            timeZone: 'America/Los_Angeles',
+          })
+          .toInstant()
+          .toString()
+          .replaceAll(/[-:]/g, '')
+          .replace(/\.\d+/, '');
+        yield* mutations.updateRecurring({
+          accountId: APPLE_CALENDAR_ACCOUNT_ID,
+          calendarId: 'ek-home',
+          changes: {
+            endUtc: nine + HOUR,
+            isAllDay: false,
+            recurrence: [`RRULE:FREQ=DAILY;UNTIL=${until}`],
+            startTimeZone: 'America/Los_Angeles',
+            startUtc: nine,
+          },
+          masterId: created.recurringEventId ?? created.id,
+          originalStartUtc: plainDateToUtcMs(day),
+          scope: 'following',
+        });
+        const daily = series(fake).filter((entry) => entry.title === 'Standup daily');
+        expect(daily.map((entry) => [entry.isAllDay, entry.startUtc])).toEqual(
+          [0, 1, 2].map((offset) => [false, nine + offset * DAY]),
+        );
+      }).pipe(Effect.provide(testLayer(fake)));
+    }),
+  );
+
+  it.effect('keeps a retimed occurrence’s own zone', () => {
+    // Review (Opus): every timed edit of one occurrence wrote the edit's
+    // zone, which pins a floating or other-zone occurrence.
+    const fake = fakeWith();
+    return Effect.gen(function* () {
+      yield* connected;
+      const slot = seriesStart + 7 * DAY;
+      yield* (yield* EventMutations).updateRecurring({
+        ...standup,
+        changes: {
+          endUtc: slot + 2 * HOUR,
+          isAllDay: false,
+          startTimeZone: 'Asia/Tokyo',
+          startUtc: slot + HOUR,
+        },
+        originalStartUtc: slot,
+        scope: 'instance',
+      });
+      const moved = series(fake).find((entry) => entry.startUtc === slot + HOUR);
+      expect(moved?.timeZone).toBe('UTC');
+    }).pipe(Effect.provide(testLayer(fake)));
+  });
+
+  it.effect('turns an occurrence switched on its own back, in the edit’s zone', () => {
+    // Review (Opus): the switch was read against the series' first
+    // occurrence, timed, so turning the all-day occurrence back wrote no zone.
     const fake = fakeWith();
     return Effect.gen(function* () {
       yield* connected;
       const mutations = yield* EventMutations;
-      for (const scope of ['instance', 'following', 'series'] as const) {
+      const slot = seriesStart + 7 * DAY;
+      const day = utcMsToPlainDate(slot);
+      yield* mutations.updateRecurring({
+        ...standup,
+        changes: {
+          endDate: addDaysToPlainDate(day, 1),
+          endUtc: plainDateToUtcMs(addDaysToPlainDate(day, 1)),
+          isAllDay: true,
+          startDate: day,
+          startUtc: plainDateToUtcMs(day),
+        },
+        originalStartUtc: slot,
+        scope: 'instance',
+      });
+      yield* mutations.updateRecurring({
+        ...standup,
+        changes: {
+          endUtc: slot + 2 * HOUR,
+          isAllDay: false,
+          startTimeZone: 'Asia/Tokyo',
+          startUtc: slot + HOUR,
+        },
+        originalStartUtc: slot,
+        scope: 'instance',
+      });
+      const back = series(fake).find((entry) => entry.startUtc === slot + HOUR);
+      expect(back).toMatchObject({ isAllDay: false, timeZone: 'Asia/Tokyo' });
+    }).pipe(Effect.provide(testLayer(fake)));
+  });
+
+  it.effect('refuses a series-wide switch while an occurrence was changed on its own', () => {
+    const fake = fakeWith();
+    return Effect.gen(function* () {
+      yield* connected;
+      const mutations = yield* EventMutations;
+      yield* mutations.updateRecurring({
+        ...standup,
+        changes: { title: 'Standup (moved room)' },
+        originalStartUtc: seriesStart + 14 * DAY,
+        scope: 'instance',
+      });
+      const day = utcMsToPlainDate(seriesStart + 7 * DAY);
+      for (const scope of ['following', 'series'] as const) {
         const error = yield* Effect.flip(
           mutations.updateRecurring({
-            accountId: APPLE_CALENDAR_ACCOUNT_ID,
-            calendarId: 'ek-home',
-            changes: { isAllDay: true, title: 'Standup' },
-            masterId: 'ek-series',
+            ...standup,
+            changes: {
+              endDate: addDaysToPlainDate(day, 1),
+              endUtc: plainDateToUtcMs(addDaysToPlainDate(day, 1)),
+              isAllDay: true,
+              startDate: day,
+              startUtc: plainDateToUtcMs(day),
+            },
             originalStartUtc: seriesStart + 7 * DAY,
             scope,
           }),
         );
-        expect(error._tag).toBe('RecurringAllDaySwitchError');
+        expect(error).toMatchObject({
+          _tag: 'RecurringAllDaySwitchError',
+          reason: 'changedOccurrences',
+        });
+        expect(error.message).toContain('This event');
       }
       expect(series(fake).every((entry) => !entry.isAllDay)).toBe(true);
+    }).pipe(Effect.provide(testLayer(fake)));
+  });
+
+  it.effect('finds an occurrence changed on its own years into a long series', () => {
+    // Review (Codex): the count read the series' first four years only,
+    // so a weekly series from five years back switched over a changed
+    // occurrence of this year, which EventKit duplicates.
+    const fake = fakeWith();
+    return Effect.gen(function* () {
+      yield* connected;
+      const mutations = yield* EventMutations;
+      const weeks = 5 * 53;
+      const created = yield* mutations.createEvent({
+        accountId: APPLE_CALENDAR_ACCOUNT_ID,
+        calendarId: 'ek-home',
+        endUtc: seriesStart - weeks * 7 * DAY + HOUR,
+        isAllDay: false,
+        recurrence: ['RRULE:FREQ=WEEKLY'],
+        startTimeZone: 'UTC',
+        startUtc: seriesStart - weeks * 7 * DAY,
+        title: 'Old standup',
+      });
+      const long = {
+        accountId: APPLE_CALENDAR_ACCOUNT_ID,
+        calendarId: 'ek-home',
+        masterId: created.recurringEventId ?? created.id,
+      };
+      yield* mutations.updateRecurring({
+        ...long,
+        changes: { title: 'Old standup (moved room)' },
+        originalStartUtc: seriesStart,
+        scope: 'instance',
+      });
+      const day = utcMsToPlainDate(seriesStart + 7 * DAY);
+      const error = yield* Effect.flip(
+        mutations.updateRecurring({
+          ...long,
+          changes: {
+            endDate: addDaysToPlainDate(day, 1),
+            endUtc: plainDateToUtcMs(addDaysToPlainDate(day, 1)),
+            isAllDay: true,
+            startDate: day,
+            startUtc: plainDateToUtcMs(day),
+          },
+          originalStartUtc: seriesStart + 7 * DAY,
+          scope: 'series',
+        }),
+      );
+      expect(error).toMatchObject({
+        _tag: 'RecurringAllDaySwitchError',
+        reason: 'changedOccurrences',
+      });
+    }).pipe(Effect.provide(testLayer(fake)));
+  });
+
+  it.effect('finds an occurrence moved to before the series’ first', () => {
+    // Review (Codex): the read started at the first slot, and EventKit
+    // finds a moved occurrence where it sits now.
+    const fake = fakeWith();
+    return Effect.gen(function* () {
+      yield* connected;
+      const mutations = yield* EventMutations;
+      yield* mutations.updateRecurring({
+        ...standup,
+        changes: { endUtc: seriesStart - DAY + HOUR, startUtc: seriesStart - DAY },
+        originalStartUtc: seriesStart + 7 * DAY,
+        scope: 'instance',
+      });
+      const day = utcMsToPlainDate(seriesStart + 14 * DAY);
+      const error = yield* Effect.flip(
+        mutations.updateRecurring({
+          ...standup,
+          changes: {
+            endDate: addDaysToPlainDate(day, 1),
+            endUtc: plainDateToUtcMs(addDaysToPlainDate(day, 1)),
+            isAllDay: true,
+            startDate: day,
+            startUtc: plainDateToUtcMs(day),
+          },
+          originalStartUtc: seriesStart + 14 * DAY,
+          scope: 'series',
+        }),
+      );
+      expect(error).toMatchObject({ reason: 'changedOccurrences' });
     }).pipe(Effect.provide(testLayer(fake)));
   });
 

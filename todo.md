@@ -8,21 +8,6 @@ was written; re-verify before starting one.
 
 ## Tier 0 — bugs
 
-- [ ] An alert change turns a reminder's location alarm into an "At
-      time" alert (it sat among the Reminders follow-ups; a field dropped
-      silently is a bug). The bridge reads every alarm without an
-      absolute date as an offset, so a location alarm (offset 0) shows as
-      "At time", and a write that carries `alarms` (the form's or the
-      Assistant's alert change) keeps only the absolute alarms and makes
-      the rest from the offsets (`RemindersBridge.swift`: `reminderDTO`,
-      `apply`): the place is gone. A reminder made again after Google
-      turned its copy down (`restoreSource`) comes back the same way, its
-      snapshot holding only the offsets, and a conversion to an event
-      carries the alarm as an alert at the time. Read from the code, never
-      seen on EventKit: probe it first (`ios-simulator` skill). Keep
-      location alarms through the write and out of the offsets. Swift in
-      both native hosts: the iOS fingerprint moves.
-
 ## Tier 1 — AI features
 
 - [ ] The Assistant's own model, follow-ups (#307, v2 in #321) — v3 (#395) reads
@@ -66,8 +51,7 @@ was written; re-verify before starting one.
       (v6 108). Capture on v7 finds 302 of the bench's 310 events (v6
       213), a schedule's 186 of 190, but reads 52 of 93 texts right in
       every part (v6 56): a booking's or a chat's title, place or times
-      slip, and a title's plain `"` copied unescaped breaks an answer
-      (two held-back pieces in every adapter of the run). Capture's
+      slip. Capture's
       iPhone time on a long text is not measured on a device.
       The hour without a part of the day is the teacher's: it wavers
       where both hours are plausible ("Zug nach Linz am Freitag um
@@ -89,8 +73,7 @@ was written; re-verify before starting one.
       a name of the other kind (a list said to an event, a calendar to
       a to-do) is dropped without a word.
       Also open: a model for 6 GB iPhones (Q4_K_M, 1.2 GB loaded,
-      or a smaller base); "next Friday" and deadlines ("before Friday")
-      are read as the teacher read them, which wavers; notes over 200
+      or a smaller base); notes over 200
       characters or on several lines are not shown to the model, so the
       Assistant only adds to them; a new version removes the last one's
       file at launch, so someone who had it has no Assistant until they
@@ -199,13 +182,9 @@ was written; re-verify before starting one.
       `docs/decisions.md` → AI) — a copy made from an answer takes no
       guests; deleting or completing what an answer found is a tap on
       its row, not words.
-- [ ] Served-model follow-ups (shipped in #184, #405 and #408,
-      `docs/decisions.md` → AI) — a served model now answers only find
-      a time until the Assistant's model is here (capture moved to that
-      model in #421). Then: removing Apple's model and the served one
-      altogether once find a time no longer needs them; until then, the
-      model's own context from Ollama's `/api/show` instead of the fixed
-      `num_ctx`.
+- [ ] Model server follow-ups (`docs/decisions.md` → AI, "Own model
+      or a model server") — the model's own
+      context from Ollama's `/api/show` instead of the fixed `num_ctx`.
 - [ ] Day briefing (iOS-first) — a short generated summary of the day
       (its scope: the morning, evening and week notes under Later); a
       widget or Live Activity candidate once it earns its place.
@@ -214,18 +193,16 @@ was written; re-verify before starting one.
       the op queue so it stays inspectable and undoable. Weakest fit for a
       small model: keep the solving deterministic (`findFreeSlots` exists).
 - [ ] Invite triage (desktop) — summarize a backlog of invitations, suggest
-      accept/decline (per-event RSVP exists; no inbox view).
+      accept/decline (the list with its answers shipped in #452).
 
 ## Tier 2 — features (near-term, well-scoped)
 
 - [ ] Search follow-ups (the text index and tokens shipped in #407,
       `docs/decisions.md`) — measure on a phone with a large calendar: the
       index is built on the JS thread on iOS, on the first search after
-      every change, and each word scans the whole vocabulary. A list left
-      open moves an event from Upcoming to Past only when the next change
-      re-runs the search.
-- [ ] Reminders follow-ups — subtasks/flags/tags; location alarms shown
-      and set in the form (the Tier 0 fix only keeps them through a
+      every change, and each word scans the whole vocabulary.
+- [ ] Reminders follow-ups — subtasks/flags/tags; location alarms set
+      in the form (#504 shows them read-only and keeps them through a
       write); multiple editable alarms in the form (`alarms` is `number[]`
       end to end, and the Assistant changes every one since #315, but the
       picker only the first); an alert said for an undated reminder (a
@@ -327,7 +304,7 @@ was written; re-verify before starting one.
       trigger by it, taking the trigger's own margin off the trigger's
       width, so the content is clipped (the view menu's "▾"; SDK 57's
       `matchContents` host ignored the margin instead).
-- [ ] File an effect issue (worked around here; not filed yet): in 4.1.4
+- [ ] File an effect issue (worked around here; not filed yet): in 4.2.1
       the atom `Atom.withReactivity` makes stops listening as soon as
       nothing reads it, while the atom beneath keeps its value for the
       registry's idle time, so an invalidation in that time is lost and a

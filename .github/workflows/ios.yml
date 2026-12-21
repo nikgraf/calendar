@@ -70,8 +70,12 @@ jobs:
   # a build's runtime version IS the hash of everything native, so
   # comparing the pushed commit's fingerprint against the latest finished
   # main build answers "would an OTA update reach installed builds?".
-  # Errors fail toward building — a wrong "build" wastes one build, a
-  # wrong "skip" strands testers on a stale binary without any signal.
+  # A failed build lookup fails toward building — a wrong "build" wastes
+  # one build, a wrong "skip" strands testers on a stale binary without
+  # any signal. A fingerprint that cannot be computed, or left native
+  # sources out (e2e/ci/fingerprint.ts), fails the job instead: nothing
+  # publishes and main goes red. Its cause stays until it is fixed, and
+  # building on it would spend a build on every push until then.
   decide:
     name: Decide build vs OTA update
     needs: [preflight, verify]
@@ -83,9 +87,9 @@ jobs:
     outputs:
       needs_build: ${{ steps.compare.outputs.needs_build }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -101,18 +105,18 @@ jobs:
             # Manual runs are the rebuild escape hatch — never skip them.
             echo "workflow_dispatch: building unconditionally"
           else
-            LOCAL=$(npx expo-updates fingerprint:generate --platform ios | jq -r '.hash // empty') || LOCAL=""
+            LOCAL=$(node e2e/ci/fingerprint.ts)
             LATEST=$(pnpm exec eas build:list --platform ios --status finished \
               --channel main --limit 1 --json --non-interactive \
               | jq -r '.[0].runtime.version // empty') || LATEST=""
-            if [ -n "$LOCAL" ] && [ -n "$LATEST" ]; then
+            if [ -n "$LATEST" ]; then
               echo "local fingerprint:  $LOCAL"
               echo "latest main build:  $LATEST"
               if [ "$LOCAL" = "$LATEST" ]; then
                 NEEDS_BUILD=false
               fi
             else
-              echo "::warning::Fingerprint comparison failed (local='$LOCAL', latest='$LATEST') — building to be safe"
+              echo "::warning::Looking up the latest main build failed (local fingerprint $LOCAL) — building to be safe"
             fi
           fi
           echo "needs_build=$NEEDS_BUILD" >> "$GITHUB_OUTPUT"
@@ -129,9 +133,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -158,9 +162,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -192,9 +196,9 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -247,11 +251,11 @@ jobs:
     timeout-minutes: 15
     steps:
       # A closed PR's merge ref can be gone; main has the same project.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -297,9 +301,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm

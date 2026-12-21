@@ -19,6 +19,7 @@ import {
 import { describe, expect, it } from 'vite-plus/test';
 import {
   type BenchCase,
+  caseToday,
   containersOf,
   filterCases,
   loadCases,
@@ -79,9 +80,7 @@ import { tunedTurn } from './tuned.ts';
  *
  *   MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
  *
- * Apple: the desktop helper binary (MODEL_BENCH_HELPER, or the package's
- * own build; MODEL_BENCH_APPLE=0 leaves it out, MODEL_BENCH_APPLE_REQUIRED=1
- * adds it a second time, asked for every field). Ollama: MODEL_BENCH_OLLAMA
+ * Ollama: MODEL_BENCH_OLLAMA
  * names the model (several, comma-separated), MODEL_BENCH_OLLAMA_URL the
  * server. An OpenAI-compatible endpoint: MODEL_BENCH_OPENAI (models,
  * comma-separated), MODEL_BENCH_OPENAI_URL (base, up to `/v1`),
@@ -91,7 +90,7 @@ import { tunedTurn } from './tuned.ts';
  * MODEL_BENCH_PIPELINE lists what runs around the model, comma-separated:
  * `tuned` (the default: the app's prompt for a model trained on it,
  * `tuned.ts`) and `plain` (one prompt that states the conventions and
- * the schema, for a general model: `plain.ts`, the arm the training data's
+ * the schema, for a general model: `generalPhrase.ts` through `plain.ts`, the arm the training data's
  * teacher answers). MODEL_BENCH_RESCORE names earlier reports (files or
  * a folder of them) to score again by the checks as they are now, without
  * asking any model (`rescore.ts`).
@@ -272,10 +271,13 @@ type Pipeline = (typeof PIPELINES)[number];
 /** One turn through the pipeline the thread would use: the first phrase, or a change to the draft. */
 const runTurn = async (
   {
+    clock,
     containers,
     model,
     pipeline,
   }: {
+    /** `HH:MM`, the time of day the case is said at, where it names one. */
+    readonly clock: string | undefined;
     /** The calendars and lists the case's user has: every turn's prompt lists them. */
     readonly containers: TunedContainers;
     readonly model: LanguageModel;
@@ -289,6 +291,7 @@ const runTurn = async (
   if (pipeline === 'plain') {
     return plainTurn(model, {
       ...containers,
+      clock,
       draft,
       earlier: said,
       referenceDate: today,
@@ -296,7 +299,14 @@ const runTurn = async (
       timeZone: TIME_ZONE,
     });
   }
-  return tunedTurn(model, { ...containers, draft, earlier: said, referenceDate: today, text });
+  return tunedTurn(model, {
+    ...containers,
+    clock,
+    draft,
+    earlier: said,
+    referenceDate: today,
+    text,
+  });
 };
 
 /** `MODEL_BENCH_CONTAINERS=default`: a case that lists no calendars or lists is shown the default ones. */
@@ -312,7 +322,7 @@ const runCase = async (
     placeNames,
     places,
     speech,
-    today,
+    today: runToday,
   }: {
     readonly book: ReadonlyArray<Contact>;
     readonly device: Device;
@@ -324,6 +334,7 @@ const runCase = async (
     readonly today: string;
   },
 ): Promise<CaseReport> => {
+  const today = caseToday(benchCase, runToday);
   const languages = languagesFor(device, localeOf(benchCase));
   // The names Parakeet listens for: the address book's people, as the app hands them on (no
   // events here), and the places the run lists (MODEL_BENCH_PLACE_NAMES).
@@ -361,7 +372,7 @@ const runCase = async (
     const applied = await applyResult(
       draft,
       await runTurn(
-        { containers, model: model.model, pipeline },
+        { clock: benchCase.clock, containers, model: model.model, pipeline },
         draft,
         heard.text,
         today,
@@ -393,7 +404,7 @@ const runCase = async (
         await applyResult(
           draft,
           await runTurn(
-            { containers, model: model.model, pipeline },
+            { clock: benchCase.clock, containers, model: model.model, pipeline },
             draft,
             turn.input.transcript,
             today,
@@ -552,15 +563,12 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
       }
       // A folder without Parakeet's files stops the run: its phrases would be Apple's words under Parakeet's name.
       await speech?.ready();
-      const available = await benchProviders(helper, log);
+      const available = benchProviders();
       if (available.length === 0) {
-        log(
-          'No model to bench: build the desktop helper (pnpm --filter @calendar/desktop build:helper), point MODEL_BENCH_HELPER at one, or name a served model (MODEL_BENCH_OLLAMA, MODEL_BENCH_OPENAI).',
-        );
+        log('No model to bench: name a served model (MODEL_BENCH_OLLAMA, MODEL_BENCH_OPENAI).');
       }
       const arms = available.flatMap((provider) =>
         pipelines().map((pipeline) => ({
-          around: provider.around,
           model: provider.model,
           name: `${provider.name}+${pipeline}`,
           pipeline,
@@ -569,10 +577,7 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
       );
       for (const provider of arms) {
         const recorded = recording(provider.model);
-        const model = {
-          begin: recorded.begin,
-          model: provider.around === undefined ? recorded.model : provider.around(recorded.model),
-        };
+        const model = { begin: recorded.begin, model: recorded.model };
         const reports: Array<CaseReport> = [];
         for (const benchCase of cases) {
           const book = books[benchCase.contacts];

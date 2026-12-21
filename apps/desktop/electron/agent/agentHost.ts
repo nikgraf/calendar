@@ -1,10 +1,10 @@
+import { failureText } from '@calendar/core';
 import { unlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   type AgentChange,
-  AgentPolicy,
   agentErrorJson,
   AgentSignals,
   type AgentsState,
@@ -25,11 +25,12 @@ import {
   updateAgent,
 } from '@calendar/agent';
 import { SqliteClient } from '@effect/sql-sqlite-node';
-import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent, Notification } from 'electron';
-import { Effect, Layer, ManagedRuntime, Schema } from 'effect';
+import { app, Notification } from 'electron';
+import { Effect, Layer, ManagedRuntime } from 'effect';
 import type { BackendHost } from '../backendHost.ts';
 import { APP_NAMES, APP_VARIANT } from '../variant.ts';
-import { isOwnPage, showMainWindow } from '../windows.ts';
+import { attempt, feed, type Handlers } from '../host.ts';
+import { showMainWindow } from '../windows.ts';
 import { runCli } from './cliRunner.ts';
 import {
   COMMAND_DIR_ENV,
@@ -48,7 +49,7 @@ import { type AgentSocketServer, startAgentSocketServer } from './socketServer.t
 /**
  * Hosts the agent gateway in the main process: the agent store
  * (userData/agents.db), the Unix socket other agents connect to, and the
- * Settings UI's `agents:*` IPC. Tool calls run against the same backend
+ * Settings UI's desktop RPC handlers. Tool calls run against the same backend
  * runtime the renderer's rpc uses, through @calendar/agent's enforcement.
  *
  * The socket only exists while at least one agent does. Like the settings
@@ -64,8 +65,6 @@ const MAX_NAME_INPUT = 200;
 
 const log = (message: string, detail?: unknown): void =>
   console.log(`[agents] ${message}`, detail ?? '');
-
-const decodePolicy = Schema.decodeUnknownSync(AgentPolicy);
 
 /**
  * How an agent starts the relay: the bundled wrapper, or the built script
@@ -105,11 +104,8 @@ const commandPlace = (): CommandPlace | undefined => {
       };
 };
 
-const broadcast = (): void => {
-  for (const window of BrowserWindow.getAllWindows()) {
-    window.webContents.send('agents:changed');
-  }
-};
+const updates = feed<boolean>();
+const broadcast = () => updates.publish(true);
 
 const announce = (change: Extract<AgentChange, { type: 'approvalRequested' }>): void => {
   if (process.env['CALENDAR_NOTIFICATIONS'] === 'off' || !Notification.isSupported()) {
@@ -124,12 +120,6 @@ const announce = (change: Extract<AgentChange, { type: 'approvalRequested' }>): 
   notification.show();
 };
 
-/** Only this app's own page may manage agents. */
-const trusted = (event: IpcMainInvokeEvent): void => {
-  if (!event.senderFrame || !isOwnPage(event.senderFrame.url)) {
-    throw new Error('agents: untrusted sender');
-  }
-};
 const text = (value: unknown, what: string): string => {
   if (typeof value !== 'string' || value.length === 0 || value.length > MAX_NAME_INPUT) {
     throw new Error(`agents: invalid ${what}`);
@@ -137,7 +127,7 @@ const text = (value: unknown, what: string): string => {
   return value;
 };
 
-export const startAgentHost = (backend: BackendHost): void => {
+export const startAgentHost = (backend: BackendHost) => {
   const socketPath = agentSocketPath({
     env: process.env,
     home: homedir(),
@@ -195,7 +185,7 @@ export const startAgentHost = (backend: BackendHost): void => {
           }),
         );
       } catch (error) {
-        log('tool call failed', String(error));
+        log('tool call failed', failureText(error));
         return { error: { code: 'Failed', message: 'Solunivo could not run this.' }, ok: false };
       }
     };
@@ -225,7 +215,7 @@ export const startAgentHost = (backend: BackendHost): void => {
       );
       socketError = undefined;
     } catch (error) {
-      socketError = error instanceof Error ? error.message : String(error);
+      socketError = error instanceof Error ? error.message : failureText(error);
       console.warn('[agents] could not open the agent socket:', socketError);
     }
   };
@@ -246,7 +236,7 @@ export const startAgentHost = (backend: BackendHost): void => {
           log('no agents left; socket closed');
         }
       })
-      .catch((error: unknown) => log('socket sync failed', String(error)));
+      .catch((error: unknown) => log('socket sync failed', failureText(error)));
     return syncing;
   };
 
@@ -295,71 +285,70 @@ export const startAgentHost = (backend: BackendHost): void => {
     broadcast();
   };
 
-  ipcMain.handle('agents:state', (event) => {
-    trusted(event);
-    return state();
-  });
-  ipcMain.handle('agents:create', async (event, name: unknown) => {
-    trusted(event);
-    const created = await run(createAgent(text(name, 'name')));
-    await syncing;
-    return created;
-  });
-  ipcMain.handle('agents:update', async (event, id: unknown, changes: unknown) => {
-    trusted(event);
-    const { name, policy } = (changes ?? {}) as { name?: unknown; policy?: unknown };
-    return run(
-      updateAgent(text(id, 'id'), {
-        ...(name === undefined ? {} : { name: text(name, 'name') }),
-        ...(policy === undefined ? {} : { policy: decodePolicy(policy) }),
+  const handlers = {
+    agentsCommandInstall: () =>
+      attempt(async () => {
+        if (!place) {
+          throw new Error('agents: the command is not offered here');
+        }
+        try {
+          return await installCommandLink(place, osascriptAdmin);
+        } finally {
+          broadcast();
+        }
       }),
-    );
-  });
-  ipcMain.handle('agents:rotate', async (event, id: unknown) => {
-    trusted(event);
-    const agentId = text(id, 'id');
-    const token = await run(rotateAgentToken(agentId));
-    server?.disconnect(agentId);
-    return token === undefined ? null : { token };
-  });
-  ipcMain.handle('agents:remove', async (event, id: unknown) => {
-    trusted(event);
-    const agentId = text(id, 'id');
-    server?.disconnect(agentId);
-    await run(removeAgent(agentId));
-    await syncing;
-  });
-  // The `solunivo` command on PATH: 'done' or 'cancelled' (the password dialog).
-  ipcMain.handle('agents:command-install', async (event) => {
-    trusted(event);
-    if (!place) {
-      throw new Error('agents: the command is not offered here');
-    }
-    try {
-      return await installCommandLink(place, osascriptAdmin);
-    } finally {
-      broadcast();
-    }
-  });
-  ipcMain.handle('agents:command-remove', async (event) => {
-    trusted(event);
-    if (!place) {
-      throw new Error('agents: the command is not offered here');
-    }
-    try {
-      return await removeCommandLink(place, osascriptAdmin);
-    } finally {
-      broadcast();
-    }
-  });
-  ipcMain.handle('agents:decide', async (event, requestId: unknown, decision: unknown) => {
-    trusted(event);
-    if (decision !== 'approve' && decision !== 'deny') {
-      throw new Error('agents: invalid decision');
-    }
-    const settled = await run(decideRequest(text(requestId, 'request id'), decision));
-    return settled ? toRequestView(settled) : null;
-  });
+    agentsCommandRemove: () =>
+      attempt(async () => {
+        if (!place) {
+          throw new Error('agents: the command is not offered here');
+        }
+        try {
+          return await removeCommandLink(place, osascriptAdmin);
+        } finally {
+          broadcast();
+        }
+      }),
+    agentsCreate: ({ name }) =>
+      attempt(async () => {
+        const created = await run(createAgent(text(name, 'name')));
+        await syncing;
+        return created;
+      }),
+    agentsDecide: ({ decision, requestId }) =>
+      attempt(async () => {
+        const settled = await run(decideRequest(text(requestId, 'request id'), decision));
+        return settled ? toRequestView(settled) : null;
+      }),
+    agentsRemove: ({ id }) =>
+      attempt(async () => {
+        const agentId = text(id, 'id');
+        server?.disconnect(agentId);
+        await run(removeAgent(agentId));
+        await syncing;
+      }),
+    agentsRotate: ({ id }) =>
+      attempt(async () => {
+        const agentId = text(id, 'id');
+        const token = await run(rotateAgentToken(agentId));
+        server?.disconnect(agentId);
+        return token === undefined ? null : { token };
+      }),
+    agentsState: () => attempt(state),
+    agentsUpdate: ({ changes, id }) =>
+      attempt(async () => {
+        const { base, name, policy } = changes;
+        return (
+          (await run(
+            updateAgent(text(id, 'id'), {
+              ...(base === undefined ? {} : { base }),
+              ...(name === undefined ? {} : { name: text(name, 'name') }),
+              ...(policy === undefined ? {} : { policy }),
+            }),
+          )) ?? null
+        );
+      }),
+    onAgentsChanged: () => updates.stream(() => true),
+  } satisfies Handlers;
 
   backend.ready
     .then(async () => {
@@ -385,4 +374,5 @@ export const startAgentHost = (backend: BackendHost): void => {
       }
     }
   });
+  return handlers;
 };

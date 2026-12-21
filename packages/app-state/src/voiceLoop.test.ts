@@ -12,7 +12,6 @@ import {
   pendingLine,
   phraseWords,
   sendPress,
-  shouldListen,
   tapNeverCame,
   wordCount,
 } from './voiceLoop.ts';
@@ -35,22 +34,6 @@ describe('micPress', () => {
 
   it('a phrase still being read after hands-free ended is not a reason to start again', () => {
     expect(micPress({ handsFree: false, voice: 'transcribing' })).toBe('end');
-  });
-});
-
-describe('shouldListen', () => {
-  it('listens again once the last phrase is read and in the form', () => {
-    expect(shouldListen({ handsFree: true, hold: false, voice: 'idle' })).toBe(true);
-  });
-
-  it('waits while the form still takes the last phrase in', () => {
-    expect(shouldListen({ handsFree: true, hold: true, voice: 'idle' })).toBe(false);
-  });
-
-  it('never while a phrase is recorded or read, nor once hands-free ended', () => {
-    expect(shouldListen({ handsFree: true, hold: false, voice: 'recording' })).toBe(false);
-    expect(shouldListen({ handsFree: true, hold: false, voice: 'transcribing' })).toBe(false);
-    expect(shouldListen({ handsFree: false, hold: false, voice: 'idle' })).toBe(false);
   });
 });
 

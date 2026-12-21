@@ -1,8 +1,8 @@
 import {
   makeDirectBackendClient,
   mapToBackendError,
-  SignInCancelledError,
   Temporal,
+  type AddAccountParams,
   type BackendClient,
   type BackendHandlers,
 } from '@calendar/core';
@@ -16,13 +16,15 @@ import {
   TokenManager,
 } from '@calendar/google';
 import {
+  addGoogleAccount,
+  answerInvitations,
   AppleCalendarEvents,
   backgroundRefresh,
   commonBackendHandlers,
   type CommonBackendServices,
   DeviceContacts,
   EventMutations,
-  finishAddAccount,
+  type InvitationAnswer,
   LocalNotifications,
   makeSyncKicker,
   Mirrors,
@@ -37,8 +39,8 @@ import { AFTER_FIRST_UNLOCK, deleteItemAsync, getItemAsync, setItemAsync } from 
 import { Duration, Effect, Layer, ManagedRuntime, Schema } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 import {
-  fixtureSignIn,
   googleFixtureLayer,
+  makeFixtureSignIn,
   seedFixtureAccounts,
 } from '@calendar/sync/testing/googleFixture';
 import { liveWireLayer, seedLiveAccount } from '@calendar/sync/testing/liveWire';
@@ -50,6 +52,7 @@ import { iosContactsClient, iosContactsLayer } from './contactsClient.ts';
 import { iosAppleCalendarClient, iosAppleCalendarLayer } from './appleCalendarClient.ts';
 import { iosGeoLayer } from './geoClient.ts';
 import { iosRemindersClient, iosRemindersLayer } from './remindersClient.ts';
+import { startupFailureText, type StartupFailureText } from './startupFailureText.ts';
 
 class OAuthNotConfiguredError extends Schema.TaggedError<
   OAuthNotConfiguredError,
@@ -153,39 +156,33 @@ const appLayer = Mirrors.layer.pipe(
 
 const runtime = ManagedRuntime.make(appLayer);
 
+const fixtureSignIn = makeFixtureSignIn(googleFixture);
+
+const signIn = (options: AddAccountParams) =>
+  Effect.gen(function* () {
+    // The fake API (e2e bundles): the fixture's account, no sign-in sheet.
+    if (useGoogleFixture) {
+      return yield* fixtureSignIn(options);
+    }
+    if (!iosClientId) {
+      return yield* OAuthNotConfiguredError.make({
+        message:
+          'Google OAuth is not configured. Set the iOS OAuth client id ' +
+          '(expo.extra.googleIosClientId in apps/ios/app.json, or the dev ' +
+          "variant's in apps/ios/app.config.js) and rebuild.",
+      });
+    }
+    const grant = yield* signInWithGoogle(iosClientId, options);
+    return yield* (yield* TokenManager).exchangeCode(grant);
+  });
+
 const handlers: BackendHandlers<CommonBackendServices | TokenManager> = {
   ...commonBackendHandlers,
 
-  addAccount: ({ loginHint, tasks }) =>
-    Effect.gen(function* () {
-      // The fake API (e2e bundles): the fixture's account, no sign-in sheet.
-      if (useGoogleFixture) {
-        return yield* finishAddAccount(fixtureSignIn(googleFixture, { loginHint, tasks }), () =>
-          crypto.randomUUID(),
-        );
-      }
-      if (!iosClientId) {
-        return yield* OAuthNotConfiguredError.make({
-          message:
-            'Google OAuth is not configured. Set the iOS OAuth client id ' +
-            '(expo.extra.googleIosClientId in apps/ios/app.json, or the dev ' +
-            "variant's in apps/ios/app.config.js) and rebuild.",
-        });
-      }
-      const tokenManager = yield* TokenManager;
-      const grant = yield* Effect.tryPromise({
-        catch: (error) =>
-          Schema.is(SignInCancelledError)(error)
-            ? error
-            : OAuthNotConfiguredError.make({ message: String(error) }),
-        try: () => signInWithGoogle(iosClientId ?? '', { loginHint, tasks }),
-      });
-      const result = yield* tokenManager.exchangeCode(grant);
-      return yield* finishAddAccount(result, () => crypto.randomUUID());
-    }),
+  addAccount: (options) => addGoogleAccount(signIn(options), () => crypto.randomUUID()),
 };
 
-const directClient = makeDirectBackendClient(handlers, (effect) => runtime.runPromise(effect));
+const directClient = makeDirectBackendClient(handlers, runtime.contextEffect);
 
 // Permission belongs to the device, not the database runtime. Ask first so
 // an initialization failure cannot prevent the OS prompt. After a grant,
@@ -213,44 +210,53 @@ export const backendClient: BackendClient = {
     ),
 };
 
-/**
- * Whether the loops below already run. "Try again" on the error screen
- * remounts the screen that calls startSync; each call forked another poll
- * loop, notification scheduler and EventKit subscriber for the rest of the
- * process.
- */
-let syncStarted = false;
-
-export const startSync = (): void => {
-  if (syncStarted) {
-    return;
+/** What runs once the runtime is up: the seeds of test bundles, then sync, the schedule and the mirrors. */
+const startServices = Effect.gen(function* () {
+  if (useGoogleFixture) {
+    yield* seedFixtureAccounts(googleFixture);
   }
-  syncStarted = true;
-  runtime
-    .runPromise(
-      Effect.gen(function* () {
-        if (useGoogleFixture) {
-          yield* seedFixtureAccounts(googleFixture);
-        }
-        if (useGoogleLive) {
-          yield* seedLiveAccount(liveSeed);
-        }
-        const engine = yield* SyncEngine;
-        yield* engine.start;
-        yield* (yield* LocalNotifications).start;
-        yield* (yield* Mirrors).start;
-      }),
-    )
-    .catch(() => {
-      // Same reasoning as kickSync: a failed start must not surface as an
-      // unhandled rejection; the engine logs its own failures.
-    });
+  if (useGoogleLive) {
+    yield* seedLiveAccount(liveSeed);
+  }
+  const engine = yield* SyncEngine;
+  yield* engine.start;
+  yield* (yield* LocalNotifications).start;
+  yield* (yield* Mirrors).start;
+});
+
+/**
+ * Startup's answer, once per launch. "Try again" on the error screen
+ * remounts the tabs, whose `StartupGate` calls startSync: it gets the
+ * same answer, the services' `start`s run once anyway, and the fixture
+ * and live seeds do not run again.
+ */
+let started: Promise<StartupFailureText | null> | undefined;
+
+/**
+ * Starts the services and answers whether the backend started: null, or
+ * what to show in place of the tabs. Building the runtime opens and
+ * migrates the database, so a database this build refuses ends it here.
+ * The runtime keeps a failed build: every read fails the same way, and
+ * only a new launch tries again. Never rejects.
+ */
+export const startSync = (): Promise<StartupFailureText | null> => {
+  started ??= runtime.context().then(
+    () => {
+      runtime.runPromise(startServices).catch(() => {
+        // Same reasoning as kickSync: a failed start must not surface as an
+        // unhandled rejection; the engine logs its own failures.
+      });
+      return null;
+    },
+    (error: unknown) => startupFailureText(error),
+  );
+  return started;
 };
 
 // Immediate refresh when the app returns to the foreground; queued
-// changes backing off go out with it too (syncNow).
+// changes backing off go out with it too (requestSyncNow).
 export const kickSync = makeSyncKicker(() =>
-  runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.syncNow)),
+  runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.requestSyncNow)),
 );
 
 /**
@@ -261,6 +267,14 @@ export const kickSync = makeSyncKicker(() =>
  */
 export const runBackgroundRefresh = (): Promise<void> =>
   runtime.runPromise(backgroundRefresh('20 seconds', '20 seconds'));
+
+/**
+ * Answers given with an invitation notification's buttons: queued, then
+ * synced within 20 s — about what iOS grants an app woken for a button —
+ * and the answered notifications cleared (`answerInvitations`).
+ */
+export const runInvitationAnswers = (answers: ReadonlyArray<InvitationAnswer>): Promise<void> =>
+  runtime.runPromise(answerInvitations(answers, '20 seconds'));
 
 /** Refreshes the OS notification schedule now — on return to the foreground, next to kickSync. */
 export const runLocalNotifications = (): void => {

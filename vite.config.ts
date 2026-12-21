@@ -2,6 +2,7 @@ import { recommended } from '@effect/tsgo/oxlint-presets';
 import nkzw from '@nkzw/oxlint-config';
 import { defineConfig } from 'vite-plus';
 import type { OxlintConfig } from 'vite-plus/lint';
+import { effectFiles } from './scripts/lint/effectFiles.ts';
 
 // Effect's recommended rules (@effect/tsgo, which `prepare` patches into the
 // Oxlint and the type-aware linter, tsrs, that vite-plus bundles), every one
@@ -273,6 +274,65 @@ const oxlint: OxlintConfig = {
   rules: Object.fromEntries(oxlintBeyondNkzw.map((rule) => [rule, 'error' as const])),
 };
 
+// Hermes, the iPhone's JavaScript engine, has none of the array methods
+// that return a changed copy: a call is "undefined is not a function"
+// there, while Node's unit tests and the desktop pass. Three of them in
+// the queue's own code failed every save on the iPhone (#374), and only
+// its e2e said so. The fourth, `with`, is left out: the name is too
+// common to restrict on its own.
+const hermesLacks = Object.entries({
+  toReversed: 'reverse',
+  toSorted: 'sort',
+  toSpliced: 'splice',
+}).map(([property, inPlace]) => ({
+  message: `Hermes, the iPhone's JavaScript engine, has no ${property} (#374): ${inPlace} a copy, \`const copy = [...list]; copy.${inPlace}(…)\`.`,
+  property,
+}));
+
+// One migration runner for both apps, `runMigrations`
+// (packages/db/src/migrate.ts). It refuses a database that holds a
+// migration this build does not know (a downgrade, another branch's
+// build), where Effect's Migrator runs the ids above the latest and goes
+// on. And Metro rejects the non-literal `import()` in Effect's
+// `MigratorFileSystem`, which the Node SQLite package's `SqliteMigrator`
+// re-exports.
+const RUN_MIGRATIONS =
+  'Migrate with runMigrations (packages/db/src/migrate.ts): it refuses a database with a migration this build does not know, and Metro cannot bundle Effect’s file-system loader.';
+const migratorImports = [
+  { importNames: ['Migrator'], message: RUN_MIGRATIONS, name: 'effect/sql' },
+  { message: RUN_MIGRATIONS, name: 'effect/sql/Migrator' },
+  { message: RUN_MIGRATIONS, name: 'effect/sql/MigratorFileSystem' },
+  ...['@effect/sql-sqlite-node', '@effect/sql-sqlite-react-native'].flatMap((name) => [
+    { importNames: ['SqliteMigrator'], message: RUN_MIGRATIONS, name },
+    { message: RUN_MIGRATIONS, name: `${name}/SqliteMigrator` },
+  ]),
+];
+
+// An effect is for what lives outside React, and the hooks that wrap it
+// exist once (`effectFiles`). In a screen it is mostly a load, a ref kept
+// current or the next step after a state change, and each has a better
+// home. `react/set-state-in-effect` and its neighbours catch the plain
+// cases; a step taken through a callback or `useEffectEvent` passes them.
+const effectImports = [
+  {
+    // `default`: the whole of React, its effects included (`React.useEffect`).
+    importNames: ['default', 'useEffect', 'useInsertionEffect', 'useLayoutEffect'],
+    message:
+      'Load with useLoaded, keep a value current with useLatest (@calendar/app-state), and take the next step in the handler or reducer that changed the state. A new hook for something outside React joins scripts/lint/effectFiles.ts.',
+    name: 'react',
+  },
+];
+
+// `failureText` is the log's: it puts the error's name in front
+// ("core/BackendError: …"), which 16 of the screens' files once showed
+// people.
+const failureTextImports = ['@calendar/core', '@calendar/core/failureText'].map((name) => ({
+  importNames: ['failureText'],
+  message:
+    "Show a failure with errorMessage (@calendar/app-state): failureText puts the error's name in front.",
+  name,
+}));
+
 export default defineConfig({
   fmt: {
     ignorePatterns: [
@@ -308,6 +368,9 @@ export default defineConfig({
       'apps/ios/ios/',
       'vite.config.ts.timestamp-*',
     ],
+    // The repo's own rules (scripts/lint/solunivo.ts), each switched on
+    // below where it applies.
+    jsPlugins: ['./scripts/lint/solunivo.ts'],
     // Type-aware rules (tsrs, vite-plus's Rust port of the TypeScript 7
     // compiler `pnpm typecheck` runs) for what the type checker accepts but is still
     // wrong: a promise nobody waits for, `[object Object]` in a message.
@@ -355,6 +418,14 @@ export default defineConfig({
         },
       },
       {
+        // A spec finds elements by test id, never by a class that says how
+        // they look (AGENTS.md).
+        files: ['apps/desktop/e2e/**'],
+        rules: {
+          'solunivo/no-class-selector': 'error',
+        },
+      },
+      {
         // The dictation worklet runs in an AudioWorkletGlobalScope:
         // registerProcessor and AudioWorkletProcessor are its globals.
         files: ['apps/desktop/public/*.worklet.js'],
@@ -383,7 +454,11 @@ export default defineConfig({
         // has Vitest's `expect.stringContaining` and the other asymmetric
         // matchers, typed `any` so they fit any field. And in a test, a `!`
         // or an `as` that guesses wrong fails the test, which is the check
-        // (`results[0]!`, an e2e page function's `$.el(…)!`).
+        // (`results[0]!`, an e2e page function's `$.el(…)!`). A test's
+        // error text is read only in its own failure, and a page function
+        // runs in the page, where no import reaches: `String()` of an
+        // `unknown` stays allowed there, an object of known type does not;
+        // and JavaScript cannot write `: unknown` on a callback's error.
         files: [
           '**/*.js',
           '**/*.cjs',
@@ -394,6 +469,7 @@ export default defineConfig({
           'apps/desktop/e2e/**',
         ],
         rules: {
+          'typescript/no-base-to-string': 'error',
           'typescript/no-non-null-assertion': 'off',
           'typescript/no-unsafe-argument': 'off',
           'typescript/no-unsafe-assignment': 'off',
@@ -401,6 +477,7 @@ export default defineConfig({
           'typescript/no-unsafe-member-access': 'off',
           'typescript/no-unsafe-return': 'off',
           'typescript/no-unsafe-type-assertion': 'off',
+          'typescript/use-unknown-in-catch-callback-variable': 'off',
         },
       },
       {
@@ -410,6 +487,53 @@ export default defineConfig({
         rules: {
           'effecttsgo/strict-effect-provide': 'off',
           'effecttsgo/yield-in-call-argument': 'off',
+        },
+      },
+      {
+        // The source the iOS bundle can be built from (`hermesLacks`,
+        // above), the fakes under `testing/` and the e2e fixtures included:
+        // the iOS backend imports them for its fixture and live wiring. Only
+        // what runs under Node alone is left out: tests, the live suite and
+        // the iOS e2e's CI scripts. Nor do the desktop and the website run
+        // on Hermes.
+        excludeFiles: [
+          '**/*.test.{ts,tsx}',
+          '**/*.live.ts',
+          'packages/sync/src/live/**',
+          'apps/ios/e2e/ci/**',
+        ],
+        files: ['packages/*/src/**/*.{ts,tsx}', 'apps/ios/**/*.{ts,tsx}'],
+        rules: {
+          'no-restricted-properties': ['error', ...hermesLacks],
+        },
+      },
+      {
+        // The screens, and the state behind them, show a failure with
+        // `errorMessage` (`failureTextImports`). An override's options
+        // replace the rule's own, so the others are named again.
+        files: [
+          'apps/desktop/renderer/**',
+          'apps/ios/app/**',
+          'apps/ios/src/ui/**',
+          'packages/app-state/src/**',
+        ],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            { paths: [...migratorImports, ...failureTextImports, ...effectImports] },
+          ],
+        },
+      },
+      {
+        // The files that still have an effect: what the screens may not
+        // import, less `effectImports`. After the screens' override, so
+        // that it wins.
+        files: [...effectFiles],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            { paths: [...migratorImports, ...failureTextImports] },
+          ],
         },
       },
     ],
@@ -427,6 +551,8 @@ export default defineConfig({
         'error',
         { controlComponents: ['ReminderTimeInput'], depth: 3 },
       ],
+      // `migratorImports` and `effectImports`, above.
+      'no-restricted-imports': ['error', { paths: [...migratorImports, ...effectImports] }],
       // @nkzw's options, with unused arguments checked too: a parameter
       // nobody reads (a prop the caller passes for nothing) is flagged
       // unless a later one is used or its name starts with `_`.
@@ -440,7 +566,12 @@ export default defineConfig({
         },
       ],
       'typescript/await-thenable': 'error',
-      'typescript/no-base-to-string': 'error',
+      // Errors read through `failureText` or, shown to a person,
+      // `errorMessage` (core's `failureText.ts`), never `String()`: a
+      // caught value is `unknown`, and a plain object in it reads
+      // `[object Object]`. `checkUnknown` flags `String()` and `${}` on an
+      // `unknown` too, where the rule otherwise looks away.
+      'typescript/no-base-to-string': ['error', { checkUnknown: true }],
       // A write left running: Expo SDK 58's File.write turned async and three
       // callers kept using it as if it were writeSync.
       'typescript/no-floating-promises': 'error',
@@ -451,6 +582,10 @@ export default defineConfig({
       // allows rethrowing it.
       'typescript/prefer-promise-reject-errors': ['error', { allowThrowingUnknown: true }],
       'typescript/restrict-template-expressions': 'error',
+      // TypeScript types what a Promise's `.catch` callback, or `.then`'s
+      // second, is given as `any`, and `String()` of an `any` is no finding
+      // of `no-base-to-string` above. Written `: unknown`, it is one.
+      'typescript/use-unknown-in-catch-callback-variable': 'error',
     },
   },
   staged: {
@@ -461,14 +596,17 @@ export default defineConfig({
     // caps calendar creation per account and day).
     globalSetup: process.env['GOOGLE_LIVE'] ? ['packages/sync/src/live/globalSetup.ts'] : [],
     hookTimeout: process.env['GOOGLE_LIVE'] ? 120_000 : 10_000,
-    // `GOOGLE_LIVE=1`: the real-account suite (packages/sync/src/live), never
-    // part of `pnpm test` — it needs a refresh token and writes to Google.
+    // `GOOGLE_LIVE=1`: the Google scenarios (packages/sync/src/live) alone,
+    // on the real test account (a refresh token, writes to Google). Without
+    // it they run on the fake Google among the unit tests.
     include: process.env['E2E']
       ? ['apps/desktop/e2e/**/*.e2e.ts']
       : process.env['GOOGLE_LIVE']
         ? ['packages/sync/src/live/**/*.live.ts']
         : [
             'packages/*/src/**/*.test.{ts,tsx}',
+            // The Google scenarios, on the fake here (`googleScenario`).
+            'packages/sync/src/live/**/*.live.ts',
             'apps/desktop/e2e/**/*.test.ts',
             'apps/desktop/electron/**/*.test.{ts,tsx}',
             'apps/desktop/renderer/**/*.test.{ts,tsx}',

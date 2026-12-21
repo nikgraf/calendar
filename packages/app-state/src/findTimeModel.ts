@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { type FinderReader, findSlotsFor } from '@calendar/ai';
 import {
   type BackendClient,
@@ -123,7 +124,7 @@ export const useFindTimeModel = ({
   readonly durationMinutes: number;
   /** Rows that are not busy time: the event being rescheduled (`rescheduledEventExclusion`). */
   readonly excludeEvent?: ((event: EventRecord) => boolean) | undefined;
-  /** How a phrase is read: the Assistant's model once it is ready, else Apple's or a served one with the word rules. */
+  /** How a phrase is read: by the model chosen (`AssistantJobs`), the own one's tuned prompt or a server's general one. */
   readonly finder: FinderReader;
   /** A phrase named what the time is for: the form may take it as its title. */
   readonly onTitle?: ((title: string) => void) | undefined;
@@ -185,7 +186,9 @@ export const useFindTimeModel = ({
     setBusy(true);
     setError(null);
     try {
-      const found = await findSlotsFor(backend, constraints, timeZone, { exclude: excludeEvent });
+      const found = await Effect.runPromise(
+        findSlotsFor(backend, constraints, timeZone, { exclude: excludeEvent }),
+      );
       if (mine !== request.current) {
         return;
       }
@@ -232,7 +235,7 @@ export const useFindTimeModel = ({
       }
     } catch {
       if (mine === request.current) {
-        setError('On-device model unavailable.');
+        setError('The Assistant’s model is not available.');
       }
     } finally {
       if (mine === request.current) {

@@ -1,4 +1,4 @@
-import { useBackendMutations } from '@calendar/app-state';
+import { errorMessage, useBackendMutations } from '@calendar/app-state';
 import {
   describeImportSummary,
   formatSettingsDocument,
@@ -86,7 +86,7 @@ export const useSettingsTransfer = (): SettingsTransfer => {
       setNotice(outcome.notice);
       return outcome.result;
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error));
+      setNotice(errorMessage(error));
       return null;
     } finally {
       setBusy(false);

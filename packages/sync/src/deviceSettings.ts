@@ -1,6 +1,5 @@
 import {
   applyOnboardingChange,
-  type BirthdayReminder,
   BirthdayReminderOverride,
   type BirthdayReminderOverrides,
   BirthdayReminderSettings,
@@ -8,7 +7,6 @@ import {
   canonicalBirthdayReminders,
   canonicalOnboardingState,
   DEFAULT_BIRTHDAY_REMINDER_SETTINGS,
-  DEFAULT_BIRTHDAY_REMINDER_TIME,
   DEFAULT_EVENT_NOTIFICATION_SETTINGS,
   DEFAULT_NEW_EVENT_SETTINGS,
   DEFAULT_ONBOARDING_STATE,
@@ -26,7 +24,6 @@ import {
   TaskNotificationSettings,
   Temporal,
   TimeZoneSettings,
-  upgradeBirthdayReminderData,
   ViewPreferences,
 } from '@calendar/core';
 import { DeviceSettingsRepo } from '@calendar/db';
@@ -41,32 +38,13 @@ const decodeSettings = Schema.decodeUnknownEffect(BirthdayReminderSettings);
 /** The device_settings key for per-person birthday reminders. */
 export const BIRTHDAY_REMINDER_OVERRIDES_KEY = 'birthdayReminderOverrides';
 
-/**
- * Both birthday keys as stored, in today's shape: a device that saved
- * them before each reminder had its own time reads every lead at the one
- * time it had then (`upgradeBirthdayReminderData`). `staleOverrides`
- * says per-person entries are still in that shape, timed from the
- * general settings as they are now.
- */
-const readStoredBirthdays = Effect.gen(function* () {
-  const repo = yield* DeviceSettingsRepo;
-  const settings = yield* repo.get(BIRTHDAY_REMINDERS_KEY);
-  const overrides = yield* repo.get(BIRTHDAY_REMINDER_OVERRIDES_KEY);
-  const upgraded = upgradeBirthdayReminderData({ overrides, settings });
-  const staleOverrides =
-    Array.isArray(overrides) &&
-    Array.isArray(upgraded.overrides) &&
-    upgraded.overrides.some((entry, index) => entry !== overrides[index]);
-  return { ...upgraded, staleOverrides };
-});
-
 /** The stored preferences, or the defaults when nothing (or nothing decodable) is stored. */
 export const readBirthdayReminderSettings: Effect.Effect<
   BirthdayReminderSettings,
   SqlError,
   DeviceSettingsRepo
 > = Effect.gen(function* () {
-  const { settings } = yield* readStoredBirthdays;
+  const settings = yield* (yield* DeviceSettingsRepo).get(BIRTHDAY_REMINDERS_KEY);
   if (settings === null) {
     return DEFAULT_BIRTHDAY_REMINDER_SETTINGS;
   }
@@ -79,42 +57,15 @@ export const readBirthdayReminderSettings: Effect.Effect<
   );
 });
 
-/**
- * The lead days alone, beside `reminders` in what is stored: an older
- * app reading this database (a PR Preview loaded on the iPhone and rolled
- * back, a downgrade) requires `leadDays` (and `time`) and would read
- * reminders off and drop every person on its next save. It ignores
- * `reminders`, and this app ignores these; they can go once no installed
- * app predates `reminders`.
- */
-const legacyLeadDays = (reminders: ReadonlyArray<BirthdayReminder>) =>
-  reminders.map((reminder) => reminder.leadDays);
-
-const settingsLock = Semaphore.makeUnsafe(1);
-
-/**
- * Saves the general preferences, one save at a time so they land in the
- * order they were made. The first save over the old shape takes its
- * shared time with it, so per-person entries still in that shape are
- * rewritten first, at that time: a later change to the general reminders
- * must not move them.
- */
+/** Saves the general preferences. */
 export const writeBirthdayReminderSettings = (
   settings: BirthdayReminderSettings,
 ): Effect.Effect<void, SqlError, DeviceSettingsRepo> =>
-  settingsLock.withPermits(1)(
-    Effect.gen(function* () {
-      if ((yield* readStoredBirthdays).staleOverrides) {
-        yield* updateBirthdayReminderOverrides((current) => current);
-      }
-      // One per lead, ordered, so the stored value is canonical.
-      const reminders = canonicalBirthdayReminders(settings.reminders);
-      yield* (yield* DeviceSettingsRepo).set(BIRTHDAY_REMINDERS_KEY, {
-        enabled: settings.enabled,
-        leadDays: legacyLeadDays(reminders),
-        reminders,
-        time: reminders[0]?.time ?? DEFAULT_BIRTHDAY_REMINDER_TIME,
-      });
+  Effect.flatMap(DeviceSettingsRepo, (repo) =>
+    // One per lead, ordered, so the stored value is canonical.
+    repo.set(BIRTHDAY_REMINDERS_KEY, {
+      enabled: settings.enabled,
+      reminders: canonicalBirthdayReminders(settings.reminders),
     }),
   );
 
@@ -130,7 +81,7 @@ export const readBirthdayReminderOverrides: Effect.Effect<
   SqlError,
   DeviceSettingsRepo
 > = Effect.gen(function* () {
-  const raw = (yield* readStoredBirthdays).overrides;
+  const raw = yield* (yield* DeviceSettingsRepo).get(BIRTHDAY_REMINDER_OVERRIDES_KEY);
   if (!Array.isArray(raw)) {
     return [];
   }
@@ -154,7 +105,6 @@ export const writeBirthdayReminderOverrides = (
       canonicalBirthdayOverrides(overrides).map((override) => ({
         day: override.day,
         displayName: override.displayName,
-        leadDays: legacyLeadDays(override.reminders),
         month: override.month,
         reminders: override.reminders,
       })),
@@ -186,7 +136,8 @@ const decodeEventNotificationSettings = Schema.decodeUnknownEffect(EventNotifica
 
 /**
  * The stored preferences, or the defaults (on) when nothing decodable is
- * stored. `dismissWhenOver` only once someone set it (absent reads as on).
+ * stored. `dismissWhenOver` and `invitations` only once someone set them
+ * (absent reads as on).
  */
 export const readEventNotificationSettings: Effect.Effect<
   EventNotificationSettings,
@@ -215,6 +166,7 @@ export const writeEventNotificationSettings = (
         : { dismissWhenOver: settings.dismissWhenOver }),
       enabled: settings.enabled,
       includeAppleCalendar: settings.includeAppleCalendar,
+      ...(settings.invitations === undefined ? {} : { invitations: settings.invitations }),
     }),
   );
 

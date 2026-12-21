@@ -47,9 +47,7 @@ const handlersOf = (group: unknown): ReadonlyArray<unknown> => {
 };
 
 const runsHook = (handler: unknown, hookPath: string) =>
-  isRecord(handler) &&
-  typeof handler['command'] === 'string' &&
-  handler['command'].includes(hookPath);
+  isRecord(handler) && handler['command'] === codexHandler(hookPath).command;
 
 /**
  * Codex's `hooks.json` with the hook after `apply_patch`, once: every

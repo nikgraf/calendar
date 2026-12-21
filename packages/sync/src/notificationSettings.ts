@@ -4,6 +4,7 @@ import {
   type EventNotificationSettings,
   mergeEventNotificationSettings,
   mergeTaskNotificationSettings,
+  notifiesInvitations,
   type TaskNotificationSettings,
   type TimeZoneSettings,
   withBirthdayOverride,
@@ -47,7 +48,7 @@ const applyWithPermission = (
     const sink = yield* NotificationSink;
     const ask = enabled && (sink.kind === 'scheduled' || !wasEnabled);
     const notificationsGranted = ask ? yield* sink.ensurePermission : true;
-    yield* Effect.forkDetach((yield* LocalNotifications).run);
+    yield* (yield* LocalNotifications).requestRun;
     return { notificationsGranted };
   });
 
@@ -81,7 +82,7 @@ export const applyBirthdayReminderOverride = (
     yield* updateBirthdayReminderOverrides((overrides) =>
       withBirthdayOverride(overrides, input, input.reminders),
     );
-    yield* Effect.forkDetach((yield* LocalNotifications).run);
+    yield* (yield* LocalNotifications).requestRun;
   });
 
 export const applyEventNotificationSettings = (
@@ -89,9 +90,15 @@ export const applyEventNotificationSettings = (
 ): Effect.Effect<NotificationSettingsResult, SqlError, NotificationSettingsServices> =>
   Effect.gen(function* () {
     const previous = yield* readEventNotificationSettings;
-    // A field the caller leaves out (an older file or client) keeps its value.
-    yield* writeEventNotificationSettings(mergeEventNotificationSettings(previous, settings));
-    return yield* applyWithPermission(settings.enabled, previous.enabled);
+    // A field the caller leaves out (a Mac, a file without it) keeps its value.
+    const merged = mergeEventNotificationSettings(previous, settings);
+    yield* writeEventNotificationSettings(merged);
+    // Each kind on its own: one switched on is a reason to ask (an
+    // immediate sink asks only then), the other being on already is not.
+    const turnedOn =
+      (merged.enabled && !previous.enabled) ||
+      (notifiesInvitations(merged) && !notifiesInvitations(previous));
+    return yield* applyWithPermission(merged.enabled || notifiesInvitations(merged), !turnedOn);
   });
 
 export const applyTaskNotificationSettings = (
@@ -99,7 +106,7 @@ export const applyTaskNotificationSettings = (
 ): Effect.Effect<NotificationSettingsResult, SqlError, NotificationSettingsServices> =>
   Effect.gen(function* () {
     const previous = yield* readTaskNotificationSettings;
-    // A switch the caller leaves out (an older file or client) keeps its value.
+    // A switch the caller leaves out (a file without it) keeps its value.
     yield* writeTaskNotificationSettings(mergeTaskNotificationSettings(previous, settings));
     return yield* applyWithPermission(settings.enabled, previous.enabled);
   });
@@ -114,5 +121,5 @@ export const applyTimeZoneSettings = (
 ): Effect.Effect<void, SqlError, DeviceSettingsRepo | LocalNotifications> =>
   Effect.gen(function* () {
     yield* writeTimeZoneSettings(settings);
-    yield* Effect.forkDetach((yield* LocalNotifications).run);
+    yield* (yield* LocalNotifications).requestRun;
   });

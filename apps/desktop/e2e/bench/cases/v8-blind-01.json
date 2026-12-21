@@ -1,0 +1,13 @@
+{
+  "blind": true,
+  "lang": "en",
+  "saidOn": 3,
+  "clock": "08:40",
+  "tags": ["day"],
+  "turns": [
+    {
+      "input": { "text": "coffee with Priya next Friday at 10" },
+      "expect": { "title": "coffee with priya", "weekday": 5, "dayOffset": 2, "startTime": "10:00" }
+    }
+  ]
+}

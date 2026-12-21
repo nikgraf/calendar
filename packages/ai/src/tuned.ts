@@ -35,7 +35,7 @@ import { answerResult, type DraftState, draftState, type TurnDraft } from './tun
  * A change to a prompt's bytes moves this, together with a model trained
  * on the new bytes.
  */
-export const TUNED_PROMPT_RELEASE = 'v7';
+export const TUNED_PROMPT_RELEASE = 'v8';
 
 export const TUNED_PHRASE_MARKER = 'Phrase: ';
 export const TUNED_DRAFT_MARKER = 'Draft: ';
@@ -209,6 +209,8 @@ export const buildTunedRefinePrompt = ({
  * before, the words, and the calendars and lists there are to choose from.
  */
 export interface TunedTurn extends TunedContainers {
+  /** `HH:MM`, the time of day the words are said at: a weekday named on that weekday is today only until its start (`said.ts`). */
+  readonly clock?: string | undefined;
   readonly draft: TurnDraft | undefined;
   readonly earlier: ReadonlyArray<string>;
   readonly referenceDate: string;
@@ -242,12 +244,14 @@ export const tunedPrompt = ({
  */
 export const tunedAnswerResult = (
   answer: unknown,
-  turn: Pick<TunedTurn, 'calendars' | 'draft' | 'lists' | 'referenceDate'>,
+  turn: Pick<TunedTurn, 'calendars' | 'clock' | 'draft' | 'lists' | 'referenceDate'>,
   adjust?: (answer: unknown) => unknown,
 ): QuickAddResult | RefineResult => {
   const day = workedTimes(
     worked(answer, {
+      clock: turn.clock,
       draftDate: turn.draft?.prefill.date,
+      draftStart: turn.draft?.prefill.isAllDay === true ? undefined : turn.draft?.prefill.startTime,
       entryDate: turn.draft?.entryDate,
       referenceDate: turn.referenceDate,
     }),

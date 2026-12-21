@@ -1,4 +1,5 @@
 import {
+  errorMessage,
   useBackendMutations,
   useLessonTried,
   useSettingsEditor,
@@ -39,7 +40,7 @@ export function TaskNotificationsSection() {
             : 'Notifications are off — allow Solunivo in System Settings › Notifications.',
         );
       },
-      (error: unknown) => setNotice(error instanceof Error ? error.message : String(error)),
+      (error: unknown) => setNotice(errorMessage(error)),
     );
 
   return (

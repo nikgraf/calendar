@@ -1,11 +1,6 @@
+import { type CaptureSource, guideNames, type Heard, type ModelStatus } from '@calendar/ai';
 import {
-  type AssistantModelState,
-  type CaptureSource,
-  guideNames,
-  type Heard,
-  type ModelStatus,
-} from '@calendar/ai';
-import {
+  type Assistant,
   changedLine,
   containerNames,
   draftContainers,
@@ -36,7 +31,6 @@ import { assistantFieldCopy } from '../../ai/assistantModel.ts';
 import { desktopSpeech } from '../../ai/desktopSpeech.ts';
 import { requestCodeImport } from '../../settingsCode/codeImportRequests.ts';
 import { Button } from '../../ui/Button.tsx';
-import { TEXT_LINK_CLASS } from '../../ui/buttonStyles.ts';
 import { ArrowUpIcon, EqualCircleIcon, SparkleIcon, SpinnerIcon } from '../../ui/icons.tsx';
 import {
   captureSourceOf,
@@ -46,7 +40,7 @@ import {
 } from '../captureClipboard.ts';
 import { AssistantCard } from './AssistantCard.tsx';
 import { AssistantGuide, GuideChips } from './AssistantGuide.tsx';
-import { AssistantModelNotice } from './AssistantModelNotice.tsx';
+import { AssistantModelNotice, ServerStandInNote } from './AssistantModelNotice.tsx';
 import { DraftQuestions } from './DraftQuestions.tsx';
 import { MicButton } from './MicButton.tsx';
 
@@ -106,13 +100,7 @@ function VersionRow({
           {summary}
         </p>
       </div>
-      <Button
-        data-testid="assistant-restore"
-        disabled={disabled}
-        onClick={onRestore}
-        size="sm"
-        variant="ghost"
-      >
+      <Button data-testid="assistant-restore" disabled={disabled} onClick={onRestore} size="sm">
         Restore
       </Button>
     </div>
@@ -215,11 +203,8 @@ export function AssistantView({
 }: {
   /** The view is the one on show: it takes the focus and follows its newest row only then. */
   readonly active: boolean;
-  /** The Assistant's own model: where it stands, and the status that says whether it answers. */
-  readonly availability: {
-    readonly state: AssistantModelState | undefined;
-    readonly status: ModelStatus | null;
-  };
+  /** The Assistant: the model it asks, and the status that says whether it answers. */
+  readonly availability: Assistant;
   /** Above the conversation: the lesson's frame. */
   readonly banner?: ReactNode;
   readonly calendars: ReadonlyArray<CalendarInfo>;
@@ -316,7 +301,7 @@ export function AssistantView({
   // "What can I say?": the guide in the conversation's place, until a
   // phrase is on its way or an example is picked.
   const [guide, setGuide] = useState(false);
-  // Back goes back to the link it came from, once the empty conversation is there again.
+  // Back goes back to the button it came from, once the empty conversation is there again.
   const guideLink = useRef<HTMLButtonElement>(null);
   const backToLink = useRef(false);
   useEffect(() => {
@@ -371,9 +356,10 @@ export function AssistantView({
         >
           {banner}
           {/* The lesson's banner offers the model in the demo; the notice would say it twice. */}
-          {unavailable && availability.state && demo === undefined ? (
-            <AssistantModelNotice state={availability.state} />
+          {unavailable && demo === undefined ? (
+            <AssistantModelNotice assistant={availability} />
           ) : null}
+          <ServerStandInNote assistant={availability} />
           {!started && demo !== undefined && !saying ? (
             <div
               className="flex flex-1 flex-col items-center justify-center gap-1 px-4 text-center"
@@ -401,15 +387,15 @@ export function AssistantView({
               {banner === undefined || banner === null ? (
                 <GuideChips disabled={!quick.canSay} names={names} onPick={pick} />
               ) : null}
-              <button
-                className={`mt-3 text-sm ${TEXT_LINK_CLASS}`}
+              <Button
+                className="mt-3"
                 data-testid="assistant-guide-open"
                 onClick={() => setGuide(true)}
                 ref={guideLink}
-                type="button"
+                size="sm"
               >
                 What can I say?
-              </button>
+              </Button>
             </div>
           ) : null}
           {assistant === 'saved' && steps.at > 0 ? (
@@ -472,7 +458,7 @@ export function AssistantView({
 
       <AssistantInput
         demo={demo}
-        fieldCopy={assistantFieldCopy(availability.state)}
+        fieldCopy={assistantFieldCopy(availability)}
         hasDrafts={drafts.length > 0}
         inputRef={inputRef}
         onCapture={onCapture}
@@ -592,12 +578,11 @@ function CardFooter({
             disabled={steps.locked}
             onClick={steps.back}
             size="sm"
-            variant="ghost"
           >
             Undo
           </Button>
         ) : null}
-        <Button data-testid="assistant-edit" onClick={onEdit} size="sm" variant="ghost">
+        <Button data-testid="assistant-edit" onClick={onEdit} size="sm">
           Edit
         </Button>
       </div>
@@ -744,7 +729,7 @@ function AssistantInput({
       <div className="flex items-center gap-2">
         <label
           // Over the microphone's halo, which reaches past its button.
-          className={`relative z-1 flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control bg-fill pr-2 pl-3 text-sm has-[input:focus]:ring-2 has-[input:focus]:ring-focus ${
+          className={`relative z-1 flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control bg-fill pr-2 pl-3 text-sm has-[input:focus]:focus-ring ${
             locked ? 'opacity-70' : ''
           }`}
           title={locked ? fieldCopy : undefined}

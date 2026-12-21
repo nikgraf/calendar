@@ -18,7 +18,7 @@ const describes = ($: PageKit, word: string, count: number, list: ReadonlyArray<
  * Waits as a spec would write them, type-checked by `pnpm typecheck` and
  * never run: each `@ts-expect-error` fails the check once its line compiles.
  */
-const waits = (cdp: Cdp) => [
+export const waits = (cdp: Cdp) => [
   // @ts-expect-error -- `?? null === 'v'` reads as `?? (null === 'v')`: a string or a boolean.
   cdp.waitUntil(($) => $.el('h1')?.textContent ?? null === 'v'), // eslint-disable-line no-constant-binary-expression -- the bug, on purpose
   // @ts-expect-error -- `?? ''.includes('v')` asks `''` alone: a string or a boolean.
@@ -154,9 +154,5 @@ describe('page functions', () => {
         return status;
       }),
     ).toEqual(['String', 'status']);
-  });
-
-  it('wait on a boolean, so a fallback that takes in a comparison does not compile', () => {
-    expect(waits).toBeTypeOf('function');
   });
 });

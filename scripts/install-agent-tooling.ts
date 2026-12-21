@@ -10,8 +10,15 @@
  *
  *   node scripts/install-agent-tooling.ts
  */
-import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -19,6 +26,7 @@ import {
   CLAUDE_PLUGIN,
   claudeLspConfig,
   claudePluginManifest,
+  codexHandler,
   withCodexHook,
 } from './agentTooling.ts';
 import { isRecord } from './isRecord.ts';
@@ -29,9 +37,24 @@ const writeJson = (path: string, value: unknown) => {
 };
 const onPath = (command: string) => spawnSync('which', [command]).status === 0;
 
+// VM provisioning stages these scripts separately from the trusted checkout.
+const repository = process.argv[2] ?? join(import.meta.dirname, '..');
+const common = realpathSync(
+  execFileSync(
+    'git',
+    ['-C', repository, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+    { encoding: 'utf8' },
+  ).trimEnd(),
+);
+const installScope = (directory: string) => {
+  writeFileSync(join(directory, 'git-common-dir'), common);
+  copyFileSync(join(here, 'checkout.ts'), join(directory, 'checkout.ts'));
+};
+
 const installClaude = () => {
   const plugin = join(homedir(), '.claude', 'skills', CLAUDE_PLUGIN);
   mkdirSync(join(plugin, '.claude-plugin'), { recursive: true });
+  installScope(plugin);
   writeJson(join(plugin, '.claude-plugin', 'plugin.json'), claudePluginManifest);
   writeJson(join(plugin, '.lsp.json'), claudeLspConfig);
   copyFileSync(join(here, 'claude-launch.ts'), join(plugin, 'launch.ts'));
@@ -44,26 +67,39 @@ const installClaude = () => {
 
 /** Codex's app-server, for the hook list and the trust write `/hooks` makes. */
 const appServer = () => {
-  const server = spawn('codex', ['app-server'], { stdio: ['pipe', 'pipe', 'inherit'] });
-  const waiting = new Map<number, (message: Record<string, unknown>) => void>();
-  let next = 0;
-  createInterface({ input: server.stdout }).on('line', (line) => {
-    const message: unknown = JSON.parse(line);
-    if (isRecord(message) && typeof message['id'] === 'number') {
-      waiting.get(message['id'])?.(message);
-      waiting.delete(message['id']);
-    }
+  const server = spawn('codex', ['app-server'], {
+    killSignal: 'SIGKILL',
+    stdio: ['pipe', 'pipe', 'inherit'],
+    timeout: 30_000,
   });
-  const request = (method: string, params: unknown) =>
-    new Promise<Record<string, unknown>>((answer) => {
-      next += 1;
-      waiting.set(next, answer);
-      server.stdin.write(`${JSON.stringify({ id: next, method, params })}\n`);
-    });
+  const lines = createInterface({ input: server.stdout });
+  const replies = lines[Symbol.asyncIterator]();
+  const stop = () => {
+    lines.close();
+    server.kill('SIGKILL');
+  };
+  server.on('error', stop);
+  server.stdin.on('error', stop);
+  let next = 0;
+  // Requests are sequential. Skip notifications while awaiting each reply.
+  const request = async (method: string, params: unknown) => {
+    next += 1;
+    server.stdin.write(`${JSON.stringify({ id: next, method, params })}\n`);
+    for (;;) {
+      const reply = await replies.next();
+      if (reply.done) {
+        throw new Error(`Codex app-server closed before answering ${method}`);
+      }
+      const message: unknown = JSON.parse(reply.value);
+      if (isRecord(message) && message['id'] === next) {
+        return message;
+      }
+    }
+  };
   const notify = (method: string) => {
     server.stdin.write(`${JSON.stringify({ method })}\n`);
   };
-  return { close: () => server.kill(), notify, request };
+  return { close: stop, notify, request };
 };
 
 const approveCodexHook = async (hookPath: string) => {
@@ -81,7 +117,13 @@ const approveCodexHook = async (hookPath: string) => {
         isRecord(entry) && Array.isArray(entry['hooks']) ? entry['hooks'] : [],
       )
       .filter(isRecord)
-      .filter((hook) => hook['command'] === `node ${JSON.stringify(hookPath)}`);
+      .filter(
+        (hook) =>
+          hook['source'] === 'user' &&
+          hook['eventName'] === 'postToolUse' &&
+          hook['matcher'] === '^apply_patch$' &&
+          hook['command'] === codexHandler(hookPath).command,
+      );
     const key = ours[0]?.['key'];
     const hash = ours[0]?.['currentHash'];
     if (ours.length !== 1 || typeof key !== 'string' || typeof hash !== 'string') {
@@ -112,6 +154,7 @@ const installCodex = async () => {
   const codexHome = process.env['CODEX_HOME'] ?? join(homedir(), '.codex');
   const hookPath = join(codexHome, 'effect-diagnostics', 'hook.ts');
   mkdirSync(join(codexHome, 'effect-diagnostics'), { recursive: true });
+  installScope(join(codexHome, 'effect-diagnostics'));
   copyFileSync(join(here, 'codex-hook.ts'), hookPath);
   const hooksFile = join(codexHome, 'hooks.json');
   const existing: unknown = existsSync(hooksFile)

@@ -5,7 +5,7 @@ import { DueMode } from './DueMode.tsx';
 import { FIELD_CLASS, LABEL_CLASS } from '../ui/fieldStyles.ts';
 import { TaskListSelect } from './TaskListSelect.tsx';
 import { useFieldFlash } from '../ui/useFlash.ts';
-import { TEXT_ACTION_CLASS } from '../ui/buttonStyles.ts';
+import { Button } from '../ui/Button.tsx';
 
 /**
  * The Google Tasks form: title, due day, list, notes. Picking a list in
@@ -28,7 +28,10 @@ export function TaskEditorForm({
   return (
     <div className="flex flex-col gap-4">
       {taskModel.error ? (
-        <p className="select-text rounded-control bg-fill p-2 text-sm text-danger">
+        <p
+          className="select-text rounded-control bg-fill p-2 text-sm text-danger"
+          data-testid="form-error"
+        >
           {taskModel.error}
         </p>
       ) : null}
@@ -69,13 +72,13 @@ export function TaskEditorForm({
         />
       </label>
       {task?.webViewLink ? (
-        <button
-          className={`self-start text-sm ${TEXT_ACTION_CLASS.primary}`}
+        <Button
+          className="self-start"
           onClick={() => window.open(task.webViewLink ?? '', '_blank', 'noopener')}
-          type="button"
+          size="xs"
         >
           Open in Google Tasks
-        </button>
+        </Button>
       ) : null}
     </div>
   );

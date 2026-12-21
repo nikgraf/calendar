@@ -9,6 +9,8 @@ import {
   describeNotesChange,
   describeReminderChange,
   reminderAlarmLabel,
+  reminderLocationAlarmLabel,
+  reminderLocationAlarmsNote,
 } from './draftExtras.ts';
 
 const popup = (minutes: number) => ReminderOverride.make({ method: 'popup', minutes });
@@ -226,5 +228,30 @@ describe('a to-do’s alerts', () => {
     expect(reminderAlarmLabel(-120)).toBe('2 hours before');
     expect(reminderAlarmLabel(-1440)).toBe('1 day before');
     expect(reminderAlarmLabel(30)).toBe('30 minutes after');
+  });
+
+  it('names an alert at a place in Reminders’ words, never as one at the time', () => {
+    expect(reminderLocationAlarmLabel({ proximity: 'enter', title: 'Home' })).toBe(
+      'Arriving at Home',
+    );
+    expect(reminderLocationAlarmLabel({ proximity: 'leave', title: ' Office ' })).toBe(
+      'Leaving Office',
+    );
+    expect(reminderLocationAlarmLabel({ proximity: 'enter', title: '' })).toBe(
+      'Arriving at a place',
+    );
+    expect(reminderLocationAlarmsNote(undefined)).toBeNull();
+    expect(reminderLocationAlarmsNote([])).toBeNull();
+    expect(reminderLocationAlarmsNote([{ proximity: 'enter', title: 'Home' }])).toBe(
+      'This reminder alerts when arriving at Home — change it in Reminders.',
+    );
+    expect(
+      reminderLocationAlarmsNote([
+        { proximity: 'enter', title: 'Home' },
+        { proximity: 'leave', title: 'Office' },
+      ]),
+    ).toBe(
+      'This reminder alerts when arriving at Home and leaving Office — change them in Reminders.',
+    );
   });
 });

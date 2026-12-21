@@ -1,4 +1,4 @@
-import { failureText } from '@calendar/core';
+import { errorMessage } from '@calendar/core';
 import { autoUpdater } from 'electron';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,7 +18,7 @@ export const squirrelDriver = (feedUrl: string): UpdateDriver => {
     try {
       step();
     } catch (error) {
-      events?.failed(failureText(error));
+      events?.failed(errorMessage(error));
     }
   };
   return {

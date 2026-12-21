@@ -18,10 +18,21 @@ permissions:
   contents: read
   # `gh run list` in the decide job.
   actions: read
+  # `gh api …/pulls/<n>` in the decide job.
+  pull-requests: read
 
+# One run at a time, and every run waits its turn: by default a group
+# holds one pending run and the next one replaces it, so a PR's requested
+# run vanished whenever the nightly or another PR's queued behind it. A
+# queued PR run whose push is no longer the PR's head skips itself in
+# `decide` while the PR still carries the label (the newer push's run is
+# queued too). Once the label is off, every run still queued for the PR
+# runs: the one asked for, and any older one queued behind it — a rare
+# extra run, never a lost one.
 concurrency:
   group: google-live
   cancel-in-progress: false
+  queue: max
 
 jobs:
   decide:
@@ -55,9 +66,31 @@ jobs:
       - id: decide
         env:
           GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            # The PR as it is now, not as it was when this run queued: its
+            # state, its head and whether it still carries the label. A
+            # newer head skips only while the label is on, since then that
+            # push queued its own run; with the label taken off before the
+            # push (as the docs advise) the new head queued none, so this
+            # run covers the request (an older run still queued runs too).
+            # A failed lookup runs: a wasted run is visible, a skipped one
+            # not.
+            now=$(gh api "repos/$REPO/pulls/$PR" \
+              --jq '"\(.state) \(.head.sha) \(any(.labels[]; .name == "google-live"))"') || now=""
+            read -r state head labelled <<< "$now"
+            if [ -z "$now" ] || { [ "$state" = open ] && { [ "$head" = "$HEAD_SHA" ] || [ "$labelled" != true ]; }; }; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "PR #$PR is now '$now' (state, head, labelled), not open at $HEAD_SHA: closed, or a newer push's run is queued — skipping"
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
           if [ "${{ github.event_name }}" != "schedule" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -90,9 +123,9 @@ jobs:
       GOOGLE_LIVE_EMAIL: ${{ secrets.GOOGLE_LIVE_EMAIL }}
       GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_LIVE_REFRESH_TOKEN }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -118,14 +151,14 @@ jobs:
       GOOGLE_LIVE_EMAIL: ${{ secrets.GOOGLE_LIVE_EMAIL }}
       GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_LIVE_REFRESH_TOKEN }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
       - name: Cache the Electron binary
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Caches/electron
           key: electron-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -141,7 +174,7 @@ jobs:
         run: node scripts/redact-live-reports.ts apps/desktop/e2e-artifacts
       - name: Upload e2e diagnostics
         if: failure() && steps.redact.outcome == 'success'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: google-live-desktop-diagnostics-${{ github.run_attempt }}
           path: apps/desktop/e2e-artifacts/
@@ -152,7 +185,7 @@ jobs:
     name: iOS e2e over the real API (Maestro)
     needs: [decide, live-node]
     if: ${{ !cancelled() && needs.decide.outputs.run == 'true' }}
-    # xcode-27 and Xcode 27.2, as in ci.yml's ios-e2e: iOS 27.2 on an
+    # xcode-27 and Xcode 27.2, as in ci.yml's ios-e2e-shards: iOS 27.2 on an
     # iPhone 18 Pro.
     runs-on: xcode-27
     # 27–35 min green (11–14 of them the live flows, which wait on Google);
@@ -162,9 +195,9 @@ jobs:
     env:
       CI: 1
       EXPO_NO_TELEMETRY: 1
-      # The dev variant, as in ci.yml's ios-e2e.
+      # The dev variant, as in ci.yml's ios-e2e-shards.
       APP_VARIANT: development
-      # As in ci.yml's ios-e2e: the image's default Xcode 27.1 has no
+      # As in ci.yml's ios-e2e-shards: the image's default Xcode 27.1 has no
       # iPhone 18 Pro on its runtime.
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       # Pinned + checksum-verified below; keep in step with ci.yml.
@@ -180,15 +213,15 @@ jobs:
       GOOGLE_LIVE_EMAIL: ${{ secrets.GOOGLE_LIVE_EMAIL }}
       GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_LIVE_REFRESH_TOKEN }}
     steps:
-      - uses: actions/checkout@v7
-      # First, in the background, as in ci.yml's ios-e2e: the boot overlaps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # First, in the background, as in ci.yml's ios-e2e-shards: the boot overlaps
       # the install and the dev client fetch. Booting and installing in one
       # step raced the boot just started — CoreSimulator refused the second
       # boot and three nightlies died before any flow ran.
       - name: Start booting a simulator
         run: bash apps/ios/e2e/ci/prepare-simulator.sh boot
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -204,14 +237,15 @@ jobs:
       - id: fingerprint
         name: Native fingerprint
         working-directory: apps/ios
+        # Fails on a fingerprint that left native sources out: its hash
+        # would name the previous build (e2e/ci/fingerprint.ts).
         run: |
-          HASH=$(npx expo-updates fingerprint:generate --platform ios | jq -r '.hash // empty')
-          test -n "$HASH" || { echo "::error::fingerprint generation failed"; exit 1; }
+          HASH=$(node e2e/ci/fingerprint.ts)
           echo "fingerprint: $HASH"
           echo "hash=$HASH" >> "$GITHUB_OUTPUT"
       - id: devclient
         name: Restore the dev client for this fingerprint
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/ios/build/devclient
           key: ios-devclient-${{ steps.fingerprint.outputs.hash }}
@@ -225,7 +259,7 @@ jobs:
         run: bash apps/ios/e2e/ci/prepare-simulator.sh install apps/ios/build/devclient/Solunivo.app
       - name: Cache Maestro
         id: maestro
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           # The install only: ~/.maestro/tests holds run reports, and the
           # live suite's reports carry its access token.
@@ -249,7 +283,7 @@ jobs:
       - name: Start Metro (live Google)
         working-directory: apps/ios
         env:
-          # Read by app.config.js (see ci.yml's ios-e2e).
+          # Read by app.config.js (see ci.yml's ios-e2e-shards).
           EXPO_RUNTIME_VERSION_PIN: ${{ steps.fingerprint.outputs.hash }}
           # Inlined into this dev bundle at Metro start: the real API signed
           # in as the live account, refreshed with the desktop OAuth client,
@@ -362,7 +396,7 @@ jobs:
             ~/Library/Logs/DiagnosticReports/Solunivo*.ips
       - name: Upload Maestro diagnostics
         if: failure() && steps.redact.outcome == 'success'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: google-live-ios-diagnostics-${{ github.run_attempt }}
           path: |

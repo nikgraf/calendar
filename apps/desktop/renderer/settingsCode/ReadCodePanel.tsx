@@ -1,4 +1,4 @@
-import { useBackendMutations } from '@calendar/app-state';
+import { errorMessage, useBackendMutations } from '@calendar/app-state';
 import { extractSettingsCode } from '@calendar/core/settingsCode';
 import { useRef, useState } from 'react';
 import { type PendingImport, readSettingsCode } from '../settingsTransfer.ts';
@@ -55,7 +55,7 @@ export function ReadCodePanel({
     try {
       onRead(await readSettingsCode(mutations, code), code);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error));
+      setNotice(errorMessage(error));
     } finally {
       setBusy(false);
     }

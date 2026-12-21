@@ -1,3 +1,4 @@
+import { failureText } from '@calendar/core';
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -57,6 +58,6 @@ export const initFileLogging = (userDataDir: string): void => {
     setTimeout(() => process.exit(1), 50);
   });
   process.on('unhandledRejection', (reason) => {
-    appendLog('[rejection]', [String(reason)]);
+    appendLog('[rejection]', [failureText(reason)]);
   });
 };

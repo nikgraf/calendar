@@ -67,7 +67,7 @@ const itemsOf = (entries: ReadonlyArray<Entry>): Array<MirrorItem> =>
   });
 
 it.prop(
-  'Google visibility stays private until explicitly public or default, including old rows with no visibility',
+  'Google visibility stays private until explicitly public or default, including rows with no visibility',
   { secret: Text },
   ({ secret }) => {
     for (const visibility of [undefined, 'private', 'confidential', 'public', 'default'] as const) {

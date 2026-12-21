@@ -1,4 +1,4 @@
-import { useBackendMutations } from '@calendar/app-state';
+import { errorMessage, useBackendMutations } from '@calendar/app-state';
 import { isSignInCancelled } from '@calendar/core';
 import { Effect } from 'effect';
 import {
@@ -76,17 +76,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const refreshPermissions = useCallback(async () => {
     const version = ++refreshVersion.current;
-    const [contactsStatus, remindersStatus, calendarStatus] = await Promise.all([
-      Effect.runPromise(
-        iosContactsClient.status.pipe(Effect.orElseSucceed(() => 'Could not check access.')),
+    const check = <Status, Failure>(status: Effect.Effect<Status, Failure>) =>
+      status.pipe(Effect.orElseSucceed(() => 'Could not check access.'));
+    const [contactsStatus, remindersStatus, calendarStatus] = await Effect.runPromise(
+      Effect.all(
+        [
+          check(iosContactsClient.status),
+          check(iosRemindersClient.status),
+          check(iosAppleCalendarClient.status),
+        ],
+        { concurrency: 'unbounded' },
       ),
-      Effect.runPromise(
-        iosRemindersClient.status.pipe(Effect.orElseSucceed(() => 'Could not check access.')),
-      ),
-      Effect.runPromise(
-        iosAppleCalendarClient.status.pipe(Effect.orElseSucceed(() => 'Could not check access.')),
-      ),
-    ]);
+    );
     if (version === refreshVersion.current) {
       setContacts(contactsStatus);
       setReminders(remindersStatus);
@@ -138,9 +139,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         if (provider === 'contacts') {
           setContactsConnectionFailed(true);
         }
-        setError(
-          `Could not connect ${name}: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        setError(`Could not connect ${name}: ${errorMessage(error)}`);
       } finally {
         let statuses = await refreshPermissions();
         // iOS records the answer shortly after the prompt closes: a read right
@@ -179,9 +178,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     try {
       await Linking.openSettings();
     } catch (error) {
-      setError(
-        `Could not open Settings: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      setError(`Could not open Settings: ${errorMessage(error)}`);
     }
   }, []);
 
@@ -201,7 +198,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         // A dismissed sheet is the user changing their mind, not an error.
         if (!isSignInCancelled(error)) {
-          setError(String(error));
+          setError(errorMessage(error));
         }
       } finally {
         busyRef.current = false;

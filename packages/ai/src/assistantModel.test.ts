@@ -6,6 +6,9 @@ import {
   lessonModelCopy,
   noticeCopy,
   PUBLISHED_MODEL,
+  serverNoticeCopy,
+  serverPlace,
+  serverStandInCopy,
   sizeLabel,
   storedFileName,
 } from './assistantModel.ts';
@@ -29,7 +32,7 @@ describe('assistantModelManifest', () => {
   });
 
   it('names a version’s file with the version in front, safe as a file name', () => {
-    expect(storedFileName(PUBLISHED_MODEL)).toBe('v7-solunivo-assistant-q8_0.gguf');
+    expect(storedFileName(PUBLISHED_MODEL)).toBe('v8-solunivo-assistant-q8_0.gguf');
     expect(storedFileName({ ...PUBLISHED_MODEL, version: 'v2/beta 1' })).toBe(
       'v2_beta_1-solunivo-assistant-q8_0.gguf',
     );
@@ -232,5 +235,43 @@ describe('createRowNote', () => {
       subtitle: 'The download did not finish · try the demo',
     });
     expect(createRowNote({ kind: 'declined' }, { device: 'iPhone' })?.asked).toBe(false);
+  });
+});
+
+describe('serverNoticeCopy', () => {
+  const server = { baseUrl: 'http://localhost:11434', model: 'gemma4:e2b' };
+
+  it('names the server by its host and says what to do', () => {
+    expect(serverPlace('https://models.example.com/v1')).toBe('models.example.com');
+    expect(serverPlace('not a url')).toBe('not a url');
+    expect(
+      serverNoticeCopy({ ...server, problem: 'endpointUnreachable' }, 'Settings › AI Model'),
+    ).toEqual([
+      'The model server at localhost:11434 does not answer.',
+      'Start it, or choose another model in Settings › AI Model. The Form works meanwhile.',
+    ]);
+    expect(serverNoticeCopy({ ...server, problem: undefined }, 'Settings')[0]).toBe(
+      'The model server at localhost:11434 does not answer.',
+    );
+  });
+
+  it('names a missing model and a refused key', () => {
+    expect(serverNoticeCopy({ ...server, problem: 'modelMissing' }, 'Settings')[0]).toBe(
+      'gemma4:e2b is not on the model server at localhost:11434.',
+    );
+    expect(serverNoticeCopy({ ...server, model: '', problem: 'modelMissing' }, 'Settings')[0]).toBe(
+      'No model is chosen on the model server at localhost:11434.',
+    );
+    expect(serverNoticeCopy({ ...server, problem: 'authRejected' }, 'Settings')[0]).toBe(
+      'The model server at localhost:11434 turned the API key down.',
+    );
+  });
+  it('says the own model answers on the device while the server cannot', () => {
+    expect(serverStandInCopy({ ...server, problem: 'endpointUnreachable' }, 'iPhone')).toBe(
+      'The model server at localhost:11434 does not answer. The Assistant’s own model answers on this iPhone meanwhile.',
+    );
+    expect(serverStandInCopy({ ...server, problem: 'modelMissing' }, 'Mac')).toBe(
+      'gemma4:e2b is not on the model server at localhost:11434. The Assistant’s own model answers on this Mac meanwhile.',
+    );
   });
 });

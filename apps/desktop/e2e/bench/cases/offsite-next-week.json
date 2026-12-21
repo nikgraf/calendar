@@ -1,0 +1,18 @@
+{
+  "lang": "en",
+  "saidOn": 3,
+  "tags": ["date", "allday"],
+  "turns": [
+    {
+      "input": {
+        "text": "Team offsite next week"
+      },
+      "expect": {
+        "title": "team offsite",
+        "weekday": 1,
+        "dayOffset": 5,
+        "isAllDay": true
+      }
+    }
+  ]
+}

@@ -85,27 +85,6 @@ describe('parseSettingsDocument', () => {
     expect(failure('[]')).toContain('JSON object');
   });
 
-  it('reads birthday reminders from a file written before each had its own time', () => {
-    const text = JSON.stringify({
-      birthdayReminderOverrides: [{ day: 4, displayName: 'Alice', leadDays: [14], month: 3 }],
-      birthdayReminders: { enabled: true, leadDays: [0, 7], time: '08:30' },
-      version: 1,
-    });
-    expect(parse(text)).toEqual({
-      birthdayReminderOverrides: [
-        { day: 4, displayName: 'Alice', month: 3, reminders: [{ leadDays: 14, time: '08:30' }] },
-      ],
-      birthdayReminders: {
-        enabled: true,
-        reminders: [
-          { leadDays: 0, time: '08:30' },
-          { leadDays: 7, time: '08:30' },
-        ],
-      },
-      version: 1,
-    });
-  });
-
   it('rejects a zone no spelling resolves', () => {
     expect(
       failure(
@@ -271,23 +250,6 @@ describe('mergeSettingsDocument', () => {
     ]);
     expect(merged).toContain('// keep me');
     expect(merged).toContain('// primary comment');
-  });
-
-  it('writes each birthday reminder with its time and drops the old shape’s keys', () => {
-    const old = [
-      '{',
-      '  "version": 1,',
-      '  // birthdays',
-      '  "birthdayReminders": { "enabled": false, "leadDays": [0], "time": "09:00" }',
-      '}',
-    ].join('\n');
-    const merged = mergeSettingsDocument(old, full);
-    expect(parse(merged).birthdayReminders).toEqual(full.birthdayReminders);
-    // Only inside a reminder now: no list of lead days, no shared time.
-    expect(merged).not.toMatch(/"leadDays": \[/);
-    expect(merged).not.toContain('"time": "09:00"');
-    expect(merged).toContain('// birthdays');
-    expect(mergeSettingsDocument(merged, full)).toBe(merged);
   });
 
   it('is idempotent', () => {

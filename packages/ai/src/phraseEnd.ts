@@ -1,6 +1,3 @@
-/** What the ear heard: the phrase began, or it ended. */
-export type PhraseEvent = 'end' | 'start';
-
 /**
  * The two recognisers that listen side by side. `quick` writes a word
  * a fraction of a second after it is said but mishears more in noise;
@@ -43,21 +40,16 @@ export interface PhraseEnd {
    * given): 'end' once, when the words have stood still long enough.
    */
   readonly check: (atMs: number) => 'end' | undefined;
-  /** A first word was heard: a phrase worth reading. */
-  readonly heard: () => boolean;
   /**
    * Which recognisers listen to this phrase (both unless told otherwise).
    * Without the quick one, the accurate words alone decide, however few.
    */
   readonly listensWith: (sources: ReadonlyArray<WordsSource>) => void;
-  /** The words so far, as one line to show while the phrase is spoken. */
-  readonly text: () => string;
   /**
    * A recogniser's words so far (everything it has written for this
-   * phrase, not just the newest part), at `atMs`. 'start' once, at the
-   * first word either recogniser writes.
+   * phrase, not just the newest part), at `atMs`.
    */
-  readonly words: (source: WordsSource, text: string, atMs: number) => 'start' | undefined;
+  readonly words: (source: WordsSource, text: string, atMs: number) => void;
 }
 
 /** A change of punctuation or case is not a new word. */
@@ -68,12 +60,26 @@ const wordsOf = (text: string): ReadonlyArray<string> =>
     .split(/\s+/)
     .filter(Boolean);
 
+/** Whether a recogniser's text holds a word at all: punctuation alone is nothing said. */
+export const hasWords = (text: string): boolean => wordsOf(text).length > 0;
+
+/**
+ * The words of a phrase as one line to show while it is spoken: the
+ * accurate ones as far as they go, then the quick one's newer words after
+ * them. The line grows word by word and settles on the better reading a
+ * second later, without the words before jumping between the two.
+ */
+export const phraseLine = (said: Readonly<Record<WordsSource, string>>): string => {
+  const accurate = said.accurate.split(/\s+/).filter(Boolean);
+  const quick = said.quick.split(/\s+/).filter(Boolean);
+  return [...accurate, ...quick.slice(accurate.length)].join(' ');
+};
+
 interface Heard {
   /** When the words last changed. */
   readonly at: number;
   readonly count: number;
   readonly key: string;
-  readonly text: string;
 }
 
 /**
@@ -89,31 +95,19 @@ export const createPhraseEnd = (overrides: Partial<PhraseEndOptions> = {}): Phra
   const options = { ...PHRASE_END_DEFAULTS, ...overrides };
   const heardBy: Partial<Record<WordsSource, Heard>> = {};
   let quickListens = true;
-  let started = false;
   let ended = false;
 
   const words = (source: WordsSource, text: string, atMs: number) => {
     const list = wordsOf(text);
     const key = list.join(' ');
-    const before = heardBy[source];
-    if (ended || !key) {
-      return undefined;
+    // The same words with new punctuation did not move.
+    if (!ended && key && key !== heardBy[source]?.key) {
+      heardBy[source] = { at: atMs, count: list.length, key };
     }
-    if (key !== before?.key) {
-      heardBy[source] = { at: atMs, count: list.length, key, text: text.trim() };
-    } else if (before) {
-      // Same words, new punctuation: shown, but they did not move.
-      heardBy[source] = { ...before, text: text.trim() };
-    }
-    if (started) {
-      return undefined;
-    }
-    started = true;
-    return 'start';
   };
 
   const check = (atMs: number) => {
-    if (ended || !started) {
+    if (ended) {
       return undefined;
     }
     const { accurate, quick } = heardBy;
@@ -140,36 +134,22 @@ export const createPhraseEnd = (overrides: Partial<PhraseEndOptions> = {}): Phra
     return 'end';
   };
 
-  /**
-   * The accurate words as far as they go, then the quick one's newer
-   * words after them: the line grows word by word and settles on the
-   * better reading a second later, without the words before jumping
-   * between the two.
-   */
-  const text = () => {
-    const accurate = heardBy.accurate?.text.split(/\s+/).filter(Boolean) ?? [];
-    const quick = heardBy.quick?.text.split(/\s+/).filter(Boolean) ?? [];
-    return [...accurate, ...quick.slice(accurate.length)].join(' ');
-  };
-
   const listensWith = (sources: ReadonlyArray<WordsSource>) => {
     quickListens = sources.includes('quick');
   };
 
-  return { check, heard: () => started, listensWith, text, words };
+  return { check, listensWith, words };
 };
 
 /** How often the listening ear asks whether the phrase ended. */
 export const PHRASE_CHECK_MS = 50;
 
 export interface PhraseListener {
-  readonly heard: () => boolean;
   readonly listensWith: (sources: ReadonlyArray<WordsSource>) => void;
   /** No more asking: the phrase was sent, dropped or ended by hand, or the microphone is held. */
   readonly stop: () => void;
-  readonly text: () => string;
-  /** A recogniser's words so far, as they arrive. 'start' at the first word. */
-  readonly words: (source: WordsSource, text: string) => 'start' | undefined;
+  /** A recogniser's words so far, as they arrive. */
+  readonly words: (source: WordsSource, text: string) => void;
 }
 
 /**
@@ -190,12 +170,12 @@ export const listenForPhrase = (
     }
   }, PHRASE_CHECK_MS);
   return {
-    heard: ear.heard,
     listensWith: ear.listensWith,
     stop: () => {
       clearInterval(timer);
     },
-    text: ear.text,
-    words: (source, text) => ear.words(source, text, Date.now()),
+    words: (source, text) => {
+      ear.words(source, text, Date.now());
+    },
   };
 };

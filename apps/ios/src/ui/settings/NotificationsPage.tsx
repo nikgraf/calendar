@@ -1,4 +1,5 @@
 import {
+  errorMessage,
   useBackendMutations,
   useBirthdayReminderOverrides,
   useInLesson,
@@ -9,6 +10,7 @@ import {
   DEVICE_ONLY_SETTING_COPY,
   dismissesWhenDone,
   dismissesWhenOver,
+  notifiesInvitations,
 } from '@calendar/core';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
@@ -129,6 +131,10 @@ export function NotificationsSections() {
                 Remove When Over takes an event’s notification out of Notification Center once the
                 event has ended, the next time Solunivo runs.
               </Footer>
+              <Footer>
+                Invitations notifies you when a Google invitation arrives that awaits your answer,
+                with Accept, Maybe and Decline on the notification.
+              </Footer>
               {events.failure ? (
                 <Footer testID="event-notifications-failed" tone="danger">
                   {events.failure}
@@ -159,6 +165,13 @@ export function NotificationsSections() {
             switchTestID="event-notifications-dismiss"
             title="Remove When Over"
             value={dismissesWhenOver(events.settings)}
+          />
+          {/* Apart from the reminders: an invitation asks for an answer. */}
+          <SwitchRow
+            onValueChange={(invitations) => events.save({ invitations })}
+            switchTestID="event-notifications-invitations"
+            title="Invitations"
+            value={notifiesInvitations(events.settings)}
           />
         </Section>
       ) : null}
@@ -292,7 +305,7 @@ export function NotificationsSections() {
               action={() =>
                 void setBirthdayReminderOverride({ ...override, reminders: null }).then(
                   () => setOverrideFailure(null),
-                  (error: unknown) => setOverrideFailure(String(error)),
+                  (error: unknown) => setOverrideFailure(errorMessage(error)),
                 )
               }
               actionLabel="Reset"

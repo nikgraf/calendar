@@ -10,6 +10,7 @@ import {
   type BirthdayReminderSettings,
   CalendarInfo,
   EventRecord,
+  mapToBackendError,
   PendingOp,
   type PendingOpDiffLine,
   TaskListInfo,
@@ -25,6 +26,7 @@ import {
   runMigrations,
   TaskRepo,
 } from '@calendar/db';
+import { TokenManager } from '@calendar/google';
 import {
   makeFakeRemindersClient,
   RemindersClient,
@@ -36,8 +38,10 @@ import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe, vi } from 'vite-plus/test';
+import { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { commonBackendHandlers } from './backendHandlers.ts';
 import { LocalNotifications } from './localNotifications.ts';
+import { ConfirmSourceLossError, EventMutations, SourceNotRestoredError } from './mutations.ts';
 import { DeviceContacts } from './deviceContacts.ts';
 import { readTimeZoneSettings } from './deviceSettings.ts';
 import { SyncEngine } from './engine.ts';
@@ -66,6 +70,8 @@ const remindersSetup = (client: RemindersClientShape) => {
     Layer.succeed(RemindersClient, client),
     Layer.succeed(SyncEngine, {
       exclusive: (effect) => effect,
+      requestSync: Effect.sync(syncAll),
+      requestSyncNow: Effect.sync(syncAll),
       start: Effect.void,
       syncAll: Effect.sync(syncAll),
       syncNow: Effect.sync(syncAll),
@@ -104,8 +110,6 @@ describe('connectReminders', () => {
           tasksEnabled: true,
         },
       ]);
-      // The pass runs on a detached fiber: let it start.
-      yield* Effect.yieldNow;
       expect(syncAll).toHaveBeenCalledOnce();
     }).pipe(Effect.provide(layer));
   });
@@ -121,8 +125,6 @@ describe('connectReminders', () => {
       expect(yield* connectReminders).toEqual({ granted: false });
       expect(requestAccess).toHaveBeenCalledOnce();
       expect(yield* (yield* AccountRepo).list).toEqual([]);
-      // A pass would run on a detached fiber: give it the chance.
-      yield* Effect.yieldNow;
       expect(syncAll).not.toHaveBeenCalled();
     }).pipe(Effect.provide(layer));
   });
@@ -130,7 +132,7 @@ describe('connectReminders', () => {
   it.effect('a native request failure remains an error and creates no account', () => {
     const { client } = makeFakeRemindersClient({ authorization: 'notDetermined' });
     const error = RemindersRequestError.make({
-      message: 'EventKit could not request permission',
+      answer: 'EventKit could not request permission',
       method: 'reminders.requestAccess',
     });
     const { layer, syncAll } = remindersSetup({
@@ -144,8 +146,6 @@ describe('connectReminders', () => {
         expect(result.failure).toBe(error);
       }
       expect(yield* (yield* AccountRepo).list).toEqual([]);
-      // A pass would run on a detached fiber: give it the chance.
-      yield* Effect.yieldNow;
       expect(syncAll).not.toHaveBeenCalled();
     }).pipe(Effect.provide(layer));
   });
@@ -173,8 +173,6 @@ describe('connectReminders', () => {
         expect(yield* accounts.list).toMatchObject([
           { createdAt: 123, id: APPLE_REMINDERS_ACCOUNT_ID, status: 'ok' },
         ]);
-        // The pass runs on a detached fiber: let it start.
-        yield* Effect.yieldNow;
         expect(syncAll).toHaveBeenCalledOnce();
       }).pipe(Effect.provide(layer));
     },
@@ -249,6 +247,7 @@ const birthdaySetup = (kind: 'immediate' | 'scheduled', granted = true) => {
           dismissDelivered: () => Effect.void,
           ensurePermission: Effect.suspend(ensurePermission),
           kind,
+          post: () => Effect.void,
           replaceSchedule: () => Effect.void,
         };
   const layer = Layer.mergeAll(
@@ -258,7 +257,11 @@ const birthdaySetup = (kind: 'immediate' | 'scheduled', granted = true) => {
       Layer.provideMerge(reactivityLayer),
     ),
     Layer.succeed(NotificationSink, sink),
-    Layer.succeed(LocalNotifications, { run: Effect.sync(run), start: Effect.void }),
+    Layer.succeed(LocalNotifications, {
+      requestRun: Effect.sync(run),
+      run: Effect.sync(run),
+      start: Effect.void,
+    }),
   );
   return { ensurePermission, layer, run };
 };
@@ -291,8 +294,6 @@ describe('setBirthdayReminderOverride', () => {
       ]);
       yield* setBirthdayReminderOverride({ ...alice, reminders: null });
       expect(yield* getBirthdayReminderOverrides).toEqual([]);
-      // Each pass runs on a detached fiber: let them start.
-      yield* Effect.yieldNow;
       expect(run).toHaveBeenCalledTimes(3);
       expect(ensurePermission).not.toHaveBeenCalled();
     }).pipe(Effect.provide(layer));
@@ -356,8 +357,6 @@ describe('setTimeZoneSettings', () => {
       const settings = { primary: 'Europe/Vienna', zones: ['device', 'Europe/Vienna'] };
       yield* setTimeZoneSettings(settings);
       expect(yield* readTimeZoneSettings).toEqual(settings);
-      // The pass runs on a detached fiber: let it start.
-      yield* Effect.yieldNow;
       expect(run).toHaveBeenCalledOnce();
       expect(ensurePermission).not.toHaveBeenCalled();
     }).pipe(Effect.provide(layer));
@@ -578,4 +577,116 @@ describe('listPendingOps', () => {
       expect(place?.diff?.map((line) => line.label)).toEqual(['Location']);
     }).pipe(Effect.provide(queueLayer)),
   );
+});
+
+describe('removeAccount', () => {
+  it.effect("removes a Google account's tokens through the token manager", () => {
+    const removed: Array<string> = [];
+    return Effect.gen(function* () {
+      yield* (yield* AccountRepo).upsert(googleAccount);
+      yield* commonBackendHandlers.removeAccount({ accountId: 'acc-1' });
+      // The manager waits for a refresh in flight; a direct store removal would not.
+      expect(removed).toEqual(['acc-1']);
+      expect(yield* (yield* AccountRepo).list).toEqual([]);
+    }).pipe(
+      Effect.provide([
+        queueLayer,
+        // Required by the handler's type; a Google account never reaches it.
+        Layer.mock(AppleCalendarEvents, {}),
+        Layer.mock(EventMutations, { releaseAccountCopies: () => Effect.void }),
+        Layer.mock(TokenManager, {
+          removeTokens: (accountId) => Effect.sync(() => void removed.push(accountId)),
+        }),
+      ]),
+    );
+  });
+
+  it.effect('passes the agreed loss of gone sources on to the release of its copies', () => {
+    const asked: Array<boolean | undefined> = [];
+    return Effect.gen(function* () {
+      yield* (yield* AccountRepo).upsert(googleAccount);
+      yield* commonBackendHandlers.removeAccount({ accountId: 'acc-1', confirmSourceLoss: true });
+      expect(asked).toEqual([true]);
+    }).pipe(
+      Effect.provide([
+        queueLayer,
+        Layer.mock(AppleCalendarEvents, {}),
+        Layer.mock(EventMutations, {
+          releaseAccountCopies: (_accountId, options) =>
+            Effect.sync(() => void asked.push(options?.confirmSourceLoss)),
+        }),
+        Layer.mock(TokenManager, { removeTokens: () => Effect.void }),
+      ]),
+    );
+  });
+
+  it.effect('hands the client the plain question before losing items for good', () => {
+    const question =
+      'The original calendar can no longer be found, so this event will be deleted for good.';
+    return Effect.gen(function* () {
+      yield* (yield* AccountRepo).upsert(googleAccount);
+      // As the RPC boundary hands them over.
+      const errors = [
+        yield* commonBackendHandlers
+          .discardPendingOp({ opId: 'op-1' })
+          .pipe(mapToBackendError, Effect.flip),
+        yield* commonBackendHandlers
+          .removeAccount({ accountId: 'acc-1' })
+          .pipe(mapToBackendError, Effect.flip),
+      ];
+      const asked = { message: question, tag: 'ConfirmSourceLossError' };
+      expect(errors.map(({ message, tag }) => ({ message, tag }))).toEqual([asked, asked]);
+    }).pipe(
+      Effect.provide([
+        queueLayer,
+        Layer.mock(AppleCalendarEvents, {}),
+        Layer.mock(EventMutations, {
+          discardPendingOp: () => Effect.fail(ConfirmSourceLossError.make({ message: question })),
+          releaseAccountCopies: () =>
+            Effect.fail(ConfirmSourceLossError.make({ message: question })),
+        }),
+        Layer.mock(TokenManager, { removeTokens: () => Effect.void }),
+      ]),
+    );
+  });
+
+  it.effect('an Apple source EventKit will not take back keeps the account signed in', () => {
+    const removed: Array<string> = [];
+    const layer = Layer.mergeAll(
+      reposLayer.pipe(
+        Layer.provideMerge(Layer.effectDiscard(runMigrations)),
+        Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
+        Layer.provideMerge(reactivityLayer),
+      ),
+      // Read only when the Apple Calendar account itself goes.
+      Layer.mock(AppleCalendarEvents, {}),
+      Layer.mock(EventMutations, {
+        releaseAccountCopies: () =>
+          Effect.fail(
+            SourceNotRestoredError.make({ message: 'Apple Calendar did not take it back' }),
+          ),
+      }),
+      Layer.mock(TokenManager, {
+        removeTokens: (accountId) => Effect.sync(() => void removed.push(accountId)),
+      }),
+    );
+    return Effect.gen(function* () {
+      const accounts = yield* AccountRepo;
+      yield* accounts.upsert(
+        Account.make({
+          contactsEnabled: false,
+          createdAt: 1,
+          email: 'nik@example.com',
+          id: 'acc-1',
+          provider: 'google',
+          status: 'ok',
+          tasksEnabled: false,
+        }),
+      );
+      const error = yield* Effect.flip(commonBackendHandlers.removeAccount({ accountId: 'acc-1' }));
+      expect(error).toMatchObject({ _tag: 'SourceNotRestoredError' });
+      expect((yield* accounts.list).map((account) => account.id)).toEqual(['acc-1']);
+      expect(removed).toEqual([]);
+    }).pipe(Effect.provide(layer));
+  });
 });

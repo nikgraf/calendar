@@ -1,4 +1,9 @@
-import { useBackendMutations, useGuardedMutations, useTaskLists } from '@calendar/app-state';
+import {
+  errorMessage,
+  useBackendMutations,
+  useGuardedMutations,
+  useTaskLists,
+} from '@calendar/app-state';
 import {
   type Account,
   type CalendarInfo,
@@ -8,9 +13,13 @@ import {
   type TaskListInfo,
 } from '@calendar/core';
 import { useState } from 'react';
+import { CONTROL_CLASS } from '../../ui/buttonStyles.ts';
 
-const quietButton =
-  'w-full rounded-control px-2 py-1 text-left text-xs text-ink-secondary hover:bg-fill hover:text-ink';
+/**
+ * A connect action under the lists: a button at the row-action size whose
+ * label may wrap, since the sidebar is narrower than the longest one.
+ */
+const connectButton = `mx-2 mt-1 block rounded-md px-2 py-1 text-left text-xs font-medium text-ink ${CONTROL_CLASS}`;
 
 /**
  * The sidebar's calendars and task lists, per account (Apple calendars
@@ -47,7 +56,7 @@ export function CalendarList({
         );
       }
     } catch (error) {
-      setConnectNote(String(error));
+      setConnectNote(errorMessage(error));
     }
   };
 
@@ -177,10 +186,10 @@ export function CalendarList({
             </p>
           ) : null}
           {account.tasksEnabled || account.provider !== 'google' ? null : (
-            // Tokens from before the tasks scope: re-running sign-in
-            // re-consents and upgrades the account in place.
+            // Tasks left out at sign-in: re-running sign-in re-consents and
+            // upgrades the account in place.
             <button
-              className={quietButton}
+              className={connectButton}
               onClick={() => void addAccount({ loginHint: account.email })}
               type="button"
             >
@@ -193,12 +202,12 @@ export function CalendarList({
         <p className="px-2 py-4 text-sm text-ink-secondary">No accounts connected.</p>
       ) : null}
       {accounts.some(isAppleCalendarAccount) ? null : (
-        <button className={quietButton} onClick={() => void connect('calendar')} type="button">
+        <button className={connectButton} onClick={() => void connect('calendar')} type="button">
           Connect Apple Calendar
         </button>
       )}
       {accounts.some(isAppleRemindersAccount) ? null : (
-        <button className={quietButton} onClick={() => void connect('reminders')} type="button">
+        <button className={connectButton} onClick={() => void connect('reminders')} type="button">
           Connect Apple Reminders
         </button>
       )}

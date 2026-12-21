@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import {
-  type ActionEvent,
-  actionReducer,
-  type ActionState,
-  errorMessage,
-  runAction,
-} from './action.ts';
+import { type ActionEvent, actionReducer, type ActionState, runAction } from './action.ts';
 import type { WriteSlot } from './oneWrite.ts';
 
 /** A component's side of `useAction`, without React: the state the events fold into. */
@@ -162,12 +156,5 @@ describe('runAction', () => {
     await action.run(() => Promise.reject(new Error('No.')));
     await action.run(() => Promise.resolve(3));
     expect(action.state()).toEqual({ kind: 'done', value: 3 });
-  });
-});
-
-describe('errorMessage', () => {
-  it('reads an Error’s message and anything else as text', () => {
-    expect(errorMessage(new Error('Not found.'))).toBe('Not found.');
-    expect(errorMessage('plain')).toBe('plain');
   });
 });

@@ -7,6 +7,7 @@ export * from './mapEvent.ts';
 export * from './mapTask.ts';
 export * from './oauth/pkce.ts';
 export * from './oauth/scopes.ts';
+export * from './oauth/signInFailure.ts';
 export * from './peopleClient.ts';
 export * from './requestCore.ts';
 export * from './tasksClient.ts';

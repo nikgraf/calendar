@@ -1,4 +1,9 @@
-import { type BridgeTransport, bridgeMessage, changesFromSubscription } from '@calendar/core';
+import {
+  bridgeAnswerText,
+  type BridgeTransport,
+  invokeAndDecode,
+  changesFromSubscription,
+} from '@calendar/core';
 import { Context, Effect, Schema, Stream } from 'effect';
 import {
   BirthdaysResult,
@@ -18,7 +23,10 @@ export class ContactsAccessError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()('ContactsAccessError', {
   authorization: ContactsAuthorization,
-}) {}
+}) {
+  override readonly message =
+    'Solunivo has no access to Contacts. Allow it under Privacy & Security in the system settings.';
+}
 
 /** No native Contacts bridge on this build/platform (helper missing, module absent). */
 export class ContactsUnavailableError extends Schema.TaggedError<
@@ -87,9 +95,10 @@ export const makeContactsClient = (
     method: string,
     result: Schema.Codec<A, I>,
   ): Effect.Effect<A, ContactsError> =>
-    Effect.tryPromise({
-      catch: (error): ContactsError => {
-        const message = bridgeMessage(error instanceof Error ? error.message : String(error));
+    invokeAndDecode(
+      () => invoke(method),
+      result,
+      (message): ContactsError => {
         // The native sides prefix access failures (see ContactsBridgeError)
         // so they surface as the typed error callers act on.
         if (message.startsWith('accessDenied: ')) {
@@ -101,17 +110,9 @@ export const makeContactsClient = (
         if (message.includes('helper unavailable')) {
           return ContactsUnavailableError.make({ message });
         }
-        return ContactsRequestError.make({ message, method });
+        return ContactsRequestError.make({ message: bridgeAnswerText(message), method });
       },
-      try: () => invoke(method),
-    }).pipe(
-      Effect.flatMap((raw) =>
-        Schema.decodeUnknownEffect(result)(raw).pipe(
-          Effect.mapError((error) =>
-            ContactsRequestError.make({ message: `bad response: ${String(error)}`, method }),
-          ),
-        ),
-      ),
+      (message) => ContactsRequestError.make({ message, method }),
     );
 
   return {

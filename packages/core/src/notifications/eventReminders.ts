@@ -97,9 +97,8 @@ const popupMinutes = (overrides: ReadonlyArray<ReminderOverride> | undefined): A
 
 /**
  * The offsets that notify locally: the event's popup overrides, or the
- * calendar's defaults when the event defers to them. A Google row synced
- * before reminders were modelled (field absent) defers too; an Apple event
- * without alarms has none.
+ * calendar's defaults when the event defers to them. A Google row without
+ * the field defers too; an Apple event without alarms has none.
  */
 export const effectivePopupMinutes = (
   event: Pick<EventRecord, 'accountId' | 'reminders'>,

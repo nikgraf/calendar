@@ -1,4 +1,9 @@
-import { LessonTriedContext, useBackendMutations, useMarkLesson } from '@calendar/app-state';
+import {
+  errorMessage,
+  LessonTriedContext,
+  useBackendMutations,
+  useMarkLesson,
+} from '@calendar/app-state';
 import { LESSON_COUNT, type LessonId, lessonCopy, lessonPosition } from '@calendar/core';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { BirthdayRemindersSection } from '../../BirthdayRemindersSection.tsx';
@@ -9,7 +14,6 @@ import { SettingsCodeCard } from '../../settingsCode/SettingsCodeCard.tsx';
 import { exportSettingsToFile, shortPath } from '../../settingsTransfer.ts';
 import { TimeZonesSection } from '../../TimeZonesSection.tsx';
 import { Button } from '../../ui/Button.tsx';
-import { SETTINGS_BUTTON_CLASS } from '../../ui/buttonStyles.ts';
 
 /** The lessons the side panel frames: the settings sections, tried in place. */
 export type PanelLessonId = Exclude<LessonId, 'create' | 'search'>;
@@ -104,7 +108,7 @@ function ExportCard({ onTried }: { onTried: () => void }) {
         onTried();
       }
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error));
+      setNotice(errorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -116,15 +120,14 @@ function ExportCard({ onTried }: { onTried: () => void }) {
         Export the settings, AirDrop the file to the iPhone, and import it there under Settings ›
         Settings File.
       </p>
-      <button
-        className={`${SETTINGS_BUTTON_CLASS} mt-3`}
+      <Button
+        className="mt-3"
         data-testid="lesson-export-file"
         disabled={busy}
         onClick={() => void exportNow()}
-        type="button"
       >
         Export…
-      </button>
+      </Button>
       {notice ? (
         <p className="mt-2 text-xs text-ink-secondary" data-testid="lesson-export-notice">
           {notice}

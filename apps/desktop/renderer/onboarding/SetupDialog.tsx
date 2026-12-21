@@ -3,9 +3,12 @@ import {
   contactsStatusCopy,
   remindersStatusCopy,
   useAccounts,
+  useAction,
   useBackendMutations,
+  useLoaded,
   useSetupNeeded,
   useUpdateOnboarding,
+  errorMessage,
 } from '@calendar/app-state';
 import {
   describeImportSummary,
@@ -52,23 +55,6 @@ const stepsFor = (sources: Sources): ReadonlyArray<Step> => [
 
 /** Statuses macOS will not ask about again: the step says where to allow, and moves on. */
 const BLOCKED = ['denied', 'restricted', 'unavailable', 'writeOnly'];
-
-/** Asked once per permission; a change in System Settings reaches the app on its own. */
-const useAppleStatus = (read: () => Promise<string>): string | null => {
-  const [status, setStatus] = useState<string | null>(null);
-  useEffect(() => {
-    let mounted = true;
-    void read().then((next) => {
-      if (mounted) {
-        setStatus(next);
-      }
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [read]);
-  return status;
-};
 
 const readCalendarStatus = () => window.calendarBridge.appleCalendarStatus();
 const readRemindersStatus = () => window.calendarBridge.remindersStatus();
@@ -300,7 +286,7 @@ function StepFrame({
           <span />
         )}
         {onSkip ? (
-          <Button data-testid="setup-skip" onClick={onSkip} size="sm" variant="ghost">
+          <Button data-testid="setup-skip" onClick={onSkip} size="sm">
             Skip
           </Button>
         ) : null}
@@ -327,7 +313,7 @@ function Welcome({
   return (
     <div className="flex flex-col gap-5" data-testid="setup-welcome">
       <div className="flex h-6 items-center justify-end">
-        <Button data-testid="setup-skip" onClick={onSkip} size="sm" variant="ghost">
+        <Button data-testid="setup-skip" onClick={onSkip} size="sm">
           Skip
         </Button>
       </div>
@@ -453,7 +439,7 @@ function GoogleStep({ tasks }: { tasks: boolean }) {
     } catch (error) {
       // Cancelled in the browser or here: nothing went wrong.
       if (!isSignInCancelled(error)) {
-        setError(String(error));
+        setError(errorMessage(error));
       }
     } finally {
       setBusy(false);
@@ -495,7 +481,6 @@ function GoogleStep({ tasks }: { tasks: boolean }) {
                 data-testid="setup-cancel-google"
                 onClick={() => void window.calendarBridge.authCancel()}
                 size="sm"
-                variant="ghost"
               >
                 Cancel
               </Button>
@@ -508,7 +493,10 @@ function GoogleStep({ tasks }: { tasks: boolean }) {
         </div>
       </div>
       {error ? (
-        <p className="rounded-control bg-fill p-3 text-sm whitespace-pre-wrap text-danger select-text">
+        <p
+          className="rounded-control bg-fill p-3 text-sm whitespace-pre-wrap text-danger select-text"
+          data-testid="setup-google-error"
+        >
           {error}
         </p>
       ) : null}
@@ -534,7 +522,8 @@ function Point({ children }: { children: string }) {
  * The Apple Calendar and Reminders steps, one shape: a preview of what
  * arrives, three points, the note about the one-time prompt, the ask. A
  * grant moves on by itself; "Not now" moves on without one; a refusal, or
- * a Mac without the bridge, says so and leaves Continue.
+ * a Mac without the bridge, says so and leaves Continue; an ask that
+ * failed says why and can be made again.
  */
 function AppleStep({
   onNext,
@@ -547,29 +536,57 @@ function AppleStep({
   provider: 'calendar' | 'reminders';
   step: { readonly index: number; readonly total: number };
 }) {
-  const status = useAppleStatus(provider === 'calendar' ? readCalendarStatus : readRemindersStatus);
+  // Read as the step opens, and after an ask that brought no access; a
+  // change in System Settings reaches the app on its own.
+  const {
+    error,
+    reload,
+    value: status,
+  } = useLoaded(provider === 'calendar' ? readCalendarStatus : readRemindersStatus);
   const { connectAppleCalendar, connectReminders } = useBackendMutations();
-  const [busy, setBusy] = useState(false);
+  const ask = useAction();
   const [refused, setRefused] = useState(false);
   const name = provider === 'calendar' ? 'Calendar' : 'Reminders';
-  const blocked = status !== null && (BLOCKED.includes(status) || refused);
-  const connect = async () => {
-    setBusy(true);
-    try {
-      const result = await (provider === 'calendar' ? connectAppleCalendar : connectReminders)(
-        undefined,
-      );
-      if (result.granted) {
+  const blocked = refused || (status !== null && BLOCKED.includes(status));
+  const connect = () =>
+    ask.run(async () => {
+      let granted = false;
+      try {
+        ({ granted } = await (provider === 'calendar' ? connectAppleCalendar : connectReminders)(
+          undefined,
+        ));
+      } finally {
+        // The note says what the permission is now, after a refusal and
+        // after an ask that failed.
+        if (!granted) {
+          await reload();
+        }
+      }
+      if (granted) {
         onNext();
       } else {
         setRefused(true);
       }
-    } catch {
-      setRefused(true);
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
+  const permission =
+    status === null
+      ? ''
+      : provider === 'calendar'
+        ? appleCalendarStatusCopy(status, SETTINGS_PATH)
+        : remindersStatusCopy(status, SETTINGS_PATH);
+  // What failed last comes first: a read that failed keeps the status from
+  // before it, which may not be true any more. A failed ask can be made
+  // again, so it only speaks while nothing is settled.
+  const note =
+    error ??
+    (status === null
+      ? ''
+      : blocked
+        ? `${name}: ${permission}`
+        : (ask.error ??
+          `macOS asks once. Change your mind any time in ${SETTINGS_PATH} › ${
+            provider === 'calendar' ? 'Calendars' : 'Reminders'
+          } — the app reconnects on its own.`));
   const preview =
     provider === 'calendar'
       ? [
@@ -591,16 +608,16 @@ function AppleStep({
           </Button>
         ) : (
           <>
-            <Button data-testid="setup-not-now" disabled={busy} onClick={onNext} variant="ghost">
+            <Button data-testid="setup-not-now" disabled={ask.busy} onClick={onNext}>
               Not now
             </Button>
             <Button
               data-testid={`setup-allow-${provider}`}
-              disabled={busy || status === null}
+              disabled={ask.busy || (status === null && error === null)}
               onClick={() => void connect()}
               variant="primary"
             >
-              {busy ? 'Asking macOS…' : `Allow access to ${name}`}
+              {ask.busy ? 'Asking macOS…' : `Allow access to ${name}`}
             </Button>
           </>
         )
@@ -642,17 +659,7 @@ function AppleStep({
         )}
       </ul>
       <p className="text-xs text-ink-secondary" data-testid="setup-apple-note">
-        {status === null
-          ? ''
-          : blocked
-            ? `${name}: ${
-                provider === 'calendar'
-                  ? appleCalendarStatusCopy(status, SETTINGS_PATH)
-                  : remindersStatusCopy(status, SETTINGS_PATH)
-              }`
-            : `macOS asks once. Change your mind any time in ${SETTINGS_PATH} › ${
-                provider === 'calendar' ? 'Calendars' : 'Reminders'
-              } — the app reconnects on its own.`}
+        {note}
       </p>
     </StepFrame>
   );
@@ -688,7 +695,7 @@ function CopyStep({
       setPendingCode(null);
       setPending(picked);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error));
+      setNotice(errorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -703,7 +710,7 @@ function CopyStep({
       const summary = await mutations.importSettings({ document: current.document });
       onImported({ ...current, summary });
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error));
+      setNotice(errorMessage(error));
       setPending(null);
     } finally {
       setBusy(false);
@@ -724,7 +731,6 @@ function CopyStep({
                 }
                 setPending(null);
               }}
-              variant="ghost"
             >
               Cancel
             </Button>
@@ -739,7 +745,7 @@ function CopyStep({
           </>
         ) : (
           <>
-            <Button data-testid="setup-by-hand" onClick={onByHand} variant="ghost">
+            <Button data-testid="setup-by-hand" onClick={onByHand}>
               Set up by hand instead
             </Button>
             <Button data-testid="setup-import-file" disabled={busy} onClick={() => void pick()}>
@@ -805,24 +811,14 @@ function CopiedStep({
   const mutations = useBackendMutations();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [calendarStatus, setCalendarStatus] = useState<string | null>(null);
-  const [remindersStatus, setRemindersStatus] = useState<string | null>(null);
-  const [contactsStatus, setContactsStatus] = useState<string | null>(null);
-  useEffect(() => {
-    let mounted = true;
-    void Promise.all([readCalendarStatus(), readRemindersStatus(), readContactsStatus()]).then(
-      ([calendar, reminders, contacts]) => {
-        if (mounted) {
-          setCalendarStatus(calendar);
-          setRemindersStatus(reminders);
-          setContactsStatus(contacts);
-        }
-      },
-    );
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  // A status that could not be read keeps its row, which says so: Allow
+  // asks, then reads it again.
+  const calendarLoad = useLoaded(readCalendarStatus);
+  const remindersLoad = useLoaded(readRemindersStatus);
+  const contactsLoad = useLoaded(readContactsStatus);
+  const calendarStatus = calendarLoad.value;
+  const remindersStatus = remindersLoad.value;
+  const contactsStatus = contactsLoad.value;
   const google = accounts.filter((account) => account.provider === 'google');
   const pendingApple = (kind: 'apple-calendar' | 'apple-reminders') =>
     imported?.summary.appleAccountsPending.some((entry) => entry.kind === kind) === true;
@@ -833,12 +829,20 @@ function CopiedStep({
       await action();
     } catch (error) {
       if (!isSignInCancelled(error)) {
-        setError(String(error));
+        setError(errorMessage(error));
       }
     } finally {
       setBusy(null);
     }
   };
+  const allow = (what: string, connect: () => Promise<unknown>, reload: () => Promise<void>) =>
+    void run(what, async () => {
+      try {
+        await connect();
+      } finally {
+        await reload();
+      }
+    });
   const allowRows: Array<ReactNode> = [];
   if (pendingApple('apple-calendar') && !accounts.some(isAppleCalendarAccount)) {
     allowRows.push(
@@ -846,15 +850,13 @@ function CopiedStep({
         busy={busy === 'calendar'}
         key="calendar"
         onAllow={() =>
-          void run('calendar', async () => {
-            await mutations.connectAppleCalendar(undefined);
-            setCalendarStatus(await readCalendarStatus());
-          })
+          allow('calendar', () => mutations.connectAppleCalendar(undefined), calendarLoad.reload)
         }
         subtitle={
-          calendarStatus === 'notDetermined' || calendarStatus === null
+          calendarLoad.error ??
+          (calendarStatus === 'notDetermined' || calendarStatus === null
             ? 'Your iPhone shows Apple calendars; matched by name here'
-            : appleCalendarStatusCopy(calendarStatus, SETTINGS_PATH)
+            : appleCalendarStatusCopy(calendarStatus, SETTINGS_PATH))
         }
         testId="setup-copied-allow-calendar"
         title="Calendar"
@@ -867,33 +869,33 @@ function CopiedStep({
         busy={busy === 'reminders'}
         key="reminders"
         onAllow={() =>
-          void run('reminders', async () => {
-            await mutations.connectReminders(undefined);
-            setRemindersStatus(await readRemindersStatus());
-          })
+          allow('reminders', () => mutations.connectReminders(undefined), remindersLoad.reload)
         }
         subtitle={
-          remindersStatus === 'notDetermined' || remindersStatus === null
+          remindersLoad.error ??
+          (remindersStatus === 'notDetermined' || remindersStatus === null
             ? 'Your lists as task lists, as on the iPhone'
-            : remindersStatusCopy(remindersStatus, SETTINGS_PATH)
+            : remindersStatusCopy(remindersStatus, SETTINGS_PATH))
         }
         testId="setup-copied-allow-reminders"
         title="Reminders"
       />,
     );
   }
-  if (contactsStatus === 'notDetermined') {
+  // Nothing in the copied settings asks for Contacts: offered while macOS
+  // would still ask, or while nobody knows.
+  const contactsLine =
+    contactsLoad.error ??
+    (contactsStatus === 'notDetermined' ? contactsStatusCopy(contactsStatus, SETTINGS_PATH) : null);
+  if (contactsLine !== null) {
     allowRows.push(
       <AllowRow
         busy={busy === 'contacts'}
         key="contacts"
         onAllow={() =>
-          void run('contacts', async () => {
-            await mutations.connectContacts(undefined);
-            setContactsStatus(await readContactsStatus());
-          })
+          allow('contacts', () => mutations.connectContacts(undefined), contactsLoad.reload)
         }
-        subtitle={contactsStatusCopy(contactsStatus, SETTINGS_PATH)}
+        subtitle={contactsLine}
         testId="setup-copied-allow-contacts"
         title="Contacts"
       />,

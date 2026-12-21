@@ -1,11 +1,13 @@
-import { parseNotificationTarget } from '@calendar/core';
+import { type PlannedNotification, parseNotificationTarget } from '@calendar/core';
 import {
   type DeliveredNotification,
+  INVITATION_BUTTONS,
   NotificationSinkError,
   type NotificationSinkShape,
 } from '@calendar/sync';
 import { DateTime, Effect, Predicate } from 'effect';
 import type {
+  NotificationAction,
   NotificationHandler,
   NotificationPermissionsStatus,
   NotificationRequestInput,
@@ -37,14 +39,44 @@ export interface NotificationsModule {
     'DATE'
   >;
   readonly scheduleNotificationAsync: (request: NotificationRequestInput) => Promise<string>;
+  readonly setNotificationCategoryAsync: (
+    identifier: string,
+    actions: Array<NotificationAction>,
+  ) => Promise<unknown>;
   readonly setNotificationHandler: (handler: NotificationHandler | null) => void;
 }
+
+/**
+ * The category an invitation's notification carries: its buttons answer
+ * without opening the app (`modules/solunivo-invitation-answers`, which
+ * names the same category and buttons, keeps the answer for
+ * `invitationAnswers.ts`).
+ */
+export const INVITATION_CATEGORY = 'solunivo.invitation';
+
+/** What the OS shows for a planned notification, and the payload read back later. */
+const contentOf = (item: PlannedNotification): NotificationRequestInput['content'] => ({
+  body: item.body,
+  ...(item.target?.kind === 'event' && item.target.answerEventId !== undefined
+    ? { categoryIdentifier: INVITATION_CATEGORY }
+    : {}),
+  // When a delivered one is done, and what a tap opens (dismissDelivered
+  // and subscribeNotificationTaps read them back).
+  data: {
+    ...(item.dismissAt === undefined ? {} : { dismissAt: item.dismissAt }),
+    ...(item.target ? { target: item.target } : {}),
+  },
+  title: item.title,
+});
 
 /** A rejection of expo-notifications' as the sink's typed failure. */
 const refused =
   (what: string) =>
   (cause: unknown): NotificationSinkError =>
     NotificationSinkError.make({ cause, message: `The OS did not ${what}.` });
+
+const permission = <Value>(run: () => Promise<Value>) =>
+  Effect.tryPromise({ catch: refused('ask for permission'), try: run });
 
 /**
  * The iOS sink: the OS delivers pre-scheduled local notifications, so
@@ -58,6 +90,19 @@ const refused =
 export const makeIosNotificationSink = (
   notifications: NotificationsModule,
 ): NotificationSinkShape => {
+  // Registered with every start, before anything is shown: a category
+  // the OS does not know shows no buttons. Decline is red, as iOS draws a
+  // destructive choice. Failing leaves the notification without buttons.
+  notifications
+    .setNotificationCategoryAsync(
+      INVITATION_CATEGORY,
+      INVITATION_BUTTONS.map((button) => ({
+        buttonTitle: button.label,
+        identifier: button.id,
+        options: { isDestructive: button.id === 'decline', opensAppToForeground: false },
+      })),
+    )
+    .catch(() => undefined);
   // Banners in the foreground too: a reminder set for 09:00 should show
   // even while the calendar is open.
   notifications.setNotificationHandler({
@@ -69,6 +114,16 @@ export const makeIosNotificationSink = (
         shouldShowList: true,
       }),
   });
+  const schedule = (item: PlannedNotification, trigger: NotificationRequestInput['trigger']) =>
+    Effect.tryPromise({
+      catch: refused(trigger === null ? 'show the notification' : 'schedule the notifications'),
+      try: () =>
+        notifications.scheduleNotificationAsync({
+          content: contentOf(item),
+          identifier: item.key,
+          trigger,
+        }),
+    }).pipe(Effect.asVoid);
   return {
     // The OS keeps the delivered list; each payload's deadline and target
     // are read back as OS data, never trusted, and the scheduler decides.
@@ -95,48 +150,32 @@ export const makeIosNotificationSink = (
           }
         }
       }),
-    ensurePermission: Effect.tryPromise({
-      catch: refused('ask for permission'),
-      try: async () => {
-        const current = await notifications.getPermissionsAsync();
-        if (current.granted) {
-          return true;
-        }
-        if (!current.canAskAgain) {
-          return false;
-        }
-        return (await notifications.requestPermissionsAsync()).granted;
-      },
+    ensurePermission: Effect.gen(function* () {
+      const current = yield* permission(() => notifications.getPermissionsAsync());
+      if (current.granted || !current.canAskAgain) {
+        return current.granted;
+      }
+      return (yield* permission(() => notifications.requestPermissionsAsync())).granted;
     }).pipe(Effect.orElseSucceed(() => false)),
     kind: 'scheduled',
+    // Now, outside the schedule (an invitation's): `cancelAll…` in a later
+    // replaceSchedule leaves a delivered one alone.
+    post: (item) => schedule(item, null),
     // A failure propagates: the scheduler must not remember a schedule
     // the OS never accepted. Identifiers are stable, so a retry after a
     // partial failure replaces rather than duplicates.
     replaceSchedule: (planned) =>
-      Effect.tryPromise({
-        catch: refused('schedule the notifications'),
-        try: async () => {
-          await notifications.cancelAllScheduledNotificationsAsync();
-          for (const item of planned) {
-            await notifications.scheduleNotificationAsync({
-              content: {
-                body: item.body,
-                // When a delivered one is done, and what a tap opens
-                // (dismissDelivered and subscribeNotificationTaps read them back).
-                data: {
-                  ...(item.dismissAt === undefined ? {} : { dismissAt: item.dismissAt }),
-                  ...(item.target ? { target: item.target } : {}),
-                },
-                title: item.title,
-              },
-              identifier: item.key,
-              trigger: {
-                date: DateTime.toDateUtc(DateTime.makeUnsafe(item.fireAt)),
-                type: notifications.SchedulableTriggerInputTypes.DATE,
-              },
-            });
-          }
-        },
+      Effect.gen(function* () {
+        yield* Effect.tryPromise({
+          catch: refused('schedule the notifications'),
+          try: () => notifications.cancelAllScheduledNotificationsAsync(),
+        });
+        for (const item of planned) {
+          yield* schedule(item, {
+            date: DateTime.toDateUtc(DateTime.makeUnsafe(item.fireAt)),
+            type: notifications.SchedulableTriggerInputTypes.DATE,
+          });
+        }
       }),
   };
 };

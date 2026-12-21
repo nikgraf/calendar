@@ -1,8 +1,10 @@
 import { failureText } from '@calendar/core/failureText';
 import { TokenSet } from '@calendar/core/types';
-import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from 'effect';
+import { Clock, Context, Effect, Layer, Option, Result, Schema, Semaphore } from 'effect';
+import { decodeString as decodeBase64Url } from 'effect/encoding/Base64Url';
 import { HttpClient, HttpClientRequest } from 'effect/http';
 import { ReauthRequiredError, TokenRefreshError } from '../errors.ts';
+import { signInFailed, type SignInFailedError, signInRefused } from './signInFailure.ts';
 import { TokenStore } from './tokenStore.ts';
 
 export const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -52,6 +54,20 @@ export interface CodeExchangeResult {
   readonly tokens: TokenSet;
 }
 
+/** Why the token endpoint gave no tokens: `refused` carries its own code or status. */
+interface TokenFailure {
+  readonly kind: 'incomplete' | 'refused' | 'unreachable';
+  readonly message: string;
+}
+
+/** What a refresh that failed says to the user, whose change or calendar waits for it. */
+const NO_ANSWER = {
+  incomplete: "Google's answer was incomplete.",
+  unreachable: "Solunivo couldn't reach Google.",
+} as const;
+/** With Google's own code, as for a refused sign-in (`signInRefused`). */
+const notRenewed = (code: string): string => `Google didn't renew the sign-in (${code}).`;
+
 export interface TokenManagerShape {
   /**
    * Exchanges an authorization code (PKCE) for tokens and the account's
@@ -61,7 +77,7 @@ export interface TokenManagerShape {
     readonly code: string;
     readonly codeVerifier: string;
     readonly redirectUri: string;
-  }) => Effect.Effect<CodeExchangeResult, TokenRefreshError>;
+  }) => Effect.Effect<CodeExchangeResult, SignInFailedError>;
   /**
    * Returns a valid access token, refreshing (single-flight per account)
    * when it expires within the skew window.
@@ -71,6 +87,16 @@ export interface TokenManagerShape {
   ) => Effect.Effect<string, ReauthRequiredError | TokenRefreshError>;
   /** Drops the cached expiry so the next call refreshes (after a 401). */
   readonly invalidateAccessToken: (accountId: string) => Effect.Effect<void>;
+  /**
+   * Deletes the account's tokens (on account removal). Waits for a refresh
+   * in flight, so its write cannot bring the tokens back afterwards.
+   */
+  readonly removeTokens: (accountId: string) => Effect.Effect<void>;
+  /**
+   * Stores the tokens of a sign-in. Waits for a refresh in flight, so its
+   * write cannot replace them with the older ones.
+   */
+  readonly storeTokens: (accountId: string, tokens: TokenSet) => Effect.Effect<void>;
 }
 
 /** The id_token claims the profile reads. */
@@ -80,30 +106,29 @@ const IdTokenClaims = Schema.Struct({
   picture: Schema.optional(Schema.String),
 });
 
-/** Decodes the payload of a Google id_token (already trusted: fetched over TLS). */
+/**
+ * Decodes the payload of a Google id_token (already trusted: fetched over
+ * TLS). The payload is unpadded base64url of UTF-8 JSON, so names outside
+ * ASCII need the bytes decoded as UTF-8, not `atob`'s one char per byte.
+ */
 const parseIdToken = (idToken: string): GoogleProfile | null => {
   const payload = idToken.split('.')[1];
   if (!payload) {
     return null;
   }
-  try {
-    const claims = Schema.decodeUnknownOption(IdTokenClaims)(
-      JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/'))),
-    );
-    if (Option.isNone(claims)) {
-      return null;
-    }
-    const decoded = claims.value;
-    return decoded.email
-      ? {
-          avatarUrl: decoded.picture,
-          displayName: decoded.name,
-          email: decoded.email,
-        }
-      : null;
-  } catch {
+  const json = decodeBase64Url(payload);
+  if (Result.isFailure(json)) {
     return null;
   }
+  const claims = Schema.decodeOption(Schema.fromJsonString(IdTokenClaims))(json.success);
+  if (Option.isNone(claims) || !claims.value.email) {
+    return null;
+  }
+  return {
+    avatarUrl: claims.value.picture,
+    displayName: claims.value.name,
+    email: claims.value.email,
+  };
 };
 
 const make: Effect.Effect<
@@ -125,10 +150,10 @@ const make: Effect.Effect<
     return lock;
   };
 
-  const postToken = (
+  const postToken = <E>(
     form: Record<string, string>,
-    onError: (message: string) => TokenRefreshError,
-  ): Effect.Effect<TokenResponse, TokenRefreshError> =>
+    onError: (failure: TokenFailure) => E,
+  ): Effect.Effect<TokenResponse, E> =>
     Effect.gen(function* () {
       const request = HttpClientRequest.post(config.tokenEndpoint).pipe(
         HttpClientRequest.bodyText(
@@ -138,19 +163,31 @@ const make: Effect.Effect<
       );
       const response = yield* client
         .execute(request)
-        .pipe(Effect.catchCause(() => Effect.fail(onError('token endpoint unreachable'))));
+        .pipe(
+          Effect.catchCause(() =>
+            Effect.fail(onError({ kind: 'unreachable', message: 'token endpoint unreachable' })),
+          ),
+        );
       const body = yield* response.json.pipe(
-        Effect.catchCause(() => Effect.fail(onError('token endpoint returned a non-JSON body'))),
+        Effect.catchCause(() =>
+          Effect.fail(
+            onError({ kind: 'incomplete', message: 'token endpoint returned a non-JSON body' }),
+          ),
+        ),
       );
       if (response.status >= 400) {
         const errorCode =
           typeof body === 'object' && body !== null && 'error' in body
             ? failureText(body.error)
             : `http ${response.status}`;
-        return yield* onError(errorCode);
+        return yield* Effect.fail(onError({ kind: 'refused', message: errorCode }));
       }
       return yield* Schema.decodeUnknownEffect(TokenResponse)(body).pipe(
-        Effect.catchCause(() => Effect.fail(onError('unexpected token endpoint payload'))),
+        Effect.catchCause(() =>
+          Effect.fail(
+            onError({ kind: 'incomplete', message: 'unexpected token endpoint payload' }),
+          ),
+        ),
       );
     });
 
@@ -168,12 +205,14 @@ const make: Effect.Effect<
           grant_type: 'refresh_token',
           refresh_token: tokens.refreshToken,
         }),
-        (message) => TokenRefreshError.make({ accountId, message }),
-      ).pipe(
-        Effect.catchIf(
-          (error): error is TokenRefreshError => error.message === 'invalid_grant',
-          () => Effect.fail(ReauthRequiredError.make({ accountId })),
-        ),
+        ({ kind, message }) =>
+          message === 'invalid_grant'
+            ? ReauthRequiredError.make({ accountId })
+            : TokenRefreshError.make({
+                accountId,
+                cause: message,
+                message: kind === 'refused' ? notRenewed(message) : NO_ANSWER[kind],
+              }),
       );
       const now = yield* Clock.currentTimeMillis;
       const updated = TokenSet.make({
@@ -197,20 +236,15 @@ const make: Effect.Effect<
             grant_type: 'authorization_code',
             redirect_uri: redirectUri,
           }),
-          (message) => TokenRefreshError.make({ accountId: 'new-account', message }),
+          ({ kind, message }) =>
+            kind === 'refused' ? signInRefused(message) : signInFailed(kind, message),
         );
         if (!response.refresh_token) {
-          return yield* TokenRefreshError.make({
-            accountId: 'new-account',
-            message: 'no refresh_token in code exchange response',
-          });
+          return yield* signInFailed('incomplete', 'no refresh_token in code exchange response');
         }
         const profile = response.id_token ? parseIdToken(response.id_token) : null;
         if (!profile) {
-          return yield* TokenRefreshError.make({
-            accountId: 'new-account',
-            message: 'missing or unparsable id_token',
-          });
+          return yield* signInFailed('incomplete', 'missing or unparsable id_token');
         }
         const now = yield* Clock.currentTimeMillis;
         return {
@@ -240,13 +274,23 @@ const make: Effect.Effect<
         }),
       ),
 
+    // Every read-then-write of an account's tokens holds its lock, as do
+    // the removal and a sign-in's write: a write that read before them
+    // would restore the removed or the older tokens.
     invalidateAccessToken: (accountId) =>
-      Effect.gen(function* () {
-        const tokens = yield* store.get(accountId);
-        if (tokens) {
-          yield* store.set(accountId, TokenSet.make({ ...tokens, expiresAt: 0 }));
-        }
-      }),
+      lockFor(accountId).withPermits(1)(
+        Effect.gen(function* () {
+          const tokens = yield* store.get(accountId);
+          if (tokens) {
+            yield* store.set(accountId, TokenSet.make({ ...tokens, expiresAt: 0 }));
+          }
+        }),
+      ),
+
+    removeTokens: (accountId) => lockFor(accountId).withPermits(1)(store.remove(accountId)),
+
+    storeTokens: (accountId, tokens) =>
+      lockFor(accountId).withPermits(1)(store.set(accountId, tokens)),
   };
 
   return shape;

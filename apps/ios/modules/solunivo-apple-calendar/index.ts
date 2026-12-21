@@ -6,6 +6,14 @@ interface SolunivoAppleCalendarNative {
     listener: () => void,
   ) => { readonly remove: () => void };
   readonly invoke: (method: string, params?: Record<string, unknown>) => Promise<unknown>;
+  /**
+   * Apple's own view of one event, where an invitation is answered. `startUtc`
+   * picks an occurrence of a series. Absent on a binary built before it.
+   */
+  readonly showEvent?: (
+    eventId: string,
+    startUtc: number | null,
+  ) => Promise<'deleted' | 'done' | 'missing' | 'responded'>;
 }
 
 /**

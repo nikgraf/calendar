@@ -37,7 +37,7 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Clock, Effect, Exit, Fiber, Layer, Scheduler } from 'effect';
+import { Clock, Deferred, Effect, Exit, Fiber, Layer, Scheduler } from 'effect';
 import { layer as reactivityLayer, type Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
@@ -366,6 +366,54 @@ describe('EventMutations', () => {
     }).pipe(Effect.provide(mutationsLayer(client)));
   });
 
+  it.effect('a timed event keeps its zone; one turning timed takes the edit’s', () => {
+    const client = stubClient({});
+    return Effect.gen(function* () {
+      yield* seedCalendar;
+      const mutations = yield* EventMutations;
+      const timed = yield* mutations.createEvent(draft);
+      // Moved an hour from a Mac set to Los Angeles: still a Vienna event.
+      yield* mutations.updateEvent({
+        accountId: 'acc-1',
+        calendarId: 'cal-1',
+        changes: {
+          endUtc: draft.endUtc + 3_600_000,
+          startTimeZone: 'America/Los_Angeles',
+          startUtc: draft.startUtc + 3_600_000,
+        },
+        eventId: timed.id,
+      });
+      expect((yield* rowOf(timed.id))!.startTimeZone).toBe('Europe/Vienna');
+
+      const allDay = yield* mutations.createEvent({
+        ...draft,
+        endDate: '2026-07-04',
+        endUtc: plainDateToUtcMs('2026-07-04'),
+        isAllDay: true,
+        startDate: '2026-07-03',
+        startTimeZone: undefined,
+        startUtc: plainDateToUtcMs('2026-07-03'),
+      });
+      yield* mutations.updateEvent({
+        accountId: 'acc-1',
+        calendarId: 'cal-1',
+        changes: {
+          endUtc: draft.endUtc,
+          isAllDay: false,
+          startTimeZone: 'America/Los_Angeles',
+          startUtc: draft.startUtc,
+        },
+        eventId: allDay.id,
+      });
+      expect(yield* rowOf(allDay.id)).toMatchObject({
+        endDate: undefined,
+        isAllDay: false,
+        startDate: undefined,
+        startTimeZone: 'America/Los_Angeles',
+      });
+    }).pipe(noYield, Effect.provide(mutationsLayer(client)));
+  });
+
   it.effect('updateEvent coalesces into a queued create', () => {
     const client = stubClient({});
     return Effect.gen(function* () {
@@ -653,7 +701,7 @@ describe('EventMutations', () => {
         const { op } = yield* parkEdit;
         expect(op.conflictAt).toBeUndefined();
         expect(op.attempts).toBe(1);
-        expect(op.lastError).toContain('ApiUnavailableError');
+        expect(op.lastError).toBe("Solunivo couldn't reach Google.");
       }).pipe(Effect.provide(mutationsLayer(conflictingGoogle(server, sent))));
     });
 
@@ -989,7 +1037,7 @@ describe('EventMutations', () => {
 
       const [op] = yield* (yield* PendingOpRepo).listAll;
       expect(op?.attempts).toBe(1);
-      expect(op?.lastError).toContain('connection reset');
+      expect(op?.lastError).toBe("Solunivo couldn't reach Google.");
     }).pipe(Effect.provide(mutationsLayer(client)));
   });
 
@@ -1960,4 +2008,71 @@ describe('an edit made while an earlier one of the event is out', () => {
       expect(echoed.get(record.id)?.summary).toBe('Original');
     }).pipe(noYield, Effect.provide(mutationsLayer(client)));
   });
+});
+
+describe('drain requests', () => {
+  /** Lets every fiber run up to the point where it waits again. */
+  const settle = Effect.gen(function* () {
+    for (let turn = 0; turn < 200; turn++) {
+      yield* Effect.yieldNow;
+    }
+  });
+
+  it.effect(
+    'a burst of edits while a drain waits on Google runs one more drain, not one each',
+    () => {
+      let drains = 0;
+      let inserts = 0;
+      const held = Deferred.makeUnsafe<void>();
+      const client = stubClient({
+        insertEvent: ({ event }) =>
+          Effect.gen(function* () {
+            inserts += 1;
+            if (inserts === 1) {
+              yield* Deferred.await(held);
+            }
+            return echo(event, event.id ?? 'x', '"server-1"');
+          }),
+      });
+      // Every drain lists what is due first: one list, one drain.
+      const countedDrains = Layer.effect(PendingOpRepo)(
+        Effect.map(PendingOpRepo, (repo) => ({
+          ...repo,
+          listDue: (now: number) =>
+            Effect.tap(
+              repo.listDue(now),
+              Effect.sync(() => {
+                drains += 1;
+              }),
+            ),
+        })),
+      );
+      const layer = EventMutations.layer.pipe(
+        Layer.provideMerge(countedDrains),
+        Layer.provideMerge(appleCalendarServicesLayer(unavailableAppleCalendarClient('test'))),
+        Layer.provideMerge(reposLayer),
+        Layer.provideMerge(Layer.effectDiscard(runMigrations)),
+        Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
+        Layer.provideMerge(reactivityLayer),
+        Layer.provideMerge(Layer.succeed(RemindersClient, unavailableRemindersClient('test'))),
+        Layer.provideMerge(Layer.succeed(GoogleCalendarClient, client)),
+        Layer.provideMerge(Layer.succeed(GoogleTasksClient, stubTasksClient)),
+      );
+      return Effect.gen(function* () {
+        yield* seedCalendar;
+        const mutations = yield* EventMutations;
+        yield* mutations.createEvent(draft);
+        yield* settle;
+        expect([drains, inserts]).toEqual([1, 1]);
+        for (let edit = 0; edit < 5; edit++) {
+          yield* mutations.createEvent({ ...draft, title: `Edit ${edit}` });
+        }
+        yield* settle;
+        Deferred.doneUnsafe(held, Exit.void);
+        yield* settle;
+        expect([drains, inserts]).toEqual([2, 6]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+      }).pipe(Effect.provide(layer));
+    },
+  );
 });

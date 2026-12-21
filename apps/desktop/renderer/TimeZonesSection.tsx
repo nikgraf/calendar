@@ -1,4 +1,5 @@
 import {
+  errorMessage,
   useBackendMutations,
   useDeviceZone,
   useLessonTried,
@@ -17,8 +18,8 @@ import {
 } from '@calendar/core';
 import { useState } from 'react';
 import { TimeZonePicker } from './TimeZonePicker.tsx';
-import { SETTINGS_BUTTON_CLASS, TEXT_ACTION_CLASS } from './ui/buttonStyles.ts';
 import { LocationIcon } from './ui/icons.tsx';
+import { Button } from './ui/Button.tsx';
 
 /**
  * The zones this device draws: the primary one is what the grid, "today"
@@ -46,7 +47,7 @@ export function TimeZonesSection() {
         tried();
         setNotice(null);
       },
-      (error: unknown) => setNotice(error instanceof Error ? error.message : String(error)),
+      (error: unknown) => setNotice(errorMessage(error)),
     );
 
   return (
@@ -55,7 +56,7 @@ export function TimeZonesSection() {
         The calendar is drawn in the primary zone; the others appear under each hour and on events.
         The first zone is this Mac&apos;s own and follows it when you travel.
       </p>
-      <ul className="mt-3 flex flex-col gap-1">
+      <ul className="mt-3 flex flex-col gap-2">
         {settings.zones.map((zone) => {
           const primary = zone === settings.primary;
           const device = isDeviceZone(zone);
@@ -73,36 +74,37 @@ export function TimeZonesSection() {
               ) : (
                 <span className="w-3.5 shrink-0" />
               )}
-              <span className="font-medium" data-testid="time-zone-city">
-                {city}
+              {/* In the lesson's narrow panel the zone goes under its city, and is cut before a button is. */}
+              <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                <span className="max-w-full truncate font-medium" data-testid="time-zone-city">
+                  {city}
+                </span>
+                <span className="max-w-full truncate text-xs text-ink-secondary">
+                  {device ? 'Current time zone' : zone}
+                </span>
               </span>
-              <span className="text-xs text-ink-secondary">
-                {device ? 'Current time zone' : zone}
-              </span>
-              <span className="flex-1" />
               {primary ? (
                 <span className="rounded-full bg-fill px-2 py-0.5 text-xs text-ink-secondary">
                   Primary
                 </span>
               ) : (
-                <button
+                <Button
                   aria-label={`Make ${name} primary`}
-                  className={`text-xs ${TEXT_ACTION_CLASS.primary}`}
                   onClick={() => save(withPrimary(settings, zone))}
-                  type="button"
+                  size="xs"
                 >
                   Make primary
-                </button>
+                </Button>
               )}
               {device ? null : (
-                <button
+                <Button
                   aria-label={`Remove ${city}`}
-                  className={`text-xs ${TEXT_ACTION_CLASS.danger}`}
                   onClick={() => save(withZoneRemoved(settings, zone))}
-                  type="button"
+                  size="xs"
+                  variant="danger"
                 >
                   Remove
-                </button>
+                </Button>
               )}
             </li>
           );
@@ -118,16 +120,15 @@ export function TimeZonesSection() {
           }}
         />
       ) : (
-        <button
+        <Button
           aria-label="Add time zone"
-          className={`${SETTINGS_BUTTON_CLASS} mt-3`}
+          className="mt-3"
           disabled={full}
           onClick={() => setPicking(true)}
           title={full ? `Up to ${MAX_TIME_ZONES} time zones.` : undefined}
-          type="button"
         >
           Add time zone…
-        </button>
+        </Button>
       )}
       {notice ? (
         <p className="mt-3 text-sm text-warning" data-testid="time-zones-notice" role="status">

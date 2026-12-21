@@ -3,9 +3,10 @@ import { Schema } from 'effect';
 
 /**
  * The agent-facing tool set — the same definitions back the MCP server
- * and the CLI. Deliberately small and curated: nothing here reaches
- * accounts, settings, the pending-op queue or conflicts, and nothing
- * moves an item between calendars or lists.
+ * and the CLI. Deliberately small and curated: nothing here changes
+ * accounts or settings, or reaches the pending-op queue or conflicts, and
+ * nothing moves an item between calendars or lists. The one container an
+ * agent can make is a calendar, and only once the user approves it.
  */
 
 const text = (description: string) => Schema.String.annotate({ description });
@@ -108,6 +109,13 @@ const eventTimeFields = {
   ),
 };
 
+export const CreateCalendarInput = Schema.Struct({
+  account: text(
+    'The account to create it in, as list_calendars names it in `account`: the Google account\'s email, or "Apple Calendar".',
+  ),
+  title: text('Name of the new calendar.'),
+});
+
 export const CreateEventInput = Schema.Struct({
   ...eventTimeFields,
   attendees: Schema.optionalKey(
@@ -165,6 +173,12 @@ export const ListTasksInput = Schema.Struct({
       description: 'Also return open tasks due before fromDate (default true).',
     }),
   ),
+  includeUndated: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        'Also return open tasks without a due day, after the dated ones (default false).',
+    }),
+  ),
   lists: Schema.optionalKey(
     Schema.Array(text('A task list `ref` from list_task_lists.')).annotate({
       description: 'Limit to these lists. Default: every list the grant covers.',
@@ -178,9 +192,13 @@ export const ListTasksInput = Schema.Struct({
 });
 
 export const CreateTaskInput = Schema.Struct({
-  dueDate: IsoDate.annotate({ description: 'Due day, YYYY-MM-DD.' }),
+  dueDate: Schema.optionalKey(
+    IsoDate.annotate({ description: 'Due day, YYYY-MM-DD. Leave out for a task with no due day.' }),
+  ),
   dueTime: Schema.optionalKey(
-    ClockTime.annotate({ description: 'Due time, HH:MM. Apple Reminders lists only.' }),
+    ClockTime.annotate({
+      description: 'Due time, HH:MM; needs dueDate. Apple Reminders lists only.',
+    }),
   ),
   list: text('The task list `ref` (from list_task_lists) to create the task in.'),
   notes: Schema.optionalKey(text('Notes for the task.')),
@@ -288,6 +306,13 @@ const WRITE_NOTE =
   'Returns {status: "done"} when written. If the grant says "ask first", it returns {status: "pending_approval", requestId} once the user has not answered within about 25 seconds: do not send the write again — poll get_request with the requestId.';
 
 export const TOOLS = {
+  create_calendar: tool({
+    description: `Creates a calendar in one of the user's accounts, for events that belong together (a conference, a trip). It always waits for the user's approval in Solunivo, whatever the grant; once approved, this agent may write to the new calendar. An account where the grant lets this agent write nowhere is refused. Returns {status: "done", calendar} with the new calendar's \`ref\` for create_event once the user approves; if the user has not answered within about 25 seconds, it returns {status: "pending_approval", requestId}: do not send it again — poll get_request with the requestId.`,
+    input: CreateCalendarInput,
+    kind: 'write',
+    name: 'create_calendar',
+    title: 'Create calendar',
+  }),
   create_event: tool({
     description: `Creates an event in one calendar. Send start/end for a timed event or startDate/endDate for an all-day one. ${WRITE_NOTE}`,
     input: CreateEventInput,
@@ -318,7 +343,7 @@ export const TOOLS = {
   }),
   find_free_slots: tool({
     description:
-      'Finds free slots of a given length inside daily wall-clock bounds, across every calendar the grant covers (including free/busy-only ones). All-day events and events marked free do not block time; declined and cancelled events are ignored.',
+      'Finds free slots of a given length inside daily wall-clock bounds, across every calendar the grant covers (including free/busy-only ones). All-day events and events marked free do not block time; declined and cancelled events are ignored. Fails, rather than answer, when an Apple calendar it covers cannot be read.',
     input: FindFreeSlotsInput,
     kind: 'read',
     name: 'find_free_slots',
@@ -326,7 +351,7 @@ export const TOOLS = {
   }),
   get_free_busy: tool({
     description:
-      'Returns merged busy blocks for a range, across every calendar the grant covers (including free/busy-only ones). No titles or details. All-day events and events marked free do not block time; declined and cancelled events are ignored.',
+      'Returns merged busy blocks for a range, across every calendar the grant covers (including free/busy-only ones). No titles or details. All-day events and events marked free do not block time; declined and cancelled events are ignored. Fails, rather than answer, when an Apple calendar it covers cannot be read.',
     input: GetFreeBusyInput,
     kind: 'read',
     name: 'get_free_busy',
@@ -349,7 +374,7 @@ export const TOOLS = {
     title: 'List calendars',
   }),
   list_events: tool({
-    description: `Lists events in a time range from the calendars this agent may read in full, repeating events expanded into occurrences. Free/busy-only calendars are not included — use get_free_busy for those. ${UNTRUSTED}`,
+    description: `Lists events in a time range from the calendars this agent may read in full, repeating events expanded into occurrences. Free/busy-only calendars are not included — use get_free_busy for those. Fails, rather than answer, when an Apple calendar it covers cannot be read. ${UNTRUSTED}`,
     input: ListEventsInput,
     kind: 'read',
     name: 'list_events',
@@ -364,7 +389,7 @@ export const TOOLS = {
     title: 'List task lists',
   }),
   list_tasks: tool({
-    description: `Lists tasks by due day, plus open overdue ones. Tasks without a due day are not listed. ${UNTRUSTED}`,
+    description: `Lists tasks by due day, plus open overdue ones, and with includeUndated the open tasks without a due day. ${UNTRUSTED}`,
     input: ListTasksInput,
     kind: 'read',
     name: 'list_tasks',

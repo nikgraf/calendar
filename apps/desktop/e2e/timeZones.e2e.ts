@@ -117,6 +117,30 @@ describe('time zones: a stored secondary zone', () => {
     await cdp.pressEscape();
     await cdp.waitUntil(($, editor: string) => !$.has(`${editor} input[type="time"]`), EDITOR);
   });
+
+  it('keeps a zone’s buttons inside the narrow lesson panel', async () => {
+    const { cdp } = app;
+    // The lesson shows the settings section in the calendar's side panel, its narrowest home.
+    const settings = await app.openSettings('gettingstarted');
+    await settings.clickTestId('getting-started-open-zones');
+    await cdp.waitUntil(($) => $.el('[data-testid="lesson-panel"]')?.dataset.lesson === 'zones');
+    await cdp.waitUntil(($) => $.has('[data-testid="time-zone-row-Asia-Kolkata"]'));
+    const fit = await cdp.evaluate(($) => {
+      const section = $.el('[data-testid="time-zones"]')!;
+      const row = $.el('[data-testid="time-zone-row-Asia-Kolkata"]')!;
+      return {
+        overflowing: [section, ...section.querySelectorAll('ul, li')].filter(
+          (element) => element.scrollWidth > element.clientWidth + 1,
+        ).length,
+        remove:
+          $.el('button[aria-label="Remove Kolkata"]')!.getBoundingClientRect().right <=
+          row.getBoundingClientRect().right + 1,
+        rowInside: row.getBoundingClientRect().right <= section.getBoundingClientRect().right + 1,
+      };
+    });
+    expect(fit).toEqual({ overflowing: 0, remove: true, rowInside: true });
+    await cdp.clickTestId('lesson-done');
+  });
 });
 
 describe('time zones: the settings section', () => {

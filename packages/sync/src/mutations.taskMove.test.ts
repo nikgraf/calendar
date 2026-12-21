@@ -34,7 +34,7 @@ import { describe } from 'vite-plus/test';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
 import { EventMutations } from './mutations.ts';
 
-// Queue assertions run before the detached drain gets a turn.
+// Queue assertions run before the drain's worker gets a turn.
 const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
 
@@ -1150,7 +1150,7 @@ describe('moveTask across providers', () => {
     const failingDelete: RemindersClientShape = {
       ...fake.client,
       delete: () =>
-        Effect.fail(RemindersRequestError.make({ message: 'EventKit refused', method: 'delete' })),
+        Effect.fail(RemindersRequestError.make({ answer: 'EventKit refused', method: 'delete' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -1225,6 +1225,124 @@ describe('a task copy toward Google that does not land', () => {
         listId: 'list-a',
         url: 'https://example.com',
       });
+    }).pipe(noYield, Effect.provide(testLayer(fake.client, listGone(calls))));
+  });
+
+  it.effect('makes the reminder again with its alert at a place', () => {
+    const fake = fakeWith();
+    const calls: Array<string> = [];
+    const place = {
+      lat: 48.2,
+      lng: 16.37,
+      proximity: 'enter',
+      radius: 150,
+      title: 'Home',
+    } as const;
+    return Effect.gen(function* () {
+      yield* seed;
+      // As the bridge reads it: the place is not an offset.
+      const stored = fake.state.reminders.get('rem-timed')!;
+      fake.state.reminders.set('rem-timed', { ...stored, locationAlarms: [place] });
+      const repo = yield* TaskRepo;
+      const row = yield* rowAt(APPLE, 'list-a', 'rem-timed');
+      yield* repo.upsertTasks([TaskRecord.make({ ...row!, locationAlarms: [place] })], 100);
+      yield* move([APPLE, 'list-a', 'rem-timed'], ['acc-1', 'list-1'], {
+        dueDate: tomorrow,
+        title: 'Call mom',
+      });
+      yield* (yield* EventMutations).processPendingOps;
+      expect(calls).toEqual(['insert list-1/Call mom']);
+      const remade = [...fake.state.reminders.values()].filter(
+        (reminder) => reminder.title === 'Call mom',
+      );
+      expect(remade).toHaveLength(1);
+      expect(remade[0]).toMatchObject({ alarms: [-15], locationAlarms: [place] });
+    }).pipe(noYield, Effect.provide(testLayer(fake.client, listGone(calls))));
+  });
+
+  it.effect('a Google list refuses an alert at a place', () => {
+    const fake = fakeWith();
+    return Effect.gen(function* () {
+      yield* seed;
+      const refused = yield* Effect.flip(
+        (yield* EventMutations).createTask({
+          accountId: 'acc-1',
+          locationAlarms: [{ proximity: 'leave', title: 'Office' }],
+          taskListId: 'list-1',
+          title: 'Post the letter',
+        }),
+      );
+      expect(refused).toMatchObject({
+        _tag: 'UnsupportedForProviderError',
+        field: 'locationAlarms',
+        provider: 'google',
+      });
+      expect(yield* queued).toEqual([]);
+    }).pipe(noYield, Effect.provide(testLayer(fake.client, recordingTasks([]))));
+  });
+
+  it.effect('keeps the copy queued while Reminders will not take the reminder back', () => {
+    const fake = fakeWith();
+    const calls: Array<string> = [];
+    return Effect.gen(function* () {
+      yield* seed;
+      yield* move([APPLE, 'list-a', 'rem-timed'], ['acc-1', 'list-1'], {
+        dueDate: tomorrow,
+        title: 'Call mom',
+      });
+      fake.state.authorization = 'denied';
+      yield* (yield* EventMutations).processPendingOps;
+      const [copy] = yield* (yield* PendingOpRepo).listAll;
+      expect(copy?.copySource?.kind).toBe('reminder');
+      expect(copy?.lastError).toContain(
+        'Reminders did not take “Call mom” back, so its copy stays queued. Solunivo has no access to Reminders.',
+      );
+      expect((yield* rowAt('acc-1', 'list-1', copy!.eventId))?.title).toBe('Call mom');
+      fake.state.authorization = 'fullAccess';
+      yield* drainNow;
+      expect(yield* queued).toEqual([]);
+      expect(
+        [...fake.state.reminders.values()].filter((reminder) => reminder.title === 'Call mom'),
+      ).toHaveLength(1);
+    }).pipe(
+      noYield,
+      Effect.provide(
+        testLayer(fake.client, {
+          ...listGone(calls),
+          // Tried before: the retry first asks whether it landed after all.
+          listTasks: () => Effect.succeed({ items: [] }),
+        }),
+      ),
+    );
+  });
+
+  it.effect('says a copy’s Reminders list was deleted, and discards it once agreed', () => {
+    const fake = fakeWith();
+    const calls: Array<string> = [];
+    return Effect.gen(function* () {
+      yield* seed;
+      yield* move([APPLE, 'list-a', 'rem-timed'], ['acc-1', 'list-1'], {
+        dueDate: tomorrow,
+        title: 'Call mom',
+      });
+      fake.state.lists.delete('list-a');
+      const mutations = yield* EventMutations;
+      yield* mutations.processPendingOps;
+      const [copy] = yield* (yield* PendingOpRepo).listAll;
+      expect(copy?.lastError).toContain(
+        'Its Reminders list can no longer be found. Delete this to-do to finish.',
+      );
+      const error = yield* Effect.flip(mutations.discardPendingOp(copy!.id));
+      expect(error.message).toBe(
+        'The original list can no longer be found, so this to-do will be deleted for good.',
+      );
+      expect(yield* queued).toHaveLength(1);
+      yield* mutations.discardPendingOp(copy!.id, { confirmSourceLoss: true });
+      expect(yield* queued).toEqual([]);
+      expect(yield* rowAt('acc-1', 'list-1', copy!.eventId)).toBeUndefined();
+      expect(
+        [...fake.state.reminders.values()].filter((reminder) => reminder.title === 'Call mom'),
+      ).toHaveLength(0);
     }).pipe(noYield, Effect.provide(testLayer(fake.client, listGone(calls))));
   });
 

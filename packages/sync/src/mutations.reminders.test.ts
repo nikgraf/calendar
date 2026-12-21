@@ -40,7 +40,7 @@ const stubTasksClient: GoogleTasksClientShape = {
   patchTask: () => Effect.die('tasks not used in this test'),
 };
 
-// See mutations.attendees.test.ts: the detached drain must not run
+// See mutations.attendees.test.ts: the drain's worker must not run
 // between two mutations of one test body.
 const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);

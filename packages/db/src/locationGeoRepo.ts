@@ -1,6 +1,7 @@
 import { GeoLocation } from '@calendar/core';
 import { Context, Effect, Layer, Schema } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
+import { committedReactivity } from './committedReactivity.ts';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { LOCATION_GEO_KEY } from './keys.ts';
@@ -41,7 +42,7 @@ const encodeGeo = Schema.encodeSync(GeoLocation);
 const makeLocationGeoRepo: Effect.Effect<LocationGeoRepoShape, never, Reactivity | SqlClient> =
   Effect.gen(function* () {
     const sql = yield* SqlClient;
-    const reactivity = yield* Reactivity;
+    const reactivity = yield* committedReactivity;
     return {
       clear: reactivity.mutation([LOCATION_GEO_KEY], Effect.asVoid(sql`DELETE FROM location_geo`)),
       get: (locationKey) =>

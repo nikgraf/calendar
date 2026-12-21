@@ -3,9 +3,11 @@ import type {
   EventDraft,
   EventRecord,
   EventReminders,
+  PendingOp,
   GeoLocation,
   RecurringScope,
   RsvpResponse,
+  TaskLocationAlarm,
   TaskPriority,
   TaskRecord,
   TaskRecurrence,
@@ -37,7 +39,9 @@ import type { SqlError } from 'effect/sql/SqlError';
 export class EventNotFoundError extends Schema.TaggedError<
   EventNotFoundError,
   { readonly brand: unique symbol }
->()('EventNotFoundError', { eventId: Schema.String }) {}
+>()('EventNotFoundError', { eventId: Schema.String }) {
+  override readonly message = 'This event can no longer be found.';
+}
 
 /**
  * Raised when a plain edit targets a recurring master/override (those go
@@ -47,7 +51,10 @@ export class EventNotFoundError extends Schema.TaggedError<
 export class RecurringEditUnsupportedError extends Schema.TaggedError<
   RecurringEditUnsupportedError,
   { readonly brand: unique symbol }
->()('RecurringEditUnsupportedError', { eventId: Schema.String }) {}
+>()('RecurringEditUnsupportedError', { eventId: Schema.String }) {
+  override readonly message =
+    "This change doesn't fit how the event repeats. Open the event again, then try once more.";
+}
 
 /** An extra date cannot reanchor the rule without risking a changed schedule. */
 export class RecurringSplitUnsupportedError extends Schema.TaggedError<
@@ -59,16 +66,25 @@ export class RecurringSplitUnsupportedError extends Schema.TaggedError<
 }
 
 /**
- * A repeating event keeps its kind: Google keys a series' occurrences and
- * exceptions by a date or a date-time to match it, so an edit cannot
- * switch the series, or one occurrence, between timed and all-day. The
- * agent gateway refuses the same edit before it gets here.
+ * A series that cannot switch between timed and all-day as a whole (or
+ * from an occurrence on): its rule names dates or hours of its own
+ * (`switchesKindAsWhole`), or, in Apple Calendar, some occurrence was
+ * changed on its own (EventKit switches it too but leaves it off its
+ * slot). One occurrence can still switch. The agent gateway passes the
+ * message on.
  */
 export class RecurringAllDaySwitchError extends Schema.TaggedError<
   RecurringAllDaySwitchError,
   { readonly brand: unique symbol }
->()('RecurringAllDaySwitchError', { eventId: Schema.String }) {
-  override readonly message = 'A repeating event cannot switch between all-day and timed.';
+>()('RecurringAllDaySwitchError', {
+  eventId: Schema.String,
+  reason: Schema.Literals(['changedOccurrences', 'ruleDatesOrHours']),
+}) {
+  override get message(): string {
+    return this.reason === 'changedOccurrences'
+      ? 'Some occurrences of this repeating event were changed on their own, so Apple Calendar can’t switch it between all-day and timed as a whole. Choose “This event”.'
+      : 'This repeating event’s rule names dates or hours of its own, so it can’t switch between all-day and timed as a whole. Choose “This event”.';
+  }
 }
 
 /**
@@ -89,22 +105,91 @@ export class RecurringAllDayMoveError extends Schema.TaggedError<
 export class NotAttendeeError extends Schema.TaggedError<
   NotAttendeeError,
   { readonly brand: unique symbol }
->()('NotAttendeeError', { eventId: Schema.String }) {}
+>()('NotAttendeeError', { eventId: Schema.String }) {
+  override readonly message = "You aren't on this event's guest list.";
+}
 
 export class InvalidColorError extends Schema.TaggedError<
   InvalidColorError,
   { readonly brand: unique symbol }
->()('InvalidColorError', { colorHex: Schema.String }) {}
+>()('InvalidColorError', { colorHex: Schema.String }) {
+  override readonly message = "This color can't be used.";
+}
 
 export class TaskNotFoundError extends Schema.TaggedError<
   TaskNotFoundError,
   { readonly brand: unique symbol }
->()('TaskNotFoundError', { taskId: Schema.String }) {}
+>()('TaskNotFoundError', { taskId: Schema.String }) {
+  override readonly message = 'This to-do can no longer be found.';
+}
 
 export class TaskListNotFoundError extends Schema.TaggedError<
   TaskListNotFoundError,
   { readonly brand: unique symbol }
->()('TaskListNotFoundError', { taskListId: Schema.String }) {}
+>()('TaskListNotFoundError', { taskListId: Schema.String }) {
+  override readonly message = 'This list can no longer be found.';
+}
+
+/**
+ * A copy toward Google will not land (refused, discarded, its account
+ * going), and EventKit would not make its Apple source again (access
+ * revoked, the helper down). The copy stays queued, and with it what it
+ * holds of the source: released, the item was in neither place.
+ */
+export class SourceNotRestoredError extends Schema.TaggedError<
+  SourceNotRestoredError,
+  { readonly brand: unique symbol }
+>()('SourceNotRestoredError', { message: Schema.String }) {}
+
+/**
+ * As `SourceNotRestoredError`, but EventKit has no calendar (or Reminders
+ * list) at the source's identifier: deleted, it is never found again
+ * (probed, `docs/google-sync-and-testing.md`), and Apple says a full sync
+ * can also give a calendar a new one. Hence "can no longer be found", not
+ * "deleted". The copy stays queued until the user deletes it, or agrees to
+ * lose the item (`confirmSourceLoss`). Never made in another calendar, nor
+ * one matched by title: it could be shared, and the item private.
+ */
+export class SourceGoneError extends Schema.TaggedError<
+  SourceGoneError,
+  { readonly brand: unique symbol }
+>()('SourceGoneError', {
+  container: Schema.Literals(['calendar', 'list']),
+  title: Schema.String,
+}) {}
+
+/**
+ * What the queued copy is, for the words: a conversion queues a to-do
+ * from a calendar, or an event from a list.
+ */
+const copyNoun = (op: PendingOp | undefined): string =>
+  op?.kind === 'createTask' ? 'to-do' : 'event';
+
+/** The reason a gone source's copy stays queued, for its row. */
+export const goneSourceText = (error: SourceGoneError, op: PendingOp): string =>
+  `${error.container === 'calendar' ? 'Its Apple calendar' : 'Its Reminders list'} can no longer be found. Delete this ${copyNoun(op)} to finish.`;
+
+/** The question before a discard loses a gone source's item for good. */
+export const sourceLossQuestion = (error: SourceGoneError, op: PendingOp | undefined): string =>
+  `The original ${error.container} can no longer be found, so this ${copyNoun(op)} will be deleted for good.`;
+
+/**
+ * A discard or an account removal would lose items for good, their Apple
+ * calendar or list deleted (`SourceGoneError`): those items stay queued,
+ * and the message is the question to ask. A discard changed nothing; an
+ * account removal already released its other copies (their sources made
+ * again), and the account stays. Asked again with `confirmSourceLoss`,
+ * it goes ahead.
+ */
+export class ConfirmSourceLossError extends Schema.TaggedError<
+  ConfirmSourceLossError,
+  { readonly brand: unique symbol }
+>()('ConfirmSourceLossError', { message: Schema.String }) {}
+
+/** The user agreed to lose the items whose Apple calendar or list is gone. */
+export interface SourceLossOptions {
+  readonly confirmSourceLoss?: boolean | undefined;
+}
 
 /**
  * A Google task cannot move yet: its create (or a subtask's) went out and
@@ -124,6 +209,21 @@ export class TaskHierarchyError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()('TaskHierarchyError', { message: Schema.String, taskId: Schema.String }) {}
 
+/** What an unsupported field is called in front of the user. */
+const FIELD_WORDS: Readonly<Record<string, string>> = {
+  alarms: 'alerts',
+  attendees: 'guests',
+  dueTime: 'a time',
+  locationAlarms: 'alerts at a place',
+  moveToListId: 'a move to another list',
+  position: 'an order of its own',
+  priority: 'a priority',
+  'reminders.email': 'email notifications',
+  'reminders.useDefault': "a calendar's default notifications",
+  rsvp: 'an answer to an invitation',
+  url: 'a link',
+};
+
 /**
  * A field the target provider cannot store: a Reminders-only task field
  * sent to a Google list, or on an Apple calendar event guests, an RSVP or
@@ -132,7 +232,15 @@ export class TaskHierarchyError extends Schema.TaggedError<
 export class UnsupportedForProviderError extends Schema.TaggedError<
   UnsupportedForProviderError,
   { readonly brand: unique symbol }
->()('UnsupportedForProviderError', { field: Schema.String, provider: TaskProvider }) {}
+>()('UnsupportedForProviderError', { field: Schema.String, provider: TaskProvider }) {
+  override get message(): string {
+    // A repeat rule names its unsupported parts too: `recurrence (BYSETPOS)`.
+    const what = this.field.startsWith('recurrence')
+      ? 'this repeat rule'
+      : (FIELD_WORDS[this.field] ?? 'this change');
+    return `${this.provider === 'apple' ? 'Apple' : 'Google'} can't store ${what}.`;
+  }
+}
 
 /**
  * updateTask changes: `undefined` leaves a field alone; `null` clears it
@@ -156,11 +264,13 @@ export type TaskProviderError = RemindersError | UnsupportedForProviderError;
 /** Failures only an Apple Calendar (EventKit) event write can produce. */
 export type EventProviderError = AppleCalendarError | UnsupportedForProviderError;
 
-/** Moving needs the organizer: an invitation cannot be re-homed by a guest. */
+/** Moving or converting needs the organizer: an invitation cannot be re-homed by a guest. */
 export class NotOrganizerError extends Schema.TaggedError<
   NotOrganizerError,
   { readonly brand: unique symbol }
->()('NotOrganizerError', { eventId: Schema.String }) {}
+>()('NotOrganizerError', { eventId: Schema.String }) {
+  override readonly message = 'Only the organizer can move or convert this event.';
+}
 
 /**
  * The calendar an event is to move to holds an event of the same id
@@ -181,7 +291,9 @@ export class EventAlreadyThereError extends Schema.TaggedError<
 export class CalendarNotWritableError extends Schema.TaggedError<
   CalendarNotWritableError,
   { readonly brand: unique symbol }
->()('CalendarNotWritableError', { calendarId: Schema.String }) {}
+>()('CalendarNotWritableError', { calendarId: Schema.String }) {
+  override readonly message = "You can't add or change events in this calendar.";
+}
 
 type MoveError =
   | CalendarNotWritableError
@@ -225,6 +337,8 @@ export interface UpdateEventParams {
     /** Full replacement (see UpdateEventChanges): undefined leaves the reminders alone. */
     readonly reminders?: EventReminders | undefined;
     readonly startDate?: string | undefined;
+    /** The zone a timed start is read in (see UpdateEventChanges). */
+    readonly startTimeZone?: string | undefined;
     readonly startUtc?: number | undefined;
     readonly title?: string | undefined;
   };
@@ -294,6 +408,11 @@ export interface EventMutationsShape {
     /** Absent = no due day. */
     readonly dueDate?: string | undefined;
     readonly dueTime?: string | undefined;
+    /**
+     * Reminders only, and only from a reminder's own copy (a source made
+     * again): no form or turn edits an alarm at a place.
+     */
+    readonly locationAlarms?: ReadonlyArray<TaskLocationAlarm> | undefined;
     readonly notes?: string | undefined;
     readonly priority?: TaskPriority | undefined;
     readonly recurrence?: TaskRecurrence | undefined;
@@ -317,9 +436,14 @@ export interface EventMutationsShape {
   }) => Effect.Effect<void, SqlError | TaskProviderError>;
   /**
    * Removes a queued change the user gave up on and hands its local row
-   * back to sync (a dropped create takes its row with it).
+   * back to sync (a dropped create takes its row with it). A copy whose
+   * Apple source's calendar or list is gone asks first
+   * (`ConfirmSourceLossError`), and goes without it once agreed.
    */
-  readonly discardPendingOp: (opId: string) => Effect.Effect<void, SqlError>;
+  readonly discardPendingOp: (
+    opId: string,
+    options?: SourceLossOptions,
+  ) => Effect.Effect<void, ConfirmSourceLossError | SourceNotRestoredError | SqlError>;
   /**
    * A pull's page proved these queued writes landed, their answers lost:
    * it brought the event a queued create inserts, or an event in the
@@ -399,8 +523,14 @@ export interface EventMutationsShape {
    * Before an account is removed, which takes its queued ops with it: a
    * copy a move or a conversion queued there will never land, so what it
    * was copied from stays — put back on Google, or made again in Apple.
+   * An Apple source EventKit will not take back keeps the account, its
+   * copy and all (`SourceNotRestoredError`); the other copies go. One
+   * whose calendar or list is gone asks first (`ConfirmSourceLossError`).
    */
-  readonly releaseAccountCopies: (accountId: string) => Effect.Effect<void, SqlError>;
+  readonly releaseAccountCopies: (
+    accountId: string,
+    options?: SourceLossOptions,
+  ) => Effect.Effect<void, ConfirmSourceLossError | SourceNotRestoredError | SqlError>;
   /**
    * Places a Google task inside its list (`tasks.move` with `parent` /
    * `previous`): the row takes its new parent and a provisional position
@@ -428,11 +558,17 @@ export interface EventMutationsShape {
     readonly choice: ConflictChoice;
     readonly opId: string;
   }) => Effect.Effect<void, ConflictNotResolvableError | GoogleRequestError | SqlError>;
-  /** Updates the caller's own attendee responseStatus (series-wide). */
+  /**
+   * Updates the caller's own attendee responseStatus (series-wide).
+   * `occurrenceId`: the stored occurrence answered from, which answers
+   * for itself when the series `eventId` names is not stored (an
+   * invitation to that one occurrence).
+   */
   readonly respondToEvent: (params: {
     readonly accountId: string;
     readonly calendarId: string;
     readonly eventId: string;
+    readonly occurrenceId?: string | undefined;
     readonly response: RsvpResponse;
   }) => Effect.Effect<void, EventNotFoundError | EventProviderError | NotAttendeeError | SqlError>;
   /**

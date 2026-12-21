@@ -170,6 +170,13 @@ function contrastReport(tokens) {
       // A field's text while a turn's change flashes behind it.
       ['text', 'highlight', 4.5],
     );
+    // A button's label, a removing one's red and a warning one's amber, on its face at rest and
+    // under the pointer.
+    for (const foreground of ['text', 'danger', 'warning']) {
+      for (const background of ['control', 'control-hover']) {
+        pairs.push([foreground, background, 4.5]);
+      }
+    }
     for (const color of ['mint', 'blush', 'lilac', 'blue']) {
       pairs.push([`on-event-${color}`, `event-${color}`, 4.5]);
     }

@@ -4,23 +4,23 @@ import {
   type LanguageModel,
   type TextRecognizer,
 } from '@calendar/ai';
-import { appleLanguageModel } from './appleModel.ts';
 import { iosTextRecognizer } from './textRecognizer.ts';
 
 /**
- * The model and the text recognizer the UI talks to. Normally Apple's
- * on-device Foundation Models and Vision; `EXPO_PUBLIC_CALENDAR_MODEL=fixture`
- * (the e2e bundle, like the Google fixture) swaps in the deterministic
- * fakes from @calendar/ai, so a flow can feed text in the fixture grammar
- * and assert the events. A JS-level fake, not a bridge off switch: iOS has
- * none of those on purpose.
+ * The test doubles the e2e bundle swaps in, like the Google fixture:
+ * `EXPO_PUBLIC_CALENDAR_MODEL=fixture` answers with the deterministic
+ * model and text recognizer from @calendar/ai, so a flow can feed text in
+ * the fixture grammar and assert the events. A JS-level fake, not a
+ * bridge off switch: iOS has none of those on purpose.
  */
 export const modelFixture = process.env['EXPO_PUBLIC_CALENDAR_MODEL'] === 'fixture';
 
-export const languageModel: LanguageModel = modelFixture
+/** The fixture model, in place of every model the Assistant asks (its own and a server); none outside e2e. */
+export const fixtureModel: LanguageModel | undefined = modelFixture
   ? makeFixtureLanguageModel()
-  : appleLanguageModel;
+  : undefined;
 
+/** Vision's text recognition, or the fixture's. */
 export const textRecognizer: TextRecognizer = modelFixture
   ? fixtureTextRecognizer
   : iosTextRecognizer;

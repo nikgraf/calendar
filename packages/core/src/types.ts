@@ -51,9 +51,8 @@ export class Account extends Schema.Class<Account, { readonly brand: unique symb
   status: AccountStatus,
   /**
    * Whether this account's token was granted the Google Tasks scope.
-   * Derived from TokenSet.scopes at sign-in; false for accounts connected
-   * before the scope existed — re-running "Add Google Account" upgrades
-   * them in place.
+   * Derived from TokenSet.scopes at sign-in; false when Tasks was left out
+   * there — re-running "Add Google Account" upgrades the account in place.
    */
   tasksEnabled: Schema.Boolean,
 }) {}
@@ -191,7 +190,7 @@ export class ReminderOverride extends Schema.Class<
  * Google's `reminders` object, also the shape Apple alarms map onto
  * (`useDefault: false` + popup overrides). `useDefault: false` with no
  * overrides means "no reminders" and is distinct from the field being
- * absent (a row synced before reminders were modelled).
+ * absent (Google sent none: the calendar's defaults apply).
  */
 export class EventReminders extends Schema.Class<EventReminders, { readonly brand: unique symbol }>(
   'EventReminders',
@@ -240,6 +239,22 @@ export class TaskListInfo extends Schema.Class<TaskListInfo, { readonly brand: u
   title: Schema.String,
 }) {}
 
+/**
+ * Reminders only: an alarm that rings on arriving at or leaving a place,
+ * not at a time. The app shows it and carries it through every write but
+ * does not edit it; Google Tasks and events cannot hold one. `radius` is
+ * metres, absent for EventKit's default; coordinates are absent for a
+ * place saved without them.
+ */
+export const TaskLocationAlarm = Schema.Struct({
+  lat: Schema.optional(Schema.Finite),
+  lng: Schema.optional(Schema.Finite),
+  proximity: Schema.Literals(['enter', 'leave']),
+  radius: Schema.optional(Schema.Finite),
+  title: Schema.String,
+});
+export type TaskLocationAlarm = typeof TaskLocationAlarm.Type;
+
 export class TaskRecord extends Schema.Class<TaskRecord, { readonly brand: unique symbol }>(
   'TaskRecord',
 )({
@@ -269,6 +284,8 @@ export class TaskRecord extends Schema.Class<TaskRecord, { readonly brand: uniqu
   /** Task id, unique within its list. */
   id: Schema.String,
   listId: Schema.String,
+  /** Reminders only: the alarms at a place, which `alarms` (the offsets) leaves out. */
+  locationAlarms: Schema.optional(Schema.Array(TaskLocationAlarm)),
   notes: Schema.optional(Schema.String),
   /**
    * Google only: the task this one is a subtask of, in the same list.
@@ -359,7 +376,7 @@ export class EventRecord extends Schema.Class<EventRecord, { readonly brand: uni
   recurrence: Schema.optional(Schema.Array(Schema.String)),
   /** Set only on override instances: id of the recurring master. */
   recurringEventId: Schema.optional(Schema.String),
-  /** Absent on Google rows synced before reminders were modelled (read as calendar default). */
+  /** Absent where Google sends none (read as calendar default). */
   reminders: Schema.optional(EventReminders),
   startDate: Schema.optional(Schema.String),
   /** IANA zone; drives recurrence expansion and cross-DST rendering. */
@@ -369,12 +386,11 @@ export class EventRecord extends Schema.Class<EventRecord, { readonly brand: uni
   syncedAt: Schema.Finite,
   syncStatus: SyncStatus,
   title: Schema.String,
-  /** Google only: 'transparent' = marked free. Absent on rows synced before it was modelled. */
+  /** Google only: 'transparent' = marked free. */
   transparency: Schema.optional(EventTransparency),
   updatedAt: Schema.Finite,
   /**
-   * Google only. Absent on rows synced before it was modelled — a mirror
-   * treats those as private until the re-list fills it in.
+   * Google only. A mirror treats a row without it as private.
    */
   visibility: Schema.optional(EventVisibility),
 }) {}

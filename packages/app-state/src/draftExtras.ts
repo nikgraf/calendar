@@ -2,10 +2,12 @@ import type { NotesChange, ReminderChange } from '@calendar/ai';
 import {
   canonicalReminders,
   EventReminders,
+  joinList,
   MAX_REMINDER_MINUTES,
   MAX_REMINDER_OVERRIDES,
   ReminderOverride,
   reminderLabel,
+  type TaskLocationAlarm,
 } from '@calendar/core';
 
 /**
@@ -202,6 +204,35 @@ export const reminderAlarmLabel = (offset: number): string =>
     : offset < 0
       ? reminderLabel(-offset, false)
       : reminderLabel(offset, false).replace(/ before$/u, ' after');
+
+const placePhrase = (alarm: TaskLocationAlarm): string => {
+  const place = alarm.title.trim();
+  if (alarm.proximity === 'enter') {
+    return place === '' ? 'arriving at a place' : `arriving at ${place}`;
+  }
+  return place === '' ? 'leaving a place' : `leaving ${place}`;
+};
+
+/**
+ * A Reminders alarm at a place as a list names it: "Arriving at Home",
+ * "Leaving Office" (Reminders' own words), or the place unnamed.
+ */
+export const reminderLocationAlarmLabel = (alarm: TaskLocationAlarm): string => {
+  const phrase = placePhrase(alarm);
+  return phrase.charAt(0).toUpperCase() + phrase.slice(1);
+};
+
+/**
+ * The forms' line for a reminder's alerts at a place, which they show and
+ * keep through Save but do not edit: "This reminder alerts when arriving
+ * at Home — change it in Reminders." Null when there are none.
+ */
+export const reminderLocationAlarmsNote = (
+  alarms: ReadonlyArray<TaskLocationAlarm> | undefined,
+): string | null =>
+  alarms === undefined || alarms.length === 0
+    ? null
+    : `This reminder alerts when ${joinList(alarms.map(placePhrase))} — change ${alarms.length === 1 ? 'it' : 'them'} in Reminders.`;
 
 const alertLabel = (minutes: number): string =>
   minutes === 0 ? 'at the due time' : offsetLabel(minutes, false);

@@ -2,7 +2,9 @@
  * The first phrase of every open model bench case
  * (`apps/desktop/e2e/bench/cases/*.json`), copied here because the phone
  * cannot read the desktop's files. The blind cases are left out: the
- * measurement page shows each phrase with its answer. `modelSpikeCases.test.ts` fails when
+ * measurement page shows each phrase with its answer. So are the cases
+ * said on a weekday or at a time of day of their own: the phone reads
+ * a phrase on its own day and clock. `modelSpikeCases.test.ts` fails when
  * the copy and the cases differ: change a case, then run
  * `node apps/ios/scripts/model-spike-cases.mjs` to write this file again.
  * A phrase that was recorded is its transcript.
@@ -20,6 +22,7 @@ export interface SpikeCase {
 
 export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
   { id: 'abendessen-teo-freitag', lang: 'de', text: 'Abendessen mit Teo nächsten Freitag' },
+  { id: 'abgabe-seminararbeit-montag', lang: 'de', text: 'Abgabe der Seminararbeit am Montag' },
   {
     id: 'add-event-lunch-stefan',
     lang: 'en',
@@ -437,6 +440,7 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     lang: 'de',
     text: 'Abendessen mit Teo am Samstag um 19 Uhr',
   },
+  { id: 'garden-party-in-july', lang: 'en', text: 'Garden party in July' },
   { id: 'gespeichert-verschieben', lang: 'de', text: 'Elternabend am Donnerstag um 19 Uhr' },
   { id: 'getippt-essen-fr-19h', lang: 'de', text: 'essen mit teo fr 19h' },
   { id: 'getippt-tippfehler-morgn', lang: 'de', text: 'mittagessen morgn 12 uhr' },
@@ -806,6 +810,7 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
   },
   { id: 'repeat-ten-times', lang: 'en', text: 'Guitar lesson every Wednesday at 5, ten times' },
   { id: 'repeat-yearly-on-a-date', lang: 'en', text: 'Anniversary dinner every year on June 12' },
+  { id: 'report-due-friday', lang: 'en', text: 'The quarterly report is due Friday' },
   { id: 'saved-change-place', lang: 'en', text: "Dinner at Luigi's Saturday at 7pm" },
   { id: 'saved-move-thursday', lang: 'en', text: 'Team sync Wednesday at 3pm' },
   {
@@ -813,6 +818,7 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     lang: 'en',
     text: 'Schedule a call with Sarah for Thursday at 3',
   },
+  { id: 'sommerfest-im-september', lang: 'de', text: 'Sommerfest im September' },
   { id: 'spaeter-um-drei-wochen', lang: 'de', text: 'Elternsprechtag am 15. um 16 Uhr' },
   { id: 'spaeter-zehn-tage-frueher', lang: 'de', text: 'Konzert in sechs Wochen um 20 Uhr' },
   {
@@ -842,6 +848,8 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     lang: 'de',
     text: 'Standup jeden Werktag um 9 außer Freitag',
   },
+  { id: 'steuererklaerung-bis-30-juni', lang: 'de', text: 'Steuererklärung bis 30. Juni' },
+  { id: 'submit-visa-form-by-20th', lang: 'en', text: 'Submit the visa form by the 20th' },
   { id: 'task-bins-tonight-at-8', lang: 'en', text: 'remind me to take out the bins tonight at 8' },
   {
     id: 'task-drop-off-package',

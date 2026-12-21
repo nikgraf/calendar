@@ -45,7 +45,7 @@ const setup = () =>
   });
 
 const missing = (id: string) =>
-  Effect.fail(AppleCalendarRequestError.make({ message: `notFound: event ${id}`, method: 'x' }));
+  Effect.fail(AppleCalendarRequestError.make({ answer: `notFound: event ${id}`, method: 'x' }));
 
 const slot = first + 7 * DAY;
 const bySlot = { id: 'ek-series', originalStartUtc: slot };
@@ -89,6 +89,11 @@ describe('withSeriesIdentity', () => {
       { id: appleDetachedId('ek-series', slot) },
     ]);
     expect(await run(client.occurrence(bySlot))).toMatchObject({ id: 'ek-series', title: 'Late' });
+    // Calendar.app knows it by its own identifier, a drawn one by the series'.
+    expect(await run(client.eventKitId(bySlot))).toBe(appleDetachedId('ek-series', slot));
+    expect(await run(client.eventKitId({ id: 'ek-series', originalStartUtc: first }))).toBe(
+      'ek-series',
+    );
     // The series itself is read by its id, the changed occurrence aside.
     expect(await run(client.series({ id: 'ek-series' }))).toMatchObject({
       first: { id: 'ek-series', occurrenceStartUtc: first, title: 'Standup' },
@@ -118,7 +123,7 @@ describe('withSeriesIdentity', () => {
     expect(await run(client.occurrence(bySlot))).toBeUndefined();
     // Gone: the bridge's own answer.
     const gone = await run(Effect.flip(client.delete({ ref: bySlot, span: 'thisEvent' })));
-    expect(gone).toMatchObject({ message: `notFound: occurrence ek-series@${slot}` });
+    expect(gone).toMatchObject({ answer: `notFound: occurrence ek-series@${slot}` });
   });
 
   it('takes an occurrence ref that still carries the own identifier', async () => {
@@ -194,7 +199,7 @@ describe('withSeriesIdentity', () => {
         client.delete({ ref: { id: 'ek-series', originalStartUtc: moved }, span: 'thisEvent' }),
       ),
     );
-    expect(refused).toMatchObject({ message: `notFound: occurrence ek-series@${moved}` });
+    expect(refused).toMatchObject({ answer: `notFound: occurrence ek-series@${moved}` });
     expect(series.detached.get(other)?.title).toBe('Other');
     expect(series.detached.size).toBe(2);
   });

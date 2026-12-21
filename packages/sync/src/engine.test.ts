@@ -39,14 +39,18 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Deferred, Effect, Fiber, Layer } from 'effect';
+import { Deferred, Effect, Fiber, Layer, Scheduler } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { describe } from 'vite-plus/test';
 import { SyncEngine } from './engine.ts';
-import { EventMutations } from './mutations.ts';
+import {
+  type ConfirmSourceLossError,
+  EventMutations,
+  type SourceNotRestoredError,
+} from './mutations.ts';
 
 const calendarListPage: GcalCalendarListPage = {
   items: [
@@ -155,6 +159,12 @@ const engineLayer = (
     Layer.provideMerge(Layer.succeed(GoogleTasksClient, tasksClient)),
     Layer.provideMerge(Layer.succeed(GooglePeopleClient, inertPeopleClient)),
   );
+
+// For a test whose point is that the drain a write kicked has not run yet:
+// the drain's worker otherwise runs whenever this fiber yields, and how many
+// steps a write takes moves that point (see docs/effect-v4-notes.md).
+const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+  Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
 
 const seedAccount = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
@@ -1759,6 +1769,7 @@ describe('SyncEngine', () => {
               scope: 'series',
             });
             expect(yield* shown).toEqual(yoga);
+            // Discarded before the drain the delete kicked tried it (`noYield`).
             yield* mutations.discardPendingOp((yield* seriesDelete)!.id);
             expect(yield* shown).toEqual(firstSeries);
             online = true;
@@ -1768,7 +1779,7 @@ describe('SyncEngine', () => {
             expect(removal.deleted).toEqual([]);
             expect(yield* shown).toEqual(firstSeries);
             expect(yield* strays).toEqual([]);
-          }).pipe(Effect.provide(engineLayer(client)));
+          }).pipe(noYield, Effect.provide(engineLayer(client)));
         });
 
         it.effect('keep-theirs on a parked series delete that replaced it', () => {
@@ -2002,7 +2013,9 @@ describe('SyncEngine', () => {
             yield* editJuly3On;
             const mutations = yield* EventMutations;
             const cut = (yield* opOf('evt-r', 'update'))!;
-            let discarding: Fiber.Fiber<void, SqlError> | undefined;
+            let discarding:
+              | Fiber.Fiber<void, ConfirmSourceLossError | SourceNotRestoredError | SqlError>
+              | undefined;
             whileSent = Effect.gen(function* () {
               discarding = yield* Effect.forkDetach(mutations.discardPendingOp(cut.id));
               for (let turn = 0; turn < 50; turn += 1) {
@@ -4427,4 +4440,50 @@ describe('SyncEngine', () => {
       expect(accounts[0]!.status).toBe('reauth_required');
     }).pipe(Effect.provide(engineLayer(client)));
   });
+});
+
+describe('sync requests', () => {
+  /** Lets the request's worker run its pass up to where it waits again. */
+  const settle = Effect.gen(function* () {
+    for (let turn = 0; turn < 200; turn++) {
+      yield* Effect.yieldNow;
+    }
+  });
+
+  it.effect(
+    'requestSyncNow sends a change that was backing off; requestSync leaves it waiting',
+    () => {
+      let online = false;
+      const insertion = inserting(() => online);
+      const client: GoogleCalendarClientShape = {
+        ...stubClient([]),
+        insertEvent: insertion.insertEvent,
+      };
+      return Effect.gen(function* () {
+        yield* seedAccount;
+        const engine = yield* SyncEngine;
+        yield* engine.syncAll;
+        yield* (yield* EventMutations).createEvent({
+          accountId: 'acc-1',
+          calendarId: 'cal-1',
+          endUtc: Date.parse('2026-07-03T11:00:00Z'),
+          isAllDay: false,
+          startTimeZone: 'Europe/Vienna',
+          startUtc: Date.parse('2026-07-03T10:00:00Z'),
+          title: 'Written offline',
+        });
+        // Offline: the drain it kicked failed, and the create backs off.
+        yield* settle;
+        const [op] = yield* (yield* PendingOpRepo).listAll;
+        expect(op?.attempts).toBe(1);
+        online = true;
+        yield* engine.requestSync;
+        yield* settle;
+        expect(insertion.inserted).toEqual([]);
+        yield* engine.requestSyncNow;
+        yield* settle;
+        expect(insertion.inserted).toEqual(['Written offline']);
+      }).pipe(Effect.provide(engineLayer(client)));
+    },
+  );
 });

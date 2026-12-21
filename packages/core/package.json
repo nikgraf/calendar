@@ -9,9 +9,9 @@
   },
   "dependencies": {
     "@js-temporal/polyfill": "catalog:",
-    "@noble/hashes": "^2.4.0",
+    "@noble/hashes": "^2.5.0",
     "effect": "catalog:",
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "jsonc-parser": "3.3.1",
     "qr": "0.7.2",
     "rrule-temporal": "catalog:"

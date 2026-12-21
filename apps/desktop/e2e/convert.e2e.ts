@@ -273,7 +273,7 @@ describe('Converting between events and tasks', () => {
     expect(await cdp.evaluate(($) => $.has('[data-testid="move-confirm"]'))).toBe(false);
     const ops = await readPendingOps(app.userDataDir);
     expect(ops.some((op) => op.kind === 'delete' && op.eventId === 'evt-plain')).toBe(true);
-    expect(await cdp.locate('[data-testid^="timed-task-"][title^="Plain event"]')).toBeTruthy();
+    await cdp.locate('[data-testid^="timed-task-"][title^="Plain event"]');
   });
 
   it('converts a reminder into an event after confirming what it drops', async () => {
@@ -304,7 +304,7 @@ describe('Converting between events and tasks', () => {
         };
       })
       .toEqual({ created: true, reminderGone: true });
-    expect(await cdp.locate('[title^="Call mom"]')).toBeTruthy();
+    await cdp.locate('[title^="Call mom"]');
   });
 
   it('converts one occurrence of a series and leaves the rest of it', async () => {
@@ -370,6 +370,6 @@ describe('Converting between events and tasks', () => {
       series,
       before - 1,
     );
-    expect(await cdp.locate('[data-testid*="task-"][title^="Daily review"]')).toBeTruthy();
+    await cdp.locate('[data-testid*="task-"][title^="Daily review"]');
   });
 });

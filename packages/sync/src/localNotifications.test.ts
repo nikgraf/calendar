@@ -88,6 +88,8 @@ const scheduledSink = (
   const dismissed: Array<string> = [];
   /** Every call to the OS in order, as it was asked. */
   const calls: Array<'dismiss' | 'replace'> = [];
+  /** What was shown at once, outside the schedule (an invitation). */
+  const posted: Array<PlannedNotification> = [];
   let asked = 0;
   const sink: NotificationSinkShape = {
     dismissDelivered: (shouldDismiss) => {
@@ -110,6 +112,11 @@ const scheduledSink = (
       return granted;
     }),
     kind: 'scheduled',
+    post: (planned) =>
+      Effect.sync(() => {
+        posted.push(planned);
+        presented.push({ dismissAt: planned.dismissAt, key: planned.key, target: planned.target });
+      }),
     replaceSchedule: (planned) => {
       calls.push('replace');
       return Effect.andThen(onReplace(planned), () =>
@@ -117,7 +124,7 @@ const scheduledSink = (
       );
     },
   };
-  return { asked: () => asked, calls, dismissed, presented, schedules, sink };
+  return { asked: () => asked, calls, dismissed, posted, presented, schedules, sink };
 };
 
 const testLayer = (
@@ -148,6 +155,16 @@ const enableBirthdays = writeBirthdayReminderSettings({
     { leadDays: 1, time: '09:00' },
   ],
 });
+
+/** Birthday reminders on the day and the day before, both at `time`. */
+const birthdaysAt = (time: string) =>
+  writeBirthdayReminderSettings({
+    enabled: true,
+    reminders: [
+      { leadDays: 0, time },
+      { leadDays: 1, time },
+    ],
+  });
 
 const popup = (minutes: number) => ReminderOverride.make({ method: 'popup', minutes });
 
@@ -361,7 +378,11 @@ describe('LocalNotifications', () => {
   it.effect('does not prompt while every producer is off', () => {
     const { asked, sink } = immediateSink();
     return Effect.gen(function* () {
-      yield* writeEventNotificationSettings({ enabled: false, includeAppleCalendar: false });
+      yield* writeEventNotificationSettings({
+        enabled: false,
+        includeAppleCalendar: false,
+        invitations: false,
+      });
       yield* writeTaskNotificationSettings({
         enabled: false,
         includeAppleReminders: true,
@@ -369,6 +390,20 @@ describe('LocalNotifications', () => {
       });
       yield* (yield* LocalNotifications).run;
       expect(asked()).toBe(0);
+    }).pipe(Effect.provide(testLayer(sink)));
+  });
+
+  it.effect('prompts for invitations on their own', () => {
+    const { asked, sink } = immediateSink();
+    return Effect.gen(function* () {
+      yield* writeEventNotificationSettings({ enabled: false, includeAppleCalendar: false });
+      yield* writeTaskNotificationSettings({
+        enabled: false,
+        includeAppleReminders: true,
+        time: '09:00',
+      });
+      yield* (yield* LocalNotifications).run;
+      expect(asked()).toBe(1);
     }).pipe(Effect.provide(testLayer(sink)));
   });
 
@@ -1039,6 +1074,35 @@ describe('LocalNotifications', () => {
     }).pipe(Effect.provide(testLayer(scheduled.sink)));
   });
 
+  it.effect('a replacement the OS refused halfway is redone, even back to the old plans', () => {
+    // iOS cancels the pending set before it schedules the new one: a
+    // refusal in between leaves the old schedule gone, whatever the
+    // scheduler remembered handing over.
+    let refuse = false;
+    const scheduled = scheduledSink(true, () =>
+      refuse ? Effect.fail(refused('UNUserNotificationCenter refused')) : Effect.void,
+    );
+    return Effect.gen(function* () {
+      yield* birthdaysAt('09:00');
+      const notifications = yield* LocalNotifications;
+      yield* setClock('2026-03-01T12:00:00Z');
+      yield* notifications.run;
+      expect(scheduled.schedules).toHaveLength(1);
+      yield* birthdaysAt('15:00');
+      refuse = true;
+      yield* notifications.run;
+      expect(scheduled.schedules).toHaveLength(1);
+      refuse = false;
+      yield* birthdaysAt('09:00');
+      yield* notifications.run;
+      expect(scheduled.schedules).toHaveLength(2);
+      expect(scheduled.schedules[1]?.map(({ fireAt, key }) => ({ fireAt, key }))).toEqual([
+        { fireAt: Date.parse('2026-03-03T09:00:00Z'), key: 'birthday:device:a:2026-03-04:1' },
+        { fireAt: Date.parse('2026-03-04T09:00:00Z'), key: 'birthday:device:a:2026-03-04:0' },
+      ]);
+    }).pipe(Effect.provide(testLayer(scheduled.sink)));
+  });
+
   it.effect('each pass reads the device zone: a 9:00 reminder follows a flight', () => {
     const scheduled = scheduledSink();
     let zone = 'UTC';
@@ -1178,6 +1242,8 @@ const stubEngine = <E>(syncAll: Effect.Effect<void, E, EventRepo>) =>
   Layer.effect(SyncEngine)(
     Effect.map(Effect.context<EventRepo>(), (context) => ({
       exclusive: <A, E, R>(effect: Effect.Effect<A, E, R>) => effect,
+      requestSync: Effect.orDie(Effect.provide(syncAll, context)),
+      requestSyncNow: Effect.orDie(Effect.provide(syncAll, context)),
       start: Effect.void,
       syncAll: Effect.orDie(Effect.provide(syncAll, context)),
       syncNow: Effect.orDie(Effect.provide(syncAll, context)),

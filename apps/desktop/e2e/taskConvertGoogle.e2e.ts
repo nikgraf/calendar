@@ -180,7 +180,7 @@ describe('Converting tasks against the fake Google API', () => {
   };
 
   it('mirrors the fixture lists and tasks on launch', async () => {
-    expect(await app.cdp.locate('[title="Pay rent"]')).toBeTruthy();
+    await app.cdp.locate('[title="Pay rent"]');
     const tasks = await readTasks(app.userDataDir);
     expect(tasks.filter((task) => task.provider === 'google').map((task) => task.id)).toEqual(
       expect.arrayContaining(['task-rent', 'task-groceries']),
@@ -384,7 +384,7 @@ describe('Converting tasks against the fake Google API', () => {
         };
       })
       .toEqual({ gone: true, listId: 'list-e2e', pending: 0, serverId: true });
-    expect(await cdp.locate('[title="Call mom"]')).toBeTruthy();
+    await cdp.locate('[title="Call mom"]');
   });
 
   it('a Google task moved to Reminders is deleted upstream', async () => {
@@ -433,7 +433,7 @@ describe('Converting tasks against the fake Google API', () => {
     // Nothing lost, so nothing asked.
     expect(await cdp.evaluate(($) => $.has('[data-testid="move-confirm"]'))).toBe(false);
     // Still on screen: a move never loses the chip.
-    expect(await cdp.locate('[title="Buy groceries"]')).toBeTruthy();
+    await cdp.locate('[title="Buy groceries"]');
   });
 
   it('a subtask moved to another list asks first, then becomes a task of its own', async () => {
@@ -465,7 +465,7 @@ describe('Converting tasks against the fake Google API', () => {
     const family = ['task-trip', 'task-passport', 'task-visa'];
     await open('Plan trip', 'Edit task');
     await cdp.clickButtonWithText('Delete');
-    const question = await cdp.waitForValue(($) => $.text('[data-testid="move-confirm"]'));
+    const question = await cdp.waitForValue(($) => $.text('[data-testid="delete-confirm"]'));
     expect(question).toContain('Delete “Plan trip” and its 2 subtasks?');
     await cdp.confirmDelete();
     // Gone here at once, and the three deletes pushed.

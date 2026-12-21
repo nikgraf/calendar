@@ -8,6 +8,8 @@ import {
   type GcalTaskList,
   GOOGLE_SCOPES,
   googleScopes,
+  signInFailed,
+  type SignInFailedError,
   TokenStore,
 } from '@calendar/google';
 import { Clock, Effect, Layer } from 'effect';
@@ -49,7 +51,12 @@ export interface GoogleFixture {
    * fixture account again (signed in in place, as a reconnect is).
    */
   readonly signIn?:
-    | { readonly displayName?: string | undefined; readonly email: string }
+    | {
+        readonly displayName?: string | undefined;
+        readonly email: string;
+        /** The app's first sign-in fails as it does without a connection; the next goes through. */
+        readonly failsFirst?: boolean | undefined;
+      }
     | undefined;
   readonly taskLists?: ReadonlyArray<GcalTaskList> | undefined;
   /** Tasks per list id; `due` as RFC 3339 midnight UTC, like the API. */
@@ -128,29 +135,37 @@ export const seedFixtureAccounts = (
     }
   });
 
+export type FixtureSignIn = (options: {
+  readonly loginHint?: string | undefined;
+  readonly tasks?: boolean | undefined;
+}) => Effect.Effect<SignInResult, SignInFailedError>;
+
 /**
- * A completed sign-in against the fixture, for `addAccount` under the
+ * A sign-in against the fixture, for `addAccount` under the
  * fake API: a reconnect (`loginHint`) signs that address in, otherwise
  * the fixture's `signIn` account or its first one. The tokens carry the
  * scopes the sign-in asked for, so an unticked Tasks box gives an account
- * without tasks, as Google's consent would.
+ * without tasks, as Google's consent would. One per app, made once: it
+ * remembers the failure `failsFirst` asks for.
  */
-export const fixtureSignIn = (
-  fixture: GoogleFixture,
-  {
-    loginHint,
-    tasks = true,
-  }: { readonly loginHint?: string | undefined; readonly tasks?: boolean | undefined },
-): SignInResult => {
-  const email =
-    loginHint ?? fixture.signIn?.email ?? fixture.accounts[0]?.email ?? 'fixture@example.com';
-  return {
-    profile: {
-      ...(fixture.signIn?.email === email && fixture.signIn.displayName
-        ? { displayName: fixture.signIn.displayName }
-        : {}),
-      email,
-    },
-    tokens: TokenSet.make({ ...FIXTURE_TOKENS, scopes: [...googleScopes({ tasks })] }),
-  };
+export const makeFixtureSignIn = (fixture: GoogleFixture): FixtureSignIn => {
+  let fails = fixture.signIn?.failsFirst === true;
+  return ({ loginHint, tasks = true }) =>
+    Effect.suspend(() => {
+      if (fails) {
+        fails = false;
+        return Effect.fail(signInFailed('unreachable', 'the fixture fails its first sign-in'));
+      }
+      const email =
+        loginHint ?? fixture.signIn?.email ?? fixture.accounts[0]?.email ?? 'fixture@example.com';
+      return Effect.succeed({
+        profile: {
+          ...(fixture.signIn?.email === email && fixture.signIn.displayName
+            ? { displayName: fixture.signIn.displayName }
+            : {}),
+          email,
+        },
+        tokens: TokenSet.make({ ...FIXTURE_TOKENS, scopes: [...googleScopes({ tasks })] }),
+      });
+    });
 };

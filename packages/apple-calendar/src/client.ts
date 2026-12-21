@@ -1,4 +1,4 @@
-import { type BridgeTransport, bridgeMessage, changesFromSubscription } from '@calendar/core';
+import { type BridgeTransport, invokeAndDecode, changesFromSubscription } from '@calendar/core';
 import { Context, Effect, Schema, Stream } from 'effect';
 import {
   AppleCalendarAccessError,
@@ -114,6 +114,16 @@ export type AppleSeries = Pick<SeriesResult, 'first' | 'rules'>;
  */
 export interface AppleCalendarClientShape extends Omit<AppleCalendarBridgeShape, 'series'> {
   /**
+   * EventKit's own identifier for one occurrence of a series, found as
+   * `occurrence` finds it: the series' for one the rule draws, its own
+   * `<series id>/RID=…` for one changed on its own — what Calendar.app
+   * opens it by. Undefined when it is gone.
+   */
+  readonly eventKitId: (ref: {
+    readonly id: string;
+    readonly originalStartUtc: number;
+  }) => Effect.Effect<string | undefined, AppleCalendarError>;
+  /**
    * One occurrence of a series as EventKit has it now, where a write by
    * its slot reaches it: any occurrence the rule draws, and one changed
    * on its own wherever its identifier still names it by that slot, or
@@ -169,9 +179,10 @@ export const makeAppleCalendarBridge = (
     result: Schema.Codec<A, I>,
     params?: Record<string, unknown>,
   ): Effect.Effect<A, AppleCalendarError> =>
-    Effect.tryPromise({
-      catch: (error): AppleCalendarError => {
-        const message = bridgeMessage(error instanceof Error ? error.message : String(error));
+    invokeAndDecode(
+      () => invoke(method, params),
+      result,
+      (message): AppleCalendarError => {
         if (message.startsWith('accessDenied: ')) {
           const status = message.slice('accessDenied: '.length);
           // The bridge checks the same lagging status before every read and
@@ -180,7 +191,7 @@ export const makeAppleCalendarBridge = (
           // the account the user just connected.
           if (status === 'notDetermined' && answered === 'fullAccess') {
             return AppleCalendarRequestError.make({
-              message: `${message} (the system has not recorded the granted access yet)`,
+              answer: `${message} (the system has not recorded the granted access yet)`,
               method,
             });
           }
@@ -191,17 +202,9 @@ export const makeAppleCalendarBridge = (
         if (message.includes('helper unavailable')) {
           return AppleCalendarUnavailableError.make({ message });
         }
-        return AppleCalendarRequestError.make({ message, method });
+        return AppleCalendarRequestError.make({ answer: message, method });
       },
-      try: () => invoke(method, params),
-    }).pipe(
-      Effect.flatMap((raw) =>
-        Schema.decodeUnknownEffect(result)(raw).pipe(
-          Effect.mapError((error) =>
-            AppleCalendarRequestError.make({ message: `bad response: ${String(error)}`, method }),
-          ),
-        ),
-      ),
+      (message) => AppleCalendarRequestError.make({ answer: message, method }),
     );
 
   return {
@@ -290,6 +293,7 @@ export const unavailableAppleCalendarClient = (reason: string): AppleCalendarCli
     create: () => fail(),
     createCalendar: () => fail(),
     delete: () => fail(),
+    eventKitId: () => fail(),
     events: () => fail(),
     listCalendars: fail(),
     move: () => fail(),

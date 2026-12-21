@@ -444,7 +444,7 @@ const saveBurst = async (document: Document, clicks: number): Promise<void> => {
   ).catch((error: unknown) => {
     // What the editor says instead: its error line, and the scope it shows now.
     const shown = [
-      ...document.querySelectorAll('[data-testid="editor-form"] fieldset > p:not([data-testid])'),
+      ...document.querySelectorAll('[data-testid="editor-form"] [data-testid="form-error"]'),
     ].map((line) => line.textContent.trim());
     throw new Error(
       `${error instanceof Error ? error.message : String(error)}; opened ${session.opened.testId}, it says ${JSON.stringify(shown)} and shows "${String(shownScope(document))}"`,

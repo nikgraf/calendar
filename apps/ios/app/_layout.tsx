@@ -23,8 +23,9 @@ function SystemBackground() {
 
 /**
  * The root of the router tree: the providers every screen needs, then a
- * native stack whose first screen is the tab bar. Sync, invalidations
- * and the share pickup still start inside the calendar screen.
+ * native stack whose first screen is the tab bar. Sync starts with the
+ * tabs (their `StartupGate`), invalidations in the calendar screen and
+ * the share pickup in `EditorHostProvider`.
  */
 export default function RootLayout() {
   const { colors } = useTheme();

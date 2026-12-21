@@ -28,7 +28,8 @@ const googleFixture = {
       summary: 'Setup Calendar',
     },
   ],
-  signIn: { displayName: 'Setup Person', email: 'setup@example.com' },
+  // The first sign-in fails as without a connection; trying again works.
+  signIn: { displayName: 'Setup Person', email: 'setup@example.com', failsFirst: true },
 };
 
 describe('first run: the setup dialog, the Getting started card and its lessons', () => {
@@ -69,12 +70,19 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
       await cdp.evaluate(($) => $.el('[data-testid="setup-dialog"]')!.textContent),
     ).not.toContain('Tasks beside your events');
 
+    // A failed sign-in says why in plain words, and the next one clears it.
+    await cdp.clickTestId('setup-add-google');
+    await cdp.waitUntil(($) => $.has('[data-testid="setup-google-error"]'));
+    expect(await cdp.evaluate(($) => $.el('[data-testid="setup-google-error"]')!.textContent)).toBe(
+      "Solunivo couldn't reach Google. Check your internet connection, then try again.",
+    );
     await cdp.clickTestId('setup-add-google');
     await cdp.waitUntil(($) =>
       $.all('[data-testid^="setup-account-"]').some((row) =>
         row.textContent.includes('setup@example.com'),
       ),
     );
+    expect(await cdp.evaluate(($) => $.has('[data-testid="setup-google-error"]'))).toBe(false);
     const google = (await readAccounts(app.userDataDir)).filter(
       (account) => account.provider === 'google',
     );

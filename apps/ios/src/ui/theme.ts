@@ -1,6 +1,9 @@
+import { useAwaitingReply } from '@calendar/app-state';
 import {
+  type EventRecord,
   eventTint,
   type EventTint,
+  mixHex,
   THEMES,
   type ThemeColors,
   type ThemeScheme,
@@ -79,3 +82,25 @@ export const actionText = (colors: ThemeColors): { color: string; fontWeight: '6
  * the notices — scales fully, growing its box instead.
  */
 export const BOX_FONT_SCALE = 1.35;
+
+/**
+ * `useEventTint` for one event: an invitation awaiting the user's reply
+ * (`useAwaitingReply`) is its calendar's fill made paler toward the
+ * canvas, its text at full strength (it asks for attention, unlike a
+ * declined one).
+ */
+export const useEventColors = (
+  event: Pick<EventRecord, 'accountId' | 'attendees' | 'calendarId' | 'organizerEmail' | 'status'>,
+  hex: string,
+): EventTint & { readonly awaiting: boolean } => {
+  const { colors, scheme } = useTheme();
+  const tint = eventTint(hex, scheme);
+  const awaiting = useAwaitingReply()(event);
+  return awaiting
+    ? { ...tint, awaiting, fill: mixHex(tint.fill, colors.canvas, 0.45) }
+    : { ...tint, awaiting };
+};
+
+/** An event's title as a block shows it: with an envelope before it while it awaits a reply. */
+export const blockTitle = (title: string, awaiting: boolean): string =>
+  awaiting ? `\u2709\uFE0E ${title}` : title;

@@ -1,7 +1,6 @@
-import { type ActionState, useAction, useBackendMutations } from '@calendar/app-state';
+import { type ActionState, useAction, useBackendMutations, useLoaded } from '@calendar/app-state';
 import { describeImportSummary } from '@calendar/core';
-import { useEffect, useState } from 'react';
-import type { SettingsFileStatus } from './backend.ts';
+import { useState } from 'react';
 import { Dialog } from './Dialog.tsx';
 import { ImportPreview } from './settingsCode/ImportPreview.tsx';
 import {
@@ -11,7 +10,8 @@ import {
   shortPath,
 } from './settingsTransfer.ts';
 import { CALLOUT_CLASS } from './ui/calloutStyles.ts';
-import { SETTINGS_BUTTON_CLASS as BUTTON } from './ui/buttonStyles.ts';
+import { Button } from './ui/Button.tsx';
+import { LoadFailed } from './ui/LoadFailed.tsx';
 
 const timeLabel = (epochMs: number): string =>
   new Date(epochMs).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -23,7 +23,7 @@ const noticeOf = (state: ActionState<string | null>): string | null =>
 /**
  * One-off Export/Import of the settings document: a copy to carry to
  * another device, nothing watched. Files are a window concern (dialogs go
- * through the preload bridge); the document itself only travels over the
+ * through desktop RPC); the document itself only travels over the
  * rpc seam, decoded before it goes (`settingsTransfer.ts`, shared with
  * the setup dialog's copy door and the "Set up your iPhone" lesson).
  */
@@ -66,24 +66,20 @@ export function SettingsTransferSection() {
         tokens; a Google account from another device shows up as “Sign in”.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          className={BUTTON}
+        <Button
           data-testid="settings-file-export"
           disabled={busy}
           onClick={() => void exportToFile()}
-          type="button"
         >
           Export…
-        </button>
-        <button
-          className={BUTTON}
+        </Button>
+        <Button
           data-testid="settings-file-import"
           disabled={busy}
           onClick={() => void importFromFile()}
-          type="button"
         >
           Import…
-        </button>
+        </Button>
       </div>
       {notice ? (
         <p className="mt-2 text-xs text-ink-secondary" data-testid="settings-transfer-notice">
@@ -118,27 +114,20 @@ export function SettingsTransferSection() {
  * for (or once the user put one there).
  */
 export function SettingsFileSection() {
-  const [status, setStatus] = useState<SettingsFileStatus | null>(null);
+  const {
+    error,
+    reload,
+    take,
+    value: status,
+  } = useLoaded(() => window.calendarBridge.settingsFileStatus(), {
+    subscribe: (source) => window.calendarBridge.onSettingsFileChanged(source.take),
+  });
   const { busy, run, state } = useAction<string | null>();
   const notice = noticeOf(state);
 
-  useEffect(() => {
-    let mounted = true;
-    void window.calendarBridge.settingsFileStatus().then((current) => {
-      if (mounted) {
-        setStatus(current);
-      }
-    });
-    const unsubscribe = window.calendarBridge.onSettingsFileChanged(setStatus);
-    return () => {
-      mounted = false;
-      unsubscribe();
-    };
-  }, []);
-
   const createFile = () =>
     run(async () => {
-      setStatus(await window.calendarBridge.settingsFileCreate());
+      take(await window.calendarBridge.settingsFileCreate());
       return null;
     });
 
@@ -193,16 +182,18 @@ export function SettingsFileSection() {
       >
         {statusLine()}
       </p>
+      {error === null ? null : (
+        <LoadFailed error={error} onRetry={reload} testId="settings-file-failed" />
+      )}
       {status && !status.exists ? (
-        <button
-          className={`${BUTTON} mt-2`}
+        <Button
+          className="mt-2"
           data-testid="settings-file-create"
           disabled={busy}
           onClick={() => void createFile()}
-          type="button"
         >
           Create settings file
-        </button>
+        </Button>
       ) : null}
       {notice ? (
         <p className="mt-2 text-xs text-ink-secondary" data-testid="settings-file-notice">

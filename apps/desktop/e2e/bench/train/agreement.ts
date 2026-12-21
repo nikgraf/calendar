@@ -159,8 +159,12 @@ const realDate = (value: unknown): string | undefined => {
 const workedOut = (
   answer: unknown,
   dates: NonNullable<ReturnType<typeof promptDates>>,
+  clock: string | undefined,
 ): unknown => {
-  const timed = workedTimes(worked(answer, dates), { draft: dates.draftTimes });
+  const draftStart = dates.draftTimes?.isAllDay === false ? dates.draftTimes.startTime : undefined;
+  const timed = workedTimes(worked(answer, { ...dates, clock, draftStart }), {
+    draft: dates.draftTimes,
+  });
   if (!isRecord(timed)) {
     return timed;
   }
@@ -227,11 +231,17 @@ export interface RowAgreement {
   readonly writtenAsSaid: boolean;
 }
 
-/** One held-back turn: the answer to learn against the answer given. Undefined for a prompt that is none. */
+/**
+ * One held-back turn: the answer to learn against the answer given, both
+ * worked out at the time of day the turn was said at (`clock`, which the
+ * prompt never shows: a weekday code moves by it). Undefined for a prompt
+ * that is none.
+ */
 export const rowAgreement = (
   prompt: string,
   want: unknown,
   got: unknown,
+  clock?: string,
 ): RowAgreement | undefined => {
   const ask = isAskPrompt(prompt);
   const dates = promptDates(prompt);
@@ -245,7 +255,7 @@ export const rowAgreement = (
       ? answer
       : capture
         ? capturedParts(answer, prompt, dates.referenceDate)
-        : workedOut(answer, dates);
+        : workedOut(answer, dates, clock);
   const wanted = read(want);
   const given = read(got);
   const wantedParts = isRecord(wanted) ? wanted : {};

@@ -19,7 +19,7 @@ export function IconButton({
   submit = false,
   ...rest
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & {
-  /** Drawn as pressed: filled instead of ghost. */
+  /** Drawn as pressed: filled, where an idle one has no face. */
   readonly active?: boolean;
   readonly children: ReactNode;
   readonly label: string;

@@ -1,4 +1,5 @@
 import { isRecord } from '@calendar/core';
+import type { ServedProblem } from './served.ts';
 
 /**
  * The Assistant's own model, as both apps fetch and describe it: a
@@ -21,18 +22,19 @@ export interface AssistantModelManifest {
 }
 
 /**
- * Release v7 of `nikgraf/calendar-models`: the Assistant, find a time,
+ * Release v8 of `nikgraf/calendar-models`: the Assistant, find a time,
  * Ask your calendar and capture (the events in a text, a long one or a
- * schedule read a piece at a time).
+ * schedule read a piece at a time), with a weekday said on that same
+ * weekday written as its code (`said.ts`).
  * Its version is the one the tuned prompt names (`TUNED_PROMPT_RELEASE`):
  * the two move together.
  */
 export const PUBLISHED_MODEL: AssistantModelManifest = {
   bytes: 833_590_240,
   file: 'solunivo-assistant-q8_0.gguf',
-  sha256: '083ab34ef0ed6c994197339ddfb64ea6ce8329ea02b44cecc8f5c646f01fbe76',
-  url: 'https://github.com/nikgraf/calendar-models/releases/download/v7/solunivo-assistant-q8_0.gguf',
-  version: 'v7',
+  sha256: '0c498ac513afba72ed3dd49fb472b4d85ff3195b8dc05d1710700dfb5b6493ce',
+  url: 'https://github.com/nikgraf/calendar-models/releases/download/v8/solunivo-assistant-q8_0.gguf',
+  version: 'v8',
 };
 
 const isManifest = (value: unknown): value is AssistantModelManifest =>
@@ -126,10 +128,90 @@ export type AssistantDevice = 'iPhone' | 'Mac';
  * The Assistant's promise, first in the Create lesson and in Settings:
  * it reads with models on the device only, never an AI in the cloud. Not
  * that nothing leaves the device: a place it names is looked up in Apple
- * Maps (`FLOW_DOWNLOADS` says so), as the location field's typeahead is.
+ * Maps (`flowDownloads` says so), as the location field's typeahead is.
  */
 export const flowPromise = (device: AssistantDevice): string =>
   `The Assistant reads what you say only with models on this ${device}, never with an AI in the cloud.`;
+
+/** A model server as the Assistant's words name it: its host and port, or the URL as typed. */
+export const serverPlace = (baseUrl: string): string => {
+  try {
+    return new URL(baseUrl).host;
+  } catch {
+    return baseUrl;
+  }
+};
+
+/**
+ * The promise's counterpart while a model server is chosen (Settings):
+ * what goes to it, and where it is.
+ */
+export const serverPromise = (baseUrl: string): string =>
+  `The Assistant sends what you say, find a time’s sentences, your questions and the text you share, with the draft, your calendar and list names and today’s date, to the model server at ${serverPlace(baseUrl)}. Large models read it best.`;
+
+/** The chosen server, as the notices name it and why it cannot answer. */
+interface ServerTrouble {
+  readonly baseUrl: string;
+  readonly model: string;
+  readonly problem: ServedProblem | undefined;
+}
+
+/** Why the chosen server cannot answer, in one sentence. */
+const troubleLine = ({ baseUrl, model, problem }: ServerTrouble): string => {
+  const place = serverPlace(baseUrl);
+  switch (problem) {
+    case 'authRejected':
+      return `The model server at ${place} turned the API key down.`;
+    case 'modelMissing':
+      return `${model === '' ? 'No model is chosen' : `${model} is not`} on the model server at ${place}.`;
+    case 'endpointUnreachable':
+    case undefined:
+      return `The model server at ${place} does not answer.`;
+  }
+};
+
+/**
+ * What stands in the Assistant's place while the chosen server cannot
+ * answer and its own model is not here either: why, and where to change
+ * it (`settings`, the device's own words for the place). The same words
+ * on both devices.
+ */
+export const serverNoticeCopy = (
+  server: ServerTrouble,
+  settings: string,
+): ReadonlyArray<string> => {
+  switch (server.problem) {
+    case 'authRejected':
+      return [troubleLine(server), `Change the key in ${settings}. The Form works meanwhile.`];
+    case 'modelMissing':
+      return [
+        troubleLine(server),
+        `Add it there, or choose another in ${settings}. The Form works meanwhile.`,
+      ];
+    case 'endpointUnreachable':
+    case undefined:
+      return [
+        troubleLine(server),
+        `Start it, or choose another model in ${settings}. The Form works meanwhile.`,
+      ];
+  }
+};
+
+/**
+ * The note beside the Assistant while its own model answers in the
+ * chosen server's place (`servedOrOwn` in app-state): why the server
+ * cannot, and that the answers come from this device meanwhile.
+ */
+export const serverStandInCopy = (server: ServerTrouble, device: AssistantDevice): string =>
+  `${troubleLine(server)} The Assistant’s own model answers on this ${device} meanwhile.`;
+
+/** Fits the Assistant's field while the chosen server cannot answer. */
+export const serverFieldCopy = (problem: ServedProblem | undefined): string =>
+  problem === 'modelMissing'
+    ? 'The model is not on the server'
+    : problem === 'authRejected'
+      ? 'The server turned the key down'
+      : 'The model server does not answer';
 
 const UNSUPPORTED: Readonly<Record<AssistantDevice, Readonly<Record<UnsupportedReason, string>>>> =
   {

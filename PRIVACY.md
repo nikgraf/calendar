@@ -1,123 +1,96 @@
 # Privacy Policy
 
-_Last updated: 2026-12-08_
+_Last updated: December 12, 2026_
 
-Solunivo is a calendar and task app for macOS and iOS. It has no server
-of its own: the app talks directly from your device to Google and Apple,
-and nothing you do in it is sent to us.
+Solunivo has no server of its own. The app talks directly from your device to Google and Apple.
+We do not collect, sell, share or transfer your personal data. We do not use
+analytics, crash reporting or ads.
 
-## What the app accesses
+## What Solunivo can access
 
-When you connect a Google account, Solunivo asks for access to:
+When you connect Google, Solunivo asks for access to:
 
-- **Google Calendar** — your calendar list and events, to show, create,
-  edit, move and delete them, to suggest the people on them when you
-  invite someone, and to create a calendar when you set up a calendar
-  mirror (below).
-- **Google Tasks** — your task lists and tasks, to show and edit them.
-- **Google Contacts** (read-only) — names, email addresses and birthdays
-  of your contacts and "other contacts", to suggest guests when you
-  invite someone and to show birthdays.
-- **Your Google profile** (name, email address, picture) — to label the
-  connected account.
+- **Calendar:** list calendars, create calendars, view and edit events, move or delete them, and suggest guests.
+- **Tasks, if selected:** view and edit task lists and tasks.
+- **Contacts and other contacts:** read names, email addresses and birthdays for guest suggestions and birthday reminders. Solunivo cannot edit your contacts.
+- **Profile:** show your name, email address and picture so you can identify the account.
 
-On your device, and only when you allow it, Solunivo can also use Apple
-Calendar, Apple Reminders and your address book, for the same purposes.
+With your permission, Solunivo also reads and edits Apple Calendar events and
+Reminders and reads your address book for guest suggestions and birthdays.
 
-## Where your data goes
+## Storage and sync
 
-- **Stays on your device.** Events, tasks and contacts are cached in a
-  local database on your device so the app works offline. Sign-in tokens
-  are never in that database: on iOS they are stored in the Keychain, and
-  on the Mac they are encrypted with a key kept in the macOS Keychain.
-- **Goes to Google** as the changes you make: a new or edited event
-  or task is written back to your own Google account. If you pick a place
-  for an event's location, its coordinates are saved in that event's
-  private fields in your Google Calendar so your other devices can show
-  the map. If you open Google Maps directions, the event's address or
-  coordinates are passed to Google Maps, including for events from Apple
-  Calendar.
-- **Goes to Apple** only when you use a feature that needs it: place
-  search and maps use Apple Maps, and changes to Apple Calendar or
-  Reminders items are saved through the system's own calendar and
-  reminders stores, which sync them with the account that holds them
-  (iCloud, or an Outlook, Exchange or CalDAV account you added there).
-- **Goes to other software on your Mac** only if you set it up: under
-  Settings → Agents you can let an AI agent running on the same Mac read
-  or change your calendars and tasks through Solunivo. Nothing is shared
-  until you create an agent, and each agent only gets the calendars and
-  lists you grant it. What an agent does with what it reads is up to that
-  agent and its provider.
-- **Goes where you point a calendar mirror.** Under Settings → Mirrors
-  you can have events from your calendars and lists copied into one
-  calendar you share, reduced to what you choose (just "Busy", or the
-  title and place). Those copies are written into your own Google
-  calendar or Apple calendar by the app on your device, and Google data
-  can end up in an Apple calendar this way, or the other way round. The
-  copies carry an opaque marker so the app can find them again; it names
-  nothing about the original.
-- **Stays on your device, too:** the Assistant reads what you type or say
-  with a model of its own that runs on your iPhone or Mac, and find a time,
-  Ask your calendar and reading events out of a pasted text or a shared
-  screenshot use it too; for dictation, text recognition, and find a time
-  until the Assistant's model is downloaded, the app uses Apple's
-  on-device models by default. Search uses no
-  model: it looks your words up in an index the app keeps in memory on the
-  device. Dictation also reads each phrase
-  with Parakeet, a speech model that runs on your device, once you
-  downloaded it; it listens for the names of the people and places in your
-  calendar and contacts, which it reads there and never sends anywhere.
-  Your voice, images and pasted text never leave the device for this; the
-  sentence you type into find a time goes only to a model server you
-  choose on the Mac (next point). The
-  text read from a paste, a share or a screenshot is put into the notes
-  of the events it becomes, where you can change or delete it; saved with
-  an event, it goes where that event goes: to your Google or Apple
-  calendar, and to the guests of a Google event, who see its notes.
-- **Assistant sessions stay on your device, if you keep them.** Off
-  unless you switch on Keep Assistant Sessions (iOS: Settings ›
-  Advanced › Diagnostics; Mac: Settings › AI Model). Then the app keeps
-  your last 200 conversations with the Assistant in a file on the
-  device: what you typed or dictated as the speech recognisers read it,
-  what the model was shown (the item as it stood, its guests' addresses
-  and short notes included, and the names of your calendars and to-do
-  lists) and what it answered, the places and
-  contacts it found, and what you saved, changed by hand or left, with
-  the app's and the model's version. No audio. The file goes nowhere
-  but the device's own backups unless you export it, and it holds the
-  names, addresses and places in it; Delete All removes it.
-- **The Assistant's model is downloaded once.** The app asks before it
-  downloads it (about 800 MB; on the iPhone over Wi-Fi unless you allow
-  mobile data) from GitHub, which sees the request for the file, not your
-  data. Nothing you say is sent anywhere to use it.
-- **Parakeet is downloaded once, if you want it.** The app asks before it
-  downloads it (about 700 MB; on the iPhone over Wi-Fi unless you allow
-  mobile data) from Hugging Face, which sees the requests for the files,
-  not your data. Settings › Dictation switches it off or deletes it.
-- **The Mac app checks GitHub for a new version of itself** a minute
-  after it opens, then about once an hour and when the Mac wakes. GitHub
-  (`github.com`, and the host it sends the files from) sees the request
-  and your IP address, never your data. A new
-  version downloads in the background and installs when you quit or
-  restart the app.
-- **Goes to a model server you choose (Mac only).** Under Settings → AI
-  Model you can pick Ollama or any OpenAI-compatible server instead of
-  Apple's models for find a time until the Assistant's model is
-  downloaded. That server then receives the sentence you type into find a
-  time, today's date and your time zone. It is off your Mac only if you
-  point it there. The Assistant, capture and Ask your calendar never use
-  it. Dictation and text recognition stay on the device either way.
-- **Goes where you send it.** Settings can be exported as a file, and the
-  Mac can keep a settings file in your home folder. That file lists your
-  connected accounts' email addresses and calendar names, never passwords
-  or sign-in tokens.
+Solunivo caches Google events, tasks and contacts and Apple reminders on your
+device. It reads Apple events from the system calendar and keeps address book
+contacts in memory. Sign-in tokens stay outside the database. iOS stores them
+in Keychain. The Mac app encrypts them with a key in Keychain.
 
-We do not run analytics, crash reporting or advertising, and we do not
-sell, share or transfer your data to anyone. We have no servers that
-could receive it. App updates for iOS are downloaded from Expo's update
-service, the Mac app's updates and the Assistant's model from GitHub and
-Parakeet from Hugging Face; each sees only the request for the file, not
-your data.
+Google changes go to your Google account. Apple Calendar and Reminders save
+changes to the system stores, which can sync with iCloud or another account
+such as Exchange or CalDAV. Moving an item between accounts copies its data
+to the destination.
+
+Place search and maps use Apple Maps. When you choose a place for a Google
+event, Solunivo saves its coordinates in private fields on that event. If you
+open Google Maps for directions, it receives the address or coordinates,
+even for Apple events.
+
+## Assistant, dictation and search
+
+The Assistant runs on your device unless you choose a model server (below). It
+interprets speech and text, finds times, answers questions and extracts events
+from text and images. Apple processes
+dictation and recognizes text on the device. If you download Parakeet, it also
+processes speech locally, using names and places from your contacts and calendar.
+Search uses a local index, not an AI model.
+
+**Check event notes before saving.** Solunivo adds text from a paste, share or
+screenshot to the event notes. You can edit or remove it. Saved notes sync to
+the calendar, and guests on a Google event can read them.
+
+**A model server you choose:** In Settings → Assistant on iPhone or Settings →
+AI Model on Mac, you can have the Assistant ask Ollama or a compatible server
+instead of its own model. That server then receives, with today's date and
+your time zone:
+
+- What you type or say to the Assistant, with the item as it stands (guest addresses and short notes included) and your calendar and list names.
+- The sentences you type into Find a time, and your questions to Ask your calendar.
+- Text you paste or share, or that is read from a screenshot: up to 24,000 characters, in pieces of up to 4,000.
+
+If you choose a remote server, this information leaves your device. An API key
+stays encrypted on the device (the Keychain on iPhone) and goes only to that
+server. Dictation and text recognition never use it. While the server cannot
+answer and the Assistant's own model is on the device, the own model answers
+instead, on the device, and what you say, type or share is not sent to the
+server.
+
+### Optional session history
+
+**Keep Assistant Sessions** is off by default. Find it in Settings → Advanced →
+Diagnostics on iOS or Settings → AI Model on Mac. If enabled, it keeps up to
+200 recent conversations on the device, including:
+
+- Typed text and speech transcripts, but no audio.
+- Model input and replies, including item details, guest addresses, short notes, calendar and list names, and matched contacts and places.
+- What you edited, saved or discarded, and the app and model versions.
+
+The file may be included in device backups. You can export it or use
+**Delete All** to remove the local history.
+
+## Sharing you control
+
+- **Mirrors:** Settings → Mirrors copies items to a Google or Apple calendar you choose, even across providers. Anyone with access to that calendar can see the details you select, such as “Busy” or the title and place. A code on each copy lets Solunivo find it again without naming the source.
+- **Agents on Mac:** Settings → Agents lets you grant another program access to specific calendars and lists. No agent has access by default. The agent and its provider control how they use the data they receive.
+- **Settings:** An exported file or settings code can include account email addresses and calendar names, but not passwords or sign-in tokens. The Mac can also keep a settings file in your home folder.
+
+## Downloads and updates
+
+Download services see file requests and network information such as your IP
+address, not your calendar, contacts, audio, images or pasted text.
+
+- Solunivo asks before downloading the Assistant model from GitHub (about 800 MB) or Parakeet from Hugging Face (about 700 MB). On iPhone, both use Wi-Fi unless you allow mobile data. You can disable or delete Parakeet in Settings → Dictation.
+- The Mac app checks GitHub for updates about a minute after launch, then hourly and when the Mac wakes. Updates download in the background and install when you quit or restart the app.
+- The iOS app gets updates from Expo's update service.
 
 ## Google API data
 
@@ -129,11 +102,12 @@ provide the calendar, task and contact features described above.
 
 ## Removing your data
 
-Disconnecting an account in the app's settings deletes its cached data
-and tokens from the device. Deleting the app removes everything it
-stored. You can also revoke Solunivo's access to your Google account at
-any time at <https://myaccount.google.com/permissions>.
+Disconnect an account in Settings to delete its cached data and tokens from
+that device. You can also [revoke Google access](https://myaccount.google.com/permissions).
+Disconnecting does not delete items already saved to your calendars or copies
+in exports or backups. Delete those separately. On Mac, deleting the app alone
+leaves its data folder in `~/Library/Application Support/`.
 
 ## Contact
 
-Questions: naisho.calendar.dev@gmail.com
+Questions? Email [naisho.calendar.dev@gmail.com](mailto:naisho.calendar.dev@gmail.com).

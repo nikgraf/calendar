@@ -9,6 +9,7 @@
 // touch happens inside the `RemindersBridge` actor and only plain DTOs
 // leave it. Fetch completions run on EventKit's own queue; they convert
 // to DTOs right there and resume with those.
+import CoreLocation
 import EventKit
 import Foundation
 
@@ -55,6 +56,27 @@ struct ReminderRecurrenceDTO: Sendable {
   }
 }
 
+/// An alarm that fires on arriving at or leaving a place (EventKit's
+/// proximity alarm). It is not an offset from the due time, so `alarms`
+/// never lists it, and a write of `alarms` leaves it as it is.
+struct ReminderLocationAlarmDTO: Sendable {
+  let lat: Double?
+  let lng: Double?
+  /// "enter" or "leave", EventKit's names.
+  let proximity: String
+  /// Metres; nil when EventKit keeps its default (0).
+  let radius: Double?
+  let title: String
+
+  func toDictionary() -> [String: Any] {
+    var out: [String: Any] = ["proximity": proximity, "title": title]
+    if let lat { out["lat"] = lat }
+    if let lng { out["lng"] = lng }
+    if let radius { out["radius"] = radius }
+    return out
+  }
+}
+
 struct ReminderDTO: Sendable {
   let alarms: [Int]
   let completed: Bool
@@ -68,6 +90,7 @@ struct ReminderDTO: Sendable {
   let externalId: String?
   let id: String
   let listId: String
+  let locationAlarms: [ReminderLocationAlarmDTO]
   let notes: String?
   let priority: Int
   let recurrence: ReminderRecurrenceDTO?
@@ -85,6 +108,7 @@ struct ReminderDTO: Sendable {
     if let dueTime { out["dueTime"] = dueTime }
     if let dueUtc { out["dueUtc"] = dueUtc }
     if let externalId { out["externalId"] = externalId }
+    if !locationAlarms.isEmpty { out["locationAlarms"] = locationAlarms.map { $0.toDictionary() } }
     if let notes { out["notes"] = notes }
     if let recurrence { out["recurrence"] = recurrence.toDictionary() }
     if let url { out["url"] = url }
@@ -350,12 +374,85 @@ private enum Bounds {
   static let alarmMinutes = -527_040...527_040
   static let interval = 1...999
   static let count = 1...999
+  /// A location alarm's radius in metres: well past any geofence iOS keeps.
+  static let radiusMetres = 0.0...100_000.0
+}
+
+/// An alarm at an offset from the due time: the only kind `alarms` lists
+/// and a write of `alarms` replaces. EventKit reads a location alarm back
+/// with a relative offset of 0 and no absolute date (probed on the iOS
+/// simulator), so the offset alone would call it "at the due time".
+private func isRelativeAlarm(_ alarm: EKAlarm) -> Bool {
+  alarm.absoluteDate == nil && alarm.proximity == .none && alarm.structuredLocation == nil
+}
+
+private func isLocationAlarm(_ alarm: EKAlarm) -> Bool {
+  alarm.proximity == .enter || alarm.proximity == .leave
+}
+
+private func locationAlarmDTO(_ alarm: EKAlarm) -> ReminderLocationAlarmDTO {
+  let place = alarm.structuredLocation
+  // A place saved without coordinates reads back at 0,0 (probed on the
+  // iOS simulator): no coordinates, not a point in the Gulf of Guinea.
+  let located = place?.geoLocation?.coordinate
+  let coordinate = located.flatMap { $0.latitude == 0 && $0.longitude == 0 ? nil : $0 }
+  let radius = place?.radius ?? 0
+  return ReminderLocationAlarmDTO(
+    lat: coordinate?.latitude,
+    lng: coordinate?.longitude,
+    proximity: alarm.proximity == .leave ? "leave" : "enter",
+    radius: radius > 0 ? radius : nil,
+    title: place?.title ?? "")
+}
+
+/// A ReminderWrite's `locationAlarms` entry as an EKAlarm, or badRequest.
+private func locationAlarm(from value: Any) throws -> EKAlarm {
+  guard let fields = value as? [String: Any] else {
+    throw RemindersBridgeError.badRequest("locationAlarms entries must be objects")
+  }
+  let proximity: EKAlarmProximity
+  switch fields["proximity"] as? String {
+  case "enter": proximity = .enter
+  case "leave": proximity = .leave
+  default: throw RemindersBridgeError.badRequest("locationAlarms proximity must be enter|leave")
+  }
+  guard let title = fields["title"] as? String else {
+    throw RemindersBridgeError.badRequest("locationAlarms title must be a string")
+  }
+  let place = EKStructuredLocation(title: title)
+  let lat = fields["lat"].flatMap { $0 is NSNull ? nil : $0 }
+  let lng = fields["lng"].flatMap { $0 is NSNull ? nil : $0 }
+  if lat != nil || lng != nil {
+    guard let latitude = finite(lat), let longitude = finite(lng),
+      (-90...90).contains(latitude), (-180...180).contains(longitude)
+    else {
+      throw RemindersBridgeError.badRequest("locationAlarms lat and lng must be a coordinate")
+    }
+    place.geoLocation = CLLocation(latitude: latitude, longitude: longitude)
+  }
+  if let raw = fields["radius"], !(raw is NSNull) {
+    guard let radius = finite(raw), Bounds.radiusMetres.contains(radius) else {
+      throw RemindersBridgeError.badRequest("locationAlarms radius must be 0…100000 metres")
+    }
+    place.radius = radius
+  }
+  let alarm = EKAlarm()
+  alarm.structuredLocation = place
+  alarm.proximity = proximity
+  return alarm
+}
+
+/// A JSON number as a finite Double, or nil.
+private func finite(_ value: Any?) -> Double? {
+  if let n = value as? Int { return Double(n) }
+  if let d = value as? Double, d.isFinite { return d }
+  return nil
 }
 
 private func reminderDTO(_ reminder: EKReminder) -> ReminderDTO {
   let due = dueStrings(reminder.dueDateComponents)
-  let relativeAlarms = (reminder.alarms ?? [])
-    .filter { $0.absoluteDate == nil }
+  let allAlarms = reminder.alarms ?? []
+  let relativeAlarms = allAlarms.filter(isRelativeAlarm)
     .map { Int(($0.relativeOffset / 60).rounded()) }
   var recurrence: ReminderRecurrenceDTO? = nil
   if let rules = reminder.recurrenceRules, let rule = rules.first {
@@ -391,6 +488,7 @@ private func reminderDTO(_ reminder: EKReminder) -> ReminderDTO {
     externalId: reminder.calendarItemExternalIdentifier,
     id: reminder.calendarItemIdentifier,
     listId: reminder.calendar.calendarIdentifier,
+    locationAlarms: allAlarms.filter(isLocationAlarm).map(locationAlarmDTO),
     notes: reminder.notes,
     priority: reminder.priority,
     recurrence: recurrence,
@@ -538,7 +636,9 @@ actor RemindersBridge {
       }
     }
     if changes.keys.contains("alarms") {
-      let absolute = (reminder.alarms ?? []).filter { $0.absoluteDate != nil }
+      // Only the offsets are replaced: an absolute alarm and an alarm at
+      // a place stay as they are.
+      let others = (reminder.alarms ?? []).filter { !isRelativeAlarm($0) }
       let offsets = try (changes["alarms"] as? [Any] ?? []).map { value -> Int in
         guard let minutes = boundedInt(value, Bounds.alarmMinutes) else {
           throw RemindersBridgeError.badRequest("alarms must be integer minutes within a year")
@@ -546,7 +646,13 @@ actor RemindersBridge {
         return minutes
       }
       reminder.alarms =
-        absolute + offsets.map { EKAlarm(relativeOffset: TimeInterval($0 * 60)) }
+        others + offsets.map { EKAlarm(relativeOffset: TimeInterval($0 * 60)) }
+    }
+    if changes.keys.contains("locationAlarms") {
+      // Replaces the alarms at a place and keeps every other one.
+      let others = (reminder.alarms ?? []).filter { !isLocationAlarm($0) }
+      let places = try (changes["locationAlarms"] as? [Any] ?? []).map(locationAlarm(from:))
+      reminder.alarms = others + places
     }
     if changes.keys.contains("recurrence") {
       if let spec = changes["recurrence"] as? [String: Any] {

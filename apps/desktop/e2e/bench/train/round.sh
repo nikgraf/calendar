@@ -194,11 +194,11 @@ bench() {
   local served=(MODEL_BENCH=1 E2E=1 MODEL_BENCH_PIPELINE=tuned
     "MODEL_BENCH_OPENAI_URL=http://127.0.0.1:$port/v1" "MODEL_BENCH_OPENAI=$name")
   # Each bench in turn; a failed one is in its log and the others still run.
-  env "${served[@]}" MODEL_BENCH_APPLE=0 MODEL_BENCH_STT=off "MODEL_BENCH_TODAY=$today" \
+  env "${served[@]}" MODEL_BENCH_STT=off "MODEL_BENCH_TODAY=$today" \
     "MODEL_BENCH_OUT=$out" ${assistant:+"MODEL_BENCH_COMPARE=$assistant"} \
     pnpm exec vp test run --reporter=default apps/desktop/e2e/bench/modelBench.e2e.ts \
     > "$out/assistant.log" 2>&1 || echo "The phrase bench failed: $out/assistant.log"
-  env "${served[@]}" MODEL_BENCH_APPLE=0 "MODEL_BENCH_TODAY=$today" "MODEL_BENCH_OUT=$out" \
+  env "${served[@]}" "MODEL_BENCH_TODAY=$today" "MODEL_BENCH_OUT=$out" \
     ${finder:+"MODEL_BENCH_COMPARE=$finder"} \
     pnpm exec vp test run --reporter=default apps/desktop/e2e/bench/finderBench.e2e.ts \
     > "$out/finder.log" 2>&1 || echo "The finder bench failed: $out/finder.log"
@@ -207,7 +207,7 @@ bench() {
     pnpm exec vp test run --reporter=default apps/desktop/e2e/bench/askBench.e2e.ts \
     > "$out/ask.log" 2>&1 || echo "The ask bench failed: $out/ask.log"
   # A capture case fixes its own day.
-  env "${served[@]}" MODEL_BENCH_APPLE=0 "MODEL_BENCH_OUT=$out" \
+  env "${served[@]}" "MODEL_BENCH_OUT=$out" \
     ${capture:+"MODEL_BENCH_COMPARE=$capture"} \
     pnpm exec vp test run --reporter=default apps/desktop/e2e/bench/captureBench.e2e.ts \
     > "$out/capture.log" 2>&1 || echo "The capture bench failed: $out/capture.log"

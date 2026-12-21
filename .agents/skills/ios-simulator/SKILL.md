@@ -19,9 +19,19 @@ a PR on a phone) are in [PROBES.md](PROBES.md).
 cd apps/ios
 UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][]] | .[0].udid // empty')
 APP=com.solunivo.app.dev   # every e2e and dev build is the dev variant
-FP=$(APP_VARIANT=development npx expo-updates fingerprint:generate --platform ios | jq -r .hash)
+FP=$(APP_VARIANT=development node e2e/ci/fingerprint.ts)
 SCRATCH=<your scratch directory>   # logs, set-aside databases, probe files
 ```
+
+- Any `simctl` call, `list` too, runs `xcodebuild -runFirstLaunch` when
+  Xcode is newer than the Mac's simulator components. That asks to install
+  them and looks like a hang. Compare first, and ask Nik before the first
+  call when the installed version is the older one:
+
+  ```sh
+  grep '^EXPECTED_VERSION' "$(xcode-select -p)/usr/bin/simctl"
+  /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/Resources/Info.plist
+  ```
 
 - Nothing booted: `bash e2e/ci/prepare-simulator.sh boot` starts the
   one CI uses (an iPhone 18 Pro on the selected Xcode's iOS runtime; not
@@ -55,7 +65,9 @@ SCRATCH=<your scratch directory>   # logs, set-aside databases, probe files
 | `development-simulator` | the dev client, loads JS from Metro                                       | console logs, quick reloads, probes, the live suite, website shots |
 
 EAS builds both per native fingerprint. A branch with no native change
-shares main's fingerprint, so once CI ran on main a finished build exists:
+shares main's fingerprint, so once CI ran on main a finished build exists.
+`pnpm ios:devclient` (repo root) fetches the dev client for the working
+tree and installs it in one step, keeping the app's data. By hand:
 
 ```sh
 bash e2e/ci/fetch-eas-build.sh "$FP" e2e-simulator build/e2e-app --wait-only
@@ -99,7 +111,7 @@ EXPO_PUBLIC_CALENDAR_GEO=off EXPO_PUBLIC_CALENDAR_GOOGLE=fixture \
 xcrun simctl uninstall "$UDID" $APP
 SIMULATOR_UDID=$UDID bash e2e/ci/prepare-simulator.sh install build/e2e-repacked/Solunivo.app
 SIMULATOR_UDID=$UDID node e2e/ci/run-flows.ts permissions e2e/flows/04a-device-permissions.yaml
-SIMULATOR_UDID=$UDID node e2e/ci/run-flows.ts shard1 $(node e2e/ci/shard-flows.mjs 1 2)
+MAESTRO_REQUIRE_FIXTURES=true SIMULATOR_UDID=$UDID node e2e/ci/run-flows.ts shard1 $(node e2e/ci/shard-flows.mjs 1 2)
 ```
 
 - The env block is the one in `.github/workflows/ci.yml`'s "Embed this
@@ -109,7 +121,9 @@ SIMULATOR_UDID=$UDID node e2e/ci/run-flows.ts shard1 $(node e2e/ci/shard-flows.m
   repack again after every app-code change.
 - CI's simulator is freshly booted and empty. For CI's exact start, erase
   first (Clean state, step 3): EventKit data survives an uninstall.
-- One flow: `maestro --device "$UDID" test e2e/flows/<flow>.yaml; echo
+- Keep `MAESTRO_REQUIRE_FIXTURES=true` when reproducing a shard failure.
+  Without it, a missing fixture can skip the scenario and still pass.
+- One flow: `MAESTRO_REQUIRE_FIXTURES=true maestro --device "$UDID" test e2e/flows/<flow>.yaml; echo
   $?`. Without `E2E_APP`, `run-flows.ts` reruns a lost flow without
   resetting anything; each attempt's output is in
   `~/.maestro/tests/<label>-<n>/`.
@@ -165,9 +179,13 @@ From lightest to heaviest:
    mkdir -p "$SCRATCH/db-aside" && mv "$LIB"/calendar.db* "$SCRATCH/db-aside/"
    ```
 
-   Reach for it when the Calendar tab draws its tab bar but no header
-   (no view menu, "View: Day") after another branch's JS ran (a migration this JS lacks: `sqlite3
-   -readonly "$LIB/calendar.db" 'select * from effect_sql_migrations'`);
+   Reach for it when the app says "Solunivo can't open the data on this
+   iPhone" after another branch's JS ran (a migration this JS lacks: `sqlite3
+   -readonly "$LIB/calendar.db" 'select * from effect_sql_migrations'`;
+   before #505 the Calendar tab sat on "Opening your calendar…"). To see
+   that screen on purpose, give the terminated app's database a row no
+   build knows (`insert into effect_sql_migrations (migration_id, name)
+   values (999, 'not-in-this-build')`) and delete it again afterwards;
    when a failed `04a` left the Apple account connected (the next `04a`
    then fails partway); when an earlier run left Reminders connected.
 
@@ -274,9 +292,11 @@ With a simulator tool, if the session has one, or `simctl`:
 - Event move and resize drive with a touch path: a first sample, the same
   point again 600 ms later, moves 100 ms apart, then repeated samples to
   hold before the lift; a screenshot afterwards shows the committed time.
-  Nothing here starts a task chip's long-press drag, on main either, so
-  "no change" proves nothing: report the drag as unverified and ask for
-  the device check in `docs/google-sync-and-testing.md` (end of iOS e2e).
+  Without such a tool, a slow Maestro `swipe` holds and drags anything,
+  task chips included: stay under about 25 pt a second (`duration: 15000`
+  over 200 pt), or the finger leaves before the long press counts. Record
+  it and read the frames (Motion, below) to see the drag itself. A press in
+  an event's last 16 pt resizes it.
 - Typing: a tool's text action pastes and mangles non-ASCII ("ü" →
   "√∞"), so use ASCII phrases. Text typed into the quick-add field while
   its sheet still expands loses its tail: wait ~3 s after tapping the

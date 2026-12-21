@@ -1,0 +1,17 @@
+{
+  "lang": "de",
+  "tags": ["task", "date", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Steuererklärung bis 30. Juni"
+      },
+      "expect": {
+        "kind": "task",
+        "titleIncludes": "steuererklärung",
+        "dayOfMonth": 30,
+        "month": 6
+      }
+    }
+  ]
+}

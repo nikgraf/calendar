@@ -1,4 +1,5 @@
 import {
+  errorMessage,
   useBackendMutations,
   useDeviceZone,
   useLessonTried,
@@ -67,7 +68,7 @@ export function TimeZonesSections() {
         tried();
         setNotice(null);
       },
-      (error: unknown) => setNotice(String(error)),
+      (error: unknown) => setNotice(errorMessage(error)),
     );
 
   return (

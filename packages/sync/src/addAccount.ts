@@ -1,7 +1,7 @@
 import { Account, type TokenSet } from '@calendar/core';
 import { AccountRepo } from '@calendar/db';
-import { grantsContacts, TASKS_SCOPE, TokenStore } from '@calendar/google';
-import { Clock, Effect } from 'effect';
+import { grantsContacts, SignInFailedError, TASKS_SCOPE, TokenManager } from '@calendar/google';
+import { Clock, Effect, Schema } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 import { SyncEngine } from './engine.ts';
 
@@ -23,13 +23,13 @@ export interface SignInResult {
  * row, and start the first sync in the background. Both apps used to
  * carry this block line for line.
  */
-export const finishAddAccount = (
+const finishAddAccount = (
   result: SignInResult,
   generateId: () => string,
-): Effect.Effect<Account, SqlError, AccountRepo | SyncEngine | TokenStore> =>
+): Effect.Effect<Account, SqlError, AccountRepo | SyncEngine | TokenManager> =>
   Effect.gen(function* () {
     const accountRepo = yield* AccountRepo;
-    const tokenStore = yield* TokenStore;
+    const tokenManager = yield* TokenManager;
     const engine = yield* SyncEngine;
     // Case-insensitive: a settings import may have created the row from a
     // file that spelled the address differently.
@@ -49,10 +49,29 @@ export const finishAddAccount = (
       status: 'ok',
       tasksEnabled: result.tokens.scopes.includes(TASKS_SCOPE),
     });
-    yield* tokenStore.set(account.id, result.tokens);
+    // Through the manager: a refresh in flight would put the older tokens back.
+    yield* tokenManager.storeTokens(account.id, result.tokens);
     yield* accountRepo.upsert(account);
     // A reconnect: what the expired session queued has been backing off
     // (toward 30 minutes) — it goes out with this first pass.
-    yield* Effect.forkDetach(existing ? engine.syncNow : engine.syncAll);
+    yield* existing ? engine.requestSyncNow : engine.requestSync;
     return account;
   });
+
+/**
+ * "Add Google Account" once the platform knows how to sign in: `signIn`
+ * (the browser on the Mac, the sheet on the iPhone), then the account.
+ * The user reads what went wrong, the log gets what happened.
+ */
+export const addGoogleAccount = <E, R>(
+  signIn: Effect.Effect<SignInResult, E | SignInFailedError, R>,
+  generateId: () => string,
+) =>
+  signIn.pipe(
+    Effect.tapError((error) =>
+      Schema.is(SignInFailedError)(error)
+        ? Effect.logWarning('google sign-in failed', { detail: error.detail })
+        : Effect.void,
+    ),
+    Effect.flatMap((result) => finishAddAccount(result, generateId)),
+  );

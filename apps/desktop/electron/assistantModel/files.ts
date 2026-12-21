@@ -53,7 +53,7 @@ export const nodeModelFiles = (folder: string, manifest: AssistantModelManifest)
     mkdirSync(folder, { recursive: true });
     writeFileSync(path, JSON.stringify(value));
   };
-  // Only this version's files stay: another version's (or one from before names held the version) go.
+  // Only this version's files stay: another version's go.
   const keep = new Set([name, `${name}.part`, `${name}.verified.json`]);
   return {
     destination,
@@ -62,9 +62,7 @@ export const nodeModelFiles = (folder: string, manifest: AssistantModelManifest)
     partSize: () => sizeOf(part) ?? 0,
     readAnswer: () => {
       const note = readJson(answerNote);
-      return isRecord(note) &&
-        (note['answer'] === 'agreed' || note['answer'] === 'declined') &&
-        typeof note['version'] === 'string'
+      return isRecord(note) && note['answer'] === 'agreed' && typeof note['version'] === 'string'
         ? { answer: note['answer'], version: note['version'] }
         : undefined;
     },

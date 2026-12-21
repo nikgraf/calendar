@@ -1,0 +1,16 @@
+{
+  "lang": "en",
+  "tags": ["task", "date"],
+  "turns": [
+    {
+      "input": {
+        "text": "Submit the visa form by the 20th"
+      },
+      "expect": {
+        "kind": "task",
+        "title": "submit the visa form",
+        "dayOfMonth": 20
+      }
+    }
+  ]
+}

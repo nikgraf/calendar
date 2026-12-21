@@ -1,0 +1,18 @@
+{
+  "lang": "en",
+  "saidOn": 1,
+  "tags": ["date", "day"],
+  "turns": [
+    {
+      "input": {
+        "text": "Haircut next Tuesday at 4"
+      },
+      "expect": {
+        "title": "haircut",
+        "weekday": 2,
+        "dayOffset": 1,
+        "startTime": "16:00"
+      }
+    }
+  ]
+}

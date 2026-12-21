@@ -30,6 +30,16 @@ describe('withCodexHook', () => {
     });
   });
 
+  it('preserves commands that only mention the hook path', () => {
+    const other = {
+      hooks: [{ command: `node "${HOOK}.backup"`, type: 'command' }],
+      matcher: '^Bash$',
+    };
+    expect(withCodexHook({ hooks: { PostToolUse: [other] } }, HOOK)).toEqual({
+      hooks: { PostToolUse: [other, { hooks: [codexHandler(HOOK)], matcher: '^apply_patch$' }] },
+    });
+  });
+
   it('changes nothing on a second install', () => {
     const once = withCodexHook(undefined, HOOK);
     expect(withCodexHook(once, HOOK)).toBe(once);

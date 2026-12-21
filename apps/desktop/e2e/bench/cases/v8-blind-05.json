@@ -1,0 +1,18 @@
+{
+  "blind": true,
+  "lang": "en",
+  "saidOn": 2,
+  "clock": "20:15",
+  "tags": ["day"],
+  "turns": [
+    {
+      "input": { "text": "badminton with Jonas Tuesday at 7pm" },
+      "expect": {
+        "title": "badminton with jonas",
+        "weekday": 2,
+        "dayOffset": 7,
+        "startTime": "19:00"
+      }
+    }
+  ]
+}

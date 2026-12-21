@@ -10,7 +10,6 @@ import {
   planBirthdayReminders,
   removeBirthdayReminder,
   setBirthdayReminderTime,
-  upgradeBirthdayReminderData,
   withBirthdayOverride,
 } from './reminders.ts';
 
@@ -245,54 +244,5 @@ describe('each reminder at its own time', () => {
     expect(addBirthdayReminder(added, 1)).toEqual(added);
     expect(setBirthdayReminderTime(added, 1, '06:45')).toEqual([at(1, '06:45'), at(7, '18:00')]);
     expect(removeBirthdayReminder(added, 7)).toEqual([at(1, '18:00')]);
-  });
-});
-
-describe('upgradeBirthdayReminderData', () => {
-  it('gives every lead of the old shape the one time it shared, a person’s too', () => {
-    expect(
-      upgradeBirthdayReminderData({
-        overrides: [
-          { day: 4, displayName: 'Alice', leadDays: [14, 1], month: 3 },
-          { day: 10, displayName: 'Bob', leadDays: [], month: 3 },
-        ],
-        settings: { enabled: true, leadDays: [0, 7], time: '18:30' },
-      }),
-    ).toEqual({
-      overrides: [
-        { day: 4, displayName: 'Alice', month: 3, reminders: [at(14, '18:30'), at(1, '18:30')] },
-        { day: 10, displayName: 'Bob', month: 3, reminders: [] },
-      ],
-      settings: { enabled: true, reminders: [at(0, '18:30'), at(7, '18:30')] },
-    });
-  });
-
-  it('passes today’s shape and anything unrecognised through', () => {
-    const today = {
-      overrides: [{ day: 4, displayName: 'Alice', month: 3, reminders: [at(1, '07:00')] }],
-      settings: { enabled: true, reminders: [at(0, '20:00')] },
-    };
-    expect(upgradeBirthdayReminderData(today)).toEqual(today);
-    expect(upgradeBirthdayReminderData({ overrides: undefined, settings: null })).toEqual({
-      overrides: undefined,
-      settings: null,
-    });
-    expect(upgradeBirthdayReminderData({ overrides: 'x', settings: { leadDays: 3 } })).toEqual({
-      overrides: 'x',
-      settings: { leadDays: 3 },
-    });
-  });
-
-  it('times an old person’s entry from the general reminders, or 09:00 without any', () => {
-    const alice = { day: 4, displayName: 'Alice', leadDays: [1], month: 3 };
-    expect(
-      upgradeBirthdayReminderData({
-        overrides: [alice],
-        settings: { enabled: true, reminders: [at(3, '21:00')] },
-      }).overrides,
-    ).toEqual([{ day: 4, displayName: 'Alice', month: 3, reminders: [at(1, '21:00')] }]);
-    expect(
-      upgradeBirthdayReminderData({ overrides: [alice], settings: undefined }).overrides,
-    ).toEqual([{ day: 4, displayName: 'Alice', month: 3, reminders: [at(1)] }]);
   });
 });

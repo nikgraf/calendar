@@ -1,5 +1,6 @@
 import {
   AppleCalendarClient,
+  AppleCalendarRequestError,
   mapAppleEvent,
   type AppleCalendarClientShape,
 } from '@calendar/apple-calendar';
@@ -16,10 +17,14 @@ import {
   EventRecord,
   EventReminders,
   eventToTaskLoss,
+  errorMessage,
+  failureText,
   googleInstanceId,
   isCalendarWritable,
   isRecurringSet,
   isServerMove,
+  type KindSwitched,
+  kindSwitchedSeries,
   mergeAttendees,
   meetingUrl,
   type MoveEventParams,
@@ -58,8 +63,8 @@ import {
   GoogleTasksClient,
   mapGcalEvent,
 } from '@calendar/google';
-import { RemindersClient } from '@calendar/reminders';
-import { Cause, Clock, Context, Effect, Layer, Schema, Semaphore } from 'effect';
+import { RemindersClient, RemindersRequestError } from '@calendar/reminders';
+import { Cause, Clock, Context, Effect, Layer, Schema, type Scope, Semaphore } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
@@ -91,6 +96,11 @@ import {
   RecurringEditUnsupportedError,
   RecurringSplitUnsupportedError,
   retryDelayMs,
+  ConfirmSourceLossError,
+  SourceGoneError,
+  sourceLossQuestion,
+  type SourceLossOptions,
+  SourceNotRestoredError,
   TaskNotFoundError,
   UnsupportedForProviderError,
   type UpdateEventParams,
@@ -110,6 +120,7 @@ import {
 } from './takenExceptions.ts';
 import { cancelledOverrideTombstone } from './tombstone.ts';
 import { makeTaskMutations } from './taskMutations.ts';
+import { makeTrigger } from './trigger.ts';
 
 export * from './mutationTypes.ts';
 
@@ -181,20 +192,25 @@ const inheritedPark = (
     : { conflictAt: parked.conflictAt, lastError: parked.lastError ?? 'changed on Google' };
 };
 
+/** The zone a series' slots and days are read in: UTC for all-day ones. */
+const seriesZone = (series: EventRecord): string =>
+  series.isAllDay ? 'UTC' : (series.startTimeZone ?? 'UTC');
+
 /**
  * Whether the edited series resets this exception to a plain occurrence:
- * it no longer draws the exception's slot, and still draws that day (in
- * the series' zone). An exception whose day is gone goes with the edit.
+ * it no longer draws the exception's slot, and still draws that day. The
+ * day is the slot's in the series as it was, so a switch between timed
+ * and all-day finds it on the same date. An exception whose day is gone
+ * goes with the edit.
  */
-const resetBy = (edited: EventRecord, exception: EventRecord): boolean => {
+const resetBy = (original: EventRecord, edited: EventRecord, exception: EventRecord): boolean => {
   const slot = exception.originalStartUtc;
   if (slot === undefined || !edited.recurrence || drawsSlot(edited, exception)) {
     return false;
   }
-  const day = toZonedDateTime(
-    slot,
-    edited.isAllDay ? 'UTC' : (edited.startTimeZone ?? 'UTC'),
-  ).startOfDay();
+  const day = toZonedDateTime(slot, seriesZone(original))
+    .toPlainDate()
+    .toZonedDateTime({ timeZone: seriesZone(edited) });
   return (
     expandRecurringEvent(
       recurrenceMasterOf(edited),
@@ -296,7 +312,12 @@ const redraws = (
   changes: UpdateEventParams['changes'],
   master: EventRecord,
   merged: EventRecord,
-): boolean => changes.recurrence !== undefined || merged.startUtc !== master.startUtc;
+): boolean =>
+  changes.recurrence !== undefined ||
+  merged.startUtc !== master.startUtc ||
+  // A switch of kind re-keys every slot (`drawsSlot`), even one whose
+  // all-day date is the timed start's UTC midnight.
+  merged.isAllDay !== master.isAllDay;
 
 /**
  * The exceptions a series update holds off the table (`beforeOverrides`):
@@ -394,7 +415,16 @@ const definedChanges = (
   currentAttendees: EventRecord['attendees'],
 ): Partial<EventRecord> => {
   // The rule is never spread onto a row: each scope handles it itself.
-  const { attendees, geo, recurrence: _recurrence, reminders, ...rest } = changes;
+  // Nor is the zone: a timed event keeps its own, and only one turning
+  // timed takes the edit's (`zoneTurningTimed`).
+  const {
+    attendees,
+    geo,
+    recurrence: _recurrence,
+    reminders,
+    startTimeZone: _startTimeZone,
+    ...rest
+  } = changes;
   const defined: Partial<EventRecord> = Object.fromEntries(
     Object.entries(rest).filter(([, value]) => value !== undefined),
   );
@@ -406,6 +436,23 @@ const definedChanges = (
     ? withReminders
     : { ...withReminders, attendees: mergeAttendees(currentAttendees, attendees) };
 };
+
+/**
+ * The zone an all-day event turning timed takes: the edit's, which its
+ * wall clock was picked in. A timed event keeps its own zone through an
+ * edit of its times (the editor shows them in the viewer's).
+ */
+const zoneTurningTimed = (
+  base: EventRecord,
+  changes: UpdateEventParams['changes'],
+): Partial<EventRecord> =>
+  base.isAllDay && changes.isAllDay === false
+    ? {
+        endDate: undefined,
+        startDate: undefined,
+        ...(changes.startTimeZone === undefined ? {} : { startTimeZone: changes.startTimeZone }),
+      }
+    : {};
 
 /**
  * A guest cannot re-home an invitation: the organizer (or, for a Google
@@ -550,8 +597,31 @@ interface SettledSeriesEdit {
   readonly duration: number;
   readonly master: EventRecord;
   readonly now: number;
+  /** The edit switches the series between timed and all-day (`kindSwitchedSeries`). */
+  readonly switchesKind: boolean;
   readonly unsentCreate: PendingOp | undefined;
 }
+
+/** The edit's own times, for an occurrence that leaves its series as a single event of the other kind. */
+const asEditedTimes = (
+  base: EventRecord,
+  defined: Partial<EventRecord>,
+  changes: UpdateEventParams['changes'],
+): Partial<EventRecord> => ({
+  ...(defined.endUtc === undefined ? {} : { endUtc: defined.endUtc }),
+  ...(defined.startUtc === undefined ? {} : { startUtc: defined.startUtc }),
+  ...zoneTurningTimed(base, changes),
+});
+
+/** A record's times as a kind switch leaves them (`kindSwitchedSeries`). */
+const switchedTimes = (switched: KindSwitched) => ({
+  endDate: switched.endDate,
+  endUtc: switched.endUtc,
+  isAllDay: switched.isAllDay,
+  startDate: switched.startDate,
+  startTimeZone: switched.startTimeZone,
+  startUtc: switched.startUtc,
+});
 
 const make: Effect.Effect<
   EventMutationsShape,
@@ -566,6 +636,7 @@ const make: Effect.Effect<
   | PendingOpRepo
   | Reactivity
   | RemindersClient
+  | Scope.Scope
   | SqlClient
   | TaskRepo
 > = Effect.gen(function* () {
@@ -786,7 +857,12 @@ const make: Effect.Effect<
       );
     });
 
-  const kick = Effect.suspend(() => Effect.forkDetach(processPendingOps));
+  // A request for a drain: one runs at a time and one more waits, however
+  // many writes ask meanwhile (suspended: the drain is defined below).
+  const { request: kick } = yield* makeTrigger(
+    'pending-op drain',
+    Effect.suspend(() => processPendingOps),
+  );
   /**
    * A mutation's local write and its queue changes (coalesce old ops,
    * enqueue the new one) commit together: a crash between the two used
@@ -979,6 +1055,7 @@ const make: Effect.Effect<
     apply: applyOp,
     dropUndrawn,
     releaseAccountCopies,
+    releaseCopy,
     releaseRow,
     settleDiscardedMove,
   } = makeApplyOp({
@@ -1124,7 +1201,7 @@ const make: Effect.Effect<
     )
     .pipe(
       Effect.catchCause((cause) =>
-        Effect.logError('pending-op drain failed', { cause: String(Cause.squash(cause)) }),
+        Effect.logError('pending-op drain failed', { cause: failureText(Cause.squash(cause)) }),
       ),
     );
 
@@ -1230,7 +1307,7 @@ const make: Effect.Effect<
    * a split-off series waits for goes at once too: that series asks Google
    * before it goes (splitSeries.ts), so the drain runs now.
    */
-  const discardPendingOp: EventMutationsShape['discardPendingOp'] = (opId) =>
+  const discardPendingOp: EventMutationsShape['discardPendingOp'] = (opId, options = {}) =>
     Effect.gen(function* () {
       const queued = yield* pendingOpRepo.getById(opId);
       if (queued && (yield* asksGoogleOnDiscard(queued))) {
@@ -1244,9 +1321,18 @@ const make: Effect.Effect<
       const splits = queued !== undefined && (yield* waitingSplits(taken, queued));
       // A copy's discard puts its source back: under the drain's gate, so
       // a refusal the drain is putting back meanwhile cannot do it twice.
-      const sent = yield* queued?.copySource === undefined
-        ? discard(opId)
-        : gate.withPermits(1)(discard(opId));
+      const forgetGone = options.confirmSourceLoss === true;
+      const sent = yield* (
+        queued?.copySource === undefined
+          ? discard(opId)
+          : gate.withPermits(1)(discard(opId, forgetGone))
+      ).pipe(
+        // Its calendar or list gone: nothing changed (the transaction
+        // rolled back), and the user is asked first.
+        Effect.catchTag('SourceGoneError', (error) =>
+          Effect.fail(ConfirmSourceLossError.make({ message: sourceLossQuestion(error, queued) })),
+        ),
+      );
       if (splits) {
         yield* kick;
       }
@@ -1275,8 +1361,12 @@ const make: Effect.Effect<
       );
     });
 
-  /** Discards the op; a move that was sent is left queued and returned. */
-  const discard = (opId: string) =>
+  /**
+   * Discards the op; a move that was sent is left queued and returned.
+   * `forgetGone`: a copy whose source's calendar or list is gone goes
+   * without it, as the user agreed.
+   */
+  const discard = (opId: string, forgetGone = false) =>
     sql.withTransaction(
       Effect.gen(function* () {
         let op = yield* pendingOpRepo.getById(opId);
@@ -1305,6 +1395,9 @@ const make: Effect.Effect<
             op.kind === 'deleteTask'
               ? (yield* taskRepo.findCopy(op.accountId, op.eventId))?.parentId
               : undefined;
+          // A copy's source first: one EventKit will not make again fails
+          // the discard, and the transaction keeps the copy queued.
+          yield* releaseCopy(op, forgetGone);
           yield* releaseRow(op);
           // The parent's delete, in whatever list it waits: moved since
           // the subtask was deleted, it is queued in the destination, and
@@ -1495,6 +1588,7 @@ const make: Effect.Effect<
   const REMINDER_ONLY_FIELDS = [
     'alarms',
     'dueTime',
+    'locationAlarms',
     'moveToListId',
     'priority',
     'recurrence',
@@ -1579,13 +1673,14 @@ const make: Effect.Effect<
       const instanceId = googleInstanceId(masterId, originalStartUtc, master.isAllDay);
       const existing = yield* occurrenceRow(accountId, calendarId, masterId, instanceId);
       const base = existing ?? projectInstance(master, originalStartUtc, now);
-      if (changes.isAllDay !== undefined && changes.isAllDay !== base.isAllDay) {
-        return yield* RecurringAllDaySwitchError.make({ eventId: masterId });
-      }
+      // One occurrence may switch kind: its exception keeps its slot's
+      // instance id (the series' kind) and takes the other kind's times
+      // (verified live both ways).
       const merged = withConsistentGeo(
         EventRecord.make({
           ...base,
           ...definedChanges(changes, base.attendees),
+          ...zoneTurningTimed(base, changes),
           originalStartUtc,
           recurrence: undefined,
           recurringEventId: masterId,
@@ -1685,13 +1780,20 @@ const make: Effect.Effect<
   const updateSeries = (params: UpdateRecurringParams, settled: SettledSeriesEdit) =>
     Effect.gen(function* () {
       const { accountId, calendarId, changes, masterId, originalStartUtc } = params;
-      const { defined, duration, master, now, unsentCreate } = settled;
+      const { defined, duration, master, now, switchesKind, unsentCreate } = settled;
+      // A switch of kind keeps the series' days and takes the edit's
+      // length and time of day (`kindSwitchedSeries`); updateRecurring
+      // checked that the rule can switch.
+      const switched =
+        switchesKind && master.recurrence
+          ? kindSwitchedSeries({ ...master, recurrence: master.recurrence }, changes)
+          : undefined;
       // Time edits shift the master (and thus every occurrence) by the
       // occurrence's wall-clock delta — immune to DST offset differences
       // between the occurrence's date and the series start. All-day
       // masters only take non-time fields.
       const zone = master.startTimeZone ?? 'UTC';
-      const movedTo = master.isAllDay ? undefined : changes.startUtc;
+      const movedTo = master.isAllDay || switched ? undefined : changes.startUtc;
       const shift =
         movedTo === undefined
           ? undefined
@@ -1703,9 +1805,11 @@ const make: Effect.Effect<
       const recurrence =
         changes.recurrence !== undefined
           ? (changes.recurrence ?? undefined)
-          : shift && master.recurrence
-            ? retimedRecurrence(recurrenceMasterOf(master), startUtc, shift)
-            : master.recurrence;
+          : switched
+            ? switched.recurrence
+            : shift && master.recurrence
+              ? retimedRecurrence(recurrenceMasterOf(master), startUtc, shift)
+              : master.recurrence;
       const merged = withConsistentGeo(
         EventRecord.make({
           ...master,
@@ -1720,6 +1824,7 @@ const make: Effect.Effect<
           syncStatus: 'pending',
           title: changes.title ?? master.title,
           updatedAt: now,
+          ...(switched ? switchedTimes(switched) : {}),
         }),
       );
       const dropped = yield* dropUndrawnExceptions(params, merged, settled);
@@ -1814,7 +1919,7 @@ const make: Effect.Effect<
   const splitSeriesAt = (
     { accountId, calendarId, changes, masterId, originalStartUtc }: UpdateRecurringParams,
     recurrence: NonNullable<EventRecord['recurrence']>,
-    { defined, duration, master, now, unsentCreate }: SettledSeriesEdit,
+    { defined, duration, master, now, switchesKind, unsentCreate }: SettledSeriesEdit,
   ) =>
     Effect.gen(function* () {
       // this-and-following: truncate the old series before the occurrence
@@ -1871,11 +1976,13 @@ const make: Effect.Effect<
 
       const projected = projectInstance(master, originalStartUtc, now);
       const startUtc =
-        !master.isAllDay && changes.startUtc !== undefined ? changes.startUtc : projected.startUtc;
+        !master.isAllDay && !switchesKind && changes.startUtc !== undefined
+          ? changes.startUtc
+          : projected.startUtc;
       // The new series starts at the occurrence's new time, and so does
       // every later one: a bound an earlier split left moves as for a
       // series edit (`retimedRecurrence`), or it draws that split's day too.
-      const remainder = isRecurringSet(newRecurrence)
+      const kept = isRecurringSet(newRecurrence)
         ? master.isAllDay || startUtc === originalStartUtc
           ? newRecurrence
           : retimedRecurrence(
@@ -1890,6 +1997,13 @@ const make: Effect.Effect<
               (utc) => applyWallClockDelta(utc, source.startTimeZone, originalStartUtc, startUtc),
             )
         : undefined;
+      // A switch of kind starts the new half on the occurrence's day, of
+      // the other kind (`kindSwitchedSeries`): its rule's bound too.
+      const switched =
+        switchesKind && kept
+          ? kindSwitchedSeries({ ...projected, recurrence: kept }, changes)
+          : undefined;
+      const remainder = switched ? switched.recurrence : kept;
       // An all-day split starts on the occurrence's slot (updateRecurring
       // refused a date change): the edit's dates would contradict startUtc.
       const {
@@ -1916,6 +2030,9 @@ const make: Effect.Effect<
           recurringEventId: undefined,
           startUtc,
           syncedAt: 0,
+          ...(switched ? switchedTimes(switched) : {}),
+          // Of the other kind and repeating no more: the edit's times as they are.
+          ...(switchesKind && !switched ? asEditedTimes(projected, defined, changes) : {}),
         }),
       );
       yield* eventRepo.upsertMany([newMaster]);
@@ -2183,17 +2300,51 @@ const make: Effect.Effect<
     processPendingOps,
 
     // Under the drain's gate: a copy whose request is out settles first.
-    releaseAccountCopies: (accountId) =>
-      gate.withPermits(1)(sql.withTransaction(releaseAccountCopies(accountId))),
+    // Failed only once the copies that could go went: their sources were
+    // made again, and kept they would land beside them.
+    // Gone sources are asked about only once nothing else holds the
+    // account: a refusal the user can fix comes first.
+    releaseAccountCopies: (accountId, options: SourceLossOptions = {}) =>
+      gate
+        .withPermits(1)(
+          sql.withTransaction(releaseAccountCopies(accountId, options.confirmSourceLoss === true)),
+        )
+        .pipe(
+          Effect.flatMap(
+            ({
+              gone,
+              refused,
+            }): Effect.Effect<void, ConfirmSourceLossError | SourceNotRestoredError> =>
+              refused.length > 0
+                ? Effect.fail(SourceNotRestoredError.make({ message: refused.join(' ') }))
+                : gone.length > 0
+                  ? Effect.fail(
+                      ConfirmSourceLossError.make({
+                        message: `These items’ original calendars or lists can no longer be found, so they will be deleted for good: ${gone
+                          .map((title) => `“${title}”`)
+                          .join(', ')}.`,
+                      }),
+                    )
+                  : Effect.void,
+          ),
+        ),
 
     resolveConflict,
 
-    respondToEvent: ({ accountId, calendarId, eventId, response }) =>
+    respondToEvent: ({ accountId, calendarId, eventId: requested, occurrenceId, response }) =>
       Effect.gen(function* () {
-        const existing = yield* eventRepo.getById(accountId, calendarId, eventId);
+        // The series, answered from one of its occurrences; an occurrence
+        // the user was invited to alone (its series not stored here)
+        // answers for itself.
+        const existing =
+          (yield* eventRepo.getById(accountId, calendarId, requested)) ??
+          (occurrenceId === undefined || occurrenceId === requested
+            ? null
+            : yield* eventRepo.getById(accountId, calendarId, occurrenceId));
         if (!existing) {
-          return yield* EventNotFoundError.make({ eventId });
+          return yield* EventNotFoundError.make({ eventId: requested });
         }
+        const eventId = existing.id;
         const accounts = yield* accountRepo.list;
         const ownEmail = accounts.find((account) => account.id === accountId)?.email.toLowerCase();
         const isOwn = (attendee: Attendee) =>
@@ -2316,6 +2467,7 @@ const make: Effect.Effect<
           EventRecord.make({
             ...existing,
             ...definedChanges(changes, existing.attendees),
+            ...zoneTurningTimed(existing, changes),
             syncStatus: 'pending',
             updatedAt: now,
           }),
@@ -2385,12 +2537,17 @@ const make: Effect.Effect<
           return yield* updateOccurrence(params, master, now);
         }
 
-        if (changes.isAllDay !== undefined && changes.isAllDay !== master.isAllDay) {
-          return yield* RecurringAllDaySwitchError.make({ eventId: masterId });
+        const switchesKind = changes.isAllDay !== undefined && changes.isAllDay !== master.isAllDay;
+        if (switchesKind && kindSwitchedSeries({ ...master, recurrence }, changes) === undefined) {
+          // RDATE or EXDATE lines: their values are of the old kind.
+          return yield* RecurringAllDaySwitchError.make({
+            eventId: masterId,
+            reason: 'ruleDatesOrHours',
+          });
         }
         // The series and following edits below replace a queued delete.
         yield* restoreTakenExceptions(accountId, calendarId, masterId);
-        if (master.isAllDay && changes.startDate !== undefined) {
+        if (master.isAllDay && !switchesKind && changes.startDate !== undefined) {
           // The date the occurrence shows now: its exception's, else its slot's.
           const exception = yield* eventRepo.getById(
             accountId,
@@ -2408,7 +2565,7 @@ const make: Effect.Effect<
             ? changes.endUtc - changes.startUtc
             : master.endUtc - master.startUtc;
 
-        const settled = { defined, duration, master, now, unsentCreate };
+        const settled = { defined, duration, master, now, switchesKind, unsentCreate };
         if (scope === 'series' || originalStartUtc <= master.startUtc) {
           return yield* updateSeries(params, settled);
         }
@@ -2880,7 +3037,7 @@ const make: Effect.Effect<
             const before = yield* eventRepo.listOverrides(accountId, calendarId, masterId);
             yield* shape.updateRecurring(params);
             const edited = yield* eventRepo.getById(accountId, calendarId, masterId);
-            const reset = edited ? before.filter((row) => resetBy(edited, row)) : [];
+            const reset = edited ? before.filter((row) => resetBy(master, edited, row)) : [];
             return yield* PreviewedSeriesEdit.make({
               loss: {
                 changed: reset.filter((row) => row.status !== 'cancelled').length,
@@ -2910,43 +3067,78 @@ const make: Effect.Effect<
    * Google (applyOp releaseCopySource): the copy will not land. A new
    * item — EventKit gives it a new identifier — in the calendar or list it
    * came from; a series without the occurrences changed on their own,
-   * which the copy did not carry either.
+   * which the copy did not carry either. One EventKit will not make fails
+   * (`SourceNotRestoredError`), and its copy stays queued, holding it;
+   * so does one whose calendar or list EventKit has no more
+   * (`SourceGoneError`: the bridge's create answers `notFound: calendar …`
+   * or `notFound: list …`). A reminder made but not completed is made:
+   * only that is logged.
    */
-  const restoreSource = (source: AppleCopySource): Effect.Effect<void> =>
-    Effect.gen(function* () {
-      if (source.kind === 'appleEvent') {
-        const { event, url } = source;
-        yield* apple.createEvent(
+  const restoreSource = (
+    source: AppleCopySource,
+  ): Effect.Effect<void, SourceGoneError | SourceNotRestoredError> => {
+    const title = source.kind === 'appleEvent' ? source.event.title : source.task.title;
+    const notRestored = (cause: Cause.Cause<unknown>) => {
+      const error = cause.reasons.find(Cause.isFailReason)?.error;
+      if (
+        source.kind === 'appleEvent'
+          ? Schema.is(AppleCalendarRequestError)(error) &&
+            error.answer.startsWith('notFound: calendar ')
+          : Schema.is(RemindersRequestError)(error) && error.answer.startsWith('notFound: list ')
+      ) {
+        return SourceGoneError.make({
+          container: source.kind === 'appleEvent' ? 'calendar' : 'list',
+          title,
+        });
+      }
+      return SourceNotRestoredError.make({
+        message: `${source.kind === 'appleEvent' ? 'Apple Calendar' : 'Reminders'} did not take “${title}” back, so its copy stays queued. ${errorMessage(Cause.squash(cause))}`,
+      });
+    };
+    if (source.kind === 'appleEvent') {
+      const { event, url } = source;
+      return apple
+        .createEvent(
           copyDraft(
             { defaultReminders: undefined, master: event, modifiedOccurrences: 0, url },
             { accountId: event.accountId, calendarId: event.calendarId },
             'apple',
           ),
+        )
+        .pipe(
+          Effect.asVoid,
+          Effect.catchCause((cause) => Effect.fail(notRestored(cause))),
         );
-        return;
-      }
-      const { task } = source;
-      const created = yield* reminders.createTask({
+    }
+    const { task } = source;
+    return reminders
+      .createTask({
         accountId: task.accountId,
         alarms: task.alarms,
         dueDate: task.dueDate,
         dueTime: task.dueTime,
+        locationAlarms: task.locationAlarms,
         notes: task.notes,
         priority: task.priority,
         recurrence: task.recurrenceUnsupported ? undefined : task.recurrence,
         taskListId: task.listId,
         title: task.title,
         url: task.url,
-      });
-      yield* completedLike('apple', created, task);
-    }).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning('a copy did not land and its source was not made again', {
-          cause: String(Cause.squash(cause)),
-          kind: source.kind,
-        }),
-      ),
-    );
+      })
+      .pipe(
+        Effect.catchCause((cause) => Effect.fail(notRestored(cause))),
+        Effect.flatMap((created) =>
+          completedLike('apple', created, task).pipe(
+            Effect.asVoid,
+            Effect.catchCause((cause) =>
+              Effect.logWarning('a source made again was not completed like it', {
+                cause: failureText(Cause.squash(cause)),
+              }),
+            ),
+          ),
+        ),
+      );
+  };
 
   /** A created task completed like its source, if that was done. */
   const completedLike = (provider: 'apple' | 'google', created: TaskRecord, like: TaskRecord) =>

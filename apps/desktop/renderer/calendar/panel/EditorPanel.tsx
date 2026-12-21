@@ -10,11 +10,13 @@ import {
 } from '@calendar/ai';
 import {
   CONVERT_SCOPE_HINT,
+  demoesLesson,
   type EditorSeed,
   type EditorSourceKind,
   type EditorView,
   editorTitle,
   openingWords,
+  ownStateOf,
   stepName,
   stepSource,
   useLatched,
@@ -32,12 +34,7 @@ import {
   type TaskRecord,
 } from '@calendar/core';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import {
-  assistantStatusOf,
-  desktopAssistantModel,
-  useAssistantModelState,
-  useFinder,
-} from '../../ai/assistantModel.ts';
+import { useAssistant } from '../../ai/assistantModel.ts';
 import { useParakeetState } from '../../ai/parakeetModel.ts';
 import { sessionSink } from '../../ai/assistantSessions.ts';
 import { backend } from '../../backend.ts';
@@ -49,6 +46,7 @@ import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
 import { AssistantFlow } from '../assistant/AssistantFlow.tsx';
 import { AssistantView } from '../assistant/AssistantView.tsx';
 import { EventEditorForm } from '../EventEditorForm.tsx';
+import { DeleteConfirm, deleteDetail, locateDelete } from '../DeleteConfirm.tsx';
 import { DiscardConfirm } from '../DiscardConfirm.tsx';
 import { MoveConfirm } from '../MoveConfirm.tsx';
 import { DraftPager } from './DraftPager.tsx';
@@ -58,8 +56,6 @@ import { ReminderEditorForm } from '../ReminderEditorForm.tsx';
 import { TaskEditorForm } from '../TaskEditorForm.tsx';
 import { FieldFlashContext, useFlash } from '../../ui/useFlash.ts';
 
-/** The Assistant reads phrases with its own model (electron/assistantModel/), as on the iPhone. */
-const assistantReader = tunedReader(desktopAssistantModel);
 /**
  * The Create lesson while the Assistant's model is not on this Mac: the
  * real editor over v2's answers to the lesson's two phrases
@@ -207,8 +203,9 @@ const useUnsavedReport = (
  * views' tabs, Join meeting, Close), one of two views of the same draft,
  * and a footer that stays put with the steps, Delete, Cancel and Save,
  * so the way out and the save are in reach from either view. A question
- * before a lossy switch, move, conversion or delete sits above the
- * footer's buttons, on screen whatever is scrolled.
+ * before a lossy switch, move or conversion sits above the footer's
+ * buttons, on screen whatever is scrolled; a delete asks in a popover
+ * over its button (`DeleteConfirm`).
  *
  * Assistant is a conversation (`AssistantView`): a phrase, typed or
  * dictated, makes the draft(s) or changes them, each answer is the item
@@ -320,13 +317,11 @@ export function EditorPanel({
     }
   });
   useEffect(() => () => leaveLesson(), []);
-  const { finder } = useFinder();
-  // Where the Assistant's own model stands; null until main has answered.
-  const modelState = useAssistantModelState();
-  const availability = { state: modelState, status: assistantStatusOf(modelState) };
-  // The Create lesson without the model: its demo, on the real editor.
-  const demo =
-    lesson === 'create' && availability.status !== null && availability.status !== 'ready';
+  // The model the Assistant asks (its own, or a server), where it stands
+  // and its jobs; the status is null until known.
+  const availability = useAssistant();
+  const { finder, reader } = availability.jobs;
+  const demo = demoesLesson(lesson, availability);
   const editor = useThreadEditor({
     backend,
     calendars,
@@ -338,7 +333,7 @@ export function EditorPanel({
       lessonDone();
       onSaved?.();
     },
-    reader: demo ? demoReader : assistantReader,
+    reader: demo ? demoReader : reader,
     seed,
     // The lesson's demo answers from a script: nothing of it is the user's.
     sessions: demo ? undefined : SESSIONS,
@@ -391,7 +386,7 @@ export function EditorPanel({
   const lessonBanner = lesson ? (
     <LessonFrame
       id={lesson}
-      model={demoed ? modelState : undefined}
+      model={demoed ? ownStateOf(availability) : undefined}
       onSkip={lessonOpen ? onCancel : undefined}
     />
   ) : null;
@@ -559,6 +554,7 @@ export function EditorPanel({
         moveConfirmation={moveConfirmation}
         onCancel={onCancel}
         task={task}
+        timeZone={timeZone}
         view={shown}
       />
     </div>
@@ -641,8 +637,9 @@ function StepPreview({ editor }: { editor: ReturnType<typeof useThreadEditor> })
 /**
  * What stays put under the views: an older step on show with "Use this",
  * why a save failed while the Assistant is on show (the form says so
- * itself), the question a lossy switch, move, conversion or delete waits
- * on, then the steps, Delete, Cancel and Save.
+ * itself), the question a lossy switch, move or conversion waits on, then
+ * the steps, Delete (which asks in a popover over itself, `DeleteConfirm`),
+ * Cancel and Save.
  */
 function EditorFooter({
   discard,
@@ -650,6 +647,7 @@ function EditorFooter({
   moveConfirmation,
   onCancel,
   task,
+  timeZone,
   view,
 }: {
   /** The question before the editor goes, while it is asked: its answer. */
@@ -658,10 +656,14 @@ function EditorFooter({
   moveConfirmation: ReturnType<typeof useMoveConfirmation>;
   onCancel: () => void;
   task: TaskRecord | undefined;
+  timeZone: string;
   /** The view on show: the form says why a save failed itself, the Assistant has the footer say it. */
   view: EditorView;
 }) {
   const { eventModel, kinds, previewing, steps, taskModel, write } = editor;
+  const { pending } = moveConfirmation;
+  // What the delete's question opens over: the Delete button that asked.
+  const deleteButton = useRef<HTMLButtonElement>(null);
   // The footer's actions act on the form that is showing.
   const current =
     kinds.mode === 'todo'
@@ -694,10 +696,22 @@ function EditorFooter({
           {current.error}
         </p>
       ) : null}
-      {moveConfirmation.pending ? (
+      {pending && pending.kind !== 'delete' ? (
         <div className="shrink-0 px-4 pt-2">
           <MoveConfirm moveConfirmation={moveConfirmation} />
         </div>
+      ) : null}
+      {pending?.kind === 'delete' ? (
+        <DeleteConfirm
+          detail={
+            pending.subject === 'event' && eventModel.existing
+              ? deleteDetail(eventModel.existing, timeZone)
+              : undefined
+          }
+          locate={() => locateDelete('button', deleteButton.current)}
+          onAnswer={moveConfirmation.answer}
+          request={pending}
+        />
       ) : null}
       {discard ? (
         <div className="shrink-0 px-4 pt-2">
@@ -708,7 +722,9 @@ function EditorFooter({
         {current.canDelete ? (
           <Button
             aria-busy={current.busy}
+            data-testid="editor-delete"
             onClick={() => void current.remove()}
+            ref={deleteButton}
             size="sm"
             variant="danger"
           >
@@ -717,7 +733,7 @@ function EditorFooter({
         ) : null}
         <StepControl steps={steps} />
         <div className="flex-1" />
-        <Button onClick={onCancel} size="sm" variant="ghost">
+        <Button onClick={onCancel} size="sm">
           Cancel
         </Button>
         {current.readOnly ? null : (

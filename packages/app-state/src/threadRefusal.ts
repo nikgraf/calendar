@@ -1,7 +1,7 @@
 import type { ReminderChange } from '@calendar/ai';
 import { isTaskMoveLossy, type RecurringScope, taskMoveLossSummary } from '@calendar/core';
 import { applyAlarmChange } from './draftExtras.ts';
-import { recurringTimesError, repeatScopeError } from './editorModel.ts';
+import { type OpenedOccurrence, recurringTimesError, repeatScopeError } from './editorModel.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
 import { recurrenceKey } from './repeatState.ts';
 import type { ReminderFields } from './taskEditorModel.ts';
@@ -31,11 +31,7 @@ export interface TurnLimits {
   /** A stored series: the occurrence as the form opened it, and the scope it is at. */
   readonly series?:
     | {
-        readonly opened: {
-          readonly date: string;
-          readonly endDate: string;
-          readonly isAllDay: boolean;
-        };
+        readonly opened: OpenedOccurrence;
         readonly scope: RecurringScope;
       }
     | undefined;
@@ -129,7 +125,8 @@ export const todoMoveRefusal = (held: ReminderOnly, move: TodoMove): string | un
   if (move.stored || !move.fromReminders || move.toReminders) {
     return undefined;
   }
-  const loss = { ...held, leavesParent: false, subtasksUnnested: 0, url: false };
+  // A new to-do holds no alert at a place: only Reminders sets one.
+  const loss = { ...held, leavesParent: false, locationAlarms: 0, subtasksUnnested: 0, url: false };
   const summary = taskMoveLossSummary(loss, `Moving it to ${move.name}`);
   return isTaskMoveLossy(loss) && summary ? `${summary} Choose “Task” to move it.` : undefined;
 };
@@ -164,6 +161,18 @@ export const turnInvites = ({
 const ruleOf = (item: QuickAddItem): string =>
   recurrenceKey(item.kind === 'event' ? item.prefill.recurrence : undefined);
 
+/** An event's time fields, as a turn compares them. */
+const timesOf = (item: QuickAddItem): string =>
+  item.kind === 'event'
+    ? [
+        item.prefill.date,
+        item.prefill.endDate ?? item.prefill.date,
+        item.prefill.isAllDay,
+        item.prefill.startTime,
+        item.prefill.endTime,
+      ].join('|')
+    : '';
+
 /**
  * Why a turn on a stored event cannot be taken, in the sentence Save
  * would refuse it with, or undefined: a changed rule where none can be
@@ -195,6 +204,8 @@ export const turnRefusal = (
               isAllDay: after.prefill.isAllDay,
               opened: series.opened,
               scope: series.scope,
+              // What this turn changed: Save checks the form as a whole.
+              timesChanged: timesOf(before) !== timesOf(after),
             })
           : undefined));
   return (

@@ -1,4 +1,4 @@
-import { useBirthdayOverrideEditor } from '@calendar/app-state';
+import { errorMessage, useBirthdayOverrideEditor } from '@calendar/app-state';
 import {
   type BirthdayOccurrence,
   type BirthdayRecord,
@@ -45,7 +45,7 @@ function BirthdayReminders({ record }: { record: BirthdayRecord }) {
   const run = (save: Promise<void>) =>
     void save.then(
       () => setError(null),
-      (error: unknown) => setError(String(error)),
+      (error: unknown) => setError(errorMessage(error)),
     );
   return (
     <View testID="birthday-override">

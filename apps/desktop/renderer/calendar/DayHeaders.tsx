@@ -51,6 +51,7 @@ export function DayHeaders({
       <div className="min-w-0 flex-1 overflow-hidden">
         <div
           className="grid"
+          data-testid="week-header"
           style={{
             ...stripStyle,
             gridTemplateColumns: `repeat(${strip.length}, minmax(0, 1fr))`,

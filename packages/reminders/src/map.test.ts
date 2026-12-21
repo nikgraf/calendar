@@ -130,6 +130,14 @@ describe('mapReminder', () => {
     ).toEqual({ freq: 'daily', interval: 1 });
   });
 
+  it('keeps the alarms at a place apart from the offsets', () => {
+    const home = { lat: 48.2, lng: 16.37, proximity: 'enter', radius: 150, title: 'Home' } as const;
+    const record = mapReminder({ ...base, alarms: [-15], locationAlarms: [home] }, 'apple');
+    expect(record.alarms).toEqual([-15]);
+    expect(record.locationAlarms).toEqual([home]);
+    expect(mapReminder({ ...base, locationAlarms: [] }, 'apple').locationAlarms).toBeUndefined();
+  });
+
   it('never yields an empty title', () => {
     expect(mapReminder({ ...base, title: '' }, 'a').title).toBe('(untitled)');
   });
@@ -181,6 +189,13 @@ describe('toReminderWrite', () => {
       title: 'x',
     });
     expect(toReminderWrite({ priority: null })).toEqual({ priority: 0 });
+  });
+
+  it('carries the alarms at a place, and null as clear', () => {
+    const office = { proximity: 'leave', title: 'Office' } as const;
+    expect(toReminderWrite({ locationAlarms: [office] })).toEqual({ locationAlarms: [office] });
+    expect(toReminderWrite({ locationAlarms: null })).toEqual({ locationAlarms: null });
+    expect(toReminderWrite({ alarms: [-60] })).toEqual({ alarms: [-60] });
   });
 
   it('carries the weekdays of a rule through unchanged', () => {

@@ -99,6 +99,13 @@ export const CloudUpIcon = (props: IconProps) => (
   </Icon>
 );
 /** Nothing changed: the same as before. */
+/** An invitation still awaiting the user's reply. */
+export const EnvelopeIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <rect height="14" rx="2.5" width="18" x="3" y="5" />
+    <path d="m4 7 8 6 8-6" />
+  </Icon>
+);
 export const EqualCircleIcon = (props: IconProps) => (
   <Icon {...props}>
     <circle cx="12" cy="12" r="9" />

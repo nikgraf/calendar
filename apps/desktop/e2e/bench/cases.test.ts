@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import { BENCH_CONTAINERS } from './ask.ts';
 import {
+  caseToday,
   containersOf,
   DEFAULT_CONTAINERS,
   filterCases,
@@ -175,6 +176,32 @@ describe('loadCases', () => {
         expect(words.trim(), `${benchCase.id}`).not.toBe('');
       }
     }
+  });
+});
+
+describe('caseToday', () => {
+  it('is the run’s day, or the first day of the weekday a case is said on', () => {
+    // 2026-11-25 is a Wednesday.
+    expect(caseToday({}, '2026-11-25')).toBe('2026-11-25');
+    expect(caseToday({ saidOn: 3 }, '2026-11-25')).toBe('2026-11-25');
+    expect(caseToday({ saidOn: 4 }, '2026-11-25')).toBe('2026-11-26');
+    expect(caseToday({ saidOn: 1 }, '2026-11-25')).toBe('2026-11-30');
+  });
+
+  it('holds a case to a weekday and a time of day that exist', () => {
+    const turns = [{ expect: {}, input: { text: 'Lunch' } }];
+    expect(
+      loadCases(caseDir({ 'a.json': { clock: '14:05', lang: 'en', saidOn: 7, turns } }))[0],
+    ).toMatchObject({
+      clock: '14:05',
+      saidOn: 7,
+    });
+    expect(() => loadCases(caseDir({ 'a.json': { clock: '24:00', lang: 'en', turns } }))).toThrow(
+      /a\.json/u,
+    );
+    expect(() => loadCases(caseDir({ 'a.json': { lang: 'en', saidOn: 8, turns } }))).toThrow(
+      /a\.json/u,
+    );
   });
 });
 

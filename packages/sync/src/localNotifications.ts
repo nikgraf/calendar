@@ -1,21 +1,35 @@
 import {
+  awaitsReply,
   dismissesWhenDone,
   dismissesWhenOver,
+  type EventNotificationTarget,
   isAppleRemindersAccount,
   isRecord,
+  notifiesInvitations,
   type PlannedNotification,
 } from '@calendar/core';
 import {
-  type AccountRepo,
+  AccountRepo,
   type BirthdayRepo,
   type CalendarRepo,
   DeviceSettingsRepo,
-  type EventRepo,
+  EventRepo,
   PendingOpRepo,
+  type SyncStateRepo,
   TaskRepo,
 } from '@calendar/db';
 import { BIRTHDAYS_KEY, EVENTS_KEY, TASKLISTS_KEY, TASKS_KEY } from '@calendar/db/keys';
-import { Clock, Context, Duration, Effect, Equivalence, Layer, Semaphore, Stream } from 'effect';
+import {
+  Clock,
+  Context,
+  Duration,
+  Effect,
+  Equivalence,
+  Layer,
+  type Scope,
+  Semaphore,
+  Stream,
+} from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import type { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { loadBirthdayPlans } from './birthdayReminders.ts';
@@ -26,8 +40,10 @@ import {
   readTaskNotificationSettings,
 } from './deviceSettings.ts';
 import { loadEventPlans } from './eventReminders.ts';
+import { loadInvitationNotifications } from './invitationNotices.ts';
 import { NotificationSink } from './notificationSink.ts';
 import { loadTaskPlans } from './taskReminders.ts';
+import { makeTrigger } from './trigger.ts';
 
 /** Fired keys are remembered this long — past every producer's catch-up window plus slack. */
 const FIRED_TTL_MS = 48 * 60 * 60 * 1000;
@@ -58,11 +74,19 @@ const PERMISSION_ASKED_KEY = 'localNotifications.permissionAsked';
 
 export interface LocalNotificationsShape {
   /**
+   * Asks for a pass without waiting for it (a settings save, an import):
+   * one runs at a time, and however many ask while it runs get one more.
+   */
+  readonly requestRun: Effect.Effect<void>;
+  /**
    * One pass: deliver what is due (desktop), or refresh the OS schedule and
    * clear delivered reminders past their `dismissAt` (iOS). Never fails.
    */
   readonly run: Effect.Effect<void>;
-  /** The periodic loop plus the change-triggered reruns, detached in the scope. */
+  /**
+   * The periodic loop plus the change-triggered reruns, once: a later call
+   * does nothing. They run in the layer's scope and stop when it closes.
+   */
   readonly start: Effect.Effect<void>;
 }
 
@@ -130,9 +154,13 @@ const make = (options: {
   | NotificationSink
   | PendingOpRepo
   | Reactivity
+  | Scope.Scope
+  | SyncStateRepo
   | TaskRepo
 > =>
   Effect.gen(function* () {
+    // The layer's: the loops `start` forks stop when it closes.
+    const scope = yield* Effect.scope;
     const settingsRepo = yield* DeviceSettingsRepo;
     const sink = yield* NotificationSink;
     const reactivity = yield* Reactivity;
@@ -150,6 +178,7 @@ const make = (options: {
       | DeviceSettingsRepo
       | EventRepo
       | PendingOpRepo
+      | SyncStateRepo
       | TaskRepo
     >();
 
@@ -169,7 +198,7 @@ const make = (options: {
       const events = yield* readEventNotificationSettings;
       const birthdays = yield* readBirthdayReminderSettings;
       const tasks = yield* readTaskNotificationSettings;
-      if (!events.enabled && !birthdays.enabled && !tasks.enabled) {
+      if (!events.enabled && !notifiesInvitations(events) && !birthdays.enabled && !tasks.enabled) {
         return;
       }
       yield* settingsRepo.set(PERMISSION_ASKED_KEY, true);
@@ -196,9 +225,8 @@ const make = (options: {
         // ends). A plan whose moment was already past when its subject came
         // to be — a task created in the afternoon, a notify time moved
         // earlier, a setting switched on — stays silent, as on iOS, which
-        // schedules nothing past. The first pass of this record counts as
-        // the last one: a profile from before it has nothing to catch up on
-        // that the old build did not show. A key fires again at a later
+        // schedules nothing past. The first pass counts as the last one: a
+        // new profile has nothing to catch up on. A key fires again at a later
         // moment (a reminder postponed), as iOS re-delivers it.
         const lastPass = yield* settingsRepo.get(LAST_PASS_KEY);
         const since = typeof lastPass === 'number' ? lastPass : now;
@@ -245,6 +273,11 @@ const make = (options: {
           yield* Effect.logWarning('local notifications: permission not granted');
           return;
         }
+        // Forgotten first: the OS cancels the old set before it schedules
+        // the new one, so a refusal or a kill in between leaves neither,
+        // and the next pass must hand the set over again even when it
+        // matches the old digest.
+        yield* settingsRepo.set(SCHEDULED_KEY, null);
         yield* sink.replaceSchedule(future);
         yield* settingsRepo.set(SCHEDULED_KEY, digest);
       });
@@ -263,7 +296,7 @@ const make = (options: {
      */
     const dismissDelivered = (
       now: number,
-    ): Effect.Effect<void, never, DeviceSettingsRepo | TaskRepo> =>
+    ): Effect.Effect<void, never, AccountRepo | DeviceSettingsRepo | EventRepo | TaskRepo> =>
       sink.kind !== 'scheduled'
         ? Effect.void
         : Effect.gen(function* () {
@@ -271,6 +304,21 @@ const make = (options: {
             const overEvents = dismissesWhenOver(eventSettings);
             const tasks = yield* readTaskNotificationSettings;
             const taskRepo = yield* TaskRepo;
+            const eventRepo = yield* EventRepo;
+            const accounts = yield* (yield* AccountRepo).list;
+            /** Whether the invitation a delivered notification is about no longer awaits a reply. */
+            const answeredOrGone = (target: EventNotificationTarget, answerEventId: string) =>
+              Effect.map(
+                eventRepo.getById(target.accountId, target.calendarId, answerEventId),
+                (row) =>
+                  row === null ||
+                  // Only told for a primary calendar's (`awaitsReply`).
+                  !awaitsReply(row, {
+                    accountEmail: accounts.find((account) => account.id === target.accountId)
+                      ?.email,
+                    primary: true,
+                  }),
+              );
             // Stored, so a background pass counts toward the grace too.
             const absentStored = yield* settingsRepo.get(ABSENT_KEY);
             const absentBefore = firedRecord(absentStored);
@@ -309,6 +357,14 @@ const make = (options: {
                       : task.dueUtc !== target.dueUtc)
                   );
                 }
+                // An invitation's leaves once it is answered, here or on any
+                // other device, whatever the switch: it asks for an answer.
+                if (
+                  target?.answerEventId !== undefined &&
+                  (yield* answeredOrGone(target, target.answerEventId))
+                ) {
+                  return true;
+                }
                 return (
                   overEvents && delivered.dismissAt !== undefined && delivered.dismissAt <= now
                 );
@@ -335,6 +391,28 @@ const make = (options: {
         return next;
       });
 
+    /**
+     * Invitations are told as they arrive, outside the plan: shown now on
+     * either sink (`loadInvitationNotifications` decides which are new).
+     * Best-effort like the rest: a failure is logged, and an invitation it
+     * missed is not told again.
+     */
+    const tellInvitations = (now: number) =>
+      Effect.gen(function* () {
+        const notices = yield* loadInvitationNotifications(now, options.timeZone());
+        for (const notice of notices) {
+          if (sink.kind === 'immediate') {
+            yield* sink.show(notice);
+          } else if (yield* sink.ensurePermission) {
+            yield* sink.post(notice);
+          }
+        }
+      }).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning('local notifications: invitations failed', { cause: String(cause) }),
+        ),
+      );
+
     const pass = Effect.gen(function* () {
       yield* askOnce;
       const now = yield* Clock.currentTimeMillis;
@@ -342,6 +420,7 @@ const make = (options: {
       // whatever became of it: a schedule the OS refused, or plans that
       // could not be read, must not keep a finished event on screen.
       const outcome = yield* Effect.exit(planAndHandOver(now));
+      yield* tellInvitations(now);
       yield* dismissDelivered(now);
       return yield* outcome;
     });
@@ -385,11 +464,18 @@ const make = (options: {
         Stream.runForEach(() => run),
       );
 
-    const start: Effect.Effect<void> = Effect.asVoid(
-      Effect.all([Effect.forkDetach(loop), Effect.forkDetach(onChange)], { concurrency: 1 }),
+    // Cached: a second call joins the first and starts nothing more.
+    const start: Effect.Effect<void> = yield* Effect.cached(
+      Effect.asVoid(
+        Effect.all([Effect.forkIn(loop, scope), Effect.forkIn(onChange, scope)], {
+          concurrency: 1,
+        }),
+      ),
     );
 
-    return { run, start };
+    const { request: requestRun } = yield* makeTrigger('notifications pass', run);
+
+    return { requestRun, run, start };
   });
 
 export class LocalNotifications extends Context.Service<
@@ -412,6 +498,7 @@ export class LocalNotifications extends Context.Service<
     | NotificationSink
     | PendingOpRepo
     | Reactivity
+    | SyncStateRepo
     | TaskRepo
   > => Layer.effect(LocalNotifications)(make(options));
 }

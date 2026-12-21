@@ -10,6 +10,7 @@ import {
 import { historyStatusLabel } from '@calendar/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActionSheetIOS, Alert } from 'react-native';
+import { askLoss } from '../lossAlert.ts';
 import { useTheme } from '../theme.ts';
 import {
   ActionRow,
@@ -70,8 +71,17 @@ export function AccountPage() {
   const ownLists = taskLists.filter((list) => list.accountId === account.id);
 
   const remove = () => {
+    // Never rejects (askingMutation): a question, or done. The alert
+    // outlives this page.
+    const removeAsking = (confirmSourceLoss?: true) => {
+      void guarded.removeAccount({ accountId: account.id, confirmSourceLoss }).then((asked) => {
+        if (asked !== undefined) {
+          askLoss(asked, 'Delete and Remove', () => removeAsking(true));
+        }
+      });
+    };
     const removeNow = () => {
-      void guarded.removeAccount({ accountId: account.id });
+      removeAsking();
       router.back();
     };
     const question = removeAccountQuestion(account, pendingOps);
@@ -198,10 +208,10 @@ export function AccountPage() {
           </Section>
         ) : null
       ) : (
-        // Tokens from before the tasks scope: signing in again re-consents
-        // and upgrades the account in place.
+        // Tasks left out at sign-in: signing in again re-consents and
+        // upgrades the account in place.
         <Section
-          footer="This account signed in before Solunivo used Google Tasks. Sign in once more to allow it."
+          footer="This account has not allowed Google Tasks. Sign in once more to allow it."
           header="Task Lists"
         >
           <ActionRow

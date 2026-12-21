@@ -10,11 +10,7 @@ import {
   printParseErrorCode,
   type ParseError,
 } from 'jsonc-parser/lib/esm/main.js';
-import {
-  BirthdayReminderOverrides,
-  BirthdayReminderSettings,
-  upgradeBirthdayReminderData,
-} from './birthdays/reminders.ts';
+import { BirthdayReminderOverrides, BirthdayReminderSettings } from './birthdays/reminders.ts';
 import { MirrorCalendarRef, MirrorDefinition } from './mirror/definition.ts';
 import { EventNotificationSettings, TaskNotificationSettings } from './notifications/settings.ts';
 import { isRecord } from './guards.ts';
@@ -238,20 +234,7 @@ export const parseSettingsDocument = (
       typeof timeZones === 'object' && timeZones !== null && !Array.isArray(timeZones)
         ? { ...record, timeZones: normalizeZones(timeZones, options) }
         : record;
-    // A file from before each birthday reminder had its own time still
-    // reads (the format kept its version: the old shape maps over whole).
-    const birthdays = upgradeBirthdayReminderData({
-      overrides: zoned['birthdayReminderOverrides'],
-      settings: zoned['birthdayReminders'],
-    });
-    const normalized = {
-      ...zoned,
-      ...(birthdays.overrides === undefined
-        ? {}
-        : { birthdayReminderOverrides: birthdays.overrides }),
-      ...(birthdays.settings === undefined ? {} : { birthdayReminders: birthdays.settings }),
-    };
-    return yield* decodeDocument(normalized).pipe(
+    return yield* decodeDocument(zoned).pipe(
       Effect.mapError((error) => SettingsParseError.make({ message: error.message })),
     );
   });
@@ -296,6 +279,7 @@ const SETTINGS_LEAF_PATHS: ReadonlyArray<readonly [keyof SettingsDocument, strin
   ['eventNotifications', 'dismissWhenOver'],
   ['eventNotifications', 'enabled'],
   ['eventNotifications', 'includeAppleCalendar'],
+  ['eventNotifications', 'invitations'],
   ['newEvents', 'calendar'],
   ['taskNotifications', 'dismissRemindersWhenDone'],
   ['taskNotifications', 'dismissTasksWhenDone'],
@@ -337,12 +321,6 @@ export const mergeSettingsDocument = (text: string, document: SettingsDocument):
     if (leafValue !== undefined) {
       set([section, leaf], leafValue);
     }
-  }
-  if (encoded['birthdayReminders'] !== undefined) {
-    // The old shape's keys, gone once its reminders are written above.
-    // (Removing a key that is not there changes nothing.)
-    set(['birthdayReminders', 'leadDays'], undefined);
-    set(['birthdayReminders', 'time'], undefined);
   }
   if (encoded['accounts'] !== undefined) {
     set(['accounts'], encoded['accounts']);

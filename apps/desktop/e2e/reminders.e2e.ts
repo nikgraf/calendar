@@ -291,7 +291,7 @@ describe('Apple Reminders UI', () => {
     );
     expect(tooltip).toMatch(/Call mom · 2:00 PM/i);
     expect(await cdp.evaluate(($) => $.has('[title="Call mom"]'))).toBe(false);
-    expect(await cdp.locate('[title="Bin day"]')).toBeTruthy();
+    await cdp.locate('[title="Bin day"]');
     const sidebar = await cdp.waitForValue(() => document.body.textContent ?? '');
     expect(sidebar).toContain('Apple Reminders');
   });
@@ -790,7 +790,7 @@ describe('Reminder chips drag between the all-day lane and the grid', () => {
   /** Viewport y of a wall-clock hour inside the scrolled grid. */
   const gridY = (hour: number) =>
     app.cdp.evaluate(($, offset: number) => {
-      const scroller = $.el('.overflow-y-scroll')!;
+      const scroller = $.el('[data-testid="week-scroller"]')!;
       return scroller.getBoundingClientRect().top + offset - scroller.scrollTop;
     }, hour * HOUR_HEIGHT);
   const laneY = () =>
@@ -801,8 +801,8 @@ describe('Reminder chips drag between the all-day lane and the grid', () => {
   const dayWidth = () =>
     app.cdp.evaluate(
       ($) =>
-        $.el('.relative.grid')!.getBoundingClientRect().width /
-        $.el('.relative.grid')!.children.length,
+        $.el('[data-testid="week-grid"]')!.getBoundingClientRect().width /
+        $.el('[data-testid="week-grid"]')!.children.length,
     );
   const taskById = async (id: string) =>
     (await readTasks(app.userDataDir)).find((task) => task.id === id);
@@ -1083,5 +1083,94 @@ describe('A late save reply meets the next editor', () => {
     expect(await editorTitle()).toBe('Water plants');
     await cdp.clickButtonWithText('Cancel');
     await cdp.waitUntil(($, field: string) => !$.has(field), TITLE_FIELD);
+  });
+});
+
+// An alert on arriving at a place is not an alert at the due time: the
+// form names it and keeps it through an alert change. EventKit's own read
+// and write are the real-helper spec's (remindersReal.e2e.ts).
+describe('A reminder that alerts at a place', () => {
+  const home = { lat: 48.2, lng: 16.37, proximity: 'enter', radius: 150, title: 'Home' } as const;
+  const placeTask = TaskRecord.make({
+    accountId: APPLE_REMINDERS_ACCOUNT_ID,
+    alarms: [-15],
+    dueDate: isoToday,
+    id: 'ek-rem-place',
+    listId: 'ek-list-1',
+    locationAlarms: [home],
+    provider: 'apple',
+    status: 'needsAction',
+    title: 'Water the balcony',
+    updatedAt: 1,
+  });
+  let app: App;
+  beforeAll(async () => {
+    app = await launchApp(
+      { ...seed, tasks: [placeTask] },
+      {
+        reminders: {
+          fixture: {
+            lists: remindersFixture.lists ?? [],
+            reminders: [
+              {
+                alarms: [-15],
+                completed: false,
+                dueDate: isoToday,
+                id: 'ek-rem-place',
+                listId: 'ek-list-1',
+                locationAlarms: [home],
+                priority: 0,
+                title: 'Water the balcony',
+                updatedAt: 1,
+              },
+            ],
+          },
+        },
+      },
+    );
+  }, 60_000);
+  afterAll(async () => {
+    await app.stop();
+  });
+  afterEach(async (context) => {
+    if (context.task.result?.state === 'fail') {
+      await app.dump(context.task.name);
+    }
+    if (await app.cdp.evaluate(($) => $.has('[data-testid="editor"]'))) {
+      await app.cdp.evaluate(cancelOrDiscard);
+    }
+  });
+
+  const open = async () => {
+    await app.cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    await app.cdp.clickTaskChip('[data-testid="all-day-task-ek-rem-place"]');
+    await app.cdp.waitUntil(() => document.body.textContent.includes('Edit reminder'));
+  };
+  const alertFacts = () =>
+    app.cdp.waitForValue(($) =>
+      JSON.stringify({
+        alert: $.el<HTMLSelectElement>('[data-testid="reminder-alarm"]')?.value ?? null,
+        place: $.el('[data-testid="reminder-location-alarm"]')?.textContent ?? null,
+      }),
+    );
+
+  it('names the place instead of an alert at the time, and keeps it through an alert change', async () => {
+    const { cdp } = app;
+    await open();
+    expect(JSON.parse(await alertFacts())).toEqual({
+      alert: '-15',
+      place: 'This reminder alerts when arriving at Home — change it in Reminders.',
+    });
+    await cdp.evaluate(($) => $.setValue('[data-testid="reminder-alarm"]', '-60'));
+    await cdp.clickButtonWithText('Save');
+    await expect
+      .poll(
+        async () => (await readTasks(app.userDataDir)).find((task) => task.id === 'ek-rem-place'),
+        { timeout: 5000 },
+      )
+      .toMatchObject({ alarms: [-60], locationAlarms: [home] });
+    await open();
+    expect(JSON.parse(await alertFacts())).toMatchObject({ alert: '-60' });
+    expect(JSON.parse(await alertFacts()).place).toContain('arriving at Home');
   });
 });

@@ -1,9 +1,14 @@
 import type { PlannedNotification } from '@calendar/core';
 import type { DeliveredNotification } from '@calendar/sync';
 import { Effect, Exit } from 'effect';
-import type { NotificationRequestInput, SchedulableTriggerInputTypes } from 'expo-notifications';
+import type {
+  NotificationAction,
+  NotificationRequestInput,
+  SchedulableTriggerInputTypes,
+} from 'expo-notifications';
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  INVITATION_CATEGORY,
   makeIosNotificationSink,
   type NotificationsModule,
   type PresentedNotification,
@@ -18,6 +23,7 @@ const fakeNotifications = (
 ) => {
   const dismissed: Array<string> = [];
   const scheduled: Array<NotificationRequestInput> = [];
+  const categories: Array<{ actions: ReadonlyArray<NotificationAction>; identifier: string }> = [];
   let cancelled = 0;
   const module: NotificationsModule = {
     cancelAllScheduledNotificationsAsync: () => {
@@ -39,9 +45,13 @@ const fakeNotifications = (
       scheduled.push(request);
       return Promise.resolve(request.identifier ?? '');
     },
+    setNotificationCategoryAsync: (identifier, actions) => {
+      categories.push({ actions, identifier });
+      return Promise.resolve();
+    },
     setNotificationHandler: () => undefined,
   };
-  return { cancelled: () => cancelled, dismissed, module, scheduled };
+  return { cancelled: () => cancelled, categories, dismissed, module, scheduled };
 };
 
 /** The sink under test, narrowed to the scheduled kind it always is. */
@@ -131,5 +141,65 @@ describe('makeIosNotificationSink', () => {
     );
     expect(Exit.isFailure(exit)).toBe(true);
     expect(fake.dismissed).toEqual([]);
+  });
+
+  it('registers the invitation buttons, answering without opening the app', () => {
+    const fake = fakeNotifications();
+    makeIosNotificationSink(fake.module);
+    expect(fake.categories).toEqual([
+      {
+        actions: [
+          {
+            buttonTitle: 'Accept',
+            identifier: 'accept',
+            options: { isDestructive: false, opensAppToForeground: false },
+          },
+          {
+            buttonTitle: 'Maybe',
+            identifier: 'maybe',
+            options: { isDestructive: false, opensAppToForeground: false },
+          },
+          {
+            buttonTitle: 'Decline',
+            identifier: 'decline',
+            options: { isDestructive: true, opensAppToForeground: false },
+          },
+        ],
+        identifier: INVITATION_CATEGORY,
+      },
+    ]);
+  });
+
+  it('shows an invitation at once, with its buttons, and leaves the schedule alone', async () => {
+    const fake = fakeNotifications();
+    const invitation: PlannedNotification = {
+      body: 'Design sync',
+      dismissAt: start + 60 * 60_000,
+      expiresAt: start + 60 * 60_000,
+      fireAt: start - 60_000,
+      key: 'invitation:acc/cal/ev',
+      target: { ...target, answerEventId: 'ev' },
+      title: 'Anna Lee invited you',
+    };
+    await Effect.runPromise(scheduledSink(fake.module).post(invitation));
+    expect(fake.cancelled()).toBe(0);
+    expect(fake.scheduled).toEqual([
+      {
+        content: {
+          body: 'Design sync',
+          categoryIdentifier: INVITATION_CATEGORY,
+          data: { dismissAt: invitation.dismissAt, target: invitation.target },
+          title: 'Anna Lee invited you',
+        },
+        identifier: 'invitation:acc/cal/ev',
+        trigger: null,
+      },
+    ]);
+  });
+
+  it('gives a reminder no buttons', async () => {
+    const fake = fakeNotifications();
+    await Effect.runPromise(scheduledSink(fake.module).post(meeting));
+    expect(fake.scheduled[0]?.content).not.toHaveProperty('categoryIdentifier');
   });
 });

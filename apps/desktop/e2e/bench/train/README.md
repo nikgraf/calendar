@@ -31,12 +31,16 @@ here runs each of its steps the way v6's ran; `ROUND` names the version
 it makes, and its files go to `output/bench/finetune/data-$ROUND` and
 `output/bench/finetune/$ROUND`, which git ignores. It needs a Mac with
 Apple silicon and 48 GB, on power with its lid open while it trains.
+T3 Code deletes a thread's worktree, ignored files included, a day after
+its PR is merged: run the round in the main checkout, or copy both folders
+there first.
 
 Before the first step:
 
 - **What the round teaches is settled with Nik**: the next-round list of
   the last round's section below and of `todo.md`, as briefs in
-  `phrases.ts`, `captureTexts.ts`, `finderLabel.ts` or `askLabel.ts`, and
+  `phrases.ts` or `captureTexts.ts` and the general prompts in
+  `@calendar/ai` (`generalFinder.ts`, `generalAsk.ts`), and
   bench cases for each new thing before any data is made (the blind ones
   by a separate session that is told only the areas).
 - **calendar-models beside this checkout**, pulled:
@@ -175,7 +179,7 @@ are in the head of `dataset.e2e.ts` and pass through.
   purpose).
 - `finderLabel`: V4-Flash answers each through the app's finder prompt,
   with one line changed: a length only where the words give one
-  (`finderLabel.ts`), so the model learns to leave it out and the finder
+  (`generalFinder.ts` in `@calendar/ai`), so the model learns to leave it out and the finder
   searches its own.
 - `askGenerate`: V4-Pro writes questions to Ask your calendar, about 20
   threads for each of 88 ask briefs (two languages, four ways of asking,
@@ -184,7 +188,7 @@ are in the head of `dataset.e2e.ts` and pass through.
   answer, every thread with follow-ups. It is shown no case of the ask
   bench either.
 - `askLabel`: V4-Flash writes each question's plan through the teacher's
-  ask prompt (`askLabel.ts`: the job spelled out, which the tuned prompt
+  ask prompt (`generalAsk.ts` in `@calendar/ai`: the job spelled out, which the tuned prompt
   only names), `TRAIN_VOTES` times like a turn. A follow-up is shown the
   question before it and its plan as the app keeps it: held to the
   words, its calendar looked up (`askReadingOf`), on a today of its own
@@ -312,7 +316,7 @@ The fourth round changes all three:
 
 - **Every thread is labelled again**, the earlier rounds' too, on the
   teacher's prompt as it states the five readings and lets an answer
-  write its last day (`../plain.ts`).
+  write its last day (`generalPhrase.ts` in `@calendar/ai`).
 - **148 new briefs** after v2's 220, so no earlier brief changes its
   number and no thread its "today": the 22 earlier things to exercise in
   a sixth way of writing, `recognised` (a phrase as a speech recogniser
@@ -576,6 +580,57 @@ them, as the teacher's guesses warned. The phrases are level within
 chance (502 of 546, v6 508), with long phrases' guests and reminders
 the loss; Ask your calendar 104 of 111 (108).
 
+### The ninth round (model v8)
+
+v8 settles four readings the teacher's three answers split on (the bench
+README, Conventions), keeps v7's rows and answers again the threads they
+touch (2026-12-17):
+
+- **The readings in the teacher's prompt** (`plain.ts`): "next Tuesday"
+  the coming one, a deadline a to-do, a weekday said on that same weekday
+  by its time, a week or a month without a day its first day still to
+  come. Each thread is now said at a time of day (`clockOf`, 07:00 to
+  22:55 in five-minute steps, kept as `clock` in `labelled.jsonl`),
+  which the prompt states, so "Thursday at 9" said on a Thursday at
+  14:30 has one answer.
+- **Answered again**: the 4,737 threads where v7's three answers
+  differed on a turn (3,966) or a weekday may have been said on its own
+  day (1,505), their old answers dropped by hand before `label` ran
+  (once). 4,348 come back; the rest are now close to a bench case. The
+  `said` step then asked all 6,354 of their answers how the day was
+  given. The turns whose three answers differ fall from 4,175 to 2,161
+  of about 17,600.
+- **A weekday code** (`asSaid`): a weekday said by name, alone or with
+  "on" or "this", is written as its code (`"TH"`) where `worked` comes to
+  the teacher's day from it, the time of day and the start: 737 answers.
+  A weekday with "next" stays a whole date. `said.ts` reads the code.
+  The last day of a span beside such a code is written as a count from
+  it (`"+2d"`), since the code moves with the clock and a whole last day
+  would not: v8's labels still had it whole, so "Conference Thursday to
+  Saturday" said on a Thursday had this Saturday at one time of day and
+  next Saturday at another for one prompt, and v8 slips on such spans.
+
+The round cost about US$16 at DeepSeek, past the US$10 meant for it: an
+answer came to about US$0.0006 (0.28 per million prompt tokens, 0.028
+from the cache, 1.10 per million written), twice what was planned on.
+Run a label step in parts and read `GET /user/balance` between them.
+
+In numbers: 26,502 rows, 25,177 to train on and 1,325 held back. Every
+row fits 2,048 tokens.
+
+Before the round, v7's own data trained again without the turns whose
+answers were not all the same (`v8u`) and with another seed (`v7s8`, the
+adapter of 15,000) both read level with v7 on the bench (503 and 503 of
+546 phrases against 502, find a time 140 and 136 against 142): leaving
+the split turns out does nothing measurable, and the "days with some
+taken out" find-a-time cases come and go with the seed.
+
+What it gave (the bench README, Where the models stand): the phrases 538
+of 570 (v7 519) with every open case of the four readings, more than
+chance; Ask your calendar 107 of 111 (104); capture 61 of 93 texts whole
+(52) with fewer events found (297 of 310, v7 302) and schedule days
+worse; find a time 136 of 149 with the word rules (142).
+
 ## 2. Training (Apple silicon, MLX)
 
 ```bash
@@ -762,6 +817,27 @@ find out:
   at about 2,900 characters. Of its turns asked with calendars or lists in the prompt 538 of
   673 agree, of those without 156 of 210.
 
+  v8's on its 1,325 held-back rows, their answers given again under the
+  four readings (18,883 iterations):
+
+  | Adapter       | Turns (883) | Find a time (132) | Questions (120) | Captures (190) | Event count (190) |
+  | ------------- | ----------- | ----------------- | --------------- | -------------- | ----------------- |
+  | 11,400        | 698         | 106               | 85              | 92             | 151               |
+  | 13,200        | 709         | 107               | 91              | 96             | 158               |
+  | 15,000        | 705         | 108               | 88              | 95             | 156               |
+  | 16,800        | 707         | 111               | 89              | 95             | 159               |
+  | 18,883 (last) | 723         | 109               | 88              | 94             | 162               |
+
+  v8 is the last adapter: the most in all (1,014; 13,200 1,003, 16,800
+  1,002), the most turns by fourteen and the most event counts. Of its
+  turns asked with calendars or lists in the prompt 551 of 673 agree, of
+  those without 172 of 210.
+  These turns were scored without the time of day they were said at,
+  so a weekday code was always worked out to today. Scored again with
+  each turn's clock (held-back rows carry it since then, `clock` beside
+  `messages`), the turns read 696, 708, 703, 705 and 721: the last
+  adapter still leads, 1,012 in all against 1,002.
+
 - **Size is not the limit.** Qwen3.5 2B trained the same way scored level
   with the 0.8B (61 against 62 of 70, held-back 198 against 197) at twice
   the time and two and a half times the size.
@@ -774,13 +850,15 @@ find out:
 
 ```bash
 .venv/bin/python apps/desktop/e2e/bench/train/serve.py --model <model dir> --adapter-path <adapter dir>
-MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_PIPELINE=tuned \
+MODEL_BENCH=1 E2E=1 MODEL_BENCH_PIPELINE=tuned \
   MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8089/v1 MODEL_BENCH_OPENAI=<a name for the report> \
   pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
 ```
 
 `serve.py` answers greedily and holds no schema over the answer, so an
-answer that is not JSON counts against the model. If `mlx_lm.server` is
+answer that is not JSON counts against the model: the held-back
+agreement measures the model alone, where the apps and `llama-server`
+hold each answer to its job's shape (`tunedAnswerShape`). If `mlx_lm.server` is
 used instead, it loads whatever model a request's `model` field names
 unless that is its `default_model`: keep `HF_HUB_OFFLINE=1` so nothing is
 downloaded.

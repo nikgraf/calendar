@@ -395,6 +395,9 @@ tags:
             - assertVisible:
                 id: 'view-menu'
       - evalScript: ${output.sheetClosed = true}
+- assertTrue:
+    condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.sheetClosed === true}
+    label: Exercised the connected Reminders list
 # Keyed on the sheet still being open (see 08, also for the flag): after
 # the branch above closed it, "no Reminder kind visible" would be true
 # for the wrong reason and the Cancel tap would fail.

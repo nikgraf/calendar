@@ -13,9 +13,10 @@
  * this one cannot tell whether that approval is still current, and a
  * report given twice beats none.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { hasScript } from './checkout.ts';
 
 const HOOK = 'scripts/effect-diagnostics-hook.ts';
 
@@ -36,7 +37,7 @@ const patch = typeof command === 'string' ? command : '';
 const checkoutOf = (file: string): string | undefined => {
   for (let folder = dirname(file); folder !== dirname(folder); folder = dirname(folder)) {
     if (existsSync(join(folder, HOOK))) {
-      return folder;
+      return hasScript(folder, HOOK) ? folder : undefined;
     }
   }
   return undefined;
@@ -52,23 +53,79 @@ const checkouts = new Set(
   ),
 );
 
-const reports = [...checkouts].flatMap((checkout) => {
-  const run = spawnSync(process.execPath, [join(checkout, HOOK)], {
-    encoding: 'utf8',
-    input: raw,
-    maxBuffer: 64 * 1024 * 1024,
+// A checkout hook launches its own compiler. Give each a private process
+// group so a timeout stops both before the 180-second Codex deadline.
+const runHook = (checkout: string) =>
+  new Promise<string>((resolveOutput, reject) => {
+    const child = spawn(process.execPath, ['--preserve-symlinks-main', join(checkout, HOOK)], {
+      detached: true,
+    });
+    const stop = (reason: string) => {
+      if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+        try {
+          if (process.platform === 'win32') {
+            child.kill();
+          } else {
+            process.kill(-child.pid, 'SIGKILL');
+          }
+        } catch {
+          // The group may already have exited.
+        }
+      }
+      reject(new Error(reason));
+    };
+    const timer = setTimeout(() => stop('timed out'), Math.ceil(150_000 / checkouts.size));
+    let output = '';
+    let error = '';
+    child.stdout.setEncoding('utf8').on('data', (text: string) => {
+      output += text;
+      if (output.length > 64 * 1024 * 1024) {
+        stop('output too large');
+      }
+    });
+    child.stderr.setEncoding('utf8').on('data', (text: string) => {
+      error = (error + text).slice(0, 300);
+    });
+    child.on('error', reject);
+    child.stdin.on('error', (cause) => stop(cause.message));
+    child.on('close', (status) => {
+      clearTimeout(timer);
+      if (status === 0) {
+        resolveOutput(output.trim());
+      } else {
+        reject(new Error(error || 'no output'));
+      }
+    });
+    child.stdin.end(raw);
   });
-  const out = run.stdout.trim();
-  if (out === '') {
-    return run.error === undefined && run.status === 0
-      ? []
-      : [
-          `In ${checkout}: the check could not run (${(run.error?.message ?? run.stderr).trim().slice(0, 300) || 'no output'})`,
-        ];
+
+const report = async (checkout: string) => {
+  const failed = (reason: string) => [
+    `In ${checkout}: the check could not run (${reason.trim().slice(0, 300) || 'no output'})`,
+  ];
+  let out: string;
+  try {
+    out = await runHook(checkout);
+  } catch (error) {
+    return failed(error instanceof Error ? error.message : 'unknown error');
   }
-  const context = field(field(JSON.parse(out), 'hookSpecificOutput'), 'additionalContext');
-  return typeof context === 'string' ? [`In ${checkout}:\n${context}`] : [];
-});
+  if (!out) {
+    return [];
+  }
+  try {
+    const context = field(field(JSON.parse(out), 'hookSpecificOutput'), 'additionalContext');
+    return typeof context === 'string'
+      ? [`In ${checkout}:\n${context}`]
+      : failed('invalid response');
+  } catch {
+    return failed('invalid JSON');
+  }
+};
+
+const reports: Array<string> = [];
+for (const checkout of checkouts) {
+  reports.push(...(await report(checkout)));
+}
 
 if (reports.length > 0) {
   process.stdout.write(

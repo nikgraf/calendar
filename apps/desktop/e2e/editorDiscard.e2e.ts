@@ -7,7 +7,7 @@ import {
   Temporal,
 } from '@calendar/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
-import { type App, launchApp, readEvents } from './harness.ts';
+import { type App, launchApp, readEvents, removeStored } from './harness.ts';
 
 // The question before an editor that holds something goes: Cancel, the
 // X, Escape and another event opened over it ask "Discard Changes" or
@@ -67,6 +67,7 @@ const seed = {
   events: [
     stored('evt-coffee', 'Coffee chat', 9),
     stored('evt-lunch', 'Lunch plan', 12),
+    stored('evt-gone', 'Gone by then', 17),
     // A series: its occurrences' editor reads the rule from the master after it opens.
     stored('evt-daily', 'Daily sync', 15, { recurrence: ['RRULE:FREQ=DAILY;COUNT=14'] }),
   ],
@@ -89,6 +90,16 @@ const seed = {
       provider: 'google',
       status: 'needsAction',
       title: 'Water plants',
+      updatedAt: 1,
+    }),
+    TaskRecord.make({
+      accountId: 'acc-e2e',
+      dueDate: today.toString(),
+      id: 'task-gone',
+      listId: 'list-e2e',
+      provider: 'google',
+      status: 'needsAction',
+      title: 'Pay the bill',
       updatedAt: 1,
     }),
   ],
@@ -300,6 +311,28 @@ describe('Discarding an editor that holds something', () => {
         (await readEvents(app.userDataDir)).filter((event) => event.title === 'Pressed twice'),
       )
       .toHaveLength(1);
+  });
+
+  it('keeps an editor whose save is refused, and says why without an error name', async () => {
+    const { cdp } = app;
+    const refusal = async () => {
+      await cdp.clickButtonWithText('Save');
+      await cdp.waitUntil(($) => $.has('[data-testid="form-error"]'));
+      return cdp.evaluate(($) => $.text('[data-testid="form-error"]'));
+    };
+    await cdp.openEditor('[title^="Gone by then"]');
+    await setTitle('Gone by then, renamed');
+    // Gone while its editor is open, as a sync takes one deleted elsewhere.
+    await removeStored(app.userDataDir, { eventId: 'evt-gone' });
+    expect(await refusal()).toBe('This event can no longer be found.');
+    await cdp.discardEditor();
+
+    await cdp.clickTaskChip('[title="Pay the bill"]');
+    await headingIs('Edit task');
+    await setTitle('Pay the bill, renamed');
+    await removeStored(app.userDataDir, { taskId: 'task-gone' });
+    expect(await refusal()).toBe('This to-do can no longer be found.');
+    await cdp.discardEditor();
   });
 
   it('lets a saved to-do taken through Event and back close at once', async () => {

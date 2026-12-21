@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { buildMonthGrid, dayRange, daySpanRange, weekRun, weekStart } from './ranges.ts';
+import { buildMonthGrid, dayRange, dayStarts, daySpanRange, weekRun, weekStart } from './ranges.ts';
 import { Temporal } from './temporal.ts';
 
 describe('ranges', () => {
@@ -13,6 +13,26 @@ describe('ranges', () => {
     // Europe/Vienna DST starts 2026-03-29: the day is only 23 hours long.
     const range = dayRange(Temporal.PlainDate.from('2026-03-29'), 'Europe/Vienna');
     expect((range.endUtc - range.startUtc) / (60 * 60 * 1000)).toBe(23);
+  });
+
+  it.each([
+    // Both of Vienna's transitions; Havana and Santiago skip midnight
+    // itself, so their day starts at 01:00 once a year.
+    ['Europe/Vienna', '2026-01-01'],
+    ['America/Havana', '2026-01-01'],
+    ['America/Santiago', '2026-01-01'],
+    ['Australia/Lord_Howe', '2026-01-01'],
+    ['UTC', '2026-01-01'],
+    // Samoa skipped 30 December 2011 whole.
+    ['Pacific/Apia', '2011-06-01'],
+  ])('dayStarts agrees with dayRange for every day of a year in %s', (timeZone, from) => {
+    const first = Temporal.PlainDate.from(from);
+    const starts = dayStarts(first, 366, timeZone);
+    const expected = Array.from({ length: 366 }, (_, index) =>
+      dayRange(first.add({ days: index }), timeZone),
+    );
+    expect(starts.slice(0, -1)).toEqual(expected.map((range) => range.startUtc));
+    expect(starts.slice(1)).toEqual(expected.map((range) => range.endUtc));
   });
 
   it('daySpanRange spans dayCount local days from an arbitrary start', () => {
