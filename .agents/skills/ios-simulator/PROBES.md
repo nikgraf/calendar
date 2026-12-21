@@ -172,11 +172,47 @@ every action: EventKit read back is the proof, not the app's screen.
 Disconnect and `clean` afterwards. What this finds is the simulator's
 local source only (macOS, iCloud and Exchange stay unverified); record
 it in `docs/google-sync-and-testing.md` → Apple Calendar semantics.
+A subscribed calendar needs no account either: serve an `.ics` from
+`python3 -m http.server --bind 127.0.0.1` and `xcrun simctl openurl
+"$UDID" webcal://127.0.0.1:<port>/probe.ics`, then unsubscribe.
+
+### Calendar types the simulator has no account for
+
+What a calendar *allows* (availability, alarms, recurrence) comes from its
+store's type and a constraints file iOS ships, not from the server. A
+store row added to the simulator's own database gives a CalDAV or an
+Exchange calendar without an account or a sign-in. It says nothing about
+what a server does with the event.
+
+1. Shut the simulator down. Copy its `data/Library/Calendar` directory
+   (under `~/Library/Developer/CoreSimulator/Devices/$UDID`) somewhere
+   safe: that copy is how you undo this.
+2. Add the stores, then boot:
+
+   ```sh
+   sqlite3 "$DEVICE/data/Library/Calendar/Calendar.sqlitedb" "insert into Store
+     (name, type, constraint_path, persistent_id, flags, external_id, disabled) values
+     ('Probe CalDAV', 2, '$C/CalDAVCalendarConstraints.plist', '$(uuidgen)', 0, 'probe-caldav', 0),
+     ('Probe Exchange', 1, '$C/EWSCalendarConstraints.plist', '$(uuidgen)', 0, 'probe-ews', 0)"
+   ```
+
+   with `C=/System/Library/PrivateFrameworks/CalendarFoundation.framework`.
+   `CalDAVCalendarConstraintsNoSchedule.plist` there is the CalDAV server
+   without scheduling.
+3. The probe finds them in `store.sources` by title and creates its
+   calendars there. Use one `EKEventStore` and `reset()` it: many stores
+   in one process fail to save with `EKErrorDomain 51`, which removing
+   these calendars can answer too.
+4. Afterwards shut down, put the copied directory back, boot, and check
+   that `select name from Store` lists what it did before. Other sessions
+   share this simulator.
 
 To put the app's own bridge in front of the store, before and after a
 fix, compile `packages/reminders/swift/RemindersBridge.swift` (or
 `git show origin/main:` of it) beside `main.swift` and call
-`RemindersDispatch.invoke(method:params:)`. Add `-swift-version 5`, or
+`RemindersDispatch.invoke(method:params:)`; for calendars it is
+`packages/apple-calendar/swift/AppleCalendarBridge.swift` and
+`AppleCalendarDispatch`. Add `-swift-version 5`, or
 Swift 6 refuses the script's top-level globals. Parameters parsed with
 `JSONSerialization` arrive as `NSNumber`, which `JSONNode(any:)` reads
 as a Bool for 0 and 1: `alarms: [0]` is refused there. The Mac helper

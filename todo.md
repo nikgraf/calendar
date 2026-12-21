@@ -224,11 +224,7 @@ was written; re-verify before starting one.
       window closes, and the relay launches it with `--background`, Dock
       icon included); undo for an agent's write from the activity list;
       grants on calendars hidden in the app (range reads filter on
-      `is_visible`, so today hidden = `none`); an Apple event
-      marked free still counts as busy in free/busy and slots (Google's
-      are skipped since #197; the Apple bridge does not read EventKit's
-      `availability`, one fix with the mirrors entry; the app's own
-      find-a-time counts them the same way);
+      `is_visible`, so today hidden = `none`);
       a Swift relay in place of the TS one so the RunAsNode fuse can be
       flipped (`@electron/fuses`); moves and conversions as tools;
       `search` days past the window's end (a last day capped there for a
@@ -240,9 +236,8 @@ was written; re-verify before starting one.
 - [ ] Calendar mirrors follow-ups — a merged "busy day" block for all-day
       availability is keyed by its dates, so a window edge sliding past
       one leaves a stale copy behind (harmless, past); a copy someone with
-      write access edited is not reverted until its source changes; the
-      Apple bridge does not read availability, so "marked free" is Google
-      only; definitions could sync through iCloud key-value storage
+      write access edited is not reverted until its source changes;
+      definitions could sync through iCloud key-value storage
       instead of the settings file (a new entitlement in every build).
 - [ ] Task drag follow-up — shrink `WEEK_SWIPE_BUFFER` once day-by-day
       paging has proven itself on device (seven columns each side is

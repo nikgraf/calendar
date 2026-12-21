@@ -66,9 +66,9 @@ every occurrence the change affects, not just the selected one. An RSVP needs
 only calendar permission. For Apple, guest checks cover the named occurrence
 and exceptions EventKit returns within 400 days on either side of its slot.
 
-**Availability:** Skip all-day, cancelled, declined and transparent Google
-events. Apple events marked free still block time because the bridge does not
-read that field.
+**Availability:** Skip all-day, cancelled and declined events and those marked
+free, on Google and Apple alike (`blocksTime`). A local or subscribed Apple
+calendar keeps no such mark, so none of its events can be marked free.
 
 **Unreadable Apple calendars:** `list_events`, `get_free_busy` and
 `find_free_slots` ask EventKit only when they cover an Apple calendar, and
