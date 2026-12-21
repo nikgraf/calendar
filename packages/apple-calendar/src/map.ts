@@ -8,6 +8,7 @@ import {
   EventRecord,
   EventReminders,
   GeoLocation,
+  isMarkedFree,
   type UpdateEventChanges,
   meetingUrl,
   ReminderOverride,
@@ -118,6 +119,9 @@ export const mapAppleEvent = (
     syncedAt: context.now,
     syncStatus: 'synced',
     title: event.title === '' ? UNTITLED_EVENT : event.title,
+    // Only free gives the time back: tentative, out of office and a calendar
+    // that keeps no availability all block it.
+    transparency: event.availability === 'free' ? 'transparent' : undefined,
     updatedAt: event.updatedAt,
   });
   return withConsistentGeo(record);
@@ -200,6 +204,7 @@ export const draftToEventWrite = (
     _tag: 'ok',
     write: {
       ...(draft.reminders ? { alarms: toAlarms(draft.reminders) } : {}),
+      ...(isMarkedFree(draft) ? { availability: 'free' as const } : {}),
       ...(draft.description ? { description: draft.description } : {}),
       endUtc: draft.endUtc,
       ...(draft.isAllDay ? { endDate: draft.endDate, startDate: draft.startDate } : {}),

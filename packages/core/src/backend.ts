@@ -29,6 +29,7 @@ import {
   Contact,
   EventRecord,
   EventReminders,
+  EventTransparency,
   GeoLocation,
   TaskListInfo,
   TaskPriority,
@@ -74,6 +75,8 @@ export const EventDraft = Schema.Struct({
   startTimeZone: Schema.optional(Schema.String),
   startUtc: Schema.Finite,
   title: Schema.String,
+  /** Set by a copy of an event marked free (a move); absent = it blocks time. */
+  transparency: Schema.optional(EventTransparency),
   /**
    * Apple calendars only: the event's URL (a Google→Apple move carries the
    * meeting link here). Google creates ignore it.

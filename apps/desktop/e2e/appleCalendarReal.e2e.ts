@@ -127,14 +127,21 @@ describe.skipIf(!REAL)('Apple Calendar through the real helper', () => {
     const { event } = (await callHelper('calendar.create', {
       calendarId: writable!.id,
       event: {
+        availability: 'free',
         endUtc: at(11),
         isAllDay: false,
         startUtc: at(10),
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         title: 'Solunivo ci event',
       },
-    })) as { event: { id: string } };
+    })) as { event: { availability?: string; id: string } };
     created.push(event.id);
+    // The mark is kept where the calendar says it can be, and only there.
+    const { calendars } = (await callHelper('calendar.listCalendars', {})) as {
+      calendars: ReadonlyArray<{ id: string; supportsFree: boolean }>;
+    };
+    const { supportsFree } = calendars.find((calendar) => calendar.id === writable!.id)!;
+    expect(event.availability).toBe(supportsFree ? 'free' : undefined);
 
     // EKEventStoreChanged reaches the app's helper and repaints the view.
     await cdp.openEditor('[title^="Solunivo ci event"]');

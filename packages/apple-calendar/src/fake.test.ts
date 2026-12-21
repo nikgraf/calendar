@@ -111,6 +111,54 @@ describe('fake EventKit batches and calendars', () => {
   });
 });
 
+/** As `setup`, with a Home calendar that keeps the mark; Work does not. */
+const withMark = () => {
+  const fake = setup();
+  const { calendars } = fake.state;
+  calendars.set('cal-home', { ...calendars.get('cal-home')!, supportsFree: true });
+  return fake;
+};
+const focus = { availability: 'free', endUtc: first + HOUR, startUtc: first } as const;
+
+describe('fake EventKit availability', () => {
+  it('answers one only from a calendar that keeps it, busy unless marked', async () => {
+    const { client } = withMark();
+    const marked = await run(client.create({ calendarId: 'cal-home', event: focus }));
+    expect(marked.availability).toBe('free');
+    const plain = await run(
+      client.create({ calendarId: 'cal-home', event: { endUtc: first + HOUR, startUtc: first } }),
+    );
+    expect(plain.availability).toBe('busy');
+
+    // Moved out of sight and back: the mark is there again.
+    const away = await run(client.move({ calendarId: 'cal-work', id: marked.id }));
+    expect(away.availability).toBeUndefined();
+    const back = await run(client.move({ calendarId: 'cal-home', id: marked.id }));
+    expect(back.availability).toBe('free');
+
+    // Written where it is not kept, it is gone for good.
+    const ignored = await run(client.create({ calendarId: 'cal-work', event: focus }));
+    expect(ignored.availability).toBeUndefined();
+    const later = await run(client.move({ calendarId: 'cal-home', id: ignored.id }));
+    expect(later.availability).toBe('busy');
+  });
+
+  it('an occurrence changed on its own has its own', async () => {
+    const { client, state } = withMark();
+    const slot = first + 7 * DAY;
+    await run(
+      client.update({
+        changes: { availability: 'free' },
+        ref: { id: 'ek-series', originalStartUtc: slot },
+        span: 'thisEvent',
+      }),
+    );
+    expect(state.series.get('ek-series')?.detached.get(slot)?.availability).toBe('free');
+    const events = await run(client.events(window));
+    expect(events.map((e) => e.availability)).toEqual(['busy', 'free', 'busy', 'busy']);
+  });
+});
+
 describe('fake EventKit spans', () => {
   it('expands a series into occurrences named by their slot', async () => {
     const { client } = setup();

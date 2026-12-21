@@ -31,8 +31,19 @@ export const findAppleOccurrence = (
     found === undefined || found.status === 'cancelled' ? undefined : found,
   );
 
-/** EventKit matches four years per predicate; the count looks through the series' first four. */
+/** EventKit matches four years per predicate; a preview looks through the series' first four. */
 const MODIFIED_WINDOW_MS = 4 * 365 * 24 * 60 * 60 * 1000;
+
+/** What EventKit draws of a series in the four years from its first slot, cancelled ones left out. */
+const firstOccurrences = (
+  client: Pick<AppleCalendarClientShape, 'events'>,
+  first: AppleEventJson,
+): Effect.Effect<ReadonlyArray<AppleEventJson>, AppleCalendarError> => {
+  const startUtc = first.occurrenceStartUtc ?? first.startUtc;
+  return Effect.map(client.events({ endUtc: startUtc + MODIFIED_WINDOW_MS, startUtc }), (events) =>
+    events.filter((event) => event.id === first.id && event.status !== 'cancelled'),
+  );
+};
 
 /**
  * How many occurrences of a series were changed on their own, among what
@@ -47,16 +58,29 @@ const MODIFIED_WINDOW_MS = 4 * 365 * 24 * 60 * 60 * 1000;
 export const countAppleChangedOccurrences = (
   client: Pick<AppleCalendarClientShape, 'events'>,
   first: AppleEventJson,
-): Effect.Effect<number, AppleCalendarError> => {
-  const startUtc = first.occurrenceStartUtc ?? first.startUtc;
-  return Effect.map(
-    client.events({ endUtc: startUtc + MODIFIED_WINDOW_MS, startUtc }),
-    (events) =>
-      events.filter(
-        (event) => event.id === first.id && event.isDetached && event.status !== 'cancelled',
-      ).length,
+): Effect.Effect<number, AppleCalendarError> =>
+  Effect.map(
+    firstOccurrences(client, first),
+    (events) => events.filter((event) => event.isDetached).length,
   );
-};
+
+/**
+ * Whether an event is marked free, or any occurrence of a series is (each
+ * can have its own mark), among the occurrences the count above looks
+ * through: what a move to a calendar that keeps no such mark loses.
+ */
+export const isAppleEventMarkedFree = (
+  client: Pick<AppleCalendarClientShape, 'events' | 'series'>,
+  id: string,
+): Effect.Effect<boolean, AppleCalendarError> =>
+  Effect.gen(function* () {
+    const { first, rules } = yield* client.series({ id });
+    if (first.availability === 'free' || rules.length === 0) {
+      return first.availability === 'free';
+    }
+    const events = yield* firstOccurrences(client, first);
+    return events.some((event) => event.availability === 'free');
+  });
 
 /**
  * Whether any occurrence of a series was changed on its own, from four

@@ -14,6 +14,7 @@ import { activity, failureOf, jsonText, untilAsked, watchApprovals } from './tes
 import {
   ACCOUNT,
   agentWith,
+  appleEvent,
   base,
   baseDate,
   DAY,
@@ -214,6 +215,39 @@ describe('reads', () => {
       })) as { slots: ReadonlyArray<{ start: string }> };
       expect(result.slots.map((slot) => slot.start.slice(11, 16))).toEqual(['13:00']);
     }).pipe(Effect.provide(world.layer));
+  });
+
+  it.effect('an Apple event marked free blocks no time either', () => {
+    const at13 = base + 13 * HOUR;
+    const answers = (availability: 'busy' | 'free') => {
+      const world = makeWorld({
+        appleEvents: [
+          { event: { ...appleEvent('ek-focus', 'ek-home', 'Focus', at13), availability } },
+        ],
+      });
+      return Effect.gen(function* () {
+        const { busy } = (yield* callTool(reader(), 'get_free_busy', range)) as {
+          busy: ReadonlyArray<{ end: string; start: string }>;
+        };
+        const { slots } = (yield* callTool(reader(), 'find_free_slots', {
+          durationMinutes: 60,
+          earliestTime: '10:00',
+          fromDate: baseDate,
+          latestTime: '14:00',
+          toDate: baseDate,
+        })) as { slots: ReadonlyArray<{ start: string }> };
+        return { busy, slots: slots.map((slot) => slot.start.slice(11, 16)) };
+      }).pipe(Effect.provide(world.layer));
+    };
+    return Effect.gen(function* () {
+      const taken = yield* answers('busy');
+      // One block with the lunch before it.
+      expect(taken.busy).toContainEqual({ end: at(16), start: at(12) });
+      expect(taken.slots).toEqual([]);
+      const free = yield* answers('free');
+      expect(free.busy).toContainEqual({ end: at(13), start: at(12) });
+      expect(free.slots).toEqual(['13:00']);
+    });
   });
 
   it.effect('an Apple calendar EventKit cannot read fails the read, never answers free', () => {

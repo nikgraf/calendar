@@ -21,6 +21,7 @@ import {
   failureText,
   googleInstanceId,
   isCalendarWritable,
+  isMarkedFree,
   isRecurringSet,
   isServerMove,
   type KindSwitched,
@@ -72,7 +73,11 @@ import { type AppleCopySource, isPulledCopy, makeApplyOp, retargetOp } from './a
 import { makeHeldEvents } from './heldEvents.ts';
 import { AppleCalendarEvents, deviceTimeZone } from './appleCalendarEvents.ts';
 import { makeAppleEventMutations } from './appleEventMutations.ts';
-import { countAppleChangedOccurrences, findAppleOccurrence } from './appleOccurrence.ts';
+import {
+  countAppleChangedOccurrences,
+  findAppleOccurrence,
+  isAppleEventMarkedFree,
+} from './appleOccurrence.ts';
 import {
   carriedFields,
   ownFields,
@@ -587,6 +592,8 @@ const copyDraft = (
     ...(master.isAllDay ? {} : { startTimeZone: master.startTimeZone }),
     startUtc: master.startUtc,
     title: master.title,
+    // Dropped by an Apple calendar that keeps no such mark (moveLoss names it).
+    ...(isMarkedFree(master) ? { transparency: 'transparent' as const } : {}),
     ...(url ? { url } : {}),
   };
 };
@@ -2175,6 +2182,7 @@ const make: Effect.Effect<
             syncedAt: 0,
             syncStatus: 'pending',
             title: draft.title,
+            transparency: draft.transparency,
             updatedAt: now,
           }),
         );
@@ -3055,11 +3063,23 @@ const make: Effect.Effect<
   const previewMove = (params: MoveEventParams) =>
     Effect.gen(function* () {
       const route = yield* routeOf(params);
-      if (isServerMove(route) || (route.source === 'apple' && route.target === 'apple')) {
-        return moveLoss({ isAllDay: false }, route, 0);
+      const targetKeepsFree =
+        route.target === 'google' ||
+        (yield* appleClient.listCalendars).some(
+          (calendar) => calendar.id === params.target.calendarId && calendar.supportsFree === true,
+        );
+      const withinApple = route.source === 'apple' && route.target === 'apple';
+      if (isServerMove(route) || (withinApple && targetKeepsFree)) {
+        return moveLoss({ isAllDay: false }, route, 0, targetKeepsFree);
+      }
+      if (withinApple) {
+        // The rest comes along, changed occurrences too: only the mark is asked for.
+        const marked = yield* isAppleEventMarkedFree(appleClient, params.eventId);
+        const transparency = marked ? 'transparent' : 'opaque';
+        return moveLoss({ isAllDay: false, transparency }, route, 0, targetKeepsFree);
       }
       const source = yield* loadSource(params, route.source, true);
-      return moveLoss(source.master, route, source.modifiedOccurrences);
+      return moveLoss(source.master, route, source.modifiedOccurrences, targetKeepsFree);
     });
 
   /**

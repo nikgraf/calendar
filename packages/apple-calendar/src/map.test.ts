@@ -1,4 +1,10 @@
-import { EventRecord, EventReminders, GeoLocation, ReminderOverride } from '@calendar/core';
+import {
+  EventRecord,
+  EventReminders,
+  findFreeSlots,
+  GeoLocation,
+  ReminderOverride,
+} from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import { draftToEventWrite, mapAppleCalendar, mapAppleEvent, toEventWrite } from './map.ts';
 import type { AppleEventJson } from './protocol.ts';
@@ -113,6 +119,41 @@ describe('mapAppleEvent', () => {
     expect(record.attendees?.[0]?.isOrganizer).toBe(true);
     expect(record.status).toBe('cancelled');
   });
+
+  it('reads only “free” as not blocking time', () => {
+    expect(mapAppleEvent(event({ availability: 'free' }), context).transparency).toBe(
+      'transparent',
+    );
+    // Absent: a calendar that keeps no availability.
+    for (const availability of ['busy', 'tentative', 'unavailable', undefined] as const) {
+      const record = mapAppleEvent(
+        event(availability === undefined ? {} : { availability }),
+        context,
+      );
+      expect(record.transparency).toBeUndefined();
+    }
+  });
+
+  it('leaves the time of an event marked free to find-a-time', () => {
+    // The event is at 09:00 UTC, the first hour of the two looked at.
+    for (const [availability, startTime] of [
+      ['busy', '10:00'],
+      ['free', '09:00'],
+    ] as const) {
+      const slots = findFreeSlots(
+        [mapAppleEvent(event({ availability }), context)],
+        {
+          durationMinutes: 60,
+          earliestTime: '09:00',
+          latestTime: '11:00',
+          windowEndDate: '2026-07-14',
+          windowStartDate: '2026-07-14',
+        },
+        { nowUtc: Date.UTC(2026, 6, 13), timeZone: 'UTC' },
+      );
+      expect(slots.map((slot) => slot.startTime)).toEqual([startTime]);
+    }
+  });
 });
 
 describe('mapAppleCalendar', () => {
@@ -190,6 +231,21 @@ describe('writes', () => {
       }),
     ).toEqual({ description: null, geo: { lat: 1, lng: 2 }, location: 'Here', title: 'T' });
     expect(toEventWrite({ geo: null, location: '' })).toEqual({ geo: null, location: null });
+  });
+
+  it('writes an availability only for a copy of an event marked free', () => {
+    const draft = {
+      accountId: 'apple-calendar',
+      calendarId: 'cal-home',
+      endUtc: 2,
+      isAllDay: false,
+      startUtc: 1,
+      title: 'Focus',
+    };
+    const free = draftToEventWrite({ ...draft, transparency: 'transparent' }, 'UTC');
+    expect(free._tag === 'ok' && free.write.availability).toBe('free');
+    const plain = draftToEventWrite(draft, 'UTC');
+    expect(plain._tag === 'ok' && 'availability' in plain.write).toBe(false);
   });
 
   it('converts a draft rule and refuses one EventKit cannot store', () => {

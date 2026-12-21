@@ -49,6 +49,9 @@ import { withSeriesIdentity } from './seriesIdentity.ts';
  * - A lookup by slot matches the identifier exactly and reaches
  *   `APPLE_WRITE_REACH_MS` either side, while a range read returns an
  *   occurrence wherever it sits.
+ * - Only a calendar that `supportsFree` answers an event's availability
+ *   (`busy` unless set). Any other ignores one that is written, but keeps
+ *   the one an event brought along: moved on, the event has it again.
  */
 export interface FakeSeries {
   /** Slots of occurrences removed on their own. */
@@ -125,6 +128,15 @@ const applyWrite = (base: AppleEventJson, write: EventWrite, now: number): Apple
     }
   }
   return readEvent(next);
+};
+
+/** The event as its calendar answers it: with an availability only where that is kept. */
+const answeredIn = (
+  calendar: AppleCalendarJson | undefined,
+  event: AppleEventJson,
+): AppleEventJson => {
+  const { availability, ...rest } = event;
+  return calendar?.supportsFree ? { ...rest, availability: availability ?? 'busy' } : rest;
 };
 
 const zoneOf = (event: AppleEventJson): string => event.timeZone ?? 'UTC';
@@ -218,6 +230,7 @@ const underSeries = (occurrence: AppleEventJson, master: AppleEventJson): AppleE
 /** The fields a series-wide write carries over to a detached occurrence that still has the series' value. */
 const SERIES_FIELDS = [
   'alarms',
+  'availability',
   'description',
   'geo',
   'location',
@@ -484,7 +497,7 @@ export const makeFakeAppleCalendarClient = (
     return saved ?? event;
   };
 
-  const bridge: AppleCalendarBridgeShape = {
+  const stored: AppleCalendarBridgeShape = {
     // Each write runs like its single-call sibling; one that cannot be made
     // is reported by index and the rest still land, as in the bridge.
     applyBatch: ({ ops }) =>
@@ -558,6 +571,7 @@ export const makeFakeAppleCalendarClient = (
           isDefault: false,
           sourceTitle: 'iCloud',
           sourceType: 'calDAV',
+          supportsFree: true,
           title,
           type: 'calDAV',
         };
@@ -676,6 +690,21 @@ export const makeFakeAppleCalendarClient = (
         at.series.detached.set(first, saved);
         return saved;
       }),
+  };
+  const answer = (event: AppleEventJson): AppleEventJson =>
+    answeredIn(state.calendars.get(event.calendarId), event);
+  const bridge: AppleCalendarBridgeShape = {
+    ...stored,
+    create: ({ calendarId, event }) => {
+      const { availability, ...write } = event;
+      const kept = state.calendars.get(calendarId)?.supportsFree ? { availability } : {};
+      return Effect.map(stored.create({ calendarId, event: { ...write, ...kept } }), answer);
+    },
+    events: (params) => Effect.map(stored.events(params), (events) => events.map(answer)),
+    move: (params) => Effect.map(stored.move(params), answer),
+    series: (params) =>
+      Effect.map(stored.series(params), (series) => ({ ...series, first: answer(series.first) })),
+    update: (params) => Effect.map(stored.update(params), answer),
   };
   return { bridge, client: withSeriesIdentity(bridge), state };
 };
