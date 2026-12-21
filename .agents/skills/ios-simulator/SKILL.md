@@ -179,9 +179,13 @@ From lightest to heaviest:
    mkdir -p "$SCRATCH/db-aside" && mv "$LIB"/calendar.db* "$SCRATCH/db-aside/"
    ```
 
-   Reach for it when the Calendar tab draws its tab bar but no header
-   (no view menu, "View: Day") after another branch's JS ran (a migration this JS lacks: `sqlite3
-   -readonly "$LIB/calendar.db" 'select * from effect_sql_migrations'`);
+   Reach for it when the app says "Solunivo can't open the data on this
+   iPhone" after another branch's JS ran (a migration this JS lacks: `sqlite3
+   -readonly "$LIB/calendar.db" 'select * from effect_sql_migrations'`;
+   before #505 the Calendar tab sat on "Opening your calendar…"). To see
+   that screen on purpose, give the terminated app's database a row no
+   build knows (`insert into effect_sql_migrations (migration_id, name)
+   values (999, 'not-in-this-build')`) and delete it again afterwards;
    when a failed `04a` left the Apple account connected (the next `04a`
    then fails partway); when an earlier run left Reminders connected.
 
