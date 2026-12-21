@@ -509,8 +509,8 @@ const placedIn = (
 /**
  * A model's answer (the whole draft after the turn) as a turn's result:
  * shapes checked, a form's defaults filled, a repeat held to the editor's
- * rules, and the notes, notifications and guests as changes to the draft
- * before. Nothing here reads the words.
+ * rules (an event's and a to-do's alike), and the notes, notifications
+ * and guests as changes to the draft before. Nothing here reads the words.
  *
  * A calendar or a list the answer names goes where its kind can be put:
  * an event's calendar, a to-do's list. A first phrase that names a list
@@ -545,18 +545,23 @@ export const answerResult = (
   const named = containersOf(answer, { calendars, lists });
   const { list } = named;
   const onList = list !== undefined && named.calendar === undefined;
+  const { date, recurrence } = repeatOf(answer['repeat'], said);
   if (draft === undefined && (answer['kind'] === 'task' || onList)) {
     return {
       kind: 'task',
       ...(list === undefined ? {} : { list }),
       ...(notes === undefined ? {} : { notes }),
-      prefill: { date: said, ...(start === undefined ? {} : { time: start }), title },
+      prefill: {
+        date,
+        ...(recurrence === undefined ? {} : { recurrence }),
+        ...(start === undefined ? {} : { time: start }),
+        title,
+      },
       ...(reminders === undefined ? {} : { reminders }),
     };
   }
   const { end, endDay } = endOf(answer, { said, start });
   const startTime = start ?? '00:00';
-  const { date, recurrence } = repeatOf(answer['repeat'], said);
   const length = answer[LENGTH_KEY];
   const { endDate, endTime } = timesOf(before, {
     date,

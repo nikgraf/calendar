@@ -13,7 +13,12 @@ import {
 import { eventDraftFromPrefill, prefillError } from './draftPreview.ts';
 import type { Draft, DraftExtras, DraftThreadState } from './draftThread.ts';
 import { writableCalendarKey } from './editorModel.ts';
-import { type RepeatFields, repeatNumberError, repeatSpecFrom } from './repeatState.ts';
+import {
+  type RepeatFields,
+  repeatFieldsFor,
+  repeatNumberError,
+  repeatSpecFrom,
+} from './repeatState.ts';
 import { offeredTaskLists } from './taskEditorChanges.ts';
 
 /**
@@ -76,6 +81,14 @@ const repeatError = (fields: RepeatFields, date: string): string | undefined => 
 };
 
 /**
+ * A to-do draft's repeat as the form would hold it: its item's rule,
+ * with the fields the form typed for it while they still make that rule
+ * (`repeatFieldsFor`), so a number Save would refuse is refused here too.
+ */
+const ruleFields = (prefill: QuickAddTaskPrefill, extras: DraftExtras | undefined): RepeatFields =>
+  repeatFieldsFor(prefill.recurrence, extras?.reminder?.repeat, prefill.date);
+
+/**
  * Why a to-do draft cannot be written as it stands, in the task form's
  * own words, or undefined: the checks Save runs on the form, for a draft
  * that is not in it. A Google list holds none of the Reminders-only
@@ -112,8 +125,7 @@ export const todoPrefillError = (
     return 'The URL is not valid.';
   }
   // An undated reminder does not repeat: its rule is not written, nor checked.
-  const repeat = dated ? extras?.reminder?.repeat : undefined;
-  return repeat ? repeatError(repeat, prefill.date) : undefined;
+  return dated ? repeatError(ruleFields(prefill, extras), prefill.date) : undefined;
 };
 
 /**
@@ -141,7 +153,7 @@ export const taskFromPrefill = (
   const ownNotes = extras?.taskNotes?.trim() || undefined;
   const notes = provider === 'google' ? appendLink(ownNotes, url || undefined) : ownNotes;
   const dated = extras?.undated !== true;
-  const recurrence = dated && reminder ? repeatSpecFrom(reminder.repeat, prefill.date) : undefined;
+  const recurrence = dated ? repeatSpecFrom(ruleFields(prefill, extras), prefill.date) : undefined;
   return {
     accountId,
     ...(dated ? { dueDate: prefill.date } : {}),

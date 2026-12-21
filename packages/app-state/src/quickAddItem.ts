@@ -22,7 +22,9 @@ const addHour = (time: string): string => {
 /**
  * The same phrase as the other kind of item: a timed event becomes a task
  * due at its start, an all-day one a task on its day; a task becomes a
- * one-hour event at its time, or an all-day event without one. Used when
+ * one-hour event at its time, or an all-day event without one. The repeat
+ * goes along either way: the repeat form is the same on both kinds, and
+ * a to-do's is kept where its list keeps one, as its time is. Used when
  * the editor stays on its kind (the user declined the switch, or the
  * parsed kind has nowhere to go).
  */
@@ -34,16 +36,25 @@ export const convertQuickAddItem = (
     return item;
   }
   if (item.kind === 'event') {
-    const { date, isAllDay, startTime, title } = item.prefill;
-    return { kind: 'task', prefill: { date, ...(isAllDay ? {} : { time: startTime }), title } };
+    const { date, isAllDay, recurrence, startTime, title } = item.prefill;
+    return {
+      kind: 'task',
+      prefill: {
+        date,
+        ...(recurrence === undefined ? {} : { recurrence }),
+        ...(isAllDay ? {} : { time: startTime }),
+        title,
+      },
+    };
   }
-  const { date, time, title } = item.prefill;
+  const { date, recurrence, time, title } = item.prefill;
   return {
     kind: 'event',
     prefill: {
       date,
       endTime: addHour(time ?? '00:00'),
       isAllDay: time === undefined,
+      ...(recurrence === undefined ? {} : { recurrence }),
       startTime: time ?? '00:00',
       title,
     },

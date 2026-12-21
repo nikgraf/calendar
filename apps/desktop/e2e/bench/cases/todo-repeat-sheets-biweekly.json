@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "tags": ["task", "repeat"],
+  "turns": [
+    {
+      "input": { "text": "Remind me to change the bed sheets every other Sunday" },
+      "expect": {
+        "kind": "task",
+        "title": ["change the bed sheets", "change bed sheets"],
+        "weekday": 7,
+        "repeat": { "freq": "weekly", "interval": 2 }
+      }
+    }
+  ]
+}

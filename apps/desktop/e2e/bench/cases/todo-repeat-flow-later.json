@@ -1,0 +1,14 @@
+{
+  "lang": "en",
+  "tags": ["flow", "task", "repeat"],
+  "turns": [
+    {
+      "input": { "text": "Remind me to call grandma on Sunday" },
+      "expect": { "kind": "task", "title": "call grandma", "weekday": 7, "repeat": null }
+    },
+    {
+      "input": { "text": "every week" },
+      "expect": { "kind": "task", "weekday": 7, "repeat": { "freq": "weekly" } }
+    }
+  ]
+}

@@ -185,6 +185,21 @@ export const repeatSpecFrom = (
   };
 };
 
+/**
+ * The fields for `rule`: `typed` where they make that rule from `anchorIso`
+ * (an invalid number kept as typed, weekdays that follow the date), else
+ * the rule's own. A to-do's rule lives in its item, which a turn changes;
+ * the fields a thread kept with it are what the form had typed for it.
+ */
+export const repeatFieldsFor = (
+  rule: RepeatSeed | undefined,
+  typed: RepeatFields | undefined,
+  anchorIso: string,
+): RepeatFields =>
+  typed !== undefined && recurrenceKey(repeatSpecFrom(typed, anchorIso)) === recurrenceKey(rule)
+    ? typed
+    : seedRepeatFields(rule);
+
 /** The rule as displayed: the wire spec, with a weekly rule's weekdays always shown. */
 export const repeatDisplaySpec = (
   fields: RepeatFields,
@@ -277,11 +292,18 @@ export const useRepeatState = (
     resetRepeat: (next: RepeatSeed | undefined) => setFields(seedRepeatFields(next)),
     /** Puts fields kept by `repeatFields` back as they were, an invalid number included. */
     restoreRepeatFields: (next: RepeatFields) => setFields(next),
+    /**
+     * Takes `rule` over, from `anchor` (`repeatFieldsFor`): the fields as
+     * they stand where they make it already, so a phrase that keeps the
+     * rule keeps what was typed for it.
+     */
     setRepeat: (repeat: RecurrenceFrequency | 'none') => update({ repeat }),
     setRepeatCount: (count: string) => update({ count }),
     setRepeatEnds: (ends: RepeatEnds) => update({ ends }),
     setRepeatInterval: (interval: string) => update({ interval }),
     setRepeatMonthly: (monthly: MonthlyMode) => update({ monthly }),
+    takeRule: (rule: RepeatSeed | undefined, anchor: string) =>
+      setFields((current) => repeatFieldsFor(rule, current, anchor)),
     // Picking an ordinal or weekday makes both authoritative: the pair
     // stops following the date from then on.
     setRepeatOrdinal: (next: MonthlyOrdinal) =>

@@ -72,4 +72,28 @@ describe('convertQuickAddItem', () => {
       ).prefill,
     ).toMatchObject({ endTime: '23:59', startTime: '23:30' });
   });
+
+  it('carries the repeat across, either way', () => {
+    const weekly = {
+      byDay: [{ weekday: 'MO' as const }, { weekday: 'TH' as const }],
+      freq: 'weekly' as const,
+    };
+    const standup: QuickAddItem = {
+      kind: 'event',
+      prefill: {
+        date: '2026-10-05',
+        endTime: '09:15',
+        isAllDay: false,
+        recurrence: weekly,
+        startTime: '09:00',
+        title: 'Standup',
+      },
+    };
+    const todo = convertQuickAddItem(standup, 'task');
+    expect(todo).toEqual({
+      kind: 'task',
+      prefill: { date: '2026-10-05', recurrence: weekly, time: '09:00', title: 'Standup' },
+    });
+    expect(convertQuickAddItem(todo, 'event').prefill).toMatchObject({ recurrence: weekly });
+  });
 });

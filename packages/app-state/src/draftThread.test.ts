@@ -9,6 +9,7 @@ import {
   focusDraft,
   foldForm,
   formLoss,
+  type FormSnapshot,
   isAtSlot,
   itemAtSlot,
   keepShown,
@@ -33,6 +34,7 @@ import {
   turnsOf,
   undoTurn,
   updateDraft,
+  withFormRule,
   withReadings,
 } from './draftThread.ts';
 import {
@@ -1240,6 +1242,76 @@ describe('formLoss', () => {
     ).toBeUndefined();
     expect(asked).toEqual([]);
     expect(formLoss(prefill, held, { container: errands }, undefined)).toBeUndefined();
+  });
+
+  it('asks about the phrase’s own repeat as a turn’s, its time as it is, with or without a list', () => {
+    const weekly = { freq: 'weekly' as const };
+    const repeating = { ...prefill, recurrence: weekly };
+    const untouched = { kind: 'task', prefill };
+    const after = { kind: 'task', prefill: repeating };
+    asked.length = 0;
+    const keepsNone: Refuse = (...args) => {
+      asked.push(args);
+      return args[1].kind === 'task' && args[1].prefill.recurrence
+        ? 'This list keeps no repeat — a repeat can’t be saved here.'
+        : undefined;
+    };
+    expect(formLoss(repeating, undefined, { ownRule: true }, keepsNone)).toBe(
+      'This list keeps no repeat — a repeat can’t be saved here.',
+    );
+    expect(asked).toEqual([
+      [{ extras: undefined, id: 'form', item: untouched }, after, false, undefined, undefined],
+    ]);
+    // Named with a list, what the form held is asked first, without the phrase's repeat.
+    asked.length = 0;
+    formLoss(repeating, held, { container: errands, ownRule: true }, keepsNone);
+    const bare = { kind: 'task', prefill: { date: '2026-08-28', title: 'Buy stamps' } };
+    expect(asked).toEqual([
+      [{ extras: held, id: 'form', item: bare }, bare, false, undefined, errands],
+      [{ extras: held, id: 'form', item: untouched }, after, false, undefined, errands],
+    ]);
+    // A repeat the form held is what the form held: asked with it, never as the phrase's.
+    asked.length = 0;
+    expect(formLoss(repeating, held, { container: errands }, keepsNone)).toBe(
+      'This list keeps no repeat — a repeat can’t be saved here.',
+    );
+    const heldRule = { kind: 'task', prefill: { ...bare.prefill, recurrence: weekly } };
+    expect(asked).toEqual([
+      [{ extras: held, id: 'form', item: heldRule }, heldRule, false, undefined, errands],
+    ]);
+  });
+});
+
+/** The new-event form before a first phrase, with a repeat picked by hand or none. */
+const formWith = (recurrence?: { readonly freq: 'daily' | 'weekly' }): FormSnapshot => ({
+  item: {
+    kind: 'event',
+    prefill: {
+      date: '2026-08-28',
+      endTime: '10:00',
+      isAllDay: false,
+      ...(recurrence ? { recurrence } : {}),
+      startTime: '09:00',
+      title: '',
+    },
+  },
+});
+
+describe('withFormRule', () => {
+  const plants = { date: '2026-08-31', title: 'Water the plants' };
+
+  it('gives a first phrase’s to-do the repeat the form held, where the words gave none', () => {
+    expect(withFormRule(plants, formWith({ freq: 'weekly' }))).toEqual({
+      ...plants,
+      recurrence: { freq: 'weekly' },
+    });
+    expect(withFormRule(plants, formWith())).toBe(plants);
+    expect(withFormRule(plants, undefined)).toBe(plants);
+  });
+
+  it('keeps the words’ own repeat over the form’s', () => {
+    const daily = { ...plants, recurrence: { freq: 'daily' as const } };
+    expect(withFormRule(daily, formWith({ freq: 'weekly' }))).toBe(daily);
   });
 });
 

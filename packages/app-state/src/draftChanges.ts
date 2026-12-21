@@ -11,7 +11,7 @@ import { reminderAlarmLabel } from './draftExtras.ts';
 import { remindersKey, vouchedGeo } from './eventEditorChanges.ts';
 import type { Draft } from './draftThread.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
-import { recurrenceKey, type RepeatFields } from './repeatState.ts';
+import { recurrenceKey } from './repeatState.ts';
 
 /**
  * What differs between two states of a draft, field by field and in
@@ -82,17 +82,15 @@ const dayOf = (item: QuickAddItem): string => {
     : `${dayLabel(item.prefill.date)} – ${dayLabel(last)}`;
 };
 
+/** "repeats weekly": an event's rule, or a to-do's (only a Reminders list keeps one). */
 const repeatOf = (item: QuickAddItem): string | undefined =>
-  item.kind === 'event' && item.prefill.recurrence
-    ? `repeats ${item.prefill.recurrence.freq}`
-    : undefined;
+  item.prefill.recurrence ? `repeats ${item.prefill.recurrence.freq}` : undefined;
 
 const placeOf = (item: QuickAddItem): string | undefined =>
   item.kind === 'event' ? item.prefill.location : undefined;
 
-/** An event's repeat rule by its values (`recurrenceKey`); a to-do's item carries none. */
-const ruleOf = (item: QuickAddItem): string =>
-  recurrenceKey(item.kind === 'event' ? item.prefill.recurrence : undefined);
+/** An item's repeat rule by its values (`recurrenceKey`), an event's or a to-do's. */
+const ruleOf = (item: QuickAddItem): string => recurrenceKey(item.prefill.recurrence);
 
 /** A part of the form a turn can change: what the summary names and the form flashes. */
 export type DraftField = 'date' | 'kind' | 'location' | 'repeat' | 'time' | 'title';
@@ -194,29 +192,38 @@ const isUndated = (draft: Draft): boolean =>
 
 const dayText = (draft: Draft): string => (isUndated(draft) ? 'No due date' : dayOf(draft.item));
 
-/** A to-do without the time it carries: what a list that keeps a due day only will hold of it. */
-const timeless = (item: QuickAddItem): QuickAddItem => {
-  if (item.kind !== 'task') {
-    return item;
-  }
-  const { time: _time, ...prefill } = item.prefill;
-  return { kind: 'task', prefill };
-};
-
 /**
  * What of a draft is saved where it goes — its calendar or list. A card
  * or a row shows only that: guests on a calendar that takes no guest
- * list, or a to-do's time or alerts on a list that keeps a due day only,
- * would be shown and then not written.
+ * list, or a to-do's time, repeat or alerts on a list that keeps a due
+ * day only, would be shown and then not written.
  */
 export interface DraftKeeps {
   /** A to-do's alerts: only a Reminders list holds them. */
   readonly alerts: boolean;
   readonly guests: boolean;
+  /** A to-do's repeat: only a Reminders list holds one. */
+  readonly repeat: boolean;
   readonly time: boolean;
 }
 
-const KEEPS_ALL: DraftKeeps = { alerts: true, guests: true, time: true };
+const KEEPS_ALL: DraftKeeps = { alerts: true, guests: true, repeat: true, time: true };
+
+/** A to-do as the list it goes to holds it: without a time or a repeat it keeps none of. */
+const keptOf = (item: QuickAddItem, keeps: DraftKeeps): QuickAddItem => {
+  if (item.kind !== 'task') {
+    return item;
+  }
+  const { recurrence, time, ...prefill } = item.prefill;
+  return {
+    kind: 'task',
+    prefill: {
+      ...prefill,
+      ...(keeps.repeat && recurrence !== undefined ? { recurrence } : {}),
+      ...(keeps.time && time !== undefined ? { time } : {}),
+    },
+  };
+};
 
 /**
  * A draft in one line, for a row that only names it (`describeDraftItem`).
@@ -224,27 +231,10 @@ const KEEPS_ALL: DraftKeeps = { alerts: true, guests: true, time: true };
  * placeholder, not a day to name. A time that is not kept is left out.
  */
 export const describeDraft = (draft: Draft, keeps: DraftKeeps = KEEPS_ALL): string =>
-  isUndated(draft)
-    ? 'No due date'
-    : describeDraftItem(keeps.time ? draft.item : timeless(draft.item));
+  isUndated(draft) ? 'No due date' : describeDraftItem(keptOf(draft.item, keeps));
 
 const dayKey = (draft: Draft): string =>
   isUndated(draft) ? 'undated' : `${draft.item.prefill.date}|${lastDayOf(draft.item) ?? ''}`;
-
-/** A to-do's repeat fields by what they say: one that does not repeat is the same however it was typed. */
-const fieldsRule = (repeat: RepeatFields | undefined): string =>
-  repeat === undefined || repeat.repeat === 'none' ? 'none' : JSON.stringify(repeat);
-
-const repeatKey = (draft: Draft): string =>
-  draft.item.kind === 'event' ? ruleOf(draft.item) : fieldsRule(draft.extras?.reminder?.repeat);
-
-const repeatText = (draft: Draft): string | undefined => {
-  if (draft.item.kind === 'event') {
-    return repeatOf(draft.item);
-  }
-  const repeat = draft.extras?.reminder?.repeat;
-  return repeat === undefined || repeat.repeat === 'none' ? undefined : `repeats ${repeat.repeat}`;
-};
 
 /** An event's guests; a to-do has none. */
 export const guestsOf = (draft: Draft | undefined): ReadonlyArray<AttendeeInput> =>
@@ -340,9 +330,9 @@ const itemChanges = (before: Draft | undefined, after: Draft): ReadonlyArray<Fie
     ...placeChange(before, after),
     ...differs(
       'repeat',
-      [before ? repeatKey(before) : 'none', repeatKey(after)],
-      before ? repeatText(before) : undefined,
-      repeatText(after),
+      [was ? ruleOf(was) : 'none', ruleOf(now)],
+      was ? repeatOf(was) : undefined,
+      repeatOf(now),
     ),
   ];
 };
@@ -512,7 +502,7 @@ export const cardLines = (
   keeps: DraftKeeps = KEEPS_ALL,
 ): ReadonlyArray<CardLine> => {
   const { extras } = draft;
-  const item = keeps.time ? draft.item : timeless(draft.item);
+  const item = keptOf(draft.item, keeps);
   const line = (
     field: StepField,
     text: string,
@@ -535,7 +525,7 @@ export const cardLines = (
   };
   const place = placeOf(item);
   const guests = keeps.guests ? guestsOf(draft).map(nameWithAddress) : [];
-  const repeat = repeatText(draft);
+  const repeat = repeatOf(item);
   const notes = notesOf(draft);
   const added = addedNotes(changes.find((each) => each.field === 'notes'));
   const isAllDay = item.kind === 'event' && item.prefill.isAllDay;

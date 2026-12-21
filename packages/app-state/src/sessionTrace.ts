@@ -344,13 +344,9 @@ const afterLastPhrase = (state: DraftThreadState, id: string | undefined): Draft
 /** What a pick settles, as a changed part: a contact is a guest, a place the location, a slot the time. */
 const PICKED = { guest: 'guests', place: 'location', slot: 'time' } as const;
 
-const repeatOf = (draft: Draft): Readonly<Record<string, unknown>> | undefined => {
-  if (draft.item.kind === 'event') {
-    return draft.item.prefill.recurrence;
-  }
-  const repeat = draft.extras?.reminder?.repeat;
-  return repeat === undefined || repeat.repeat === 'none' ? undefined : { freq: repeat.repeat };
-};
+/** An event's or a to-do's rule: both are its item's. */
+const repeatOf = (draft: Draft): Readonly<Record<string, unknown>> | undefined =>
+  draft.item.prefill.recurrence;
 
 /**
  * An item as it is written: what the form holds of the draft it shows

@@ -435,6 +435,44 @@ describe('answerResult', () => {
     });
   });
 
+  it('keeps the repeat a first phrase gives a to-do, from the first day its rule falls on', () => {
+    const plants = answerResult(
+      {
+        date: TODAY,
+        kind: 'task',
+        repeat: { byDay: ['MO'], freq: 'weekly' },
+        title: 'Water the plants',
+      },
+      { draft: undefined, referenceDate: TODAY },
+    );
+    // A Thursday: the first Monday is the 16th, and its one weekday is the date's own.
+    expect(plants).toEqual({
+      kind: 'task',
+      prefill: { date: '2026-11-16', recurrence: { freq: 'weekly' }, title: 'Water the plants' },
+    });
+    expect(
+      answerResult(
+        {
+          date: TODAY,
+          kind: 'task',
+          repeat: { freq: 'daily', interval: 2 },
+          startTime: '08:00',
+          title: 'Vitamins',
+        },
+        { draft: undefined, referenceDate: TODAY },
+      ),
+    ).toMatchObject({
+      prefill: { date: TODAY, recurrence: { freq: 'daily', interval: 2 }, time: '08:00' },
+    });
+    // A repeat held to the editor's rules, as an event's is: "repeats once" is none.
+    expect(
+      answerResult(
+        { date: TODAY, kind: 'task', repeat: { count: 1, freq: 'weekly' }, title: 'Vitamins' },
+        { draft: undefined, referenceDate: TODAY },
+      ),
+    ).toEqual({ kind: 'task', prefill: { date: TODAY, title: 'Vitamins' } });
+  });
+
   it('gives up the calendar’s default for a first phrase’s empty list, and keeps it for none', () => {
     const lunch = { kind: 'event', startTime: '13:00', title: 'Lunch' };
     expect(

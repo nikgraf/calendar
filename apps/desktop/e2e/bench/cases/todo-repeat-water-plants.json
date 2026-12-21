@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "tags": ["task", "repeat"],
+  "turns": [
+    {
+      "input": { "text": "Remind me to water the plants every Monday" },
+      "expect": {
+        "kind": "task",
+        "title": "water the plants",
+        "weekday": 1,
+        "repeat": { "freq": "weekly" }
+      }
+    }
+  ]
+}

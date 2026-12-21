@@ -605,6 +605,53 @@ describe('The draft thread', () => {
     expect(await cdp.evaluate(card, 'alert')).toBe('');
   });
 
+  it('gives a to-do the repeat the phrase says, writes it on a Reminders list, and refuses one where the list keeps none', async () => {
+    const { cdp } = app;
+    const refused = ($: PageKit) =>
+      $.text('[data-testid="quick-add-status"]') ===
+      'This list keeps no repeat — a repeat can’t be saved here.';
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    // The fixture's extras: the model answers the to-do with a weekly repeat.
+    await cdp.say('todo: Water the plants | +1 | | | repeat weekly');
+    await cdp.waitUntil(
+      ($) => $.text('[data-testid="assistant-card-repeat"]') === 'Repeats weekly',
+    );
+    // A to-do goes to the Reminders list (over the Google one): its repeat is in the form.
+    await cdp.showEditorView('form');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    expect(await cdp.evaluate(valueOf, REPEAT)).toBe('weekly');
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    await expect
+      .poll(async () => {
+        const plants = (await readTasks(app.userDataDir)).find(
+          (task) => task.title === 'Water the plants',
+        );
+        return [plants?.listId, plants?.recurrence?.freq];
+      })
+      .toEqual(['ek-groceries', 'weekly']);
+
+    // On the Google list a to-do keeps no repeat: a first phrase that
+    // gives one is refused, and so is a later turn; nothing of it lands.
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('mode-task');
+    await cdp.waitUntil(headingIs, 'New task');
+    await cdp.showEditorView('assistant');
+    await cdp.say('todo: Water the ferns | +1 | | | repeat weekly');
+    await cdp.waitUntil(refused);
+    expect(await cdp.evaluate(said)).toBe(0);
+    await cdp.say('todo: Water the ferns | +1');
+    await cdp.waitUntil(titleIs, TITLE, 'Water the ferns');
+    const steps = await cdp.evaluate(stepPosition);
+    await cdp.say('repeat weekly');
+    await cdp.waitUntil(refused);
+    expect(await cdp.evaluate(stepPosition)).toBe(steps);
+    expect(await cdp.evaluate(card, 'repeat')).toBe('');
+  });
+
   it('puts a draft in the calendar or on the list a phrase names, and moves it with a later one', async () => {
     const { cdp } = app;
     await cdp.evaluate(commandN);

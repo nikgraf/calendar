@@ -19,6 +19,7 @@ import {
   taskListKeyOf,
   type TodoKind,
 } from '@calendar/core';
+import type { QuickAddTaskPrefill } from '@calendar/ai';
 import { useState } from 'react';
 import { errorMessage } from './action.ts';
 import { deleteTaskQuestion } from './deleteQuestion.ts';
@@ -30,8 +31,8 @@ import { useBackendMutations, useTaskReadOnlyLookup } from './hooks.ts';
 import { useOneWrite } from './oneWrite.ts';
 import {
   type RepeatFields,
+  repeatFieldsFor,
   repeatNumberError,
-  seedRepeatFields,
   useRepeatState,
 } from './repeatState.ts';
 import { offeredTaskLists, taskEditorChanges, type TaskEditorValues } from './taskEditorChanges.ts';
@@ -339,31 +340,51 @@ export const useTaskEditorModel = ({
   /**
    * Another draft's Reminders-only fields take the form over (undefined: a
    * draft the form never showed as a to-do, which starts without any).
+   * Its repeat is its item's (`item`): the fields kept with it only where
+   * they make that rule (`repeatFieldsFor`), since a turn may have changed
+   * the rule since the form last held the draft.
    */
-  const restoreReminderFields = (next: ReminderFields | undefined) => {
+  const restoreReminderFields = (
+    next: ReminderFields | undefined,
+    item: Pick<QuickAddTaskPrefill, 'date' | 'recurrence'>,
+  ) => {
     setAlarm(next?.alarms[0]);
     setExtraAlarms(next?.alarms.slice(1) ?? []);
     setPriority(next?.priority);
     setUrl(next?.url ?? '');
-    repeatState.restoreRepeatFields(next?.repeat ?? seedRepeatFields(undefined));
+    repeatState.restoreRepeatFields(repeatFieldsFor(item.recurrence, next?.repeat, item.date));
   };
 
   /**
    * Takes a parsed phrase over the fields a phrase can say: the title,
-   * the due day and whether there is a due time. The list, notes and the
-   * Reminders-only fields stay as they are.
+   * the due day, whether there is a due time, and the repeat — all of
+   * them, as the event form takes a phrase, so words that end a repeat
+   * end it (a repeat typed as the phrase's rule stays as typed). The
+   * list, notes and the other Reminders-only fields stay as they are.
    */
-  const applyPrefill = (next: {
-    readonly date: string;
-    readonly time?: string | undefined;
-    readonly title: string;
-  }) => {
+  const applyPrefill = (next: QuickAddTaskPrefill) => {
     setTitle(next.title);
     setDueDate(next.date);
     setDated(true);
     setTimed(next.time !== undefined);
     setDueTime(next.time ?? '09:00');
+    repeatState.takeRule(next.recurrence, next.date);
     setError(null);
+  };
+
+  /**
+   * The form as a to-do item: what a thread keeps of the draft it shows
+   * and what a turn starts from. The repeat is the rule the form makes,
+   * whatever list is picked; where it is kept is the list's to say.
+   */
+  const toPrefill = (): QuickAddTaskPrefill => {
+    const spec = repeatSpec();
+    return {
+      date: dueDate,
+      ...(spec === undefined ? {} : { recurrence: spec }),
+      ...(timed && dueTime ? { time: dueTime } : {}),
+      title,
+    };
   };
 
   /** Why Save refuses the due day, a reminder's due time or its link as typed, or undefined. */
@@ -648,6 +669,7 @@ export const useTaskEditorModel = ({
         ? (confirmDiscard?: () => Promise<boolean>) =>
             write.run(() => toggleCompletion(existing, confirmDiscard))
         : undefined,
+    toPrefill,
     url,
     values,
   };

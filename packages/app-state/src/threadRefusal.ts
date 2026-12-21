@@ -72,6 +72,26 @@ export const todoAlertRefusal = (
     ? 'This list keeps no alerts — an alert can’t be saved here.'
     : undefined;
 
+/**
+ * Why a turn that gives a to-do a repeat cannot be taken where its list
+ * keeps none, or undefined. Only a Reminders list holds a repeat: a
+ * Google task's Save sends none, so a card that showed one would promise
+ * a to-do that comes back, and it never would. Only a turn that changes
+ * the rule — one the draft already carries is not this turn's — and one
+ * that takes the repeat off promises nothing.
+ */
+export const todoRepeatRefusal = (
+  before: QuickAddItem,
+  after: QuickAddItem,
+  keepsRepeat: boolean,
+): string | undefined =>
+  !keepsRepeat &&
+  after.kind === 'task' &&
+  after.prefill.recurrence !== undefined &&
+  recurrenceKey(before.prefill.recurrence) !== recurrenceKey(after.prefill.recurrence)
+    ? 'This list keeps no repeat — a repeat can’t be saved here.'
+    : undefined;
+
 /** What a to-do draft holds that only a Reminders list keeps. */
 export interface ReminderOnly {
   readonly alarms: number;
@@ -83,8 +103,9 @@ export interface ReminderOnly {
 /**
  * What a to-do holds that only a Reminders list keeps, once a turn made
  * its item `after`: the Reminders-only fields it has, with the alerts
- * the turn itself takes off or adds counted. "Put it on Errands without
- * alerts" leaves no alert to lose, so it is a move like any other.
+ * the turn itself takes off or adds counted, and the repeat its item
+ * has. "Put it on Errands without alerts" leaves no alert to lose, so it
+ * is a move like any other.
  */
 export const reminderOnlyAfter = (
   fields: ReminderFields | undefined,
@@ -96,7 +117,7 @@ export const reminderOnlyAfter = (
     alarms: (reminders ? applyAlarmChange(alarms, reminders).alarms : alarms).length,
     dueTime: after.kind === 'task' && after.prefill.time !== undefined,
     priority: fields?.priority !== undefined,
-    recurrence: fields !== undefined && fields.repeat.repeat !== 'none',
+    recurrence: after.kind === 'task' && after.prefill.recurrence !== undefined,
   };
 };
 
