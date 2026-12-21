@@ -67,7 +67,7 @@ import { type Asked, askedAfterTurn } from './draftQuestions.ts';
 import type { EventEditorPrefill } from './editorModel.ts';
 import { type OtherReading, otherReadings, type ReadingOutcome } from './otherReadings.ts';
 import { convertQuickAddItem, type QuickAddItem } from './quickAddItem.ts';
-import { recurrenceKey, seedRepeatFields } from './repeatState.ts';
+import { recurrenceKey, recurrenceKeyOn, seedRepeatFields } from './repeatState.ts';
 import {
   beginTurn,
   EMPTY_TRACE,
@@ -1127,12 +1127,57 @@ export const mergeRefinement = (
   after: QuickAddItem,
 ): QuickAddItem => {
   if (fresh.kind === 'event' && before.kind === 'event' && after.kind === 'event') {
-    return { kind: 'event', prefill: mergeFields(fresh.prefill, before.prefill, after.prefill) };
+    return {
+      kind: 'event',
+      prefill: mergeFields(fresh.prefill, sameRuleAs(before.prefill, after.prefill), after.prefill),
+    };
   }
   if (fresh.kind === 'task' && before.kind === 'task' && after.kind === 'task') {
-    return { kind: 'task', prefill: mergeFields(fresh.prefill, before.prefill, after.prefill) };
+    return {
+      kind: 'task',
+      prefill: mergeFields(fresh.prefill, sameRuleAs(before.prefill, after.prefill), after.prefill),
+    };
   }
   return after;
+};
+
+/**
+ * `before` with `after`'s rule where the two repeat alike: the form
+ * writes an interval of one, the answer none, and a turn that left the
+ * repeat alone must not read as one that set it (`mergeFields` compares
+ * values as written).
+ */
+const sameRuleAs = <P extends { readonly recurrence?: QuickAddPrefill['recurrence'] }>(
+  before: P,
+  after: P,
+): P =>
+  before.recurrence !== undefined &&
+  after.recurrence !== undefined &&
+  recurrenceKey(before.recurrence) === recurrenceKey(after.recurrence)
+    ? { ...before, recurrence: after.recurrence }
+    : before;
+
+/**
+ * A turn's answer as an item of the draft's kind, with the draft's own
+ * rule where the answer's repeats alike on the item's day. The answer
+ * lists no weekday that is the day's own (`recurrenceKeyOn`), while a
+ * stored rule or the form's may: without this, a turn about anything
+ * else would read as a repeat change, and Save would rewrite the rule.
+ */
+export const refinedItem = (before: QuickAddItem, prefill: QuickAddPrefill): QuickAddItem => {
+  const item = convertQuickAddItem({ kind: 'event', prefill }, before.kind);
+  const own = before.prefill.recurrence;
+  const { date, recurrence } = item.prefill;
+  if (
+    own === undefined ||
+    recurrence === undefined ||
+    recurrenceKeyOn(own, date) !== recurrenceKeyOn(recurrence, date)
+  ) {
+    return item;
+  }
+  return item.kind === 'event'
+    ? { kind: 'event', prefill: { ...item.prefill, recurrence: own } }
+    : { kind: 'task', prefill: { ...item.prefill, recurrence: own } };
 };
 
 /** What the form holds of the draft it shows at one moment: its item and extras. */
@@ -2077,7 +2122,7 @@ export const useDraftThread = ({
         const change: DraftChange = {
           ...(container ? { container } : {}),
           id: draft.id,
-          item: convertQuickAddItem({ kind: 'event', prefill: result.prefill }, draft.item.kind),
+          item: refinedItem(draft.item, result.prefill),
           ...(result.notes ? { notes: result.notes } : {}),
           ...(result.reminders ? { reminders: result.reminders } : {}),
           ...(result.saidDay ? { saidDay: true } : {}),
@@ -2213,10 +2258,7 @@ export const useDraftThread = ({
                         ...(container ? { container } : {}),
                         ...(guests ? { guests } : {}),
                         id: draft.id,
-                        item: convertQuickAddItem(
-                          { kind: 'event', prefill: result.prefill },
-                          draft.item.kind,
-                        ),
+                        item: refinedItem(draft.item, result.prefill),
                         ...(result.notes ? { notes: result.notes } : {}),
                         ...(placeFound ? { place: placeFound } : {}),
                         ...(result.reminders ? { reminders: result.reminders } : {}),

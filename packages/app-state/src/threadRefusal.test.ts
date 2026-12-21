@@ -6,6 +6,7 @@ import {
   reminderOnlyAfter,
   todoAlertRefusal,
   todoMoveRefusal,
+  todoRepeatRefusal,
   todoTimeRefusal,
   turnInvites,
   type TurnLimits,
@@ -306,5 +307,43 @@ describe('turnInvites', () => {
     expect(turnInvites({ named: true, own: false, stored: false })).toBe(false);
     expect(turnInvites({ named: true, own: true, stored: true })).toBe(true);
     expect(turnInvites({ named: undefined, own: true, stored: true })).toBe(true);
+  });
+});
+
+/** A to-do on its day, with the rule given. */
+const plants = (recurrence?: { readonly freq: 'daily' | 'weekly' }): QuickAddItem => ({
+  kind: 'task',
+  prefill: {
+    date: '2026-08-28',
+    title: 'Water the plants',
+    ...(recurrence ? { recurrence } : {}),
+  },
+});
+
+describe('todoRepeatRefusal', () => {
+  const KEPT_NOT = 'This list keeps no repeat — a repeat can’t be saved here.';
+  const LOCKED = 'How this reminder repeats can’t be changed here.';
+
+  it('refuses a repeat where the list keeps none, a rule it already had or one taken off not', () => {
+    const google = { editable: true, kept: false };
+    expect(todoRepeatRefusal(plants(), plants({ freq: 'weekly' }), google)).toBe(KEPT_NOT);
+    expect(
+      todoRepeatRefusal(plants({ freq: 'weekly' }), plants({ freq: 'weekly' }), google),
+    ).toBeUndefined();
+    expect(todoRepeatRefusal(plants({ freq: 'weekly' }), plants(), google)).toBeUndefined();
+    expect(
+      todoRepeatRefusal(plants(), plants({ freq: 'weekly' }), { editable: true, kept: true }),
+    ).toBeUndefined();
+  });
+
+  it('refuses any change to a saved reminder’s rule the form cannot show: Save would never write it', () => {
+    // Review: "make it repeat every week" on a reminder repeating on a schedule
+    // the form can't edit was taken, shown, and dropped by Save without a word.
+    const locked = { editable: false, kept: true };
+    expect(todoRepeatRefusal(plants(), plants({ freq: 'weekly' }), locked)).toBe(LOCKED);
+    expect(todoRepeatRefusal(plants({ freq: 'daily' }), plants({ freq: 'weekly' }), locked)).toBe(
+      LOCKED,
+    );
+    expect(todoRepeatRefusal(plants(), plants(), locked)).toBeUndefined();
   });
 });

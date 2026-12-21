@@ -16,6 +16,7 @@ import {
   landPlacement,
   landRefinement,
   mergeRefinement,
+  refinedItem,
   openThread,
   phraseSteps,
   readingDoes,
@@ -829,6 +830,22 @@ describe('focus, update and remove', () => {
     expect(mergeRefinement(fresh, before, todo)).toBe(todo);
   });
 
+  it('keeps a repeat changed by hand while a turn about something else was answered', () => {
+    // Review: the form's rule carries an interval of one, the answer's none, so
+    // every turn read as a repeat change and put the old rule back.
+    const sent = waterItem({ recurrence: { freq: 'weekly', interval: 1 } });
+    const fresh = waterItem({ recurrence: { freq: 'daily', interval: 1 } });
+    const renamed = waterItem({ recurrence: { freq: 'weekly' }, title: 'Water the ferns' });
+    expect(mergeRefinement(fresh, sent, renamed).prefill).toEqual({
+      date: '2026-08-28',
+      recurrence: { freq: 'daily', interval: 1 },
+      title: 'Water the ferns',
+    });
+    // A turn that changed the rule still takes it.
+    const monthly = waterItem({ recurrence: { freq: 'monthly' } });
+    expect(mergeRefinement(fresh, sent, monthly).prefill.recurrence).toEqual({ freq: 'monthly' });
+  });
+
   it('keeps what the form holds beyond the fields with the draft', () => {
     const extras = {
       attendees: [{ email: 'anna@example.com' }],
@@ -1295,6 +1312,65 @@ const formWith = (recurrence?: { readonly freq: 'daily' | 'weekly' }): FormSnaps
       title: '',
     },
   },
+});
+
+/** A to-do as the merge tests hold it. */
+const waterItem = (prefill: Record<string, unknown>): QuickAddItem => ({
+  kind: 'task',
+  prefill: { date: '2026-08-28', title: 'Water the plants', ...prefill },
+});
+
+/** A turn's answer, an all-day prefill as the reader gives it. */
+const turnAnswer = (prefill: Record<string, unknown>) => ({
+  date: '2026-08-31',
+  endTime: '',
+  isAllDay: true,
+  startTime: '',
+  title: 'Water the ferns',
+  ...prefill,
+});
+
+describe('refinedItem', () => {
+  // 2026-08-31 is a Monday: a weekly rule on Monday repeats as "weekly" from it.
+  const onMonday = { byDay: [{ weekday: 'MO' as const }], freq: 'weekly' as const };
+  const reminder: QuickAddItem = {
+    kind: 'task',
+    prefill: { date: '2026-08-31', recurrence: onMonday, title: 'Water the plants' },
+  };
+
+  it('keeps the draft’s own rule where the answer’s repeats alike on its day: a rename rewrites no rule', () => {
+    // Review: the answer lists no weekday that is the day's own, a stored
+    // reminder's rule may; the rename read as a repeat change and Save
+    // rewrote the rule.
+    const renamed = refinedItem(reminder, turnAnswer({ recurrence: { freq: 'weekly' } }));
+    expect(renamed).toEqual({
+      kind: 'task',
+      prefill: { date: '2026-08-31', recurrence: onMonday, title: 'Water the ferns' },
+    });
+    expect(changedDraftFields(reminder, renamed)).toEqual(['title']);
+  });
+
+  it('takes the answer’s rule where it repeats otherwise, or where it has none', () => {
+    expect(
+      refinedItem(reminder, turnAnswer({ recurrence: { freq: 'daily' } })).prefill.recurrence,
+    ).toEqual({ freq: 'daily' });
+    // Moved to Tuesday, "weekly" is Tuesdays now: not the Mondays it was.
+    expect(
+      refinedItem(reminder, turnAnswer({ date: '2026-09-01', recurrence: { freq: 'weekly' } }))
+        .prefill.recurrence,
+    ).toEqual({ freq: 'weekly' });
+    expect(refinedItem(reminder, turnAnswer({})).prefill).not.toHaveProperty('recurrence');
+  });
+
+  it('keeps an event’s own rule the same way', () => {
+    const standup: QuickAddItem = {
+      kind: 'event',
+      prefill: { ...turnAnswer({ recurrence: onMonday }), title: 'Standup' },
+    };
+    expect(
+      refinedItem(standup, turnAnswer({ recurrence: { freq: 'weekly' } })).prefill.recurrence,
+    ).toBe(onMonday);
+  });
 });
 
 describe('withFormRule', () => {

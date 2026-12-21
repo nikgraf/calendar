@@ -65,6 +65,22 @@ export const recurrenceKey = (rule: RepeatSeed | undefined): string =>
       ]);
 
 /**
+ * A rule's key on a day: a weekly rule's one weekday that is the day's
+ * own reads as none, since "weekly" from a Monday repeats on Mondays. The
+ * model's answer lists no such weekday (`repeatOf`), while a stored rule
+ * or the form's may: on that day the two repeat alike.
+ */
+export const recurrenceKeyOn = (rule: RepeatSeed | undefined, dateIso: string): string => {
+  const [only, ...more] = rule?.byDay ?? [];
+  return rule?.freq === 'weekly' &&
+    more.length === 0 &&
+    only?.ordinal === undefined &&
+    only?.weekday === weekdayOf(dateIso)
+    ? recurrenceKey({ ...rule, byDay: [] })
+    : recurrenceKey(rule);
+};
+
+/**
  * The repeat form's state, one object so the pure functions below can be
  * tested without React. Weekdays and the monthly ordinal follow the anchor
  * date until the user (or the seed) names them: only then are the stored
@@ -292,16 +308,16 @@ export const useRepeatState = (
     resetRepeat: (next: RepeatSeed | undefined) => setFields(seedRepeatFields(next)),
     /** Puts fields kept by `repeatFields` back as they were, an invalid number included. */
     restoreRepeatFields: (next: RepeatFields) => setFields(next),
-    /**
-     * Takes `rule` over, from `anchor` (`repeatFieldsFor`): the fields as
-     * they stand where they make it already, so a phrase that keeps the
-     * rule keeps what was typed for it.
-     */
     setRepeat: (repeat: RecurrenceFrequency | 'none') => update({ repeat }),
     setRepeatCount: (count: string) => update({ count }),
     setRepeatEnds: (ends: RepeatEnds) => update({ ends }),
     setRepeatInterval: (interval: string) => update({ interval }),
     setRepeatMonthly: (monthly: MonthlyMode) => update({ monthly }),
+    /**
+     * Takes `rule` over, from `anchor` (`repeatFieldsFor`): the fields as
+     * they stand where they make it already, so a phrase that keeps the
+     * rule keeps what was typed for it.
+     */
     takeRule: (rule: RepeatSeed | undefined, anchor: string) =>
       setFields((current) => repeatFieldsFor(rule, current, anchor)),
     // Picking an ordinal or weekday makes both authoritative: the pair

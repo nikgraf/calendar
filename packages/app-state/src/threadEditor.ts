@@ -1215,7 +1215,11 @@ export const useThreadEditor = ({
     return (
       todoTimeRefusal(draft.item, after, timed) ??
       todoAlertRefusal(after, alerts, timed) ??
-      todoRepeatRefusal(draft.item, after, timed) ??
+      todoRepeatRefusal(draft.item, after, {
+        // A saved reminder's rule the form cannot show stays as stored.
+        editable: !(draft.id === focusedDraft?.id && taskModel.recurrenceUnsupported),
+        kept: timed,
+      }) ??
       (container?.kind === 'list' && draft.item.kind === 'task'
         ? todoMoveRefusal(reminderOnly(draft, after, reminders), {
             fromReminders: keepsTime(draft),

@@ -73,24 +73,36 @@ export const todoAlertRefusal = (
     : undefined;
 
 /**
- * Why a turn that gives a to-do a repeat cannot be taken where its list
- * keeps none, or undefined. Only a Reminders list holds a repeat: a
- * Google task's Save sends none, so a card that showed one would promise
- * a to-do that comes back, and it never would. Only a turn that changes
- * the rule — one the draft already carries is not this turn's — and one
- * that takes the repeat off promises nothing.
+ * Why a turn that changes a to-do's repeat cannot be taken, or undefined.
+ * Only a turn that changes the rule counts: one the draft already carries
+ * is not this turn's.
+ *
+ * - A saved reminder whose rule the form cannot show (`editable` false:
+ *   "change it in Reminders") keeps that rule: Save never writes another,
+ *   so no turn may promise one, or take it off.
+ * - Only a Reminders list holds a repeat (`kept`): a Google task's Save
+ *   sends none, so a card that showed one would promise a to-do that
+ *   comes back, and it never would. A turn that takes the repeat off
+ *   promises nothing.
  */
 export const todoRepeatRefusal = (
   before: QuickAddItem,
   after: QuickAddItem,
-  keepsRepeat: boolean,
-): string | undefined =>
-  !keepsRepeat &&
-  after.kind === 'task' &&
-  after.prefill.recurrence !== undefined &&
-  recurrenceKey(before.prefill.recurrence) !== recurrenceKey(after.prefill.recurrence)
+  rule: { readonly editable: boolean; readonly kept: boolean },
+): string | undefined => {
+  if (
+    after.kind !== 'task' ||
+    recurrenceKey(before.prefill.recurrence) === recurrenceKey(after.prefill.recurrence)
+  ) {
+    return undefined;
+  }
+  if (!rule.editable) {
+    return 'How this reminder repeats can’t be changed here.';
+  }
+  return !rule.kept && after.prefill.recurrence !== undefined
     ? 'This list keeps no repeat — a repeat can’t be saved here.'
     : undefined;
+};
 
 /** What a to-do draft holds that only a Reminders list keeps. */
 export interface ReminderOnly {
