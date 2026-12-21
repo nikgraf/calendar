@@ -1,6 +1,12 @@
 import { EventReminders, GeoLocation, ReminderOverride } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
-import { cardLines, changedFields, describeDraft, draftChanges } from './draftChanges.ts';
+import {
+  cardLines,
+  changedFields,
+  describeDraft,
+  draftChanges,
+  summarizeChange,
+} from './draftChanges.ts';
 import type { Draft, DraftExtras } from './draftThread.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
 import { seedRepeatFields } from './repeatState.ts';
@@ -292,7 +298,7 @@ describe('cardLines', () => {
     expect(cardLines(draft(call)).map((line) => line.text)).toEqual(['Tue, Aug 25', '09:30']);
     // On a list that keeps a due day only, the time it carries is not
     // shown: it is not saved.
-    const dayOnly = { alerts: false, guests: true, time: false };
+    const dayOnly = { alerts: false, guests: true, repeat: false, time: false };
     expect(cardLines(draft(call), [], dayOnly).map((line) => line.text)).toEqual(['Tue, Aug 25']);
     expect(describeDraft(draft(call), dayOnly)).toBe('Tue, Aug 25');
     expect(cardLines(draft(lunch), [], dayOnly).map((line) => line.field)).toEqual([
@@ -304,7 +310,9 @@ describe('cardLines', () => {
     const invited = draft(lunch, { attendees: [sarah] });
     expect(cardLines(invited).map((line) => line.field)).toEqual(['date', 'time', 'guests']);
     expect(
-      cardLines(invited, [], { alerts: true, guests: false, time: true }).map((line) => line.field),
+      cardLines(invited, [], { alerts: true, guests: false, repeat: true, time: true }).map(
+        (line) => line.field,
+      ),
     ).toEqual(['date', 'time']);
     // Nor are a to-do's alerts where only a due day is kept.
     const alerted = draft(call, {
@@ -408,8 +416,12 @@ describe('cardLines', () => {
       repeat: seedRepeatFields({ freq: 'weekly' }),
       url: '',
     };
+    const weekly: QuickAddItem = {
+      kind: 'task',
+      prefill: { ...call.prefill, recurrence: { freq: 'weekly' } },
+    };
     expect(
-      cardLines(draft(call, { reminder: fields })).map((line) => [line.field, line.text]),
+      cardLines(draft(weekly, { reminder: fields })).map((line) => [line.field, line.text]),
     ).toEqual([
       ['date', 'Tue, Aug 25'],
       ['time', '09:30'],
@@ -417,5 +429,25 @@ describe('cardLines', () => {
       ['priority', 'High'],
       ['alert', '15 minutes before'],
     ]);
+  });
+
+  it('reads a to-do’s repeat from its item, and shows none where its list keeps none', () => {
+    const plain = { kind: 'task' as const, prefill: { date: '2026-08-31', title: 'Water' } };
+    const weekly: QuickAddItem = {
+      kind: 'task',
+      prefill: { ...plain.prefill, recurrence: { freq: 'weekly' } },
+    };
+    // The first phrase gave it, though the form never held the draft.
+    expect(cardLines(draft(weekly)).map((line) => line.text)).toEqual([
+      'Mon, Aug 31',
+      'Repeats weekly',
+    ]);
+    expect(draftChanges(draft(plain), draft(weekly))).toEqual([
+      { field: 'repeat', from: undefined, to: 'repeats weekly' },
+    ]);
+    expect(summarizeChange(plain, weekly)).toBe('→ repeats weekly');
+    // On a list that keeps a due day only it is not saved, so not shown.
+    const dayOnly = { alerts: false, guests: true, repeat: false, time: false };
+    expect(cardLines(draft(weekly), [], dayOnly).map((line) => line.field)).toEqual(['date']);
   });
 });

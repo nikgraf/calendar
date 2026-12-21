@@ -56,9 +56,16 @@ const event = (title: string, startTime = '09:00', endTime = '10:00'): QuickAddI
   kind: 'event',
   prefill: { date: '2026-08-28', endTime, isAllDay: false, startTime, title },
 });
-const todo = (title: string, time?: string): QuickAddItem => ({
+const todo = (title: string, time?: string, recurrence?: RepeatSeed): QuickAddItem => ({
   kind: 'task',
-  prefill: { date: '2026-08-29', ...(time === undefined ? {} : { time }), title },
+  prefill: {
+    date: '2026-08-29',
+    ...(recurrence?.freq === undefined
+      ? {}
+      : { recurrence: { ...recurrence, freq: recurrence.freq } }),
+    ...(time === undefined ? {} : { time }),
+    title,
+  },
 });
 const held = (extras: Partial<DraftExtras>): DraftExtras => ({
   attendees: [],
@@ -314,34 +321,37 @@ describe('todoPrefillError', () => {
         provider: 'google',
       }),
     ).toBeUndefined();
+    const early = { freq: 'weekly', interval: 1, untilDate: '2026-08-01' } as const;
     expect(
-      todoPrefillError(todo('Milk').prefill, {
+      todoPrefillError(todo('Milk', undefined, early).prefill, {
         ...reminders,
-        extras: held({
-          reminder: reminderOf({
-            repeat: { freq: 'weekly', interval: 1, untilDate: '2026-08-01' },
-          }),
-        }),
+        extras: held({ reminder: reminderOf({ repeat: early }) }),
       }),
     ).toBe('The repeat must end on or after its first day.');
+    // The item's rule, though the form never held the draft (a first phrase's).
+    expect(todoPrefillError(todo('Milk', undefined, early).prefill, reminders)).toBe(
+      'The repeat must end on or after its first day.',
+    );
     // Review: a repeat number Save refuses stays refused — the fields are kept as typed.
     const zero = { ...seedRepeatFields({ freq: 'daily', interval: 1 }), interval: '0' };
     expect(
-      todoPrefillError(todo('Milk').prefill, {
+      todoPrefillError(todo('Milk', undefined, { freq: 'daily' }).prefill, {
         ...reminders,
         extras: held({ reminder: { ...reminderOf({}), repeat: zero } }),
       }),
     ).toBe('The repeat interval must be a whole number between 1 and 999.');
+    // Fields typed for a rule a turn has changed since are not the item's: its own is checked.
+    expect(
+      todoPrefillError(todo('Milk', undefined, { freq: 'weekly' }).prefill, {
+        ...reminders,
+        extras: held({ reminder: { ...reminderOf({}), repeat: zero } }),
+      }),
+    ).toBeUndefined();
     // Undated: the rule is not written, so not checked.
     expect(
-      todoPrefillError(todo('Milk').prefill, {
+      todoPrefillError(todo('Milk', undefined, early).prefill, {
         ...reminders,
-        extras: held({
-          reminder: reminderOf({
-            repeat: { freq: 'weekly', interval: 1, untilDate: '2026-08-01' },
-          }),
-          undated: true,
-        }),
+        extras: held({ reminder: reminderOf({ repeat: early }), undated: true }),
       }),
     ).toBeUndefined();
   });
@@ -360,7 +370,7 @@ describe('taskFromPrefill', () => {
 
   it('writes a reminder with its own time and Reminders-only fields', () => {
     expect(
-      taskFromPrefill(todo('Milk', '08:00').prefill, {
+      taskFromPrefill(todo('Milk', '08:00', { freq: 'daily', interval: 2 }).prefill, {
         extras,
         listKey: 'apple-reminders:groceries',
         provider: 'apple',
@@ -379,9 +389,28 @@ describe('taskFromPrefill', () => {
     });
   });
 
+  it('writes the repeat a first phrase gave a to-do the form never held, on a Reminders list only', () => {
+    const plants = todo('Water the plants', undefined, { freq: 'weekly' }).prefill;
+    expect(
+      taskFromPrefill(plants, { listKey: 'apple-reminders:groceries', provider: 'apple' }),
+    ).toEqual({
+      accountId: 'apple-reminders',
+      dueDate: '2026-08-29',
+      recurrence: { freq: 'weekly', interval: 1 },
+      taskListId: 'groceries',
+      title: 'Water the plants',
+    });
+    expect(taskFromPrefill(plants, { listKey: 'acc:inbox', provider: 'google' })).toEqual({
+      accountId: 'acc',
+      dueDate: '2026-08-29',
+      taskListId: 'inbox',
+      title: 'Water the plants',
+    });
+  });
+
   it('writes an undated reminder without a day, and so without its time or rule', () => {
     expect(
-      taskFromPrefill(todo('Milk', '08:00').prefill, {
+      taskFromPrefill(todo('Milk', '08:00', { freq: 'daily', interval: 2 }).prefill, {
         extras: { ...extras, undated: true },
         listKey: 'apple-reminders:groceries',
         provider: 'apple',

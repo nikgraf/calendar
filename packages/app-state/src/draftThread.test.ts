@@ -9,12 +9,14 @@ import {
   focusDraft,
   foldForm,
   formLoss,
+  type FormSnapshot,
   isAtSlot,
   itemAtSlot,
   keepShown,
   landPlacement,
   landRefinement,
   mergeRefinement,
+  refinedItem,
   openThread,
   phraseSteps,
   readingDoes,
@@ -33,6 +35,7 @@ import {
   turnsOf,
   undoTurn,
   updateDraft,
+  withFormRule,
   withReadings,
 } from './draftThread.ts';
 import {
@@ -827,6 +830,22 @@ describe('focus, update and remove', () => {
     expect(mergeRefinement(fresh, before, todo)).toBe(todo);
   });
 
+  it('keeps a repeat changed by hand while a turn about something else was answered', () => {
+    // Review: the form's rule carries an interval of one, the answer's none, so
+    // every turn read as a repeat change and put the old rule back.
+    const sent = waterItem({ recurrence: { freq: 'weekly', interval: 1 } });
+    const fresh = waterItem({ recurrence: { freq: 'daily', interval: 1 } });
+    const renamed = waterItem({ recurrence: { freq: 'weekly' }, title: 'Water the ferns' });
+    expect(mergeRefinement(fresh, sent, renamed).prefill).toEqual({
+      date: '2026-08-28',
+      recurrence: { freq: 'daily', interval: 1 },
+      title: 'Water the ferns',
+    });
+    // A turn that changed the rule still takes it.
+    const monthly = waterItem({ recurrence: { freq: 'monthly' } });
+    expect(mergeRefinement(fresh, sent, monthly).prefill.recurrence).toEqual({ freq: 'monthly' });
+  });
+
   it('keeps what the form holds beyond the fields with the draft', () => {
     const extras = {
       attendees: [{ email: 'anna@example.com' }],
@@ -1240,6 +1259,135 @@ describe('formLoss', () => {
     ).toBeUndefined();
     expect(asked).toEqual([]);
     expect(formLoss(prefill, held, { container: errands }, undefined)).toBeUndefined();
+  });
+
+  it('asks about the phrase’s own repeat as a turn’s, its time as it is, with or without a list', () => {
+    const weekly = { freq: 'weekly' as const };
+    const repeating = { ...prefill, recurrence: weekly };
+    const untouched = { kind: 'task', prefill };
+    const after = { kind: 'task', prefill: repeating };
+    asked.length = 0;
+    const keepsNone: Refuse = (...args) => {
+      asked.push(args);
+      return args[1].kind === 'task' && args[1].prefill.recurrence
+        ? 'This list keeps no repeat — a repeat can’t be saved here.'
+        : undefined;
+    };
+    expect(formLoss(repeating, undefined, { ownRule: true }, keepsNone)).toBe(
+      'This list keeps no repeat — a repeat can’t be saved here.',
+    );
+    expect(asked).toEqual([
+      [{ extras: undefined, id: 'form', item: untouched }, after, false, undefined, undefined],
+    ]);
+    // Named with a list, what the form held is asked first, without the phrase's repeat.
+    asked.length = 0;
+    formLoss(repeating, held, { container: errands, ownRule: true }, keepsNone);
+    const bare = { kind: 'task', prefill: { date: '2026-08-28', title: 'Buy stamps' } };
+    expect(asked).toEqual([
+      [{ extras: held, id: 'form', item: bare }, bare, false, undefined, errands],
+      [{ extras: held, id: 'form', item: untouched }, after, false, undefined, errands],
+    ]);
+    // A repeat the form held is what the form held: asked with it, never as the phrase's.
+    asked.length = 0;
+    expect(formLoss(repeating, held, { container: errands }, keepsNone)).toBe(
+      'This list keeps no repeat — a repeat can’t be saved here.',
+    );
+    const heldRule = { kind: 'task', prefill: { ...bare.prefill, recurrence: weekly } };
+    expect(asked).toEqual([
+      [{ extras: held, id: 'form', item: heldRule }, heldRule, false, undefined, errands],
+    ]);
+  });
+});
+
+/** The new-event form before a first phrase, with a repeat picked by hand or none. */
+const formWith = (recurrence?: { readonly freq: 'daily' | 'weekly' }): FormSnapshot => ({
+  item: {
+    kind: 'event',
+    prefill: {
+      date: '2026-08-28',
+      endTime: '10:00',
+      isAllDay: false,
+      ...(recurrence ? { recurrence } : {}),
+      startTime: '09:00',
+      title: '',
+    },
+  },
+});
+
+/** A to-do as the merge tests hold it. */
+const waterItem = (prefill: Record<string, unknown>): QuickAddItem => ({
+  kind: 'task',
+  prefill: { date: '2026-08-28', title: 'Water the plants', ...prefill },
+});
+
+/** A turn's answer, an all-day prefill as the reader gives it. */
+const turnAnswer = (prefill: Record<string, unknown>) => ({
+  date: '2026-08-31',
+  endTime: '',
+  isAllDay: true,
+  startTime: '',
+  title: 'Water the ferns',
+  ...prefill,
+});
+
+describe('refinedItem', () => {
+  // 2026-08-31 is a Monday: a weekly rule on Monday repeats as "weekly" from it.
+  const onMonday = { byDay: [{ weekday: 'MO' as const }], freq: 'weekly' as const };
+  const reminder: QuickAddItem = {
+    kind: 'task',
+    prefill: { date: '2026-08-31', recurrence: onMonday, title: 'Water the plants' },
+  };
+
+  it('keeps the draft’s own rule where the answer’s repeats alike on its day: a rename rewrites no rule', () => {
+    // Review: the answer lists no weekday that is the day's own, a stored
+    // reminder's rule may; the rename read as a repeat change and Save
+    // rewrote the rule.
+    const renamed = refinedItem(reminder, turnAnswer({ recurrence: { freq: 'weekly' } }));
+    expect(renamed).toEqual({
+      kind: 'task',
+      prefill: { date: '2026-08-31', recurrence: onMonday, title: 'Water the ferns' },
+    });
+    expect(changedDraftFields(reminder, renamed)).toEqual(['title']);
+  });
+
+  it('takes the answer’s rule where it repeats otherwise, or where it has none', () => {
+    expect(
+      refinedItem(reminder, turnAnswer({ recurrence: { freq: 'daily' } })).prefill.recurrence,
+    ).toEqual({ freq: 'daily' });
+    // Moved to Tuesday, "weekly" is Tuesdays now: not the Mondays it was.
+    expect(
+      refinedItem(reminder, turnAnswer({ date: '2026-09-01', recurrence: { freq: 'weekly' } }))
+        .prefill.recurrence,
+    ).toEqual({ freq: 'weekly' });
+    expect(refinedItem(reminder, turnAnswer({})).prefill).not.toHaveProperty('recurrence');
+  });
+
+  it('keeps an event’s own rule the same way', () => {
+    const standup: QuickAddItem = {
+      kind: 'event',
+      prefill: { ...turnAnswer({ recurrence: onMonday }), title: 'Standup' },
+    };
+    expect(
+      refinedItem(standup, turnAnswer({ recurrence: { freq: 'weekly' } })).prefill.recurrence,
+    ).toBe(onMonday);
+  });
+});
+
+describe('withFormRule', () => {
+  const plants = { date: '2026-08-31', title: 'Water the plants' };
+
+  it('gives a first phrase’s to-do the repeat the form held, where the words gave none', () => {
+    expect(withFormRule(plants, formWith({ freq: 'weekly' }))).toEqual({
+      ...plants,
+      recurrence: { freq: 'weekly' },
+    });
+    expect(withFormRule(plants, formWith())).toBe(plants);
+    expect(withFormRule(plants, undefined)).toBe(plants);
+  });
+
+  it('keeps the words’ own repeat over the form’s', () => {
+    const daily = { ...plants, recurrence: { freq: 'daily' as const } };
+    expect(withFormRule(daily, formWith({ freq: 'weekly' }))).toBe(daily);
   });
 });
 
@@ -1979,6 +2127,13 @@ describe('a turn on a to-do the form holds undated', () => {
 
   it('dates it when the words gave a time: that is due on the day it holds', () => {
     expect(said({ time: '17:00' }).drafts[0]?.extras?.undated).toBe(false);
+  });
+
+  it('dates it when the words gave a repeat: a rule starts on a day, and an undated one saves none', () => {
+    const daily = said({ recurrence: { freq: 'daily' } });
+    expect(daily.drafts[0]?.item.prefill.date).toBe('2026-08-28');
+    expect(daily.drafts[0]?.extras?.undated).toBe(false);
+    expect(undoTurn(daily).drafts[0]?.extras?.undated).toBe(true);
   });
 
   it('leaves it undated when the words left the day and the time alone', () => {

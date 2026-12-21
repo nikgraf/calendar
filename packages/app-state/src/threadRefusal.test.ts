@@ -5,7 +5,9 @@ import {
   guestsRefusal,
   reminderOnlyAfter,
   todoAlertRefusal,
+  todoKeepsRefusal,
   todoMoveRefusal,
+  todoRepeatRefusal,
   todoTimeRefusal,
   turnInvites,
   type TurnLimits,
@@ -306,5 +308,82 @@ describe('turnInvites', () => {
     expect(turnInvites({ named: true, own: false, stored: false })).toBe(false);
     expect(turnInvites({ named: true, own: true, stored: true })).toBe(true);
     expect(turnInvites({ named: undefined, own: true, stored: true })).toBe(true);
+  });
+});
+
+/** A to-do on its day, with the rule given. */
+const plants = (recurrence?: { readonly freq: 'daily' | 'weekly' }): QuickAddItem => ({
+  kind: 'task',
+  prefill: {
+    date: '2026-08-28',
+    title: 'Water the plants',
+    ...(recurrence ? { recurrence } : {}),
+  },
+});
+
+describe('todoRepeatRefusal', () => {
+  const KEPT_NOT = 'This list keeps no repeat — a repeat can’t be saved here.';
+  const LOCKED = 'How this reminder repeats can’t be changed here.';
+
+  it('refuses a repeat where the list keeps none, a rule it already had or one taken off not', () => {
+    const google = { editable: true, kept: false };
+    expect(todoRepeatRefusal(plants(), plants({ freq: 'weekly' }), google)).toBe(KEPT_NOT);
+    expect(
+      todoRepeatRefusal(plants({ freq: 'weekly' }), plants({ freq: 'weekly' }), google),
+    ).toBeUndefined();
+    expect(todoRepeatRefusal(plants({ freq: 'weekly' }), plants(), google)).toBeUndefined();
+    expect(
+      todoRepeatRefusal(plants(), plants({ freq: 'weekly' }), { editable: true, kept: true }),
+    ).toBeUndefined();
+  });
+
+  it('refuses any change to a saved reminder’s rule the form cannot show: Save would never write it', () => {
+    // Review: "make it repeat every week" on a reminder repeating on a schedule
+    // the form can't edit was taken, shown, and dropped by Save without a word.
+    const locked = { editable: false, kept: true };
+    expect(todoRepeatRefusal(plants(), plants({ freq: 'weekly' }), locked)).toBe(LOCKED);
+    expect(todoRepeatRefusal(plants({ freq: 'daily' }), plants({ freq: 'weekly' }), locked)).toBe(
+      LOCKED,
+    );
+    expect(todoRepeatRefusal(plants(), plants(), locked)).toBeUndefined();
+  });
+});
+
+describe('todoKeepsRefusal', () => {
+  const vitamins = plants({ freq: 'daily' });
+
+  it('holds a to-do to where it lands: a Google list keeps no repeat, a Reminders list does', () => {
+    const limits = { alerts: false, editable: true, timed: false };
+    expect(todoKeepsRefusal(plants(), vitamins, { ...limits, lands: 'task' })).toBe(
+      'This list keeps no repeat — a repeat can’t be saved here.',
+    );
+    expect(todoKeepsRefusal(plants(), vitamins, { ...limits, lands: 'reminder' })).toBeUndefined();
+  });
+
+  it('asks the repeat of where the to-do lands, not of the list the form holds', () => {
+    // Codex: on the event form a to-do phrase lands where a new to-do opens
+    // (a Google list), though the form still held a Reminders list.
+    expect(
+      todoKeepsRefusal(plants(), vitamins, {
+        alerts: false,
+        editable: true,
+        lands: 'task',
+        timed: true,
+      }),
+    ).toBe('This list keeps no repeat — a repeat can’t be saved here.');
+  });
+
+  it('refuses nothing where the to-do lands as an event, which keeps it all', () => {
+    // Review: with no list at all (or none loaded yet), "vitamins every day at
+    // 8" was refused for a list that does not exist.
+    const timed: QuickAddItem = { kind: 'task', prefill: { ...vitamins.prefill, time: '08:00' } };
+    expect(
+      todoKeepsRefusal(plants(), timed, {
+        alerts: true,
+        editable: true,
+        lands: 'event',
+        timed: false,
+      }),
+    ).toBeUndefined();
   });
 });

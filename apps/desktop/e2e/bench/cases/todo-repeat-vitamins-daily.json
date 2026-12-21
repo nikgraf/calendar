@@ -1,0 +1,16 @@
+{
+  "lang": "en",
+  "tags": ["task", "repeat"],
+  "turns": [
+    {
+      "input": { "text": "Remind me to take my vitamins every day at 8am" },
+      "expect": {
+        "kind": "task",
+        "title": ["take my vitamins", "take vitamins"],
+        "dayOffset": 0,
+        "startTime": "08:00",
+        "repeat": { "freq": "daily" }
+      }
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
   parseRepeatNumber,
   recurrenceKey,
+  recurrenceKeyOn,
   repeatChangedSince,
   repeatDisplaySpec,
   repeatNumberError,
@@ -183,6 +184,30 @@ describe('repeatSpecFrom', () => {
       freq: 'weekly',
       interval: 1,
     });
+  });
+});
+
+describe('recurrenceKeyOn', () => {
+  it('reads a weekly rule’s one weekday as none on that weekday, and keeps any other', () => {
+    // 2026-08-31 is a Monday.
+    const monday = '2026-08-31';
+    const onMonday = { byDay: [{ weekday: 'MO' as const }], freq: 'weekly' as const };
+    expect(recurrenceKeyOn(onMonday, monday)).toBe(recurrenceKeyOn({ freq: 'weekly' }, monday));
+    expect(recurrenceKeyOn(onMonday, '2026-09-01')).not.toBe(
+      recurrenceKeyOn({ freq: 'weekly' }, '2026-09-01'),
+    );
+    const twoDays = {
+      byDay: [{ weekday: 'MO' as const }, { weekday: 'WE' as const }],
+      freq: 'weekly' as const,
+    };
+    expect(recurrenceKeyOn(twoDays, monday)).toBe(recurrenceKey(twoDays));
+    // A monthly rule's weekday is no day of its own date.
+    const firstMonday = {
+      byDay: [{ ordinal: 1, weekday: 'MO' as const }],
+      freq: 'monthly' as const,
+    };
+    expect(recurrenceKeyOn(firstMonday, monday)).toBe(recurrenceKey(firstMonday));
+    expect(recurrenceKeyOn(undefined, monday)).toBe('none');
   });
 });
 

@@ -946,6 +946,32 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
   },
   { id: 'title-q4-planning-range', lang: 'en', text: 'Q4 planning Wednesday from 10 to 12' },
   { id: 'title-sprint-number', lang: 'en', text: 'Sprint 12 review Friday at 2' },
+  { id: 'todo-repeat-flow-later', lang: 'en', text: 'Remind me to call grandma on Sunday' },
+  {
+    id: 'todo-repeat-muell-de',
+    lang: 'de',
+    text: 'Erinnere mich jeden Dienstag, den Müll rauszubringen',
+  },
+  {
+    id: 'todo-repeat-rent-monthly',
+    lang: 'en',
+    text: 'Todo: pay the rent on the 1st of every month',
+  },
+  {
+    id: 'todo-repeat-sheets-biweekly',
+    lang: 'en',
+    text: 'Remind me to change the bed sheets every other Sunday',
+  },
+  {
+    id: 'todo-repeat-vitamins-daily',
+    lang: 'en',
+    text: 'Remind me to take my vitamins every day at 8am',
+  },
+  {
+    id: 'todo-repeat-water-plants',
+    lang: 'en',
+    text: 'Remind me to water the plants every Monday',
+  },
   {
     id: 'trag-mir-zahnarzt-ein',
     lang: 'de',

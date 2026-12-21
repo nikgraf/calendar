@@ -73,9 +73,8 @@ import {
   guestsRefusal,
   type ReminderOnly,
   reminderOnlyAfter,
-  todoAlertRefusal,
+  todoKeepsRefusal,
   todoMoveRefusal,
-  todoTimeRefusal,
   turnInvites,
   type TurnLimits,
   turnRefusal,
@@ -651,14 +650,7 @@ export const useThreadEditor = ({
   const currentItem = (): QuickAddItem =>
     mode === 'event'
       ? { kind: 'event', prefill: eventModel.toPrefill() }
-      : {
-          kind: 'task',
-          prefill: {
-            date: taskModel.dueDate,
-            ...(taskModel.timed && taskModel.dueTime ? { time: taskModel.dueTime } : {}),
-            title: taskModel.title,
-          },
-        };
+      : { kind: 'task', prefill: taskModel.toPrefill() };
   /**
    * What the form holds beyond the item: the event form's extras, and the
    * calendar picked for an event — or a to-do's list, notes, undated state
@@ -764,7 +756,7 @@ export const useThreadEditor = ({
         // Only a turn's alert: what the switch of kind carried stays.
         taskModel.restoreAlarms(extras.reminder.alarms);
       } else if (extras?.reminder) {
-        taskModel.restoreReminderFields(extras.reminder);
+        taskModel.restoreReminderFields(extras.reminder, item.prefill);
       }
       taskModel.setNotes(extras?.taskNotes ?? '');
       const placed = extras?.undated === false;
@@ -813,7 +805,7 @@ export const useThreadEditor = ({
     undated.current = null;
     eventModel.restoreExtras(extras);
     taskModel.setListKey(draftListKey(draft, taskLists, taskModel.listKey));
-    taskModel.restoreReminderFields(extras?.reminder);
+    taskModel.restoreReminderFields(extras?.reminder, item.prefill);
     taskModel.setNotes(extras?.taskNotes ?? '');
     if (kinds.show(item).kind === 'task' && extras?.undated) {
       taskModel.clearDueDate?.();
@@ -878,9 +870,10 @@ export const useThreadEditor = ({
       eventModel.applyPrefill(blankPrefill(seed));
       eventModel.restoreExtras(undefined);
       // The to-do form too, back to the blank it opened as.
-      taskModel.applyPrefill({ date: seed.initialDate.toString(), title: '' });
+      const blank = { date: seed.initialDate.toString(), title: '' };
+      taskModel.applyPrefill(blank);
       taskModel.setNotes('');
-      taskModel.restoreReminderFields(undefined);
+      taskModel.restoreReminderFields(undefined, blank);
       if (taskSeed?.dated === false) {
         taskModel.clearDueDate?.();
       }
@@ -1207,6 +1200,16 @@ export const useThreadEditor = ({
   ): string | undefined => {
     const alerts = (reminders?.add.length ?? 0) > 0;
     const timed = container?.kind === 'list' ? listKeepsTime(container.key) : keepsTime(draft);
+    // Where a to-do the turn leaves lands: on the list the turn names, or
+    // its own; the form's own draft (a first phrase's) and the focused one
+    // where the form puts a to-do (`todoLanding`, as `apply` does — from
+    // the event form the kind a new to-do opens in, whatever list it holds).
+    const lands: ItemKind =
+      container?.kind !== 'list' && (draft.id === FORM_DRAFT_ID || draft.id === focusedDraft?.id)
+        ? kinds.todoLanding()
+        : timed
+          ? 'reminder'
+          : 'task';
     const stored = eventModel.existing;
     const invites = turnInvites({
       named: container?.kind === 'calendar' ? calendarInvites(container.key) : undefined,
@@ -1218,8 +1221,13 @@ export const useThreadEditor = ({
     });
     const moves = container?.kind === 'calendar' && container.key !== calendarOf(draft);
     return (
-      todoTimeRefusal(draft.item, after, timed) ??
-      todoAlertRefusal(after, alerts, timed) ??
+      todoKeepsRefusal(draft.item, after, {
+        alerts,
+        // A saved reminder's rule the form cannot show stays as stored.
+        editable: !(draft.id === focusedDraft?.id && taskModel.recurrenceUnsupported),
+        lands,
+        timed,
+      }) ??
       (container?.kind === 'list' && draft.item.kind === 'task'
         ? todoMoveRefusal(reminderOnly(draft, after, reminders), {
             fromReminders: keepsTime(draft),
@@ -1235,12 +1243,13 @@ export const useThreadEditor = ({
   };
   /**
    * What of a draft is saved where it goes: what its card and row show
-   * (`cardLines`, `describeDraft`). A to-do's alerts go where its time
-   * does: only a Reminders list holds either.
+   * (`cardLines`, `describeDraft`). A to-do's alerts and repeat go where
+   * its time does: only a Reminders list holds them.
    */
   const keeps = (draft: Draft): DraftKeeps => ({
     alerts: keepsTime(draft),
     guests: keepsGuests(draft),
+    repeat: keepsTime(draft),
     time: keepsTime(draft),
   });
   // A saved series' free slots were searched at the scope the form was at

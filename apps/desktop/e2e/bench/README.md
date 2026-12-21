@@ -168,7 +168,7 @@ thread does. The report keeps the raw model answers per turn.
   to pick, whatever the text reads (a name heard as "Figelmuller" that
   still finds Figlmüller), and by its text where the lookup finds none
   or is not asked, and where a later turn left the location as it was
-  (the place found is then the one the draft had); `repeat` (`freq`, `interval`, `count`, `untilMonth`, `byDay` as
+  (the place found is then the one the draft had); `repeat`, an event's or a to-do's (`freq`, `interval`, `count`, `untilMonth`, `byDay` as
   weekday codes for a weekly rule and with their place in the month for
   a monthly one, `1TU` the first Tuesday and `-1FR` the last Friday, or
   `null`);

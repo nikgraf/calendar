@@ -191,30 +191,44 @@ const byDayOf = (value: unknown): ReadonlyArray<ByDay> => {
  * is validated as the app validates a model's (`recurrenceFromModel`):
  * a real frequency, "repeats once" being none, an end
  * on or after the day. Days the editor would refuse on Save are not kept
- * ("monthly on Wednesday" without saying which).
+ * ("monthly on Wednesday" without saying which). A new rule starts on the
+ * first day it falls on; the draft's own (`held`), written back as it
+ * was shown, is kept whole on the answer's day.
  */
 const repeatOf = (
   raw: unknown,
   date: string,
+  held?: QuickAddPrefill['recurrence'],
 ): { readonly date: string; readonly recurrence: QuickAddPrefill['recurrence'] } => {
   if (!isRecord(raw)) {
     return { date, recurrence: undefined };
   }
-  const rule = recurrenceFromModel(
-    {
-      count: typeof raw['count'] === 'number' ? raw['count'] : undefined,
-      freq: FREQS.find((known) => known === raw['freq']),
-      interval: typeof raw['interval'] === 'number' ? raw['interval'] : undefined,
-      untilDate: dateOf(raw['untilDate']),
-    },
-    date,
-  );
+  const written = {
+    count: typeof raw['count'] === 'number' ? raw['count'] : undefined,
+    freq: FREQS.find((known) => known === raw['freq']),
+    interval: typeof raw['interval'] === 'number' ? raw['interval'] : undefined,
+    untilDate: dateOf(raw['untilDate']),
+  };
+  const said = Array.isArray(raw['byDay']) ? raw['byDay'].flatMap(byDayOf) : [];
+  // The draft's own rule written back stays as it is, on the answer's
+  // day: a reminder due on a Tuesday that repeats on Mondays stays due
+  // Tuesday through a rename, and an end it echoes is not moved a year on
+  // for a day past it (Save then says the end comes first). Compared as
+  // written, before the checks below change it.
+  if (
+    held !== undefined &&
+    written.freq !== undefined &&
+    ruleKey({ ...written, byDay: said, freq: written.freq }) === ruleKey(held)
+  ) {
+    return { date, recurrence: held };
+  }
+  const rule = recurrenceFromModel(written, date);
   if (rule === undefined) {
     return { date, recurrence: undefined };
   }
-  const said = Array.isArray(raw['byDay']) ? raw['byDay'].flatMap(byDayOf) : [];
   const byDay = byDayError({ byDay: said, freq: rule.freq }) === undefined ? said : [];
-  const placed = startOnRule(date, { ...rule, ...(byDay.length > 0 ? { byDay } : {}) });
+  const asked = { ...rule, ...(byDay.length > 0 ? { byDay } : {}) };
+  const placed = startOnRule(date, asked);
   const kept = placed.recurrence;
   // One weekday of a weekly rule is the date's own: the editor lists none.
   if (kept?.freq === 'weekly' && kept.byDay?.length === 1) {
@@ -223,6 +237,19 @@ const repeatOf = (
   }
   return placed;
 };
+
+/**
+ * A rule by what it repeats, as the editor compares two (`recurrenceKey`
+ * in app-state): an interval of one is the default, the weekdays a set.
+ */
+const ruleKey = (rule: NonNullable<QuickAddPrefill['recurrence']>): string =>
+  JSON.stringify([
+    rule.freq,
+    rule.interval ?? 1,
+    rule.count ?? null,
+    rule.untilDate ?? null,
+    (rule.byDay ?? []).map((day) => `${String(day.ordinal ?? '')}${day.weekday}`).sort(),
+  ]);
 
 const sameNumbers = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): boolean =>
   [...a].sort((x, y) => x - y).join(',') === [...b].sort((x, y) => x - y).join(',');
@@ -509,8 +536,8 @@ const placedIn = (
 /**
  * A model's answer (the whole draft after the turn) as a turn's result:
  * shapes checked, a form's defaults filled, a repeat held to the editor's
- * rules, and the notes, notifications and guests as changes to the draft
- * before. Nothing here reads the words.
+ * rules (an event's and a to-do's alike), and the notes, notifications
+ * and guests as changes to the draft before. Nothing here reads the words.
  *
  * A calendar or a list the answer names goes where its kind can be put:
  * an event's calendar, a to-do's list. A first phrase that names a list
@@ -545,18 +572,23 @@ export const answerResult = (
   const named = containersOf(answer, { calendars, lists });
   const { list } = named;
   const onList = list !== undefined && named.calendar === undefined;
+  const { date, recurrence } = repeatOf(answer['repeat'], said, before?.recurrence);
   if (draft === undefined && (answer['kind'] === 'task' || onList)) {
     return {
       kind: 'task',
       ...(list === undefined ? {} : { list }),
       ...(notes === undefined ? {} : { notes }),
-      prefill: { date: said, ...(start === undefined ? {} : { time: start }), title },
+      prefill: {
+        date,
+        ...(recurrence === undefined ? {} : { recurrence }),
+        ...(start === undefined ? {} : { time: start }),
+        title,
+      },
       ...(reminders === undefined ? {} : { reminders }),
     };
   }
   const { end, endDay } = endOf(answer, { said, start });
   const startTime = start ?? '00:00';
-  const { date, recurrence } = repeatOf(answer['repeat'], said);
   const length = answer[LENGTH_KEY];
   const { endDate, endTime } = timesOf(before, {
     date,

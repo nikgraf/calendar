@@ -353,7 +353,7 @@ const viewOf = (draft: BenchDraft): Readonly<Record<ViewKey, string>> => {
     location: item.kind === 'event' ? fold(item.prefill.location ?? '') : '',
     notes: fold(draft.notes ?? ''),
     reminders: sortedNumbers(draft.reminders ?? []),
-    repeat: item.kind === 'event' ? describeRepeat(item.prefill.recurrence) : '-',
+    repeat: describeRepeat(item.prefill.recurrence),
     time:
       item.kind === 'event'
         ? item.prefill.isAllDay
@@ -643,7 +643,8 @@ const checkLocation = (
  * names them.
  */
 const checkRepeat = (expectation: Expectation, item: QuickAddItem, fail: Fail): void => {
-  const repeat = item.kind === 'event' ? item.prefill.recurrence : undefined;
+  // An event's or a to-do's: the app keeps both (a to-do's on a Reminders list).
+  const repeat = item.prefill.recurrence;
   if (expectation.repeat === null && repeat !== undefined) {
     fail('repeat', `repeat=${describeRepeat(repeat)}`);
   }

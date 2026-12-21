@@ -1,5 +1,10 @@
 import type { ReminderChange } from '@calendar/ai';
-import { isTaskMoveLossy, type RecurringScope, taskMoveLossSummary } from '@calendar/core';
+import {
+  isTaskMoveLossy,
+  type ItemKind,
+  type RecurringScope,
+  taskMoveLossSummary,
+} from '@calendar/core';
 import { applyAlarmChange } from './draftExtras.ts';
 import { type OpenedOccurrence, recurringTimesError, repeatScopeError } from './editorModel.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
@@ -72,6 +77,68 @@ export const todoAlertRefusal = (
     ? 'This list keeps no alerts — an alert can’t be saved here.'
     : undefined;
 
+/**
+ * Why a turn that changes a to-do's repeat cannot be taken, or undefined.
+ * Only a turn that changes the rule counts: one the draft already carries
+ * is not this turn's.
+ *
+ * - A saved reminder whose rule the form cannot show (`editable` false:
+ *   "change it in Reminders") keeps that rule: Save never writes another,
+ *   so no turn may promise one, or take it off.
+ * - Only a Reminders list holds a repeat (`kept`): a Google task's Save
+ *   sends none, so a card that showed one would promise a to-do that
+ *   comes back, and it never would. A turn that takes the repeat off
+ *   promises nothing.
+ */
+export const todoRepeatRefusal = (
+  before: QuickAddItem,
+  after: QuickAddItem,
+  rule: { readonly editable: boolean; readonly kept: boolean },
+): string | undefined => {
+  if (
+    after.kind !== 'task' ||
+    recurrenceKey(before.prefill.recurrence) === recurrenceKey(after.prefill.recurrence)
+  ) {
+    return undefined;
+  }
+  if (!rule.editable) {
+    return 'How this reminder repeats can’t be changed here.';
+  }
+  return !rule.kept && after.prefill.recurrence !== undefined
+    ? 'This list keeps no repeat — a repeat can’t be saved here.'
+    : undefined;
+};
+
+/**
+ * Why a turn cannot give a to-do what where it lands keeps none of — a
+ * time, an alert, a repeat — or a rule the form cannot show, or undefined.
+ * `lands` is the kind the to-do lands as: an event where the form offers
+ * no to-do kind for it (no list at all, or none loaded yet), which keeps
+ * them all; a Google task, which keeps no repeat; or a reminder. A time and
+ * alerts are asked of the list the draft holds (`timed`): a to-do the turn
+ * makes of an event is asked about them by the kind switch instead.
+ */
+export const todoKeepsRefusal = (
+  before: QuickAddItem,
+  after: QuickAddItem,
+  {
+    alerts,
+    editable,
+    lands,
+    timed,
+  }: {
+    readonly alerts: boolean;
+    readonly editable: boolean;
+    readonly lands: ItemKind;
+    readonly timed: boolean;
+  },
+): string | undefined =>
+  lands === 'event'
+    ? undefined
+    : (todoTimeRefusal(before, after, timed) ??
+      todoAlertRefusal(after, alerts, timed) ??
+      todoRepeatRefusal(before, after, { editable, kept: lands === 'reminder' }));
+
 /** What a to-do draft holds that only a Reminders list keeps. */
 export interface ReminderOnly {
   readonly alarms: number;
@@ -83,8 +150,9 @@ export interface ReminderOnly {
 /**
  * What a to-do holds that only a Reminders list keeps, once a turn made
  * its item `after`: the Reminders-only fields it has, with the alerts
- * the turn itself takes off or adds counted. "Put it on Errands without
- * alerts" leaves no alert to lose, so it is a move like any other.
+ * the turn itself takes off or adds counted, and the repeat its item
+ * has. "Put it on Errands without alerts" leaves no alert to lose, so it
+ * is a move like any other.
  */
 export const reminderOnlyAfter = (
   fields: ReminderFields | undefined,
@@ -96,7 +164,7 @@ export const reminderOnlyAfter = (
     alarms: (reminders ? applyAlarmChange(alarms, reminders).alarms : alarms).length,
     dueTime: after.kind === 'task' && after.prefill.time !== undefined,
     priority: fields?.priority !== undefined,
-    recurrence: fields !== undefined && fields.repeat.repeat !== 'none',
+    recurrence: after.kind === 'task' && after.prefill.recurrence !== undefined,
   };
 };
 

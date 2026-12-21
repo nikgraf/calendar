@@ -56,6 +56,11 @@ export interface QuickAddPrefill {
 /** A phrase understood as a to-do: what the task editor opens with. */
 export interface QuickAddTaskPrefill {
   readonly date: string;
+  /**
+   * How it repeats, as the editor's own fields (`QuickAddPrefill`'s
+   * shape): only a Reminders list keeps it, as it does the time.
+   */
+  readonly recurrence?: QuickAddPrefill['recurrence'];
   /** `HH:MM` when the phrase named a time (only a Reminders list keeps it). */
   readonly time?: string;
   readonly title: string;

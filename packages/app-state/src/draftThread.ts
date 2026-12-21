@@ -67,7 +67,7 @@ import { type Asked, askedAfterTurn } from './draftQuestions.ts';
 import type { EventEditorPrefill } from './editorModel.ts';
 import { type OtherReading, otherReadings, type ReadingOutcome } from './otherReadings.ts';
 import { convertQuickAddItem, type QuickAddItem } from './quickAddItem.ts';
-import { recurrenceKey, seedRepeatFields } from './repeatState.ts';
+import { recurrenceKey, recurrenceKeyOn, seedRepeatFields } from './repeatState.ts';
 import {
   beginTurn,
   EMPTY_TRACE,
@@ -760,12 +760,14 @@ const dayOf = (
     : { date: change.item.prefill.date, saidDay: change.saidDay === true };
 
 /**
- * A to-do the form held undated, as a turn that gave it a day or a time
- * leaves it: dated — the day is the words' now, no placeholder the form
- * may clear again (and undated once more with Undo). The day counts as
- * given when it is another one, and when the words said it (`saidDay`):
- * the placeholder is today, and "today" leaves it as it reads. A turn
- * about neither leaves the state alone.
+ * A to-do the form held undated, as a turn that gave it a day, a time or
+ * a repeat leaves it: dated — the day is the words' now, no placeholder
+ * the form may clear again (and undated once more with Undo). The day
+ * counts as given when it is another one, and when the words said it
+ * (`saidDay`): the placeholder is today, and "today" leaves it as it
+ * reads. A repeat starts on a day ("every day" from today): an undated
+ * to-do saves none, so a card that showed one would promise a rule never
+ * written. A turn about none of them leaves the state alone.
  */
 const datedBy = (draft: Draft, change: DraftChange): Pick<Draft, 'extras'> | undefined => {
   const before = draft.item;
@@ -775,7 +777,9 @@ const datedBy = (draft: Draft, change: DraftChange): Pick<Draft, 'extras'> | und
     after.kind === 'task' &&
     (change.saidDay === true ||
       before.prefill.date !== after.prefill.date ||
-      before.prefill.time !== after.prefill.time)
+      before.prefill.time !== after.prefill.time ||
+      (after.prefill.recurrence !== undefined &&
+        recurrenceKey(before.prefill.recurrence) !== recurrenceKey(after.prefill.recurrence)))
     ? { extras: { ...draft.extras, undated: false } }
     : undefined;
 };
@@ -1123,12 +1127,57 @@ export const mergeRefinement = (
   after: QuickAddItem,
 ): QuickAddItem => {
   if (fresh.kind === 'event' && before.kind === 'event' && after.kind === 'event') {
-    return { kind: 'event', prefill: mergeFields(fresh.prefill, before.prefill, after.prefill) };
+    return {
+      kind: 'event',
+      prefill: mergeFields(fresh.prefill, sameRuleAs(before.prefill, after.prefill), after.prefill),
+    };
   }
   if (fresh.kind === 'task' && before.kind === 'task' && after.kind === 'task') {
-    return { kind: 'task', prefill: mergeFields(fresh.prefill, before.prefill, after.prefill) };
+    return {
+      kind: 'task',
+      prefill: mergeFields(fresh.prefill, sameRuleAs(before.prefill, after.prefill), after.prefill),
+    };
   }
   return after;
+};
+
+/**
+ * `before` with `after`'s rule where the two repeat alike: the form
+ * writes an interval of one, the answer none, and a turn that left the
+ * repeat alone must not read as one that set it (`mergeFields` compares
+ * values as written).
+ */
+const sameRuleAs = <P extends { readonly recurrence?: QuickAddPrefill['recurrence'] }>(
+  before: P,
+  after: P,
+): P =>
+  before.recurrence !== undefined &&
+  after.recurrence !== undefined &&
+  recurrenceKey(before.recurrence) === recurrenceKey(after.recurrence)
+    ? { ...before, recurrence: after.recurrence }
+    : before;
+
+/**
+ * A turn's answer as an item of the draft's kind, with the draft's own
+ * rule where the answer's repeats alike on the item's day. The answer
+ * lists no weekday that is the day's own (`recurrenceKeyOn`), while a
+ * stored rule or the form's may: without this, a turn about anything
+ * else would read as a repeat change, and Save would rewrite the rule.
+ */
+export const refinedItem = (before: QuickAddItem, prefill: QuickAddPrefill): QuickAddItem => {
+  const item = convertQuickAddItem({ kind: 'event', prefill }, before.kind);
+  const own = before.prefill.recurrence;
+  const { date, recurrence } = item.prefill;
+  if (
+    own === undefined ||
+    recurrence === undefined ||
+    recurrenceKeyOn(own, date) !== recurrenceKeyOn(recurrence, date)
+  ) {
+    return item;
+  }
+  return item.kind === 'event'
+    ? { kind: 'event', prefill: { ...item.prefill, recurrence: own } }
+    : { kind: 'task', prefill: { ...item.prefill, recurrence: own } };
 };
 
 /** What the form holds of the draft it shows at one moment: its item and extras. */
@@ -1688,27 +1737,67 @@ export const firstDraftExtras = (extras: DraftExtras | undefined): DraftExtras |
 const FORM_DRAFT_ID = 'form';
 
 /**
- * Why a first phrase that names a list cannot be taken, or undefined:
- * what the form held before it (a reminder's alerts, priority or repeat,
- * set by hand) has no home on that list, and a later turn's move is held
- * for the same (`Refuse`). Only what the form held is asked: the phrase's
- * own time and alerts are the phrase's to give, and where the list keeps
- * none the card shows none.
+ * A first phrase's to-do with the repeat the form held before it, where
+ * the words gave none: a repeat picked by hand (on the event form or the
+ * reminder form) stays with the draft the phrase makes, as the form's
+ * other fields do. The words' own repeat is theirs.
+ */
+export const withFormRule = (
+  prefill: QuickAddTaskPrefill,
+  form: FormSnapshot | undefined,
+): QuickAddTaskPrefill => {
+  const held = form?.item.prefill.recurrence;
+  return prefill.recurrence === undefined && held !== undefined
+    ? { ...prefill, recurrence: held }
+    : prefill;
+};
+
+/**
+ * Why a first phrase's to-do cannot be taken, or undefined (`Refuse`).
+ * One that names a list is held to what the form held before it (a
+ * reminder's alerts, priority or repeat, set by hand): it has no home on
+ * that list, and a later turn's move is held for the same. Only what the
+ * form held is asked there: the phrase's own time and alerts are the
+ * phrase's to give, and where the list keeps none the card shows none.
+ * Its own repeat is asked as a turn's is: where the list keeps none the
+ * to-do would never come back, so the words are not taken.
  */
 export const formLoss = (
   prefill: QuickAddTaskPrefill,
   held: DraftExtras | undefined,
-  { container, reminders }: Pick<StartOptions, 'container' | 'reminders'>,
+  {
+    container,
+    ownRule,
+    reminders,
+  }: Pick<StartOptions, 'container' | 'reminders'> & {
+    /** The draft's repeat is the phrase's own; absent, it is the form's (`withFormRule`) or none. */
+    readonly ownRule?: boolean | undefined;
+  },
   refuse: Refuse | undefined,
 ): string | undefined => {
-  if (container?.kind !== 'list' || held?.reminder === undefined) {
-    return undefined;
-  }
-  const { time: _time, ...untimed } = prefill;
-  const item: QuickAddItem = { kind: 'task', prefill: untimed };
+  const { recurrence: _rule, time: _time, ...bare } = prefill;
+  const kept = ownRule
+    ? bare
+    : { ...bare, ...(prefill.recurrence ? { recurrence: prefill.recurrence } : {}) };
+  const item: QuickAddItem = { kind: 'task', prefill: kept };
   // Alerts the phrase takes off are not lost; one it adds is its own.
   const takenOff = reminders ? { ...reminders, add: [] } : undefined;
-  return refuse?.({ extras: held, id: FORM_DRAFT_ID, item }, item, false, takenOff, container);
+  const lost =
+    container?.kind === 'list' && held?.reminder !== undefined
+      ? refuse?.({ extras: held, id: FORM_DRAFT_ID, item }, item, false, takenOff, container)
+      : undefined;
+  if (lost !== undefined || ownRule !== true) {
+    return lost;
+  }
+  // The phrase's time as it is, so only its repeat is the change asked about.
+  const { recurrence: _own, ...before } = prefill;
+  return refuse?.(
+    { extras: held, id: FORM_DRAFT_ID, item: { kind: 'task', prefill: before } },
+    { kind: 'task', prefill },
+    false,
+    undefined,
+    container,
+  );
 };
 
 /**
@@ -2033,7 +2122,7 @@ export const useDraftThread = ({
         const change: DraftChange = {
           ...(container ? { container } : {}),
           id: draft.id,
-          item: convertQuickAddItem({ kind: 'event', prefill: result.prefill }, draft.item.kind),
+          item: refinedItem(draft.item, result.prefill),
           ...(result.notes ? { notes: result.notes } : {}),
           ...(result.reminders ? { reminders: result.reminders } : {}),
           ...(result.saidDay ? { saidDay: true } : {}),
@@ -2169,10 +2258,7 @@ export const useDraftThread = ({
                         ...(container ? { container } : {}),
                         ...(guests ? { guests } : {}),
                         id: draft.id,
-                        item: convertQuickAddItem(
-                          { kind: 'event', prefill: result.prefill },
-                          draft.item.kind,
-                        ),
+                        item: refinedItem(draft.item, result.prefill),
                         ...(result.notes ? { notes: result.notes } : {}),
                         ...(placeFound ? { place: placeFound } : {}),
                         ...(result.reminders ? { reminders: result.reminders } : {}),
@@ -2440,14 +2526,25 @@ export const useDraftThread = ({
       return undefined;
     }
     // What the form held before the phrase: the first draft's, and where a name is looked up from.
-    const held = firstDraftExtras(read?.().extras);
+    const form = read?.();
+    const held = firstDraftExtras(form?.extras);
     const container =
       result.kind === 'task'
         ? containerChange(result, 'task', containers, held?.listKey)
         : containerChange(result, 'event', containers, held?.calendarKey);
+    const todo = result.kind === 'task' ? withFormRule(result.prefill, form) : undefined;
     const lost =
-      result.kind === 'task'
-        ? formLoss(result.prefill, held, { container, reminders: result.reminders }, refuse)
+      result.kind === 'task' && todo !== undefined
+        ? formLoss(
+            todo,
+            held,
+            {
+              container,
+              ownRule: result.prefill.recurrence !== undefined,
+              reminders: result.reminders,
+            },
+            refuse,
+          )
         : undefined;
     if (lost !== undefined) {
       return lost;
@@ -2455,7 +2552,7 @@ export const useDraftThread = ({
     const started = start(
       [
         result.kind === 'task'
-          ? { kind: 'task', prefill: result.prefill }
+          ? { kind: 'task', prefill: todo ?? result.prefill }
           : { kind: 'event', prefill: result.prefill },
       ],
       text,

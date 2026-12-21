@@ -1,0 +1,15 @@
+{
+  "lang": "de",
+  "tags": ["task", "repeat"],
+  "turns": [
+    {
+      "input": { "text": "Erinnere mich jeden Dienstag, den Müll rauszubringen" },
+      "expect": {
+        "kind": "task",
+        "title": ["müll rausbringen", "den müll rausbringen", "müll rauszubringen"],
+        "weekday": 2,
+        "repeat": { "freq": "weekly" }
+      }
+    }
+  ]
+}
