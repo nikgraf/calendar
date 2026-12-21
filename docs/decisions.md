@@ -40,6 +40,11 @@ These choices still shape Solunivo. For how they work, see the
 - **Code checks** (2026-12-10, #297, #298, #442, #444, #446). Cap complexity
   at 40 without exceptions. Use type-aware lint and the Effect language
   service to catch unsafe assumptions and missing dependencies before runtime.
+- **Effect checks for T3** (2026-12-10, #447). Sessions that start above
+  the checkouts miss the project plugin and hook. Install launchers once
+  per user so new worktrees get diagnostics without separate approvals.
+  Keep the checks in the checkouts so installed copies cannot drift.
+  Restrict both launchers to that repository’s registered worktrees.
 - **Guards as lint rules** (2026-12-20, #491, #493, #497). A guard a built-in
   Oxlint rule can state lives in `vite.config.ts` with its reason: the array
   methods Hermes lacks, Effect's migration runner, and failure text through

@@ -118,6 +118,14 @@ A signed macOS 27 probe confirmed these rules for [the updater](../apps/desktop/
 - `no-restricted-imports` refuses React's effect hooks outside [scripts/lint/effectFiles.ts](../scripts/lint/effectFiles.ts). React's own rules catch state set straight in an effect, not a step taken through a callback. `effectFiles.test.ts` fails when a listed file has no effect left: take it off the list. A new hook for a timer, an observer or a device may join it. An override's options replace the rule's, so every `no-restricted-imports` in `vite.config.ts` names all its groups again.
 - Knip may miss environment-specific test globs or dynamic member access; it reads `vp pack` entries from `vite.config.ts` itself, and a redundant entry fails `pnpm knip`. Confirm a real caller before adding a documented exception in `knip.config.ts`.
 
+### Effect checks for T3
+
+T3 can start agents in the folder above the checkouts. Those sessions miss the project's Claude Code plugin and Codex hook. On a dedicated account with trusted checkouts, run `pnpm install` and then `node scripts/install-agent-tooling.ts` from the Calendar root. Restart the agents. Repeat the installer after changes to `scripts/agent-tooling/` or `scripts/agentTooling.ts`.
+
+- Claude Code loads `~/.claude/skills/effect-language-service/` for every session. It runs one language server for all checkouts, preferring the session folder, then its `calendar/`, then the child with the most recently modified relay. Outside Calendar it can fail and leave TypeScript without a server. Remove that plugin directory to disable it.
+- Codex runs the user hook in `~/.codex/hooks.json` after `apply_patch`. The installer asks `codex app-server` to approve the hook's current hash. Rerun the installer if that approval goes stale. The hook runs each affected checkout's own diagnostics script. Both launchers run scripts only in the Git worktrees of the repository selected at installation. New worktrees qualify automatically, so use trusted branches. A separate clone needs its own installation, which replaces the previous selection.
+- Inside a trusted checkout, approving the project hook too can produce duplicate reports. Claude Code may list the second TypeScript plugin under `/plugin` errors.
+
 ## Shell and tooling
 
 - In zsh, export each variable. `env $COMMON …` can pass all flags as one assignment and silently skip a benchmark. Use `printf '%s'` for JSON, not `echo`.

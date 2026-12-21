@@ -41,6 +41,7 @@ pnpm check && pnpm knip && pnpm typecheck && pnpm test
 the whole index. Delete dead code. Register real entry points in `knip.config.ts`
 and explain every ignore.
 
+- For T3 sessions that start above trusted Calendar checkouts, see [per-user Effect checks](docs/platform-notes.md#effect-checks-for-t3) before running `node scripts/install-agent-tooling.ts`.
 - [Run the apps](README.md#run-from-source). The Mac dev profile still uses real Apple data.
 - Desktop tests: `pnpm --filter @calendar/desktop build && pnpm test:e2e`.
 - iOS tests: [set up fixtures](docs/google-sync-and-testing.md#ios-e2e), then `pnpm test:e2e:ios`. Use the [simulator skill](.agents/skills/ios-simulator/SKILL.md) for hands-on work.
