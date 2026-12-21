@@ -89,12 +89,6 @@ was written; re-verify before starting one.
       abholen, morgen um halb sechs" read as a to-do at 05:30 without
       its place (the English sentence is an event at 17:30), "Drinks …
       um neun" at 09:00, and "from Friday to Sunday" as one day.
-- [ ] A to-do's repeat from the Assistant — "water the plants every
-      Monday" as a to-do: its result keeps only the day, time and title
-      (`answerResult`, `convertQuickAddItem`), so a repeat said for it is
-      lost. A to-do's repeat is a Reminders field (`ReminderFields.repeat`,
-      kept only on a Reminders list), as its alerts are since #315. Probe
-      first whether the current model writes one for a to-do.
 - [ ] Dictation follow-ups (`docs/decisions.md` → AI, "Dictation ends
       on its words, and shows them"; measured on synthetic phrases
       only) — the pauses (900 / 1,200 ms), Reduce Background Noise and

@@ -304,6 +304,15 @@ These choices still shape Solunivo. For how they work, see the
   inside `alarms`, which every reader would carry for a Reminders-only field;
   version 0, read elsewhere as a completion time. Open: setting one in the
   form; Apple Calendar events' alarms at a place, not probed.
+- **A to-do's repeat from the Assistant** (2026-12-21, #506). Model v8
+  already wrote one; the app dropped it. The rule lives in the to-do's item,
+  as its time does, and only a Reminders list keeps it. On a Google list a
+  phrase or turn that gives a repeat is refused, a first phrase's too: a lost
+  repeat surfaces only weeks later. Checked against where the to-do lands
+  (`todoLanding`). A rule written back unchanged stays whole, day and end.
+  Rejected: `ReminderFields.repeat` as its home, a second place for one rule;
+  leaving it off the card like a first phrase's time (#315). Open: from the
+  event form, naming the Reminders list the form holds is ignored.
 - **Task order** (2026-10-15, #210, #211, #217). Use the list's update time
   to detect reordering. Moving a task between lists may not leave a deletion
   record in the old list. Check both lists and keep children with their parent.
