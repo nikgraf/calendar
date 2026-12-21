@@ -51,7 +51,7 @@ import {
 import { OwnSafeAreaView } from './OwnSafeAreaView.ts';
 import { startAssistantModel } from '../assistantRuntime.ts';
 import { startParakeet } from '../parakeetRuntime.ts';
-import { kickSync, runLocalNotifications, startSync, subscribeInvalidations } from '../backend.ts';
+import { kickSync, runLocalNotifications, subscribeInvalidations } from '../backend.ts';
 import { registerBackgroundRefresh } from '../backgroundTask.ts';
 import { sendInvitationAnswers } from '../invitationAnswers.ts';
 import { markLaunch } from '../launchTiming.ts';
@@ -90,17 +90,17 @@ const isViewKind = (value: string): value is CalendarViewKind =>
   VIEWS.some((entry) => entry.id === value);
 
 /**
- * Sync, invalidations and background refresh start here, whatever the
- * zones; the calendar itself waits for the device-local time zones so its
- * first frame is already in the primary zone (a frame in the device zone
- * followed by a re-layout would, near midnight with a distant primary,
- * also seed the focused day and "today" with the wrong date).
+ * Invalidations and background refresh start here, whatever the zones
+ * (sync starts with the tabs, in `StartupGate`); the calendar itself
+ * waits for the device-local time zones so its first frame is already in
+ * the primary zone (a frame in the device zone followed by a re-layout
+ * would, near midnight with a distant primary, also seed the focused day
+ * and "today" with the wrong date).
  */
 export function CalendarScreen() {
   const styles = useStyles(makeStyles);
   useBackendInvalidations(subscribeInvalidations);
   useEffect(() => {
-    startSync();
     registerBackgroundRefresh();
     // The Assistant's model: picked up where the last launch left it. The
     // Create lesson, Settings › Assistant and the Assistant's notice offer

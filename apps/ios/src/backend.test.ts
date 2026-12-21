@@ -18,10 +18,16 @@ vi.mock('./notifications.ts', async () => {
   const { noopNotificationSink, NotificationSink } = await import('@calendar/sync');
   return { iosNotificationSink: Layer.succeed(NotificationSink, noopNotificationSink) };
 });
+// The database another build migrated: the runner's refusal, as a defect
+// of the layer that opens it.
 vi.mock('@effect/sql-sqlite-react-native/SqliteClient', async () => {
   const { SqlClient } = await import('effect/sql/SqlClient');
+  const { DatabaseMismatchError } = await import('@calendar/db');
   return {
-    layer: () => Layer.effect(SqlClient)(Effect.die(new Error('Database is ahead of this build'))),
+    layer: () =>
+      Layer.effect(SqlClient)(
+        Effect.die(DatabaseMismatchError.make({ message: 'Database is ahead of this build' })),
+      ),
   };
 });
 vi.mock('./appleCalendarClient.ts', async () => {
@@ -74,7 +80,7 @@ vi.mock('./remindersClient.ts', async () => {
   return { iosRemindersClient: client, iosRemindersLayer: Layer.succeed(RemindersClient, client) };
 });
 
-const { backendClient } = await import('./backend.ts');
+const { backendClient, startSync } = await import('./backend.ts');
 
 beforeEach(() => {
   native.calendar.mockReset();
@@ -113,5 +119,15 @@ describe.each([
       _tag: 'Failure',
       failure: { message: expect.stringContaining('Native permission request failed') },
     });
+  });
+});
+
+describe('startSync', () => {
+  // It used to swallow the failure: the calendar sat on its loading orb.
+  it('answers why the backend could not start, the same on every call', async () => {
+    const failure = await startSync();
+    expect(failure?.message).toBe("Solunivo can't open the data on this iPhone");
+    expect(failure?.detail).toContain('delete Solunivo');
+    await expect(startSync()).resolves.toBe(failure);
   });
 });
