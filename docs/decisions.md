@@ -22,9 +22,14 @@ These choices still shape Solunivo. For how they work, see the
   settings without pairing devices or running a server. Compressed base32 is
   compact in a QR code and survives pasting. Never transfer credentials or
   agent permissions.
-- **Startup failures** (2026-12-01, #374, #392). Check each migration's ID
-  and name. Append new migrations rather than renaming old ones. If a database
-  has an unknown history, explain the failure instead of deleting local edits.
+- **Startup failures** (2026-12-01, #374, #392, #505). Check each migration's
+  ID and name. Append new migrations rather than renaming old ones. If a
+  database has an unknown history, explain the failure instead of deleting
+  local edits: the Mac in a dialog, the iPhone in place of its tabs, which
+  read the start's own answer rather than each read's failure. No retry in
+  the same launch, since the runtime keeps a failed build. Open: after a good
+  start, a SQL error on one of the calendar's settings reads still leaves it
+  loading.
 
 ## CI and dependencies
 
