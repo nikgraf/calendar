@@ -1,13 +1,18 @@
+import { TaskListInfo, TaskRecord } from '@calendar/core';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Schema } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
+import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
 import { DatabaseMismatchError, runMigrations, runMigrationsWith } from './migrate.ts';
 import { type Migration, migrations } from './migrations.ts';
+import { TaskRepo } from './repos.ts';
 import { rowsOf } from './sqlRows.ts';
 
 const sqlLayer = () => SqliteClient.layer({ filename: ':memory:' });
+const repoLayer = () =>
+  TaskRepo.layer.pipe(Layer.provideMerge(sqlLayer()), Layer.provideMerge(reactivityLayer));
 
 const appliedIds = Effect.gen(function* () {
   const sql = yield* SqlClient;
@@ -87,6 +92,68 @@ describe('runMigrations', () => {
       ]);
       yield* sql`SELECT location_alarms FROM tasks`;
     }).pipe(Effect.provide(sqlLayer())),
+  );
+
+  it.effect('lets that full pass rewrite a reminder Reminders has not changed since', () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient;
+      // The old bridge read an alarm at a place as an alert at the due time.
+      yield* runMigrationsWith(migrations.slice(0, 1));
+      yield* sql`INSERT INTO accounts (id, email, status, created_at, provider, tasks_enabled)
+        VALUES ('apple-reminders', '', 'ok', 1, 'apple', 1),
+               ('acc-1', 'acc-1@example.com', 'ok', 1, 'google', 1)`;
+      yield* sql`INSERT INTO task_lists (account_id, id, title, provider, synced_at)
+        VALUES ('apple-reminders', 'list-a', 'Reminders', 'apple', 10),
+               ('acc-1', 'list-g', 'Errands', 'google', 10)`;
+      yield* sql`INSERT INTO tasks (account_id, list_id, id, title, status, alarms,
+                                    updated_at, synced_at)
+        VALUES ('apple-reminders', 'list-a', 'r1', 'Water the balcony', 'needsAction',
+                '[-15,0]', 100, 10),
+               ('acc-1', 'list-g', 'g1', 'Pay rent', 'needsAction', NULL, 100, 10)`;
+      yield* runMigrations;
+      const home = {
+        lat: 48.2,
+        lng: 16.37,
+        proximity: 'enter',
+        radius: 150,
+        title: 'Home',
+      } as const;
+      const repo = yield* TaskRepo;
+      // The full pass: the same reminder, unchanged in Reminders, read anew.
+      yield* repo.replaceMirror({
+        accountId: 'apple-reminders',
+        changed: [
+          TaskRecord.make({
+            accountId: 'apple-reminders',
+            alarms: [-15],
+            id: 'r1',
+            listId: 'list-a',
+            locationAlarms: [home],
+            provider: 'apple',
+            status: 'needsAction',
+            title: 'Water the balcony',
+            updatedAt: 100,
+          }),
+        ],
+        ids: [{ id: 'r1', listId: 'list-a' }],
+        lists: [
+          TaskListInfo.make({
+            accountId: 'apple-reminders',
+            id: 'list-a',
+            isVisible: true,
+            provider: 'apple',
+            title: 'Reminders',
+          }),
+        ],
+        syncedAt: 20,
+      });
+      const reminder = yield* repo.get('apple-reminders', 'list-a', 'r1');
+      expect(reminder?.alarms).toEqual([-15]);
+      expect(reminder?.locationAlarms).toEqual([home]);
+      expect(reminder?.updatedAt).toBe(100);
+      // Google's rows are not Reminders': their versions stay.
+      expect((yield* repo.get('acc-1', 'list-g', 'g1'))?.updatedAt).toBe(100);
+    }).pipe(Effect.provide(repoLayer())),
   );
 
   it.effect('rolls back a failing migration atomically and retries it next run', () =>

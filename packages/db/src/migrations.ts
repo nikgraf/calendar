@@ -346,11 +346,16 @@ const baseline = Effect.gen(function* () {
  * Reminders bridge read such an alarm as an alert at the due time, and a
  * delta pass reads again only what changed in Reminders since its
  * watermark: the watermark goes, so the next pass reads every reminder.
+ * That pass writes a row only when its version is newer, and a reminder
+ * nobody changed keeps its version: each stored reminder steps back one
+ * millisecond, so the pass rewrites it and the shown dates do not move.
  */
 const taskLocationAlarms = Effect.gen(function* () {
   const sql = yield* SqlClient;
   yield* sql`ALTER TABLE tasks ADD COLUMN location_alarms TEXT`;
   yield* sql`UPDATE sync_state SET last_sync_at = NULL WHERE scope = 'reminders'`;
+  yield* sql`UPDATE tasks SET updated_at = updated_at - 1
+    WHERE account_id IN (SELECT id FROM accounts WHERE provider = 'apple')`;
 });
 
 /**
