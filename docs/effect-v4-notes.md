@@ -11,6 +11,11 @@ and run the workflow at the UI or host boundary. For in-process requests,
 provide the managed runtime's `contextEffect` so caller interruption reaches
 the handler. Keep long-lived workers in the service layer's scope instead.
 
+A `ManagedRuntime` keeps a failed layer build: every later run rejects with
+the same error, and the layer is not built again. Check a start once with
+`runtime.context()` (iOS `startSync`, desktop `host.ready`) and say why it
+failed; retrying takes a new process.
+
 ## Services and lifetimes
 
 ```ts

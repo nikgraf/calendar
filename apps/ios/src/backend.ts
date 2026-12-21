@@ -52,6 +52,7 @@ import { iosContactsClient, iosContactsLayer } from './contactsClient.ts';
 import { iosAppleCalendarClient, iosAppleCalendarLayer } from './appleCalendarClient.ts';
 import { iosGeoLayer } from './geoClient.ts';
 import { iosRemindersClient, iosRemindersLayer } from './remindersClient.ts';
+import { startupFailureText, type StartupFailureText } from './startupFailureText.ts';
 
 class OAuthNotConfiguredError extends Schema.TaggedError<
   OAuthNotConfiguredError,
@@ -209,37 +210,47 @@ export const backendClient: BackendClient = {
     ),
 };
 
-/**
- * Whether startup already ran. "Try again" on the error screen remounts
- * the screen that calls startSync: the services' `start`s run once anyway,
- * and this keeps the fixture and live seeds from running again.
- */
-let syncStarted = false;
-
-export const startSync = (): void => {
-  if (syncStarted) {
-    return;
+/** What runs once the runtime is up: the seeds of test bundles, then sync, the schedule and the mirrors. */
+const startServices = Effect.gen(function* () {
+  if (useGoogleFixture) {
+    yield* seedFixtureAccounts(googleFixture);
   }
-  syncStarted = true;
-  runtime
-    .runPromise(
-      Effect.gen(function* () {
-        if (useGoogleFixture) {
-          yield* seedFixtureAccounts(googleFixture);
-        }
-        if (useGoogleLive) {
-          yield* seedLiveAccount(liveSeed);
-        }
-        const engine = yield* SyncEngine;
-        yield* engine.start;
-        yield* (yield* LocalNotifications).start;
-        yield* (yield* Mirrors).start;
-      }),
-    )
-    .catch(() => {
-      // Same reasoning as kickSync: a failed start must not surface as an
-      // unhandled rejection; the engine logs its own failures.
-    });
+  if (useGoogleLive) {
+    yield* seedLiveAccount(liveSeed);
+  }
+  const engine = yield* SyncEngine;
+  yield* engine.start;
+  yield* (yield* LocalNotifications).start;
+  yield* (yield* Mirrors).start;
+});
+
+/**
+ * Startup's answer, once per launch. "Try again" on the error screen
+ * remounts the screen that calls startSync: it gets the same answer, the
+ * services' `start`s run once anyway, and the fixture and live seeds do
+ * not run again.
+ */
+let started: Promise<StartupFailureText | null> | undefined;
+
+/**
+ * Starts the services and answers whether the backend started: null, or
+ * what to show in place of the calendar. Building the runtime opens and
+ * migrates the database, so a database this build refuses ends it here.
+ * The runtime keeps a failed build: every read fails the same way, and
+ * only a new launch tries again. Never rejects.
+ */
+export const startSync = (): Promise<StartupFailureText | null> => {
+  started ??= runtime.context().then(
+    () => {
+      runtime.runPromise(startServices).catch(() => {
+        // Same reasoning as kickSync: a failed start must not surface as an
+        // unhandled rejection; the engine logs its own failures.
+      });
+      return null;
+    },
+    (error: unknown) => startupFailureText(error),
+  );
+  return started;
 };
 
 // Immediate refresh when the app returns to the foreground; queued
