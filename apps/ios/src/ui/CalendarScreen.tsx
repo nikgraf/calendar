@@ -36,7 +36,7 @@ import {
   WEEK_SWIPE_BUFFER,
   weekStart,
 } from '@calendar/core';
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { MenuView } from '@expo/ui/community/menu';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -51,10 +51,9 @@ import {
 import { OwnSafeAreaView } from './OwnSafeAreaView.ts';
 import { startAssistantModel } from '../assistantRuntime.ts';
 import { startParakeet } from '../parakeetRuntime.ts';
-import { kickSync, runLocalNotifications, startSync, subscribeInvalidations } from '../backend.ts';
+import { kickSync, runLocalNotifications, subscribeInvalidations } from '../backend.ts';
 import { registerBackgroundRefresh } from '../backgroundTask.ts';
 import { sendInvitationAnswers } from '../invitationAnswers.ts';
-import type { StartupFailureText } from '../startupFailureText.ts';
 import { markLaunch } from '../launchTiming.ts';
 import { useOnboardingEnabled } from '../onboarding.ts';
 import { setSetupPhase } from '../settingsCodeInbox.ts';
@@ -69,7 +68,6 @@ import { InvitationCard } from './invitation/InvitationCard.tsx';
 import { cardReducer, INITIAL_CARD } from './invitation/invitationCard.ts';
 import { useInvitationRequests } from './invitation/invitationRequests.ts';
 import { MonthGrid } from './MonthGrid.tsx';
-import { StartupFailure } from './StartupFailure.tsx';
 import {
   ConflictBanner,
   DroppedToast,
@@ -92,21 +90,17 @@ const isViewKind = (value: string): value is CalendarViewKind =>
   VIEWS.some((entry) => entry.id === value);
 
 /**
- * Sync, invalidations and background refresh start here, whatever the
- * zones; the calendar itself waits for the device-local time zones so its
- * first frame is already in the primary zone (a frame in the device zone
- * followed by a re-layout would, near midnight with a distant primary,
- * also seed the focused day and "today" with the wrong date). A backend
- * that did not start (a database another build migrated) would leave
- * those reads unanswered for good, so its failure shows here instead.
+ * Invalidations and background refresh start here, whatever the zones
+ * (sync starts with the tabs, in `StartupGate`); the calendar itself
+ * waits for the device-local time zones so its first frame is already in
+ * the primary zone (a frame in the device zone followed by a re-layout
+ * would, near midnight with a distant primary, also seed the focused day
+ * and "today" with the wrong date).
  */
 export function CalendarScreen() {
   const styles = useStyles(makeStyles);
-  const [failure, setFailure] = useState<StartupFailureText | null>(null);
   useBackendInvalidations(subscribeInvalidations);
   useEffect(() => {
-    // startSync never rejects: it answers the failure, or null.
-    void startSync().then(setFailure);
     registerBackgroundRefresh();
     // The Assistant's model: picked up where the last launch left it. The
     // Create lesson, Settings › Assistant and the Assistant's notice offer
@@ -127,13 +121,6 @@ export function CalendarScreen() {
   const prefs = useViewPreferences();
   // Read with them, so an editor finds the default calendar as it opens.
   const newEvents = useNewEventSettings();
-  if (failure !== null) {
-    return (
-      <OwnSafeAreaView style={styles.safeArea}>
-        <StartupFailure failure={failure} />
-      </OwnSafeAreaView>
-    );
-  }
   if (!zones.loaded || prefs === null || newEvents === null) {
     // The first read starts the backend (the database, its migrations):
     // usually quicker than the orb's delay, so it seldom shows.

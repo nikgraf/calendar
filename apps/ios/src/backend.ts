@@ -226,15 +226,15 @@ const startServices = Effect.gen(function* () {
 
 /**
  * Startup's answer, once per launch. "Try again" on the error screen
- * remounts the screen that calls startSync: it gets the same answer, the
- * services' `start`s run once anyway, and the fixture and live seeds do
- * not run again.
+ * remounts the tabs, whose `StartupGate` calls startSync: it gets the
+ * same answer, the services' `start`s run once anyway, and the fixture
+ * and live seeds do not run again.
  */
 let started: Promise<StartupFailureText | null> | undefined;
 
 /**
  * Starts the services and answers whether the backend started: null, or
- * what to show in place of the calendar. Building the runtime opens and
+ * what to show in place of the tabs. Building the runtime opens and
  * migrates the database, so a database this build refuses ends it here.
  * The runtime keeps a failed build: every read fails the same way, and
  * only a new launch tries again. Never rejects.

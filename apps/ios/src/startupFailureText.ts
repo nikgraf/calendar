@@ -2,8 +2,8 @@ import { errorMessage } from '@calendar/core';
 import { isDatabaseMismatchError } from '@calendar/db';
 
 /**
- * What the calendar says in place of its loading orb when the backend
- * did not start. Without it the iPhone waits for reads that never answer.
+ * What the iPhone shows in place of its tabs when the backend did not
+ * start. Without it the calendar waits for reads that never answer.
  * The Mac says the same on its startup failure dialog
  * (`apps/desktop/electron/startupFailureText.ts`).
  */

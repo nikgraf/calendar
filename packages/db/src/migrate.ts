@@ -7,8 +7,8 @@ import { rowsOf } from './sqlRows.ts';
 /**
  * The runner's refusal of a database this build did not make: a later
  * build, a branch's build or a re-collapsed baseline wrote it. The desktop
- * says so on its startup failure dialog, the iPhone in place of the
- * calendar.
+ * says so on its startup failure dialog, the iPhone in place of its
+ * tabs.
  */
 export class DatabaseMismatchError extends Schema.TaggedError<
   DatabaseMismatchError,

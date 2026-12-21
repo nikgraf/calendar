@@ -12,9 +12,10 @@ provide the managed runtime's `contextEffect` so caller interruption reaches
 the handler. Keep long-lived workers in the service layer's scope instead.
 
 A `ManagedRuntime` keeps a failed layer build: every later run rejects with
-the same error, and the layer is not built again. Check a start once with
-`runtime.context()` (iOS `startSync`, desktop `host.ready`) and say why it
-failed; retrying takes a new process.
+the same error, and the layer is not built again. So a failed start is said
+once, where the app starts (the Mac's `host.ready` dialog, the iPhone's
+`startSync` answer, read from `runtime.context()`), and retrying takes a new
+process.
 
 ## Services and lifetimes
 
