@@ -103,8 +103,8 @@ and ask for confirmation. Reject fields a provider cannot store with
 `UnsupportedForProviderError` rather than silently ignoring them.
 
 - **Same Google account:** queue the native move. Move the whole event series or the task with its children. Move dependent edits to the destination behind it. Do not send the source etag after an event move. A failed move takes dependent edits back to the source.
-- **Apple to Apple, same item type:** change the calendar or list in EventKit. An event move affects the whole series.
-- **Different accounts, providers or item types:** create a copy and remove the source. Copies omit guests and changed occurrences. When copying to Apple, create there first. A failed delete may leave a duplicate.
+- **Apple to Apple, same item type:** change the calendar or list in EventKit. An event move affects the whole series. Only its “Free” mark can get lost, in a calendar that keeps none.
+- **Different accounts, providers or item types:** create a copy and remove the source. Copies omit guests and changed occurrences. An event’s copy keeps the “Free” mark, except in an Apple calendar that keeps none. When copying to Apple, create there first. A failed delete may leave a duplicate.
 - **Copying to Google:** keep `PendingOp.copySource` until the copy lands. Hold Google source deletes. For Apple, remove the original after queuing and keep a recovery snapshot. On failure recreate it with a new ID, without detached occurrences. If EventKit refuses, keep the copy queued with its snapshot: the drain retries, and a discard or account removal fails with `SourceNotRestoredError`. If its calendar or list can no longer be found (`SourceGoneError`: deleted, or given a new identifier by a full sync), a discard or account removal asks first (`ConfirmSourceLossError`) and, agreed with `confirmSourceLoss`, lets the source go. Never recreate it elsewhere or in a calendar matched by title. Pass recovery data along if the user moves the copy again. Release it before removing a destination account.
 
 An event can become a task for one occurrence or the entire series, not
@@ -184,7 +184,7 @@ copies with marked destination events and writes only the difference. The
 destination is the record of work already done. A stopped run can start again.
 
 - Resolve every source and destination unambiguously. Ignore local visibility. Use the mirror's time zone and portable IDs. Require healthy accounts, Google data refreshed within five minutes and no pending source edits. Reject Exchange destinations and destinations with another mirror's copies.
-- Copy only allowed fields. Never copy guests or reminders. Private events show only the busy label. Availability merges overlaps. Hide marked copies from normal reads to avoid duplicates and loops.
+- Copy only allowed fields. Never copy guests or reminders. Private events show only the busy label. Availability merges overlaps and leaves out events marked free. Hide marked copies from normal reads to avoid duplicates and loops.
 - Google uses a deterministic `slnvmr` ID plus `solunivo.mirror` in private properties. Apple uses an `x-solunivo-mirror:` URL. Markers contain hashes and a revision, not source names. Never register that URL scheme.
 - Write directly under `SyncEngine.exclusive`, not through the user queue. Use Google `PUT` so removed fields disappear. On `409`, inspect the existing copy before writing. Apple commits batches. Pause if another device wrote a newer revision.
 - With an unchanged definition, a delete above the larger of ten copies or 30% waits ten minutes or for **Run now**. A third identical create or update within a day pauses that device. Deletes do not count toward this limit.

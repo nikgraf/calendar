@@ -30,6 +30,7 @@ import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { DateTime, Effect, Fiber, Layer, Result, Scheduler } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
+import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
@@ -103,6 +104,7 @@ const appleFake = () =>
       isDefault: id === 'ek-home',
       sourceTitle: 'iCloud',
       sourceType: 'calDAV' as const,
+      supportsFree: true,
       title: id,
       type: 'calDAV' as const,
     })),
@@ -327,6 +329,7 @@ describe('moveEvent inside one Google account', () => {
       ).toEqual({
         attendees: 0,
         emailReminders: 0,
+        freeMark: false,
         meetingLink: false,
         modifiedOccurrences: 0,
         unsupportedRuleParts: [],
@@ -740,6 +743,7 @@ describe('moveEvent across accounts and providers', () => {
         expect(yield* mutations.previewMove(params)).toEqual({
           attendees: 1,
           emailReminders: 0,
+          freeMark: false,
           meetingLink: false,
           modifiedOccurrences: 0,
           unsupportedRuleParts: [],
@@ -1015,6 +1019,157 @@ describe('moveEvent across accounts and providers', () => {
       expect(yield* rowAt('acc-1', 'cal-1', 'evt-a')).toBeNull();
     }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), appleFake()))),
   );
+});
+
+/** Dentist marked free, and `ek-local`, a calendar on the device that keeps no such mark. */
+const freeDentist = () => {
+  const apple = appleFake();
+  const { calendars, series } = apple.state;
+  calendars.set('ek-local', {
+    ...calendars.get('ek-home')!,
+    id: 'ek-local',
+    isDefault: false,
+    sourceTitle: 'On My Mac',
+    sourceType: 'local',
+    supportsFree: false,
+    type: 'local',
+  });
+  const dentist = series.get('ek-single')!;
+  dentist.event = { ...dentist.event, availability: 'free' };
+  return apple;
+};
+const seedWithLocal = (events: ReadonlyArray<EventRecord> = []) =>
+  Effect.gen(function* () {
+    yield* seed(events);
+    yield* (yield* CalendarRepo).upsertMany([
+      calendar(APPLE_CALENDAR_ACCOUNT_ID, 'ek-local', 'apple'),
+    ]);
+  });
+const DENTIST = [APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'] satisfies [
+  string,
+  string,
+  string,
+];
+const availabilityOf = (apple: ReturnType<typeof appleFake>, title: string) =>
+  [...apple.state.series.values()].find((entry) => entry.event.title === title)?.event.availability;
+
+describe('moving an event marked free', () => {
+  it.effect('Apple → Google: the copy is free, and so is the source made again', () => {
+    const apple = freeDentist();
+    const sent: Array<string | undefined> = [];
+    const google = recordingGoogle([], {
+      insertEvent: ({ event }) => {
+        sent.push(event.transparency);
+        return Effect.fail(GoogleApiError.make({ message: 'forbidden', status: 403 }));
+      },
+    });
+    return Effect.gen(function* () {
+      yield* seedWithLocal();
+      const mutations = yield* EventMutations;
+      const params = move(DENTIST, ['acc-1', 'cal-2']);
+      expect(yield* mutations.previewMove(params)).toMatchObject({ freeMark: false });
+      yield* mutations.moveEvent(params);
+      expect((yield* queued)[0]?.payload?.transparency).toBe('transparent');
+      expect(availabilityOf(apple, 'Dentist')).toBeUndefined();
+      yield* mutations.processPendingOps;
+      expect(sent).toEqual(['transparent']);
+      expect(availabilityOf(apple, 'Dentist')).toBe('free');
+    }).pipe(noYield, Effect.provide(testLayer(google, apple)));
+  });
+
+  it.effect('Google → Apple: free where the calendar keeps it, a named loss where not', () => {
+    const apple = freeDentist();
+    return Effect.gen(function* () {
+      yield* seedWithLocal([
+        googleEvent({ transparency: 'transparent' }),
+        googleEvent({ id: 'evt-b', title: 'Review', transparency: 'opaque' }),
+      ]);
+      const mutations = yield* EventMutations;
+      const free = ['acc-1', 'cal-1', 'evt-a'] satisfies [string, string, string];
+      const local = move(free, [APPLE_CALENDAR_ACCOUNT_ID, 'ek-local']);
+      expect(yield* mutations.previewMove(local)).toMatchObject({ freeMark: true });
+      const kept = move(free, [APPLE_CALENDAR_ACCOUNT_ID, 'ek-work']);
+      expect(yield* mutations.previewMove(kept)).toMatchObject({ freeMark: false });
+      yield* mutations.moveEvent(kept);
+      expect(availabilityOf(apple, 'Planning')).toBe('free');
+
+      const busy = move(['acc-1', 'cal-1', 'evt-b'], [APPLE_CALENDAR_ACCOUNT_ID, 'ek-local']);
+      expect(yield* mutations.previewMove(busy)).toMatchObject({ freeMark: false });
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
+  it.effect('Apple → Apple: names the loss only toward a calendar without the mark', () => {
+    const apple = freeDentist();
+    return Effect.gen(function* () {
+      yield* seedWithLocal();
+      const mutations = yield* EventMutations;
+      const preview = (event: [string, string, string], calendarId: string) =>
+        mutations.previewMove(move(event, [APPLE_CALENDAR_ACCOUNT_ID, calendarId]));
+      expect(yield* preview(DENTIST, 'ek-local')).toMatchObject({ freeMark: true });
+      expect(yield* preview(DENTIST, 'ek-work')).toMatchObject({ freeMark: false });
+      const standup = [APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-series'] satisfies [
+        string,
+        string,
+        string,
+      ];
+      expect(yield* preview(standup, 'ek-local')).toMatchObject({ freeMark: false });
+      // One occurrence of it marked free on its own has a mark to lose too.
+      yield* apple.client.update({
+        changes: { availability: 'free' },
+        ref: { id: 'ek-series', originalStartUtc: base + 7 * 24 * HOUR },
+        span: 'thisEvent',
+      });
+      expect(yield* preview(standup, 'ek-local')).toMatchObject({ freeMark: true });
+      expect(yield* preview(standup, 'ek-work')).toMatchObject({ freeMark: false });
+
+      // A series years old: a mark still to come counts, however far from its
+      // start. EventKit reads four years at a time, and the second four of this
+      // one end tomorrow.
+      const WEEK = 7 * 24 * HOUR;
+      yield* TestClock.setTime(base);
+      const old = base - 417 * WEEK;
+      yield* apple.client.create({
+        calendarId: 'ek-home',
+        event: {
+          endUtc: old + HOUR,
+          recurrence: [{ freq: 'weekly', interval: 1 }],
+          startUtc: old,
+          timeZone: 'UTC',
+          title: 'Choir',
+        },
+      });
+      const choir = [...apple.state.series.keys()].at(-1)!;
+      const choirRef = [APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', choir] satisfies [
+        string,
+        string,
+        string,
+      ];
+      expect(yield* preview(choirRef, 'ek-local')).toMatchObject({ freeMark: false });
+      yield* apple.client.update({
+        changes: { availability: 'free' },
+        ref: { id: choir, originalStartUtc: base + 2 * WEEK },
+        span: 'thisEvent',
+      });
+      expect(yield* preview(choirRef, 'ek-local')).toMatchObject({ freeMark: true });
+    }).pipe(Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
+  it.effect('Google → another Google account: the copy is free', () => {
+    const sent: Array<string | undefined> = [];
+    const google = recordingGoogle([], {
+      insertEvent: ({ event }) => {
+        sent.push(event.transparency);
+        return Effect.succeed({ ...(event as GcalEvent), etag: '"new"', status: 'confirmed' });
+      },
+    });
+    return Effect.gen(function* () {
+      yield* seed([googleEvent({ transparency: 'transparent' })]);
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-2', 'cal-3']));
+      yield* mutations.processPendingOps;
+      expect(sent).toEqual(['transparent']);
+    }).pipe(noYield, Effect.provide(testLayer(google, appleFake())));
+  });
 });
 
 /** Google turns every new event down, as for a calendar it no longer lets us write. */

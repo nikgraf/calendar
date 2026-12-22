@@ -415,6 +415,16 @@ These choices still shape Solunivo. For how they work, see the
   Rejected: a "may create calendars" switch, and leaving the new calendar at
   the agent's default level. Open: renaming or deleting a calendar, and the
   time zone Google gives a new calendar.
+- **Apple events marked free** (2026-12-22, #507). Only EventKit's `free`
+  leaves an event's time open; busy, tentative, unavailable and calendars
+  that keep no availability block it. A move or a split carries the mark,
+  also on a Google insert. `previewMove` names it where the Apple calendar
+  can't keep it. Mirrors that skip free events delete such copies on their
+  next run. Rejected: naming the mark lost on every move to Apple, since a
+  source remade after a failed copy needs the write anyway. Open: a real
+  iCloud, CalDAV or Exchange account is unverified, the app has no Free/Busy
+  control, and a device on an older version can put such copies back until
+  its mirror pauses.
 
 ## Brand and website
 

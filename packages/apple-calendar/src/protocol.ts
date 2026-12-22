@@ -55,6 +55,11 @@ export const AppleCalendarJson = Schema.Struct({
     'other',
     'subscribed',
   ]),
+  /**
+   * Its events can be marked free (EKCalendar.supportedEventAvailabilities):
+   * not in a local or subscribed calendar. Absent = no.
+   */
+  supportsFree: Schema.optional(Schema.Boolean),
   title: Schema.String,
   type: Schema.Literals(['birthday', 'calDAV', 'exchange', 'local', 'other', 'subscription']),
 });
@@ -86,6 +91,11 @@ export const AppleEventJson = Schema.Struct({
   alarms: Schema.optional(Schema.Array(Schema.Finite)),
   /** Read-only: EventKit cannot invite or change guests. */
   attendees: Schema.optional(Schema.Array(AppleAttendeeJson)),
+  /**
+   * EKEvent.availability, an occurrence's own where it was changed on its
+   * own. Absent in a calendar that keeps none (`supportsFree`).
+   */
+  availability: Schema.optional(Schema.Literals(['busy', 'free', 'tentative', 'unavailable'])),
   calendarId: Schema.String,
   description: Schema.optional(Schema.String),
   /** All-day only, exclusive. */
@@ -133,6 +143,11 @@ export type AppleEventJson = typeof AppleEventJson.Type;
 export interface EventWrite {
   /** Replaces the listed alarms (null = none); absolute and after-start ones stay. */
   readonly alarms?: ReadonlyArray<number> | null | undefined;
+  /**
+   * Marks the event free, for a copy of one that was; no write unmarks it.
+   * EventKit ignores it in a calendar that is not `supportsFree`.
+   */
+  readonly availability?: 'free' | undefined;
   readonly description?: string | null | undefined;
   readonly endDate?: string | undefined;
   readonly endUtc?: number | undefined;

@@ -154,11 +154,12 @@ const appleCalendar = (
   isDefault: id === 'ek-home',
   sourceTitle: 'iCloud',
   sourceType: 'calDAV',
+  supportsFree: true,
   title,
   type: 'calDAV',
 });
 
-const appleEvent = (
+export const appleEvent = (
   id: string,
   calendarId: string,
   title: string,

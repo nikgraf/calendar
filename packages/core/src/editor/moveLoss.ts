@@ -1,5 +1,6 @@
 import { Schema } from 'effect';
 import { unsupportedRuleParts } from '../recurrence/structured.ts';
+import { isMarkedFree } from '../scheduling/busy.ts';
 import type { EventRecord, TaskProvider } from '../types.ts';
 
 /**
@@ -9,13 +10,16 @@ import type { EventRecord, TaskProvider } from '../types.ts';
  * source, which cannot carry guests (re-inviting them from a new event
  * would email everyone, and EventKit cannot invite at all), a Google
  * conference link into another Google calendar, modified occurrences of
- * a series, or rule parts EventKit cannot store.
+ * a series, or rule parts EventKit cannot store. Any move into an Apple
+ * calendar can also lose the "free" mark: not every one of them keeps it.
  */
 export const MoveLoss = Schema.Struct({
   /** Guests (rooms excluded) that will not follow the event. */
   attendees: Schema.Finite,
   /** Email reminders set on the event; EventKit alarms can only pop up. */
   emailReminders: Schema.Finite,
+  /** The event is marked free and the target calendar cannot say so: it blocks time there. */
+  freeMark: Schema.Boolean,
   /** The Google conference link is dropped (a move to Apple keeps it as the event URL). */
   meetingLink: Schema.Boolean,
   /** Occurrences edited or cancelled on their own; the series moves as its rule only. */
@@ -38,22 +42,32 @@ export const isServerMove = (route: MoveRoute): boolean =>
 const NO_LOSS: MoveLoss = {
   attendees: 0,
   emailReminders: 0,
+  freeMark: false,
   meetingLink: false,
   modifiedOccurrences: 0,
   unsupportedRuleParts: [],
 };
 
+/**
+ * `targetKeepsFree`: whether an event in the target calendar can be marked
+ * free. Google's always can; an Apple calendar says (`supportsFree`).
+ */
 export const moveLoss = (
-  event: Pick<EventRecord, 'attendees' | 'hangoutLink' | 'isAllDay' | 'recurrence' | 'reminders'>,
+  event: Pick<
+    EventRecord,
+    'attendees' | 'hangoutLink' | 'isAllDay' | 'recurrence' | 'reminders' | 'transparency'
+  >,
   route: MoveRoute,
   modifiedOccurrences: number,
+  targetKeepsFree: boolean,
 ): MoveLoss => {
   if (isServerMove(route)) {
     return NO_LOSS;
   }
+  const freeMark = isMarkedFree(event) && !targetKeepsFree;
   if (route.source === 'apple' && route.target === 'apple') {
     // Same EventKit store: the event keeps its identity and detached occurrences.
-    return NO_LOSS;
+    return { ...NO_LOSS, freeMark };
   }
   return {
     attendees: (event.attendees ?? []).filter(
@@ -64,6 +78,7 @@ export const moveLoss = (
       route.target === 'apple' && event.reminders && !event.reminders.useDefault
         ? event.reminders.overrides.filter((override) => override.method === 'email').length
         : 0,
+    freeMark,
     meetingLink: route.source === 'google' && route.target === 'google' && !!event.hangoutLink,
     modifiedOccurrences,
     unsupportedRuleParts:
@@ -74,6 +89,7 @@ export const moveLoss = (
 export const isLossy = (loss: MoveLoss): boolean =>
   loss.attendees > 0 ||
   loss.emailReminders > 0 ||
+  loss.freeMark ||
   loss.meetingLink ||
   loss.modifiedOccurrences > 0 ||
   loss.unsupportedRuleParts.length > 0;
@@ -85,7 +101,7 @@ export const joinList = (items: ReadonlyArray<string>): string =>
   items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
 /** One sentence for the move confirmation, or null when nothing is lost. */
-export const moveLossSummary = (loss: MoveLoss): string | null => {
+export const moveLossSummary = (loss: MoveLoss, sameAccount: boolean): string | null => {
   const items: Array<string> = [];
   if (loss.attendees > 0) {
     items.push(plural(loss.attendees, 'guest', 'guests'));
@@ -95,6 +111,9 @@ export const moveLossSummary = (loss: MoveLoss): string | null => {
   }
   if (loss.emailReminders > 0) {
     items.push(plural(loss.emailReminders, 'email reminder', 'email reminders'));
+  }
+  if (loss.freeMark) {
+    items.push('the “Free” mark');
   }
   if (loss.modifiedOccurrences > 0) {
     items.push(plural(loss.modifiedOccurrences, 'modified occurrence', 'modified occurrences'));
@@ -106,5 +125,5 @@ export const moveLossSummary = (loss: MoveLoss): string | null => {
   }
   return items.length === 0
     ? null
-    : `Moving this event to another account drops ${joinList(items)}.`;
+    : `Moving this event to ${sameAccount ? 'that calendar' : 'another account'} drops ${joinList(items)}.`;
 };

@@ -84,6 +84,7 @@ const appleCalendar = (id: string, title: string) => ({
   isDefault: false,
   sourceTitle: 'iCloud',
   sourceType: 'calDAV' as const,
+  supportsFree: true,
   title,
   type: 'calDAV' as const,
 });
@@ -501,6 +502,55 @@ describe('calendar mirrors', () => {
           expect(yield* mac(statusOf())).toEqual({ reason: undefined, state: 'upToDate' });
         }),
       ),
+  );
+
+  it.effect('an Apple event marked free is left out, and a copy it already has goes', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        const { calendars } = world.apple.state;
+        const family = calendars.get('ek-family')!;
+        const add = (title: string, startUtc: number, availability?: 'free') =>
+          world.apple.client.create({
+            calendarId: 'ek-family',
+            event: {
+              endUtc: startUtc + HOUR,
+              startUtc,
+              title,
+              ...(availability && { availability }),
+            },
+          });
+        yield* add('Dentist', NOW + 2 * HOUR);
+        yield* add('School holidays', NOW + 6 * HOUR, 'free');
+        const mac = yield* makeDevice(world);
+        const mirrors = yield* mac(Mirrors);
+        const source = { kind: 'apple', source: 'iCloud', title: 'Family' } as const;
+
+        // As the app before it read the mark: every event counts as busy.
+        calendars.set('ek-family', { ...family, supportsFree: false });
+        yield* mirrors.save(mirror({ ...MIRROR_PRESETS.availability, sources: [source] }));
+        yield* mirrors.run();
+        const starts = () => copies(world.google).map((copy) => Date.parse(copy.start ?? ''));
+        expect(starts()).toEqual([NOW + 2 * HOUR, NOW + 6 * HOUR]);
+
+        calendars.set('ek-family', family);
+        yield* mirrors.run();
+        expect(starts()).toEqual([NOW + 2 * HOUR]);
+        expect(yield* mac(statusOf())).toEqual({ reason: undefined, state: 'upToDate' });
+
+        // A mirror that copies such events keeps them, and rewrites nothing.
+        yield* TestClock.adjust('1 second');
+        yield* mirrors.save(mirror({ sources: [source] }));
+        yield* mirrors.run();
+        expect(copies(world.google).map((copy) => copy.title)).toEqual([
+          'Dentist',
+          'School holidays',
+        ]);
+        const before = writes(world.google);
+        calendars.set('ek-family', { ...family, supportsFree: false });
+        yield* mirrors.run();
+        expect(writes(world.google)).toBe(before);
+      }),
+    ),
   );
 
   it.effect('moving a mirror to another calendar takes its copies out of the old one', () =>

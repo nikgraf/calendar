@@ -95,6 +95,7 @@ export interface LiveEvent {
   };
   readonly status?: string;
   readonly summary?: string;
+  readonly transparency?: string;
   readonly updated?: string;
 }
 
