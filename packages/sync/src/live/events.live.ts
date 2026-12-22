@@ -78,6 +78,23 @@ describe('Google: events', () => {
     }).pipe(Effect.provide(scenario.engine)),
   );
 
+  it.live('an insert marked free is free on Google; one that says nothing blocks time', () =>
+    Effect.gen(function* () {
+      const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
+      const free = yield* mutations.createEvent(timed('free', 3, { transparency: 'transparent' }));
+      const busy = yield* mutations.createEvent(timed('busy', 5));
+      yield* drain(mutations);
+      expect((yield* google.getEvent(calendar(), free.id)).transparency).toBe('transparent');
+      expect((yield* google.getEvent(calendar(), busy.id)).transparency).not.toBe('transparent');
+      yield* engine.syncAll;
+      const events = yield* EventRepo;
+      const rowOf = (id: string) => events.getById(LIVE_ACCOUNT_ID, calendar(), id);
+      expect((yield* rowOf(free.id))?.transparency).toBe('transparent');
+      expect((yield* rowOf(busy.id))?.transparency).toBe('opaque');
+      expect(yield* pendingOps).toEqual([]);
+    }).pipe(Effect.provide(scenario.engine)),
+  );
+
   it.live('re-posting a client id Google already holds is a 409', () =>
     Effect.gen(function* () {
       // The drain reads a 409 on insert as "already landed" — this pins

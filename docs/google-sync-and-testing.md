@@ -29,6 +29,8 @@ start, even after a move. An **exception** changes or cancels one slot.
 | Patch the master       | Refreshes etags and `updated` for all exceptions. A queued occurrence edit can now get `412` even when its content did not change.                                                             |
 | `events.move`          | Only the organizer can move the whole event within the account. The ID, guests, conference and exceptions move together. A deletion record stays at the source.                                |
 
+A new event blocks time unless the insert sends `transparency: transparent`.
+
 Timed instance IDs end in `_YYYYMMDDTHHMMSSZ` (original UTC start). All-day
 IDs end in `_YYYYMMDD`. Use `googleInstanceId` to build one. Read the series
 and slot from the event fields, not by splitting the ID.

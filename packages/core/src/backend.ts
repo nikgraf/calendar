@@ -75,7 +75,11 @@ export const EventDraft = Schema.Struct({
   startTimeZone: Schema.optional(Schema.String),
   startUtc: Schema.Finite,
   title: Schema.String,
-  /** Set by a copy of an event marked free (a move); absent = it blocks time. */
+  /**
+   * Set by a copy of an event marked free (a move); absent = it blocks time.
+   * An Apple calendar that keeps no such mark ignores it: `previewMove`
+   * names that loss before the copy is made.
+   */
   transparency: Schema.optional(EventTransparency),
   /**
    * Apple calendars only: the event's URL (a Google→Apple move carries the

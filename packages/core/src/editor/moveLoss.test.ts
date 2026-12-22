@@ -48,7 +48,7 @@ describe('moveLoss', () => {
       modifiedOccurrences: 2,
       unsupportedRuleParts: [],
     });
-    expect(moveLossSummary(loss)).toBe(
+    expect(moveLossSummary(loss, false)).toBe(
       'Moving this event to another account drops 2 guests, the meeting link and 2 modified occurrences.',
     );
   });
@@ -62,7 +62,7 @@ describe('moveLoss', () => {
     );
     expect(loss.meetingLink).toBe(false);
     expect(loss.unsupportedRuleParts).toEqual(['EXDATE']);
-    expect(moveLossSummary(loss)).toContain(
+    expect(moveLossSummary(loss, false)).toContain(
       'repeat rules the target calendar cannot store (EXDATE)',
     );
   });
@@ -79,7 +79,7 @@ describe('moveLoss', () => {
     const loss = moveLoss({ isAllDay: false, reminders }, toApple, 0, true);
     expect(loss.emailReminders).toBe(1);
     expect(isLossy(loss)).toBe(true);
-    expect(moveLossSummary(loss)).toBe(
+    expect(moveLossSummary(loss, false)).toBe(
       'Moving this event to another account drops 1 email reminder.',
     );
     expect(
@@ -108,18 +108,21 @@ describe('moveLoss', () => {
       true,
     );
     expect(isLossy(loss)).toBe(false);
-    expect(moveLossSummary(loss)).toBeNull();
+    expect(moveLossSummary(loss, false)).toBeNull();
   });
 
   it('names the “Free” mark only where the target calendar cannot keep it', () => {
     const marked = { isAllDay: false, ...free };
     const toApple = { sameAccount: false, source: 'google', target: 'apple' } as const;
     const withinApple = { sameAccount: true, source: 'apple', target: 'apple' } as const;
-    for (const route of [toApple, withinApple]) {
+    for (const [route, where] of [
+      [toApple, 'another account'],
+      [withinApple, 'that calendar'],
+    ] as const) {
       const loss = moveLoss(marked, route, 0, false);
       expect(isLossy(loss)).toBe(true);
-      expect(moveLossSummary(loss)).toBe(
-        'Moving this event to another account drops the “Free” mark.',
+      expect(moveLossSummary(loss, route.sameAccount)).toBe(
+        `Moving this event to ${where} drops the “Free” mark.`,
       );
       expect(isLossy(moveLoss(marked, route, 0, true))).toBe(false);
       expect(isLossy(moveLoss({ isAllDay: false }, route, 0, false))).toBe(false);

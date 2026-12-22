@@ -1122,10 +1122,12 @@ describe('moving an event marked free', () => {
       expect(yield* preview(standup, 'ek-local')).toMatchObject({ freeMark: true });
       expect(yield* preview(standup, 'ek-work')).toMatchObject({ freeMark: false });
 
-      // A series years old: this year's mark counts, however far from its start.
+      // A series years old: a mark still to come counts, however far from its
+      // start. EventKit reads four years at a time, and the second four of this
+      // one end tomorrow.
       const WEEK = 7 * 24 * HOUR;
       yield* TestClock.setTime(base);
-      const old = base - 300 * WEEK;
+      const old = base - 417 * WEEK;
       yield* apple.client.create({
         calendarId: 'ek-home',
         event: {
@@ -1145,7 +1147,7 @@ describe('moving an event marked free', () => {
       expect(yield* preview(choirRef, 'ek-local')).toMatchObject({ freeMark: false });
       yield* apple.client.update({
         changes: { availability: 'free' },
-        ref: { id: choir, originalStartUtc: base },
+        ref: { id: choir, originalStartUtc: base + 2 * WEEK },
         span: 'thisEvent',
       });
       expect(yield* preview(choirRef, 'ek-local')).toMatchObject({ freeMark: true });

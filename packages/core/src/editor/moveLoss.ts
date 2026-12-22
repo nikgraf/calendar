@@ -101,7 +101,7 @@ export const joinList = (items: ReadonlyArray<string>): string =>
   items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
 /** One sentence for the move confirmation, or null when nothing is lost. */
-export const moveLossSummary = (loss: MoveLoss): string | null => {
+export const moveLossSummary = (loss: MoveLoss, sameAccount: boolean): string | null => {
   const items: Array<string> = [];
   if (loss.attendees > 0) {
     items.push(plural(loss.attendees, 'guest', 'guests'));
@@ -125,5 +125,5 @@ export const moveLossSummary = (loss: MoveLoss): string | null => {
   }
   return items.length === 0
     ? null
-    : `Moving this event to another account drops ${joinList(items)}.`;
+    : `Moving this event to ${sameAccount ? 'that calendar' : 'another account'} drops ${joinList(items)}.`;
 };

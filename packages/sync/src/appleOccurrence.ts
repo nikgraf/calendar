@@ -61,7 +61,7 @@ export const countAppleChangedOccurrences = (
 /**
  * Whether an occurrence of a series is one `matches` looks for, from four
  * years before its first slot (EventKit finds a moved occurrence where it
- * sits now, also before the first) through the four years after
+ * sits now, also before the first) through at least the four years after
  * `throughUtc`, read four years at a time. A long series is not cut at its
  * first four years, as the preview count is. Stops at the first found.
  */
@@ -74,7 +74,7 @@ const hasAppleOccurrence = (
   Effect.gen(function* () {
     for (
       let from = (first.occurrenceStartUtc ?? first.startUtc) - MODIFIED_WINDOW_MS;
-      from <= throughUtc;
+      from < throughUtc + MODIFIED_WINDOW_MS;
       from += MODIFIED_WINDOW_MS
     ) {
       const events = yield* client.events({ endUtc: from + MODIFIED_WINDOW_MS, startUtc: from });
