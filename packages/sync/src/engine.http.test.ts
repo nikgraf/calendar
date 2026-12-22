@@ -808,6 +808,40 @@ describe('SyncEngine over HTTP (fake Google)', () => {
     }).pipe(noYield, Effect.provide(engineLayer(google)));
   });
 
+  it.effect('the half split off a series marked free is free on Google too', () => {
+    const google = newFake();
+    google.putEvent('cal-1', {
+      end: { dateTime: '2026-07-01T09:30:00Z', timeZone: 'UTC' },
+      id: 'daily',
+      recurrence: ['RRULE:FREQ=DAILY'],
+      start: { dateTime: '2026-07-01T09:00:00Z', timeZone: 'UTC' },
+      status: 'confirmed',
+      summary: 'Daily',
+      transparency: 'transparent',
+    });
+    return Effect.gen(function* () {
+      yield* seedAccount(false);
+      const mutations = yield* EventMutations;
+      yield* (yield* SyncEngine).syncAll;
+      yield* mutations.updateRecurring({
+        accountId: 'acc-1',
+        calendarId: 'cal-1',
+        changes: { title: 'Talks' },
+        masterId: 'daily',
+        originalStartUtc: Date.parse('2026-07-04T09:00:00Z'),
+        scope: 'following',
+      });
+      for (let round = 0; round < 6; round += 1) {
+        yield* mutations.processPendingOps;
+        yield* TestClock.adjust('5 minutes');
+      }
+      expect(google.eventsOf('cal-1').map((event) => [event.summary, event.transparency])).toEqual([
+        ['Daily', 'transparent'],
+        ['Talks', 'transparent'],
+      ]);
+    }).pipe(Effect.provide(engineLayer(google)));
+  });
+
   it.effect('the half split off a private series is private on Google too', () => {
     const google = newFake();
     google.putEvent('cal-1', {

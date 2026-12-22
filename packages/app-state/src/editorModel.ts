@@ -1300,7 +1300,7 @@ export const useEventEditorModel = ({
       if (move) {
         // Ask before writing anything, so "keep it here" leaves no trace.
         const loss = await mutations.previewMove(move);
-        const summary = moveLossSummary(loss);
+        const summary = moveLossSummary(loss, move.accountId === move.target.accountId);
         if (
           isLossy(loss) &&
           summary &&

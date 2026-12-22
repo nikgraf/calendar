@@ -59,8 +59,7 @@ export const appleEventMirrorItem = (
     done: false,
     endDate: event.endDate,
     endUtc: event.endUtc,
-    // The bridge does not read availability: an Apple event always blocks time.
-    free: false,
+    free: event.availability === 'free',
     key: `a|${options.refKey}|${event.externalId}${occurrence}`,
     // The URL field counts only when it is a meeting link, like the views read it.
     link: meetingUrl({

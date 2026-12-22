@@ -13,7 +13,7 @@ export const isDeclinedBySelf = (
   );
 };
 
-/** Shown as "Free" (Google's `transparent`): on the calendar, but it blocks no time. */
+/** Shown as "Free" (Google's `transparent`, EventKit's `.free`): on the calendar, but it blocks no time. */
 export const isMarkedFree = (event: Pick<EventRecord, 'transparency'>): boolean =>
   event.transparency === 'transparent';
 

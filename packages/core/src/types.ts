@@ -386,7 +386,7 @@ export class EventRecord extends Schema.Class<EventRecord, { readonly brand: uni
   syncedAt: Schema.Finite,
   syncStatus: SyncStatus,
   title: Schema.String,
-  /** Google only: 'transparent' = marked free. */
+  /** 'transparent' = marked free. An Apple event that blocks time has none. */
   transparency: Schema.optional(EventTransparency),
   updatedAt: Schema.Finite,
   /**

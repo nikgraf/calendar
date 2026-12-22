@@ -59,34 +59,68 @@ export const countAppleChangedOccurrences = (
 };
 
 /**
- * Whether any occurrence of a series was changed on its own, from four
+ * Whether an occurrence of a series is one `matches` looks for, from four
  * years before its first slot (EventKit finds a moved occurrence where it
- * sits now, also before the first) through the four years after
- * `throughUtc` (today, or the edited slot when later), read four years at
- * a time: what refuses a
- * series-wide switch between timed and all-day, which EventKit would
- * draw such an occurrence twice for. A long series is not cut at its
+ * sits now, also before the first) through at least the four years after
+ * `throughUtc`, read four years at a time. A long series is not cut at its
  * first four years, as the preview count is. Stops at the first found.
  */
-export const hasAppleChangedOccurrence = (
+const hasAppleOccurrence = (
   client: Pick<AppleCalendarClientShape, 'events'>,
   first: AppleEventJson,
   throughUtc: number,
+  matches: (event: AppleEventJson) => boolean,
 ): Effect.Effect<boolean, AppleCalendarError> =>
   Effect.gen(function* () {
     for (
       let from = (first.occurrenceStartUtc ?? first.startUtc) - MODIFIED_WINDOW_MS;
-      from <= throughUtc;
+      from < throughUtc + MODIFIED_WINDOW_MS;
       from += MODIFIED_WINDOW_MS
     ) {
       const events = yield* client.events({ endUtc: from + MODIFIED_WINDOW_MS, startUtc: from });
       if (
         events.some(
-          (event) => event.id === first.id && event.isDetached && event.status !== 'cancelled',
+          (event) => event.id === first.id && event.status !== 'cancelled' && matches(event),
         )
       ) {
         return true;
       }
     }
     return false;
+  });
+
+/**
+ * Whether any occurrence of a series was changed on its own, through the
+ * four years after `throughUtc` (today, or the edited slot when later):
+ * what refuses a series-wide switch between timed and all-day, which
+ * EventKit would draw such an occurrence twice for.
+ */
+export const hasAppleChangedOccurrence = (
+  client: Pick<AppleCalendarClientShape, 'events'>,
+  first: AppleEventJson,
+  throughUtc: number,
+): Effect.Effect<boolean, AppleCalendarError> =>
+  hasAppleOccurrence(client, first, throughUtc, (event) => event.isDetached);
+
+/**
+ * Whether an event is marked free, or any occurrence of a series is (each
+ * can have its own mark), through the four years after `now`: what a move
+ * to a calendar that keeps no such mark loses.
+ */
+export const isAppleEventMarkedFree = (
+  client: Pick<AppleCalendarClientShape, 'events' | 'series'>,
+  id: string,
+  now: number,
+): Effect.Effect<boolean, AppleCalendarError> =>
+  Effect.gen(function* () {
+    const { first, rules } = yield* client.series({ id });
+    if (first.availability === 'free' || rules.length === 0) {
+      return first.availability === 'free';
+    }
+    return yield* hasAppleOccurrence(
+      client,
+      first,
+      Math.max(now, first.startUtc),
+      (event) => event.availability === 'free',
+    );
   });

@@ -4,6 +4,7 @@ import {
   type CopySource,
   EventRecord,
   errorMessage,
+  isMarkedFree,
   isOneOf,
   normalizeHexColor,
   PendingOp,
@@ -3101,6 +3102,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           ...toGcalEventInput(op.payload),
           ...toGcalGeoInsert(op.payload),
           ...toGcalRemindersInsert(op.payload),
+          // A copy or a split-off half of an event marked free stays free.
+          ...(isMarkedFree(op.payload) ? { transparency: 'transparent' as const } : {}),
           // A copy, a split-off half or an event made again stays private.
           ...toGcalVisibilityInsert(op.payload),
           attendees: toGcalAttendees(op.payload),

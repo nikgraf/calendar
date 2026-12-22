@@ -84,7 +84,7 @@ export const MirrorFilters = Schema.Struct({
   allDay: Schema.Literals(['copy', 'skip']),
   /** Events the user declined. */
   declined: Schema.Literals(['copy', 'skip']),
-  /** Events marked free (Google's "transparent"); Apple events never say. */
+  /** Events marked free (`isMarkedFree`). */
   free: Schema.Literals(['copy', 'skip']),
   /** Private events: copied as the busy label with their time only, or left out. */
   private: Schema.Literals(['busy', 'skip']),

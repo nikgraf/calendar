@@ -243,6 +243,7 @@ describe('backend atoms', () => {
           return {
             attendees: params.eventId === 'first' ? 1 : 2,
             emailReminders: 0,
+            freeMark: false,
             meetingLink: false,
             modifiedOccurrences: 0,
             privateMark: false,

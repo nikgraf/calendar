@@ -162,6 +162,8 @@ export interface GcalEventInput {
     timeZone?: string | undefined;
   };
   readonly summary: string;
+  /** Inserts only: absent, a new event blocks time. */
+  readonly transparency?: 'transparent' | undefined;
   /** Inserts only: absent, a new event has the calendar's default. */
   readonly visibility?: 'confidential' | 'private' | 'public' | undefined;
 }

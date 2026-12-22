@@ -27,13 +27,16 @@ struct CalendarDTO: Sendable {
   let isDefault: Bool
   let sourceTitle: String
   let sourceType: String
+  /// Events here can be marked free (`supportedEventAvailabilities`).
+  let supportsFree: Bool
   let title: String
   let type: String
 
   func toDictionary() -> [String: Any] {
     var out: [String: Any] = [
       "allowsModifications": allowsModifications, "id": id, "isDefault": isDefault,
-      "sourceTitle": sourceTitle, "sourceType": sourceType, "title": title, "type": type,
+      "sourceTitle": sourceTitle, "sourceType": sourceType, "supportsFree": supportsFree,
+      "title": title, "type": type,
     ]
     if let colorHex { out["colorHex"] = colorHex }
     return out
@@ -101,6 +104,8 @@ struct EventDTO: Sendable {
   /// absolute-date alarms and alarms after the start are not listed.
   let alarms: [Int]
   let attendees: [AttendeeDTO]
+  /// Nil in a calendar that keeps none (see `availabilityName`).
+  let availability: String?
   let calendarId: String
   let description: String?
   let endDate: String?
@@ -133,6 +138,7 @@ struct EventDTO: Sendable {
       "startUtc": startUtc, "status": status, "title": title, "updatedAt": updatedAt,
     ]
     if !attendees.isEmpty { out["attendees"] = attendees.map { $0.toDictionary() } }
+    if let availability { out["availability"] = availability }
     if let description { out["description"] = description }
     if let endDate { out["endDate"] = endDate }
     if let externalId { out["externalId"] = externalId }
@@ -180,6 +186,8 @@ struct EventWriteDTO: Sendable {
   var geo: Field<GeoWrite> = .unchanged
   var isAllDay: Bool?
   var location: Field<String> = .unchanged
+  /// Mark the event free; false leaves its availability alone.
+  var marksFree = false
   var recurrence: Field<[RuleDTO]> = .unchanged
   var startDate: String?
   var startUtc: Double?
@@ -375,6 +383,20 @@ private func participantStatus(_ status: EKParticipantStatus) -> String {
   }
 }
 
+/// Nil where the calendar keeps no availability: a local or subscribed one,
+/// and a CalDAV account without scheduling, answer `.notSupported` whatever
+/// was set (docs/google-sync-and-testing.md → Apple Calendar).
+private func availabilityName(_ availability: EKEventAvailability) -> String? {
+  switch availability {
+  case .busy: return "busy"
+  case .free: return "free"
+  case .tentative: return "tentative"
+  case .unavailable: return "unavailable"
+  case .notSupported: return nil
+  @unknown default: return nil
+  }
+}
+
 private func calendarTypeName(_ type: EKCalendarType) -> String {
   switch type {
   case .birthday: return "birthday"
@@ -444,8 +466,8 @@ private func eventDTO(_ event: EKEvent) -> EventDTO? {
     .filter { $0.absoluteDate == nil && $0.relativeOffset <= 0 }
     .map { Int(($0.relativeOffset / 60).rounded()) }
   return EventDTO(
-    alarms: alarms, attendees: attendees, calendarId: calendar.calendarIdentifier,
-    description: notes,
+    alarms: alarms, attendees: attendees, availability: availabilityName(event.availability),
+    calendarId: calendar.calendarIdentifier, description: notes,
     endDate: endDay, endUtc: ms(end), externalId: event.calendarItemExternalIdentifier, geo: geo,
     hasRecurrence: event.hasRecurrenceRules, id: id,
     isAllDay: isAllDay, isDetached: event.isDetached, location: location,
@@ -518,6 +540,7 @@ actor AppleCalendarBridge {
         colorHex: hexColor(calendar.cgColor), id: calendar.calendarIdentifier,
         isDefault: calendar.calendarIdentifier == defaultId,
         sourceTitle: calendar.source?.title ?? "", sourceType: sourceTypeName(calendar.source?.sourceType),
+        supportsFree: calendar.supportedEventAvailabilities.contains(.free),
         title: calendar.title, type: calendarTypeName(calendar.type))
     }
   }
@@ -547,6 +570,7 @@ actor AppleCalendarBridge {
           allowsModifications: calendar.allowsContentModifications,
           colorHex: hexColor(calendar.cgColor), id: calendar.calendarIdentifier, isDefault: false,
           sourceTitle: source.title, sourceType: sourceTypeName(source.sourceType),
+          supportsFree: calendar.supportedEventAvailabilities.contains(.free),
           title: calendar.title, type: calendarTypeName(calendar.type))
       } catch {
         failure = error.localizedDescription
@@ -708,6 +732,8 @@ actor AppleCalendarBridge {
     case .clear: event.recurrenceRules = nil
     case .set(let rules): event.recurrenceRules = try rules.map(ekRule)
     }
+    // Ignored by EventKit in a calendar that keeps no availability.
+    if write.marksFree { event.availability = .free }
     // The alarms the wire lists (relative, at or before the start) are
     // replaced as a set; absolute-date ones and alarms after the start
     // (Calendar.app's all-day "day of, 9:00" is +540 min) are kept as they
@@ -902,6 +928,12 @@ enum AppleCalendarDispatch {
       guard let value = params[key], !(value is NSNull) else { continue }
       guard let parsed = epochMs(value) else { throw AppleCalendarBridgeError.badRequest(key) }
       write[keyPath: target] = parsed
+    }
+    if let availability = params["availability"] {
+      guard availability as? String == "free" else {
+        throw AppleCalendarBridgeError.badRequest("availability")
+      }
+      write.marksFree = true
     }
     write.description = try field(params, "description") { $0 as? String }
     write.location = try field(params, "location") { $0 as? String }
