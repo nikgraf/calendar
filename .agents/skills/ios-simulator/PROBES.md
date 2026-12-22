@@ -199,6 +199,14 @@ what a server does with the event.
    with `C=/System/Library/PrivateFrameworks/CalendarFoundation.framework`.
    `CalDAVCalendarConstraintsNoSchedule.plist` there is the CalDAV server
    without scheduling.
+   iOS removes a store without an account about 75 seconds after a boot,
+   with its calendars. That is enough for a probe. To walk through the app
+   itself, wait until the row is gone, add it to the running simulator and
+   restart the service, then create the events; it stayed after that:
+
+   ```sh
+   xcrun simctl spawn "$UDID" launchctl stop com.apple.calaccessd
+   ```
 3. The probe finds them in `store.sources` by title and creates its
    calendars there. Use one `EKEventStore` and `reset()` it: many stores
    in one process fail to save with `EKErrorDomain 51`, which removing
