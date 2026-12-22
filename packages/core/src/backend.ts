@@ -29,6 +29,7 @@ import {
   Contact,
   EventRecord,
   EventReminders,
+  EventVisibility,
   GeoLocation,
   TaskListInfo,
   TaskPriority,
@@ -79,6 +80,11 @@ export const EventDraft = Schema.Struct({
    * meeting link here). Google creates ignore it.
    */
   url: Schema.optional(Schema.String),
+  /**
+   * Google calendars only: set by the copy of a Google event (a move);
+   * absent = the calendar's default. An Apple calendar refuses a private one.
+   */
+  visibility: Schema.optional(EventVisibility),
 });
 export type EventDraft = typeof EventDraft.Type;
 

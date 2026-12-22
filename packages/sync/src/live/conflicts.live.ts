@@ -165,7 +165,7 @@ describe('Google: 412 conflicts', () => {
   it.live('an edit of an event Google deleted: keep mine restores it as a new event', () =>
     Effect.gen(function* () {
       const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
-      const record = yield* mutations.createEvent(draft('restore'));
+      const record = yield* mutations.createEvent({ ...draft('restore'), visibility: 'private' });
       yield* drain(mutations);
       yield* google.deleteEvent(calendar(), record.id);
       yield* mutations.updateEvent({
@@ -195,6 +195,7 @@ describe('Google: 412 conflicts', () => {
       const restored = yield* google.getEvent(calendar(), restoredRow!.id);
       expect(restored.summary).toBe(`${record.title} (mine)`);
       expect(restored.status).not.toBe('cancelled');
+      expect(restored.visibility).toBe('private');
       yield* engine.syncAll;
       expect(yield* titleOf(record.id)).toBeNull();
       expect(yield* titleOf(restoredRow!.id)).toBe(`${record.title} (mine)`);

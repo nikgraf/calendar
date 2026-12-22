@@ -13,6 +13,7 @@ import {
 import {
   applyWallClockDelta,
   type EventReminders,
+  isMarkedPrivate,
   kindSwitchedSeries,
   normalizeHexColor,
   toRRuleLines,
@@ -256,6 +257,12 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
       Effect.gen(function* () {
         if (draft.attendees !== undefined && draft.attendees.length > 0) {
           return yield* UnsupportedForProviderError.make({ field: 'attendees', provider: 'apple' });
+        }
+        if (isMarkedPrivate(draft)) {
+          return yield* UnsupportedForProviderError.make({
+            field: 'visibility',
+            provider: 'apple',
+          });
         }
         yield* rejectUnsupportedReminders(draft.reminders);
         const converted = draftToEventWrite(draft, deviceTimeZone());

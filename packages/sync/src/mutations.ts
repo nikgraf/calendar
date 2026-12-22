@@ -588,6 +588,8 @@ const copyDraft = (
     startUtc: master.startUtc,
     title: master.title,
     ...(url ? { url } : {}),
+    // EventKit has no such field: a private event's was confirmed away.
+    ...(targetProvider === 'google' && master.visibility ? { visibility: master.visibility } : {}),
   };
 };
 
@@ -2176,6 +2178,7 @@ const make: Effect.Effect<
             syncStatus: 'pending',
             title: draft.title,
             updatedAt: now,
+            visibility: draft.visibility,
           }),
         );
         yield* eventRepo.upsertMany([record]);

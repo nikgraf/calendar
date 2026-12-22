@@ -29,6 +29,12 @@ start, even after a move. An **exception** changes or cancels one slot.
 | Patch the master       | Refreshes etags and `updated` for all exceptions. A queued occurrence edit can now get `412` even when its content did not change.                                                             |
 | `events.move`          | Only the organizer can move the whole event within the account. The ID, guests, conference and exceptions move together. A deletion record stays at the source.                                |
 
+An insert keeps the `visibility` it sends. Without one, the calendar's sharing
+decides who reads the new event, so an insert that re-creates an event sends the
+old one's. A series has one visibility for all its occurrences, and nobody else
+sees a task without a time, according to
+[Google's help](https://support.google.com/calendar/answer/34580).
+
 Timed instance IDs end in `_YYYYMMDDTHHMMSSZ` (original UTC start). All-day
 IDs end in `_YYYYMMDD`. Use `googleInstanceId` to build one. Read the series
 and slot from the event fields, not by splitting the ID.
@@ -121,6 +127,7 @@ the iOS 27.2 simulator, not an iCloud or Exchange account. See the
 - `.thisEvent` detaches one occurrence. `.futureEvents` on a later slot splits the series there. Later edits can follow the new series. A split can also leave a standalone event with an `/RID=` ID but no slot. Do not shorten that ID.
 - `.futureEvents` on the first occurrence edits the series in place. A time change can restore a deleted slot. Changing calendars can move the whole series even with `.thisEvent`. Do not offer a single-occurrence calendar move.
 - Switching an ordinary occurrence between timed and all-day with `.thisEvent` lands wrong: an all-day one spans two days, a timed one is off by the zone offset. Writing the same change again to the now-detached occurrence lands it. A series switch from the first occurrence is clean without detached occurrences and duplicates them otherwise, so the app refuses it then. Rewrite the rule end in the same save, or a timed series loses its last evening.
+- EventKit has no field for an event's privacy, and none that says whether a calendar or Reminders list is shared (public headers, iOS and macOS 27.3 SDKs). Google's private mark cannot be stored there. The "Private" option Apple's Calendar offers for CalDAV and Exchange events cannot be read either, so a move to Google drops it without the app knowing.
 - Attendees are read-only. Write structured coordinates before location text because EventKit can rewrite the label. Exchange drops the URL field, so it cannot host a mirror.
 - On iOS, present `EKEventViewController` to let the system send a reply. The simulator verified opening and closing the view, not the reply buttons. Test those on a device with an iCloud invitation.
 - On Mac, use the full `eventIdentifier` in `ical://ekevent/<eventIdentifier>?method=show&options=more`. The external ID only brings Calendar forward. For a series, the link opens the first occurrence.

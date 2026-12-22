@@ -96,6 +96,7 @@ export interface LiveEvent {
   readonly status?: string;
   readonly summary?: string;
   readonly updated?: string;
+  readonly visibility?: string;
 }
 
 export interface LiveTask {

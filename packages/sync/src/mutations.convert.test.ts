@@ -547,6 +547,7 @@ describe('convertEventToTask', () => {
           dueTime: false,
           location: false,
           modifiedOccurrences: 0,
+          privateMark: false,
           recurrence: false,
           reminders: 0,
         },
@@ -617,6 +618,7 @@ describe('convertEventToTask', () => {
           dueTime: true,
           location: true,
           modifiedOccurrences: 0,
+          privateMark: false,
           recurrence: false,
           reminders: 0,
         });
@@ -731,6 +733,7 @@ describe('convertEventToTask', () => {
           dueTime: true,
           location: true,
           modifiedOccurrences: 0,
+          privateMark: false,
           recurrence: false,
           reminders: 0,
         },
@@ -883,6 +886,7 @@ describe('convertEventToTask', () => {
           dueTime: false,
           location: false,
           modifiedOccurrences: 1,
+          privateMark: false,
           recurrence: false,
           reminders: 0,
         },
@@ -928,6 +932,7 @@ describe('convertEventToTask', () => {
           dueTime: true,
           location: true,
           modifiedOccurrences: 0,
+          privateMark: false,
           recurrence: false,
           reminders: 1,
         },
@@ -948,6 +953,49 @@ describe('convertEventToTask', () => {
       expect(reminders.state.reminders.size).toBe(1);
       expect(yield* eventAt('acc-1', 'cal-1', 'evt-invite')).not.toBeNull();
       expect(yield* queued).toEqual([]);
+    }).pipe(noYield, Effect.provide(testLayer(apple, reminders.client)));
+  });
+
+  it.effect('previews a private event’s mark as lost to Reminders, not to Google Tasks', () => {
+    const apple = appleFake();
+    const reminders = remindersFake();
+    return Effect.gen(function* () {
+      yield* seed;
+      yield* (yield* EventRepo).upsertMany([
+        googleEvent({ id: 'evt-private', visibility: 'private' }),
+        googleEvent({
+          id: 'evt-private-series',
+          recurrence: ['RRULE:FREQ=WEEKLY;COUNT=4'],
+          visibility: 'private',
+        }),
+      ]);
+      const mutations = yield* EventMutations;
+      const lost = (
+        eventId: string,
+        target: { readonly accountId: string; readonly taskListId: string },
+        occurrence?: { readonly originalStartUtc: number },
+      ) =>
+        Effect.map(
+          mutations.previewEventToTask({
+            accountId: 'acc-1',
+            calendarId: 'cal-1',
+            eventId,
+            ...(occurrence ? { occurrence } : {}),
+            target,
+          }),
+          ({ loss }) => loss.privateMark,
+        );
+      const toReminders = { accountId: APPLE_REM, taskListId: 'list-a' };
+      const toGoogle = { accountId: 'acc-1', taskListId: 'list-1' };
+      expect(yield* lost('evt-private', toReminders)).toBe(true);
+      expect(yield* lost('evt-private', toGoogle)).toBe(false);
+      expect(yield* lost('evt-a', toReminders)).toBe(false);
+      // One occurrence without a row of its own is as private as its series.
+      const second = { originalStartUtc: standupSlot(1) };
+      expect(yield* lost('evt-private-series', toReminders, second)).toBe(true);
+      expect(yield* lost('evt-series', toReminders, { originalStartUtc: standupSlot(2) })).toBe(
+        false,
+      );
     }).pipe(noYield, Effect.provide(testLayer(apple, reminders.client)));
   });
 });

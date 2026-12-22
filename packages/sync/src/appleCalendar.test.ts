@@ -445,6 +445,8 @@ describe('Apple Calendar mutations', () => {
         mutations.createEvent({ ...base, recurrence: ['RRULE:FREQ=DAILY;BYHOUR=9,17'] }),
       );
       expect(rule).toMatchObject({ _tag: 'UnsupportedForProviderError', provider: 'apple' });
+      const secret = yield* Effect.flip(mutations.createEvent({ ...base, visibility: 'private' }));
+      expect(secret).toMatchObject({ field: 'visibility', provider: 'apple' });
       const guests = yield* Effect.flip(
         mutations.updateEvent({
           accountId: APPLE_CALENDAR_ACCOUNT_ID,

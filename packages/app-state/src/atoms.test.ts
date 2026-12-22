@@ -245,6 +245,7 @@ describe('backend atoms', () => {
             emailReminders: 0,
             meetingLink: false,
             modifiedOccurrences: 0,
+            privateMark: false,
             unsupportedRuleParts: [],
           };
         }),

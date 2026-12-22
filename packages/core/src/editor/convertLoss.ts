@@ -2,12 +2,13 @@ import { Schema } from 'effect';
 import { taskRecurrenceFromLines } from '../recurrence/taskRecurrence.ts';
 import {
   type EventReminders,
+  type EventVisibility,
   type TaskPriority,
   type TaskProvider,
   type TaskRecord,
   TaskRecurrence,
 } from '../types.ts';
-import { joinList, plural } from './moveLoss.ts';
+import { isMarkedPrivate, joinList, plural, PRIVATE_MARK } from './moveLoss.ts';
 
 /**
  * What turning an event into a task, or a task into an event, would drop.
@@ -26,6 +27,12 @@ export const EventToTaskLoss = Schema.Struct({
   location: Schema.Boolean,
   /** Occurrences edited or cancelled on their own; the series converts as its rule. */
   modifiedOccurrences: Schema.Finite,
+  /**
+   * A private event heading for a Reminders list, which others may share
+   * and read. Nobody else sees a Google task that has only a day, as all
+   * the app makes do (docs/google-sync-and-testing.md).
+   */
+  privateMark: Schema.Boolean,
   /** A rule Google Tasks cannot repeat at all, or a Reminder cannot express. */
   recurrence: Schema.Boolean,
   /** Explicit reminders that cannot become alarms: every one on Google Tasks, email ones on Reminders. */
@@ -55,6 +62,8 @@ export interface EventConvertSource {
    * absent = chosen. Only a chosen time is carried or counted.
    */
   readonly timeChosen?: boolean | undefined;
+  /** A stored Google event's; the editor's own fields have none. */
+  readonly visibility?: EventVisibility | undefined;
 }
 
 /**
@@ -82,6 +91,7 @@ export const eventToTaskLoss = (
   dueTime: !source.isAllDay && (source.timeChosen ?? true) && target === 'google',
   location: (source.location ?? '').trim() !== '',
   modifiedOccurrences,
+  privateMark: target === 'apple' && isMarkedPrivate(source),
   recurrence:
     source.recurrence !== undefined &&
     source.recurrence.length > 0 &&
@@ -104,6 +114,7 @@ export const isEventToTaskLossy = (loss: EventToTaskLoss): boolean =>
   loss.dueTime ||
   loss.location ||
   loss.modifiedOccurrences > 0 ||
+  loss.privateMark ||
   loss.recurrence ||
   loss.reminders > 0;
 
@@ -125,6 +136,9 @@ export const eventToTaskLossSummary = (loss: EventToTaskLoss, verb: string): str
   }
   if (loss.reminders > 0) {
     items.push(plural(loss.reminders, 'notification', 'notifications'));
+  }
+  if (loss.privateMark) {
+    items.push(PRIVATE_MARK);
   }
   if (loss.recurrence) {
     items.push('the repeat rule');

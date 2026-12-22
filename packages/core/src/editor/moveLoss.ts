@@ -1,6 +1,6 @@
 import { Schema } from 'effect';
 import { unsupportedRuleParts } from '../recurrence/structured.ts';
-import type { EventRecord, TaskProvider } from '../types.ts';
+import type { EventRecord, EventVisibility, TaskProvider } from '../types.ts';
 
 /**
  * What moving an event to another calendar would drop. A move inside one
@@ -9,7 +9,7 @@ import type { EventRecord, TaskProvider } from '../types.ts';
  * source, which cannot carry guests (re-inviting them from a new event
  * would email everyone, and EventKit cannot invite at all), a Google
  * conference link into another Google calendar, modified occurrences of
- * a series, or rule parts EventKit cannot store.
+ * a series, or rule parts and a "private" mark EventKit cannot store.
  */
 export const MoveLoss = Schema.Struct({
   /** Guests (rooms excluded) that will not follow the event. */
@@ -20,6 +20,12 @@ export const MoveLoss = Schema.Struct({
   meetingLink: Schema.Boolean,
   /** Occurrences edited or cancelled on their own; the series moves as its rule only. */
   modifiedOccurrences: Schema.Finite,
+  /**
+   * The event is private and heads for an Apple calendar, which cannot say
+   * so: whoever that calendar is shared with reads all of it. "Public" is
+   * no loss there, for the same reason.
+   */
+  privateMark: Schema.Boolean,
   /** Recurrence parts (e.g. "EXDATE") an Apple calendar cannot store. */
   unsupportedRuleParts: Schema.Array(Schema.String),
 });
@@ -40,11 +46,23 @@ const NO_LOSS: MoveLoss = {
   emailReminders: 0,
   meetingLink: false,
   modifiedOccurrences: 0,
+  privateMark: false,
   unsupportedRuleParts: [],
 };
 
+/**
+ * Marked private on Google: those the calendar is shared with see that the
+ * time is taken, not what for. "Confidential" is Google's older word for it.
+ */
+export const isMarkedPrivate = (event: {
+  readonly visibility?: EventVisibility | undefined;
+}): boolean => event.visibility === 'private' || event.visibility === 'confidential';
+
 export const moveLoss = (
-  event: Pick<EventRecord, 'attendees' | 'hangoutLink' | 'isAllDay' | 'recurrence' | 'reminders'>,
+  event: Pick<
+    EventRecord,
+    'attendees' | 'hangoutLink' | 'isAllDay' | 'recurrence' | 'reminders' | 'visibility'
+  >,
   route: MoveRoute,
   modifiedOccurrences: number,
 ): MoveLoss => {
@@ -66,6 +84,7 @@ export const moveLoss = (
         : 0,
     meetingLink: route.source === 'google' && route.target === 'google' && !!event.hangoutLink,
     modifiedOccurrences,
+    privateMark: route.target === 'apple' && isMarkedPrivate(event),
     unsupportedRuleParts:
       route.target === 'apple' ? unsupportedRuleParts(event.recurrence, event.isAllDay) : [],
   };
@@ -76,6 +95,7 @@ export const isLossy = (loss: MoveLoss): boolean =>
   loss.emailReminders > 0 ||
   loss.meetingLink ||
   loss.modifiedOccurrences > 0 ||
+  loss.privateMark ||
   loss.unsupportedRuleParts.length > 0;
 
 export const plural = (count: number, one: string, many: string): string =>
@@ -83,6 +103,9 @@ export const plural = (count: number, one: string, many: string): string =>
 
 export const joinList = (items: ReadonlyArray<string>): string =>
   items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+
+/** The mark as Google's own editor names it, in a list of what is lost. */
+export const PRIVATE_MARK = 'the “Private” mark';
 
 /** One sentence for the move confirmation, or null when nothing is lost. */
 export const moveLossSummary = (loss: MoveLoss): string | null => {
@@ -95,6 +118,9 @@ export const moveLossSummary = (loss: MoveLoss): string | null => {
   }
   if (loss.emailReminders > 0) {
     items.push(plural(loss.emailReminders, 'email reminder', 'email reminders'));
+  }
+  if (loss.privateMark) {
+    items.push(PRIVATE_MARK);
   }
   if (loss.modifiedOccurrences > 0) {
     items.push(plural(loss.modifiedOccurrences, 'modified occurrence', 'modified occurrences'));

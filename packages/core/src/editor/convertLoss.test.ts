@@ -37,6 +37,7 @@ describe('eventToTaskLoss', () => {
       dueTime: true,
       location: false,
       modifiedOccurrences: 0,
+      privateMark: false,
       recurrence: false,
       reminders: 2,
     });
@@ -102,6 +103,26 @@ describe('eventToTaskLoss', () => {
     expect(eventToTaskLoss({ isAllDay: false, recurrence: [] }, 'google', 0).recurrence).toBe(
       false,
     );
+  });
+});
+
+describe('a private event as a to-do', () => {
+  it('names the mark toward Reminders, whose lists others can share, not toward Google', () => {
+    for (const visibility of ['private', 'confidential'] as const) {
+      const loss = eventToTaskLoss({ isAllDay: true, visibility }, 'apple', 0);
+      expect(isEventToTaskLossy(loss)).toBe(true);
+      expect(eventToTaskLossSummary(loss, 'Converting this event to a reminder')).toBe(
+        'Converting this event to a reminder drops the “Private” mark.',
+      );
+      expect(isEventToTaskLossy(eventToTaskLoss({ isAllDay: true, visibility }, 'google', 0))).toBe(
+        false,
+      );
+    }
+    for (const visibility of ['default', 'public'] as const) {
+      expect(isEventToTaskLossy(eventToTaskLoss({ isAllDay: true, visibility }, 'apple', 0))).toBe(
+        false,
+      );
+    }
   });
 });
 

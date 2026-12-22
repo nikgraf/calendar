@@ -292,6 +292,15 @@ export const toGcalRemindersInsert = (event: EventRecord): Pick<GcalEventInput, 
   event.reminders === undefined ? {} : { reminders: toGcalReminders(event.reminders) };
 
 /**
+ * The visibility for events.insert: the record's when it is not the
+ * calendar's default. No edit here changes it, so a patch never sends it.
+ */
+export const toGcalVisibilityInsert = (event: EventRecord): Pick<GcalEventInput, 'visibility'> =>
+  event.visibility === undefined || event.visibility === 'default'
+    ? {}
+    : { visibility: event.visibility };
+
+/**
  * The reminders for events.patch: the whole object when this edit touched
  * them (Google replaces it, so email overrides ride along), nothing
  * otherwise — an unrelated edit must not rewrite reminders from a copy
