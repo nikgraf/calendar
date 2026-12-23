@@ -112,6 +112,9 @@ The class found in the most PRs (54), almost all by Opus.
 - Work that reads "the form" after an await: does it check the form still
   shows its target? Keep such landers pure, so the race is a unit test.
 - Does a removal prune the undo history that refers to it?
+- A Save of two writes (an update, then a move) whose second fails: what
+  does Save again send? What landed must not be applied twice, and a
+  field set back to its opening value is a change by then.
 - Does a snapshot keep what Save validates, in the form Save validates it
   (the raw repeat text), not a normalised value?
 

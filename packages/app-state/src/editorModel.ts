@@ -293,7 +293,7 @@ export const editorCapabilities = ({
   };
 };
 
-/** A stored series' occurrence as the editor opened it. */
+/** A stored series' occurrence as the editor opened it, or as a Save stored it whose move then failed. */
 export interface OpenedOccurrence {
   readonly date: string;
   readonly endDate: string;
@@ -332,11 +332,11 @@ export const recurringTimesError = ({
   /** The editor's end date field now. */
   readonly endDate: string;
   readonly isAllDay: boolean;
-  /** The occurrence as the editor opened it. */
+  /** The occurrence the form's times are measured against (`OpenedOccurrence`). */
   readonly opened: OpenedOccurrence;
   readonly scope: RecurringScope;
   /**
-   * The time fields differ from how the form opened. Untouched times are
+   * The time fields differ from the ones in `opened`. Untouched times are
    * not sent, so they switch and move nothing, also where the form shows
    * an occurrence switched on its own, the other kind than its series.
    */
@@ -859,10 +859,11 @@ export const useEventEditorModel = ({
     setRsvp(storedRsvp);
   }
   const [description, setDescription] = useState(openingText.description);
-  // The text, coordinates, guests and notifications as the form opened: an
-  // update sends only what differs from them (`eventEditorChanges`) —
-  // captured once, never re-read from the record, so an edit made
-  // elsewhere meanwhile survives a Save that did not touch it.
+  // The text, coordinates, guests and notifications as the form opened, or
+  // as a Save stored them whose move then failed: an update sends only what
+  // differs from them (`eventEditorChanges`) — never re-read from the
+  // record, so an edit made elsewhere meanwhile survives a Save that did
+  // not touch it.
   const [opened, setOpened] = useState<EventEditorValues>(() => ({
     attendees,
     description: description.trim(),
@@ -1225,8 +1226,8 @@ export const useEventEditorModel = ({
 
   /**
    * What an update of the existing event sends: only what differs from the
-   * form as it opened (`eventEditorChanges`), and the rule only when the
-   * event belongs to a series and its rule is another one.
+   * form as it opened or was last stored (`opened`), and the rule only when
+   * the event belongs to a series and its rule is another one.
    */
   const updateChanges = (
     fields: EditorTimeFields,
@@ -1513,8 +1514,8 @@ export const useEventEditorModel = ({
     /** Apple Maps link for the mapped place (https: routes to Maps on macOS and iOS). */
     mapsUrl: mapGeo ? openInMapsUrl(mapGeo) : undefined,
     /**
-     * A stored series' occurrence as the form opened it: what its times
-     * may change to depends on it (`recurringTimesError`).
+     * A stored series' occurrence as the form opened it or last stored it:
+     * what its times may change to depends on it (`recurringTimesError`).
      */
     openedOccurrence,
     ownAttendee,
