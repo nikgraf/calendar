@@ -22,6 +22,14 @@ These choices still shape Solunivo. For how they work, see the
   settings without pairing devices or running a server. Compressed base32 is
   compact in a QR code and survives pasting. Never transfer credentials or
   agent permissions.
+- **A settings code waits its turn** (2026-12-23, #523). On the iPhone a code
+  opened from outside while another code or file is being read stays in the
+  inbox until that screen is free; the newest one wins. It was dropped without
+  a word. Rejected: refusing it with a message, which makes the person scan
+  again. The wait covers a queued screen change through Expo Router's
+  experimental `unstable_useIsNavigating`. Open: a code that waited while the
+  setup went on to "Copied" is read on the way back or after Finish, and one
+  opened during an import on Settings File still opens Read Code over it.
 - **Startup failures** (2026-12-01, #374, #392, #505). Check each migration's
   ID and name. Append new migrations rather than renaming old ones. If a
   database has an unknown history, explain the failure instead of deleting
