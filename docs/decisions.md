@@ -188,6 +188,15 @@ These choices still shape Solunivo. For how they work, see the
   only its owner sees, or for "public". Rejected: asking only for shared Apple
   calendars, which EventKit does not tell apart. Open: an Apple event's own
   private mark can't be read, so a move to Google drops it unnamed.
+- **A private event the Assistant copies** (2026-12-23, `todo/copy-private-mark`).
+  "Another one like it" keeps the mark on its draft, whatever calendar is
+  picked. Saving it in an Apple calendar asks first, and so does a switch to any
+  to-do: its list can still become a shared Reminders list. "Public" is not
+  copied, as the form shows no mark. While the editor asks anything, the draft
+  stays as it is: the form is locked, and a phrase waits in its field. Rejected:
+  letting the Apple calendar refuse the event; no Save while a phrase is read, as
+  a slow model server would block it. Open: nothing in the form shows or removes
+  the mark.
 - **Recurring events** (2026-11-23, #281, #374). Google keeps exceptions whose
   original dates and times still occur under the new rule. Preview the actual
   edit in a transaction and roll it back. That way the warning about lost
