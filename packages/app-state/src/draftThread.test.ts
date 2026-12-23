@@ -830,6 +830,29 @@ describe('focus, update and remove', () => {
     expect(mergeRefinement(fresh, before, todo)).toBe(todo);
   });
 
+  it('keeps a kind switched by hand while the turn was read, and takes its change', () => {
+    // "Move it" was read while the event was made a to-do: the answer made it an event again.
+    const todo = {
+      kind: 'task' as const,
+      prefill: { date: dinner.prefill.date, title: 'Dinner at home' },
+    };
+    const moved = { kind: 'event' as const, prefill: { ...dinner.prefill, date: '2026-08-31' } };
+    expect(mergeRefinement(todo, dinner, moved)).toEqual({
+      kind: 'task',
+      prefill: expect.objectContaining({ date: '2026-08-31', title: 'Dinner at home' }),
+    });
+    // The other way round.
+    const sent = waterItem({});
+    const event = {
+      kind: 'event' as const,
+      prefill: { ...dinner.prefill, date: sent.prefill.date, title: 'Water, then lunch' },
+    };
+    expect(mergeRefinement(event, sent, waterItem({ date: '2026-08-31' }))).toEqual({
+      kind: 'event',
+      prefill: { ...event.prefill, date: '2026-08-31' },
+    });
+  });
+
   it('keeps a repeat changed by hand while a turn about something else was answered', () => {
     // Review: the form's rule carries an interval of one, the answer's none, so
     // every turn read as a repeat change and put the old rule back.
@@ -1200,13 +1223,43 @@ describe('firstDraftExtras', () => {
       taskNotes: 'bring the card',
       undated: true,
     };
-    expect(firstDraftExtras(extras)).toEqual({
+    expect(firstDraftExtras(extras, 'task')).toEqual({
       attendees: [],
       description: 'notes',
       reminders: undefined,
       taskNotes: 'bring the card',
     });
-    expect(firstDraftExtras(undefined)).toBeUndefined();
+    expect(firstDraftExtras(undefined, 'task')).toBeUndefined();
+  });
+
+  it('hands the notes and link typed before the phrase to the kind it was read as', () => {
+    // A note typed in a new event's form was gone once the first phrase made a to-do of it.
+    const asEvent = { attendees: [], description: 'door code 4711', reminders: undefined };
+    expect(firstDraftExtras(asEvent, 'task')?.taskNotes).toBe('door code 4711');
+    const reminder = {
+      alarms: [],
+      repeat: seedRepeatFields(undefined),
+      url: ' https://example.com/42 ',
+    };
+    const asTodo = {
+      attendees: [],
+      // What the hidden event form still holds is not what was on show.
+      description: 'stale',
+      reminder,
+      reminders: undefined,
+      taskNotes: 'bring cake',
+      url: 'https://example.com/stale',
+    };
+    expect(firstDraftExtras(asTodo, 'event')).toMatchObject({
+      description: 'bring cake',
+      url: 'https://example.com/42',
+    });
+    // Notes cleared in the to-do form stay cleared.
+    expect(firstDraftExtras({ ...asTodo, taskNotes: '' }, 'event')?.description).toBe('');
+    // A link the event form already carries stays with it.
+    expect(firstDraftExtras({ ...asEvent, url: 'https://example.com/42' }, 'event')?.url).toBe(
+      'https://example.com/42',
+    );
   });
 });
 

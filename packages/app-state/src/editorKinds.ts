@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EditorConfirm, useEventEditorModel } from './editorModel.ts';
 import { type EditorMode, type EditorSourceKind, switchEditorMode } from './editorSwitch.ts';
+import { useLatest } from './latest.ts';
 import { convertQuickAddItem, type QuickAddItem } from './quickAddItem.ts';
 import { getLastUsedTaskListKey, type useTaskEditorModel } from './taskEditorModel.ts';
 
@@ -100,6 +101,7 @@ export const useEditorKinds = ({
   const offered = availableItemKinds({ calendars, taskLists });
   const available = ITEM_KINDS.filter((option) => option === kind || offered.includes(option));
 
+  const latest = useLatest({ eventModel, taskModel });
   const switchTo = useCallback(
     async (next: ItemKind): Promise<boolean> => {
       if (next === kind) {
@@ -109,6 +111,7 @@ export const useEditorKinds = ({
         confirm,
         eventModel,
         from: mode,
+        latest: () => latest.current,
         next,
         previewEventToTask,
         sourceKind,
@@ -120,7 +123,7 @@ export const useEditorKinds = ({
       }
       return switched;
     },
-    [confirm, eventModel, kind, mode, previewEventToTask, sourceKind, taskModel, timeZone],
+    [confirm, eventModel, kind, latest, mode, previewEventToTask, sourceKind, taskModel, timeZone],
   );
 
   // A series converts as a whole or one occurrence at a time

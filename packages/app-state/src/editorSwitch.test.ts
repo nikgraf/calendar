@@ -64,6 +64,7 @@ const switchTo = (next: 'event' | 'reminder' | 'task', from: 'event' | 'todo', l
     confirm: () => Promise.resolve(true),
     eventModel,
     from,
+    latest: () => ({ eventModel, taskModel: model }),
     next,
     previewEventToTask: () => Promise.reject(new Error('not an existing event')),
     sourceKind: 'new',
@@ -97,6 +98,7 @@ describe('switchEditorMode', () => {
       confirm: () => Promise.resolve(true),
       eventModel,
       from: 'todo',
+      latest: () => ({ eventModel, taskModel: model }),
       next: 'reminder',
       previewEventToTask: () => Promise.reject(new Error('unused')),
       sourceKind: 'new',
@@ -104,6 +106,56 @@ describe('switchEditorMode', () => {
       timeZone: 'UTC',
     });
     expect(switched).toBe(false);
+  });
+});
+
+describe('switchEditorMode while its question is open', () => {
+  // A turn that landed while the question was asked was undone by the answer:
+  // the switch carried the values read before it.
+  it('carries an event as it is once answered', async () => {
+    const adopted: Array<TaskConvertValues> = [];
+    const { model } = taskModel('google-a:inbox');
+    const values = { ...eventModel.values(), attendees: [{ email: 'anna@example.com' }] };
+    let now = values;
+    const switched = await switchEditorMode({
+      confirm: () => {
+        now = { ...values, date: '2026-10-13' };
+        return Promise.resolve(true);
+      },
+      eventModel: { ...eventModel, values: () => values },
+      from: 'event',
+      latest: () => ({ eventModel: { values: () => now }, taskModel: model }),
+      next: 'task',
+      previewEventToTask: () => Promise.reject(new Error('unused')),
+      sourceKind: 'new',
+      taskModel: { ...model, adopt: (next) => adopted.push(next) },
+      timeZone: 'UTC',
+    });
+    expect(switched).toBe(true);
+    expect(adopted.map((next) => next.dueDate)).toEqual(['2026-10-13']);
+  });
+
+  it('carries a to-do as it is once answered', async () => {
+    const adopted: Array<string> = [];
+    const { model } = taskModel('apple-reminders:reminders');
+    const values: TaskConvertValues = { ...model.values(), priority: 'high' };
+    let now = values;
+    const switched = await switchEditorMode({
+      confirm: () => {
+        now = { ...values, dueDate: '2026-10-13' };
+        return Promise.resolve(true);
+      },
+      eventModel: { ...eventModel, adopt: (next) => adopted.push(next.date) },
+      from: 'todo',
+      latest: () => ({ eventModel, taskModel: { values: () => now } }),
+      next: 'event',
+      previewEventToTask: () => Promise.reject(new Error('unused')),
+      sourceKind: 'new',
+      taskModel: { ...model, values: () => values },
+      timeZone: 'UTC',
+    });
+    expect(switched).toBe(true);
+    expect(adopted).toEqual(['2026-10-13']);
   });
 });
 
@@ -147,6 +199,7 @@ describe('switchEditorMode on an occurrence of a series', () => {
       confirm: () => Promise.reject(new Error('an existing event asks on Save')),
       eventModel: form,
       from: 'event',
+      latest: () => ({ eventModel: form, taskModel: model }),
       next: 'task',
       previewEventToTask: (params) => {
         asked.push(params);

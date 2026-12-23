@@ -259,7 +259,10 @@ export const reportingEdits = <Model extends object>(
         const result: unknown = Reflect.apply(call, undefined, args);
         if (isThenable(result)) {
           // Either way it settles: a refusal changed nothing, which reads as nothing.
-          void Promise.resolve(result).then(onEdit, onEdit);
+          void Promise.resolve(result).then(
+            () => onEdit(),
+            () => onEdit(),
+          );
         }
         return result;
       }) as Model[typeof key];
@@ -1355,6 +1358,7 @@ export const useThreadEditor = ({
   // which closes the editor. A failed write stops the batch with its
   // reason; what was written has left the thread, the rest stays.
   const canAddAll = drafts.length > 1;
+  const forms = useLatest({ event: eventModel, mode, todo: taskModel });
   const addAll = () =>
     write.run(async () => {
       setBatchError(null);
@@ -1399,7 +1403,8 @@ export const useThreadEditor = ({
       }
       closingAll.current = true;
       try {
-        await (mode === 'event' ? eventModel.save() : taskModel.save());
+        // The form as it is now: a turn may have landed while the others were written.
+        await forms.current[forms.current.mode].save();
       } finally {
         closingAll.current = false;
       }

@@ -985,6 +985,7 @@ export const useEventEditorModel = ({
     // A stored event's notifications are its own whether edited or not; a
     // new one's are undefined until they leave the calendar's default.
     reminders: existing !== undefined || remindersTouched ? reminders : undefined,
+    url: carried.url,
   });
 
   /**
@@ -1002,6 +1003,7 @@ export const useEventEditorModel = ({
           readonly geo?: GeoLocation | undefined;
           readonly locationAsSaid?: string | undefined;
           readonly reminders: EventReminders | undefined;
+          readonly url?: string | undefined;
         }
       | undefined,
   ) => {
@@ -1013,6 +1015,7 @@ export const useEventEditorModel = ({
     setDescription(next?.description ?? '');
     setGeo(next?.geo);
     setAsSaid(next?.locationAsSaid ?? '');
+    setCarried({ url: next?.url });
     if (next?.reminders) {
       updateReminders(next.reminders);
     } else {

@@ -132,6 +132,8 @@ export interface DraftExtras {
   readonly taskNotes?: string | undefined;
   /** A to-do whose due day the form let go of: its stored day is a placeholder. */
   readonly undated?: boolean | undefined;
+  /** A to-do's link the event took over: the event form has no field for it, Save writes it. */
+  readonly url?: string | undefined;
 }
 
 export interface Draft {
@@ -1146,6 +1148,14 @@ export const mergeRefinement = (
       prefill: mergeFields(fresh.prefill, sameRuleAs(before.prefill, after.prefill), after.prefill),
     };
   }
+  if (before.kind === after.kind) {
+    // The kind was switched by hand while the model answered: the turn left it alone.
+    return mergeRefinement(
+      fresh,
+      convertQuickAddItem(before, fresh.kind),
+      convertQuickAddItem(after, fresh.kind),
+    );
+  }
   return after;
 };
 
@@ -1733,12 +1743,21 @@ export type ReadForm = () => FormSnapshot;
  * undated must not clear the day the words gave ("call the bank
  * tomorrow"). Undefined stays undefined.
  */
-export const firstDraftExtras = (extras: DraftExtras | undefined): DraftExtras | undefined => {
+export const firstDraftExtras = (
+  extras: DraftExtras | undefined,
+  kind: QuickAddItem['kind'],
+): DraftExtras | undefined => {
   if (extras === undefined) {
     return undefined;
   }
   const { undated: _undated, ...kept } = extras;
-  return kept;
+  // The form's own notes and link, whichever kind it showed, go with either kind.
+  const notes = kept.taskNotes ?? kept.description;
+  if (kind === 'task') {
+    return { ...kept, taskNotes: notes };
+  }
+  const url = (kept.reminder ? kept.reminder.url.trim() : kept.url) || undefined;
+  return { ...kept, description: notes, url };
 };
 
 /** The form before any draft, as the draft a refusal is asked about (`formLoss`): no draft carries this id. */
@@ -2410,7 +2429,7 @@ export const useDraftThread = ({
         if (canStart === false) {
           return NOT_OPEN_YET;
         }
-        const extras = firstDraftExtras(read?.().extras);
+        const extras = firstDraftExtras(read?.().extras, 'event');
         const started = startThread([slotItem(best, result.title)], utterance, {
           extras,
           ...said,
@@ -2528,7 +2547,7 @@ export const useDraftThread = ({
     }
     // What the form held before the phrase: the first draft's, and where a name is looked up from.
     const form = read?.();
-    const held = firstDraftExtras(form?.extras);
+    const held = firstDraftExtras(form?.extras, result.kind === 'task' ? 'task' : 'event');
     const container =
       result.kind === 'task'
         ? containerChange(result, 'task', containers, held?.listKey)

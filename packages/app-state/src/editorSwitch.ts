@@ -52,6 +52,7 @@ export const switchEditorMode = async ({
   confirm,
   eventModel,
   from,
+  latest,
   next,
   previewEventToTask,
   sourceKind,
@@ -62,6 +63,11 @@ export const switchEditorMode = async ({
   readonly eventModel: ReturnType<typeof useEventEditorModel>;
   /** The mode the editor shows now. */
   readonly from: EditorMode;
+  /** Both forms as they are once a question or a preview was answered: a turn may have landed meanwhile. */
+  readonly latest: () => {
+    readonly eventModel: Pick<ReturnType<typeof useEventEditorModel>, 'values'>;
+    readonly taskModel: Pick<ReturnType<typeof useTaskEditorModel>, 'values'>;
+  };
   readonly next: ItemKind;
   /** The backend preview: it carries a series' rule and an Apple event's URL, which the record lacks. */
   readonly previewEventToTask: (params: PreviewEventToTaskParams) => Promise<EventToTaskPreview>;
@@ -97,7 +103,9 @@ export const switchEditorMode = async ({
         return false;
       }
     }
-    eventModel.adopt(taskValuesToEventValues(source, eventModel.targetProvider));
+    eventModel.adopt(
+      taskValuesToEventValues(latest().taskModel.values(), eventModel.targetProvider),
+    );
     return true;
   }
 
@@ -176,10 +184,9 @@ export const switchEditorMode = async ({
       return false;
     }
   }
-  const carried = eventValuesToTaskValues(source, timeZone);
   const event = eventModel.existing;
   if (event === undefined) {
-    taskModel.adopt(carried);
+    taskModel.adopt(eventValuesToTaskValues(latest().eventModel.values(), timeZone));
     taskModel.setListKey(targetKey);
     return true;
   }
@@ -204,6 +211,7 @@ export const switchEditorMode = async ({
     return false;
   }
   eventModel.showError(null);
+  const carried = eventValuesToTaskValues(latest().eventModel.values(), timeZone);
   taskModel.adopt({
     ...carried,
     recurrence: preview.carriedRecurrence,

@@ -161,6 +161,25 @@ describe('eventDraftFromPrefill', () => {
     expect(
       eventDraftFromPrefill(dinner, { accountId: 'acc', calendarId: 'cal', extras, timeZone: TZ }),
     ).not.toHaveProperty('attendees');
+    // A link carried in from a to-do: in a Google event's description, an Apple event's own.
+    const linked = { ...extras, url: 'https://example.com/42' };
+    const google = eventDraftFromPrefill(dinner, {
+      accountId: 'acc',
+      calendarId: 'cal',
+      extras: linked,
+      timeZone: TZ,
+    });
+    expect(google.description).toBe('bring slides\n\nhttps://example.com/42');
+    expect(google).not.toHaveProperty('url');
+    expect(
+      eventDraftFromPrefill(dinner, {
+        accountId: 'acc',
+        calendarId: 'cal',
+        extras: linked,
+        provider: 'apple',
+        timeZone: TZ,
+      }),
+    ).toMatchObject({ description: 'bring slides', url: 'https://example.com/42' });
     // Review: picked coordinates go with the draft, only while they match its text.
     const geo = GeoLocation.make({ lat: 48.2, lng: 16.4, source: "Luigi's" });
     const placed = { ...dinner, location: "Luigi's" };
