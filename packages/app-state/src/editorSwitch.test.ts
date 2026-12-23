@@ -135,6 +135,37 @@ describe('switchEditorMode while its question is open', () => {
     expect(adopted.map((next) => next.dueDate)).toEqual(['2026-10-13']);
   });
 
+  it('asks again when what it drops grew meanwhile, and stops at a no', async () => {
+    const { model } = taskModel('google-a:inbox');
+    const values = { ...eventModel.values(), location: 'Room 4' };
+    const run = async (answers: Array<boolean>) => {
+      const asked: Array<string> = [];
+      let now = values;
+      const switched = await switchEditorMode({
+        confirm: ({ summary }) => {
+          asked.push(summary);
+          now = { ...values, attendees: [{ email: 'anna@example.com' }] };
+          return Promise.resolve(answers.shift() ?? false);
+        },
+        eventModel,
+        from: 'event',
+        latest: () => ({ eventModel: { values: () => now }, taskModel: model }),
+        next: 'task',
+        previewEventToTask: () => Promise.reject(new Error('unused')),
+        sourceKind: 'new',
+        taskModel: model,
+        timeZone: 'UTC',
+      });
+      return { asked, switched };
+    };
+    const agreed = await run([true, true]);
+    expect(agreed.switched).toBe(true);
+    expect(agreed.asked).toHaveLength(2);
+    expect(agreed.asked[0]).not.toContain('guest');
+    expect(agreed.asked[1]).toContain('1 guest');
+    expect((await run([true, false])).switched).toBe(false);
+  });
+
   it('carries a to-do as it is once answered', async () => {
     const adopted: Array<string> = [];
     const { model } = taskModel('apple-reminders:reminders');

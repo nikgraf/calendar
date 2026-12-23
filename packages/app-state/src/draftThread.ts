@@ -65,6 +65,7 @@ import {
 import { type PlaceChange, type PlaceChoice, settlePlace } from './draftPlaces.ts';
 import { type Asked, askedAfterTurn } from './draftQuestions.ts';
 import type { EventEditorPrefill } from './editorModel.ts';
+import { useLatest } from './latest.ts';
 import { type OtherReading, otherReadings, type ReadingOutcome } from './otherReadings.ts';
 import { convertQuickAddItem, type QuickAddItem } from './quickAddItem.ts';
 import { recurrenceKey, recurrenceKeyOn, seedRepeatFields } from './repeatState.ts';
@@ -1865,6 +1866,44 @@ export type Refuse = (
   container?: ContainerChange,
 ) => string | undefined;
 
+/**
+ * Why a turn cannot land (`Refuse`), or undefined: asked of the thread as
+ * it is when the answer arrives and of the changes as they land on it
+ * (`landingOf`). A draft switched to a to-do while the turn was read, on
+ * show still or not, is held to what its list keeps.
+ */
+export const landingRefusal = (
+  state: DraftThreadState,
+  landing: Landing,
+  refuse: Refuse | undefined,
+): string | undefined => {
+  const { base, changes } = landingOf(state, landing);
+  return changes
+    .map((change) => {
+      const draft = base.drafts.find((each) => each.id === change.id);
+      return draft === undefined
+        ? undefined
+        : refuse?.(
+            draft,
+            change.item,
+            changesGuests(change.guests),
+            change.reminders,
+            change.container,
+          );
+    })
+    .find((message) => message !== undefined);
+};
+
+/** A draft as it is now, the form's reading folded in; as it was, once it is gone. */
+export const draftNow = (
+  state: DraftThreadState,
+  fresh: FormSnapshot | undefined,
+  draft: Draft,
+): Draft =>
+  (fresh === undefined ? state : foldShown(state, fresh)).drafts.find(
+    (each) => each.id === draft.id,
+  ) ?? draft;
+
 /** What a phrase is said with. */
 export interface PhraseOptions {
   /**
@@ -2037,6 +2076,8 @@ export const useDraftThread = ({
   // is on, written once when the editor goes (`finishedSession`). Read
   // through refs: a turn ends, and the editor closes, renders later.
   const trace = useRef<SessionTrace>(EMPTY_TRACE);
+  // A draft may be switched to another kind, and left, while a phrase is read.
+  const latestState = useLatest(state);
   const sink = useRef(sessions);
   const ended = useRef({ state, timeZone });
   useEffect(() => {
@@ -2324,23 +2365,12 @@ export const useDraftThread = ({
           : "That couldn't be read — try rephrasing.";
       }
       const fresh = read?.();
-      // What the item cannot hold is said, and nothing of the turn lands:
-      // asked of the turn as it lands, since the kind may have been switched meanwhile.
-      const lands = landingOf(current, { changes, fresh, submitted, targetId: focusedId });
-      const refused = lands.changes
-        .map((change) => {
-          const draft = lands.base.drafts.find((each) => each.id === change.id);
-          return draft === undefined
-            ? undefined
-            : refuse?.(
-                draft,
-                change.item,
-                changesGuests(change.guests),
-                change.reminders,
-                change.container,
-              );
-        })
-        .find((message) => message !== undefined);
+      // What the item cannot hold is said, and nothing of the turn lands.
+      const refused = landingRefusal(
+        latestState.current,
+        { changes, fresh, submitted, targetId: focusedId },
+        refuse,
+      );
       if (refused !== undefined) {
         return refused;
       }
@@ -2464,16 +2494,12 @@ export const useDraftThread = ({
       }
       // The notifications said with it land on the draft too: a to-do's
       // alert counts, where its list keeps none.
-      const refused = refuse?.(
-        target,
-        itemAtSlot(target.item, best, result.title),
-        false,
-        reminders,
-      );
+      const fresh = read?.();
+      const held = draftNow(latestState.current, fresh, target);
+      const refused = refuse?.(held, itemAtSlot(held.item, best, result.title), false, reminders);
       if (refused !== undefined) {
         return refused;
       }
-      const fresh = read?.();
       const turnId = nextDraftId();
       const landing = {
         fresh,

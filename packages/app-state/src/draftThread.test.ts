@@ -14,7 +14,9 @@ import {
   itemAtSlot,
   keepShown,
   landPlacement,
+  draftNow,
   landingOf,
+  landingRefusal,
   landRefinement,
   mergeRefinement,
   refinedItem,
@@ -1062,6 +1064,9 @@ describe('itemAtSlot, slotItem and isAtSlot', () => {
   });
 });
 
+/** A Google list's: it keeps no time. */
+const refuseTime: Refuse = (draft, after) => todoTimeRefusal(draft.item, after, false);
+
 describe('landingOf', () => {
   // Review: an answer read for an event landed on the to-do it had become
   // with what a Google list does not keep, unrefused.
@@ -1092,6 +1097,28 @@ describe('landingOf', () => {
       item: { kind: 'task', prefill: { ...todo.prefill, time: '15:00' } },
     });
     expect(todoTimeRefusal(before, landed!.item, false)).toBeDefined();
+  });
+
+  it('refuses what the to-do cannot keep, on show or left for another draft', () => {
+    // Review: paged on after the switch, the answer landed a time no Google list keeps.
+    const two = startThread([dinner, later], 'x', { id: ids() });
+    const landing = {
+      changes: [change],
+      submitted: { item: dinner, shown: 'd1' },
+      targetId: 'd1',
+    };
+    const shown = { item: todo, shown: 'd1' };
+    expect(landingRefusal(two, { ...landing, fresh: shown }, refuseTime)).toBeDefined();
+    const left = focusDraft(updateDraft(two, 0, todo), 1);
+    const fresh = { item: later, shown: 'd2' };
+    expect(landingRefusal(left, { ...landing, fresh }, refuseTime)).toBeDefined();
+    // Still the event it was asked of: taken.
+    expect(
+      landingRefusal(two, { ...landing, fresh: { item: dinner } }, refuseTime),
+    ).toBeUndefined();
+    // The finder's slot is asked of the same draft.
+    expect(draftNow(two, shown, two.drafts[0]!).item).toBe(todo);
+    expect(draftNow(left, fresh, two.drafts[0]!).item).toBe(todo);
   });
 
   it('keeps guests and the calendar said while the kind stays', () => {

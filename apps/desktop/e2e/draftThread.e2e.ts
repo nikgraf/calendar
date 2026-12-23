@@ -593,12 +593,12 @@ describe('The draft thread', () => {
     const { cdp } = app;
     await cdp.evaluate(
       paste,
-      ['Standing desk | +0 | 09:00-09:30', 'Buy stamps | +0 | 11:00-11:30'].join('\n'),
+      ['Standing desk | +0 | 09:00-09:30', 'Return parcel | +0 | 11:00-11:30'].join('\n'),
     );
     await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
     await cdp.showEditorView('form');
     await cdp.clickTestId('draft-next');
-    await cdp.waitUntil(titleIs, TITLE, 'Buy stamps');
+    await cdp.waitUntil(titleIs, TITLE, 'Return parcel');
     await cdp.clickTestId('mode-reminder');
     await cdp.waitUntil(headingIs, 'New reminder');
     await cdp.clickTestId('draft-prev');
