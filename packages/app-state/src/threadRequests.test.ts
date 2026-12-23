@@ -68,6 +68,14 @@ describe('a question before a write', () => {
     expect(letGoBy(requests, newer)).toBe('question');
   });
 
+  it('is still why a slow phrase went once another question has opened', () => {
+    const requests = noRequests();
+    const phrase = nextRequest(requests);
+    questionOpens(requests);
+    questionOpens(requests);
+    expect(letGoBy(requests, phrase)).toBe('question');
+  });
+
   it('is told from a change of scope', () => {
     const requests = noRequests();
     const search = beginSearch(requests);

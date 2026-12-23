@@ -18,7 +18,7 @@ import type { PageKit } from './page.ts';
 // CALENDAR_ASSISTANT_MODEL=off): only the server can answer here, but in
 // the last describe, where the own model answers for a server that is down.
 /** Today at noon, on the week the app opens on. */
-const NOON = new Date().setUTCHours(12, 0, 0, 0);
+const NOON = new Date().setHours(12, 0, 0, 0);
 const seed = {
   accounts: [
     Account.make({
@@ -292,6 +292,8 @@ describe('A model server', () => {
     const { cdp } = app;
     const words = '| | 21:00-22:00';
     const atNine = ($: PageKit) => $.has('[data-testid="draft-block"][data-draft-start="21:00"]');
+    // A draft two days out, as the test before makes, leaves the week on a weekend.
+    await cdp.clickButtonWithText('Today');
     await cdp.openEditor('[data-testid="timed-event-evt-review"]');
     await cdp.showEditorView('assistant');
     const before = ollama.chats.length;
