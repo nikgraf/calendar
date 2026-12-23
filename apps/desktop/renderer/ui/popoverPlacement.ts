@@ -75,6 +75,12 @@ export interface AnchorRect {
   readonly top: number;
 }
 
+/** A point in the window, in viewport px. */
+export interface ScreenPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
 /** The gap between a popover and what it points at, in px: room for its arrow. */
 export const POPOVER_GAP = 10;
 
@@ -83,22 +89,32 @@ const BESIDE_LEAD = 12;
 
 /**
  * A popover beside a block (an event on the grid), never over it: the
- * pointer that selected the block stays on the block. To its right, or to
- * its left when the window has room there and none on the right; the
- * arrow points at the block's middle. A block with room on neither side
- * (a bar across the whole week) gets it under itself, or over.
+ * pointer that selected the block is usually still on it. To its right,
+ * or to its left when that is the side with room; the arrow points at the
+ * block's middle. A block with room on neither side (a bar across the
+ * whole week) gets it under itself, or over.
+ *
+ * `pointer` is where the pointer rests, when that may be off the block:
+ * the panel that opens as an event is selected narrows the days, and the
+ * event moves from under it. A side whose columns hold the pointer counts
+ * as one without room, at any height: the panel's own is not known here.
  */
 export const placeBeside = (
   rect: AnchorRect,
   panelWidth: number,
   viewportWidth: number,
+  pointer: ScreenPoint | null = null,
 ): PopoverPlace => {
+  const clear = (left: number): boolean =>
+    pointer === null || pointer.x < left || pointer.x > left + panelWidth;
+  const right = rect.right + POPOVER_GAP;
+  const left = rect.left - POPOVER_GAP - panelWidth;
   const anchorY = Math.max(POPOVER_MARGIN, rect.top - BESIDE_LEAD);
   const arrow = { y: (rect.top + rect.bottom) / 2 };
-  if (rect.right + POPOVER_GAP + panelWidth + POPOVER_MARGIN <= viewportWidth) {
-    return { align: 'start', anchor: { x: rect.right + POPOVER_GAP, y: anchorY }, arrow };
+  if (right + panelWidth + POPOVER_MARGIN <= viewportWidth && clear(right)) {
+    return { align: 'start', anchor: { x: right, y: anchorY }, arrow };
   }
-  if (rect.left - POPOVER_GAP - panelWidth >= POPOVER_MARGIN) {
+  if (left >= POPOVER_MARGIN && clear(left)) {
     return { align: 'end', anchor: { x: rect.left - POPOVER_GAP, y: anchorY }, arrow };
   }
   const lastLeft = Math.max(POPOVER_MARGIN, viewportWidth - POPOVER_MARGIN - panelWidth);
@@ -106,6 +122,7 @@ export const placeBeside = (
     align: 'start',
     anchor: {
       above: rect.top - POPOVER_GAP,
+      prefer: pointer !== null && pointer.y > rect.bottom ? 'above' : undefined,
       x: Math.min(Math.max(rect.left, POPOVER_MARGIN), lastLeft),
       y: rect.bottom + POPOVER_GAP,
     },

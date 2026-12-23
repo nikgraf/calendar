@@ -35,6 +35,7 @@ import {
   XIcon,
 } from '../../ui/icons.tsx';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
+import type { ScreenPoint } from '../../ui/popoverPlacement.ts';
 import { DeleteConfirm, deleteDetail, type DeleteFrom, locateDelete } from '../DeleteConfirm.tsx';
 import { InviteeName } from '../InviteeName.tsx';
 import { LocationMap } from '../LocationMap.tsx';
@@ -52,9 +53,10 @@ export interface InspectorActions {
   /**
    * The Delete key on the calendar: asks before deleting, beside the
    * event's block on the grid, or over the Delete button when the block
-   * is not on show.
+   * is not on show. `pointer` is where the pointer rests: the question
+   * stays off it.
    */
-  readonly askDelete: () => void;
+  readonly askDelete: (pointer: ScreenPoint | null) => void;
 }
 
 /**
@@ -128,7 +130,7 @@ export function EventInspector({
   } = model;
   // What the delete's question points at: the block for the key, the button for a click on it.
   const deleteButton = useRef<HTMLButtonElement>(null);
-  const [deleteFrom, setDeleteFrom] = useState<DeleteFrom>('button');
+  const [deleteFrom, setDeleteFrom] = useState<DeleteFrom>({ kind: 'button' });
   const askDelete = (from: DeleteFrom) => {
     if (readOnly) {
       return;
@@ -136,7 +138,9 @@ export function EventInspector({
     setDeleteFrom(from);
     void remove();
   };
-  useImperativeHandle(actions, () => ({ askDelete: () => askDelete('block') }));
+  useImperativeHandle(actions, () => ({
+    askDelete: (pointer) => askDelete({ kind: 'block', pointer }),
+  }));
   // The inspector's model only ever asks before a delete.
   const deleteRequest =
     moveConfirmation.pending?.kind === 'delete' ? moveConfirmation.pending : null;
@@ -352,7 +356,7 @@ export function EventInspector({
           <Button
             aria-busy={busy}
             data-testid="inspector-delete"
-            onClick={() => askDelete('button')}
+            onClick={() => askDelete({ kind: 'button' })}
             ref={deleteButton}
             size="sm"
             variant="danger"

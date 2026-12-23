@@ -62,6 +62,33 @@ describe('placeBeside', () => {
     expect(placeBeside({ ...block, left: 240, right: 330 }, 272, 500).anchor.x).toBe(220);
   });
 
+  it('opens on the other side of a pointer the block moved away from', () => {
+    // On the block, as after a click that moved nothing: to its right.
+    expect(placeBeside(block, 272, 1200, { x: 500, y: 450 })).toEqual(
+      placeBeside(block, 272, 1200),
+    );
+    // Right of it, where the panel would be: 536 to 808.
+    const left = { align: 'end', anchor: { x: 426, y: 422 }, arrow: { y: 449 } };
+    expect(placeBeside(block, 272, 1200, { x: 536, y: 450 })).toEqual(left);
+    expect(placeBeside(block, 272, 1200, { x: 808, y: 450 })).toEqual(left);
+    expect(placeBeside(block, 272, 1200, { x: 809, y: 450 }).align).toBe('start');
+    // The panel's height is not known here: the column counts, not the row.
+    expect(placeBeside(block, 272, 1200, { x: 700, y: 20 })).toEqual(left);
+  });
+
+  it('opens under or over a block whose only side with room has the pointer', () => {
+    const early = { ...block, left: 200, right: 290 };
+    const under = {
+      align: 'start',
+      anchor: { above: 424, x: 200, y: 474 },
+      arrow: { x: 245 },
+    };
+    // Level with the block, or above it: under the block is clear of it.
+    expect(placeBeside(early, 272, 1200, { x: 400, y: 450 })).toEqual(under);
+    // Lower than the block: over it, when there is room.
+    expect(placeBeside(early, 272, 1200, { x: 400, y: 500 }).anchor.prefer).toBe('above');
+  });
+
   it('keeps the top margin for a block that starts above the window', () => {
     expect(placeBeside({ ...block, top: -40 }, 272, 1200).anchor.y).toBe(8);
   });

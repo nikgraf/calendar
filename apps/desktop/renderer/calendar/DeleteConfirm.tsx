@@ -8,25 +8,40 @@ import { type EventRecord, formatPlainTime, type RecurringScope, Temporal } from
 import { useEffectEvent, useLayoutEffect, useState } from 'react';
 import { Button } from '../ui/Button.tsx';
 import { Popover } from '../ui/Popover.tsx';
-import { placeBeside, placeOver, type PopoverPlace, samePlace } from '../ui/popoverPlacement.ts';
+import {
+  placeBeside,
+  placeOver,
+  type PopoverPlace,
+  samePlace,
+  type ScreenPoint,
+} from '../ui/popoverPlacement.ts';
 import { selectedBlockRect } from './selectedBlock.ts';
 
 /** The popover's width (`w-68`), in px: `placeBeside` needs it before the panel is drawn. */
 const WIDTH = 272;
 
-/** What asked for a delete: the Delete key on the calendar, for the selected event's block, or a Delete button. */
-export type DeleteFrom = 'block' | 'button';
+/**
+ * What asked for a delete: the Delete key on the calendar, for the
+ * selected event's block, or a Delete button. The key says where the
+ * pointer rested as it was pressed: a question that followed the pointer
+ * from there on would run from the hand that goes to answer it.
+ */
+export type DeleteFrom =
+  | { readonly kind: 'block'; readonly pointer: ScreenPoint | null }
+  | { readonly kind: 'button' };
 
 /**
  * Where a delete's question opens, as the window is now: beside the
- * event's block on the grid when the Delete key asked and the block is on
- * show, else over the Delete button. With neither to point at, in the
- * window's middle.
+ * event's block on the grid, clear of the pointer, when the Delete key
+ * asked and the block is on show, else over the Delete button. With
+ * neither to point at, in the window's middle.
  */
 export const locateDelete = (from: DeleteFrom, button: Element | null): PopoverPlace => {
-  const block = from === 'block' ? selectedBlockRect() : null;
-  if (block) {
-    return placeBeside(block, WIDTH, window.innerWidth);
+  if (from.kind === 'block') {
+    const block = selectedBlockRect();
+    if (block) {
+      return placeBeside(block, WIDTH, window.innerWidth, from.pointer);
+    }
   }
   if (button) {
     return placeOver(button.getBoundingClientRect());
@@ -50,9 +65,10 @@ export const deleteDetail = (event: EventRecord, timeZone: string): string => {
 
 /**
  * The question before a delete, in a popover that points at what was
- * acted on (`locate`): the event's block, or the Delete button. It never
- * opens under the pointer, so a second click where the first one landed
- * cannot delete; a click anywhere else, Escape and Cancel keep the item.
+ * acted on (`locate`): the event's block, or the Delete button. It opens
+ * clear of the pointer, also where the panel moved the event from under
+ * it, so a second click where the first one landed cannot delete; a click
+ * anywhere else, Escape and Cancel keep the item.
  * It is placed before the first paint, and it follows what it points at:
  * measured again every frame while it is open, it moves when that moved.
  * The grid gives way to the panel that opens as an event is selected, a

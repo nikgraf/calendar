@@ -45,6 +45,13 @@ const review = single('evt-review', 'Budget review', 11);
 const haircut = single('evt-haircut', 'Haircut', 7);
 const sync = daily('evt-sync', 'Daily sync', 13);
 const standup = daily('evt-standup', 'Standup', 15);
+// On this week's Friday, whatever today is: once the panel opens, that
+// column is far from where it was.
+const errands = EventRecord.make({
+  ...single('evt-errands', 'Errands', 0),
+  endUtc: at(5 - today.dayOfWeek, 6),
+  startUtc: at(5 - today.dayOfWeek, 4),
+});
 // All day today. Such a row keeps UTC midnight of its date as the instant.
 const offsite = EventRecord.make({
   ...single('evt-offsite', 'Offsite', 0),
@@ -103,7 +110,7 @@ const seed = {
       timeZone: TZ,
     }),
   ],
-  events: [dentist, review, haircut, sync, standup, offsite, ...crowd],
+  events: [dentist, review, haircut, sync, standup, errands, offsite, ...crowd],
 };
 
 const QUESTION = '[data-testid="delete-confirm"]';
@@ -325,6 +332,45 @@ describe('The question before a delete', () => {
       expect(await master(app, haircut.id)).toBeDefined();
     } finally {
       await cdp.reducedMotion();
+    }
+  });
+
+  it('opens clear of the pointer when the panel moved the event from under it', async () => {
+    const { cdp } = app;
+    // CI's window: the panel takes half the grid, and the days half their width.
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      deviceScaleFactor: 0,
+      height: 768,
+      mobile: false,
+      width: 1024,
+    });
+    try {
+      await cdp.pressEscape();
+      if (await cdp.evaluate(($) => $.has('[data-panel-kind="rail"]'))) {
+        await cdp.clickTestId('panel-toggle');
+      }
+      await cdp.waitUntil(($) => !$.has('[data-testid="panel"]'));
+      const middle = await cdp.locate('[title^="Errands"]');
+      const pressed = await cdp.evaluate(edges, '[title^="Errands"]');
+      // Low on the event and to its right: where Delete would be, were the
+      // question to open to the right of the event's new place.
+      const pointer = {
+        x: Math.round(pressed.left + (pressed.right - pressed.left) * 0.75),
+        y: middle.y + 56,
+      };
+      await cdp.click(pointer.x, pointer.y);
+      await cdp.waitUntil(($, inspector: string) => $.has(inspector), INSPECTOR);
+      await cdp.waitUntil(still);
+      expect((await cdp.evaluate(edges, '[data-selected]')).right).toBeLessThan(pointer.x);
+      await cdp.pressDelete();
+      await cdp.waitUntil(besideSelected, PANEL, null);
+      // A second click in place keeps the event.
+      await cdp.click(pointer.x, pointer.y);
+      await cdp.waitUntil(($, question: string) => !$.has(question), QUESTION);
+      expect(await master(app, errands.id)).toBeDefined();
+      expect(await cdp.evaluate(($, inspector: string) => $.has(inspector), INSPECTOR)).toBe(true);
+    } finally {
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
     }
   });
 
