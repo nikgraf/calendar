@@ -24,6 +24,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   beginReading,
   endReading,
+  errorAfterMove,
   type FinderContext,
   finderRequests,
   moveFinderContext,
@@ -104,9 +105,6 @@ export const rescheduledEventExclusion = (
     return (event.originalStartUtc ?? event.startUtc) >= from;
   };
 };
-
-/** A phrase whose reading was let go of: the days it names are the old zone's. */
-const ZONE_MOVED = 'The time zone changed while reading — read it again.';
 
 /**
  * The event form's "Find a time", shared by both shells: a few presets
@@ -191,7 +189,7 @@ export const useFindTimeModel = ({
       return;
     }
     setSlots(null);
-    setError(dropped === 'reading' ? ZONE_MOVED : null);
+    setError((shown) => errorAfterMove(dropped, shown));
     if (dropped !== 'slots') {
       setBusy(false);
     }

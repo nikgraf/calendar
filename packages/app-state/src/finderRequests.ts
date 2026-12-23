@@ -35,6 +35,9 @@ export const endReading = (requests: FinderRequests, mine: number): void => {
   }
 };
 
+/** What moving to another context lets go of (`moveFinderContext`). */
+export type FinderDrop = 'nothing' | 'reading' | 'search' | 'slots';
+
 /**
  * The context as it is now, and what goes with the old one: `nothing`
  * while it is the same; the `slots` on show, found under the old one; or
@@ -43,10 +46,7 @@ export const endReading = (requests: FinderRequests, mine: number): void => {
  * it to land. A new zone does not: "tomorrow" was read from the day it
  * was in the old one.
  */
-export const moveFinderContext = (
-  requests: FinderRequests,
-  context: FinderContext,
-): 'nothing' | 'reading' | 'search' | 'slots' => {
+export const moveFinderContext = (requests: FinderRequests, context: FinderContext): FinderDrop => {
   const { contextKey, timeZone } = requests.context;
   const sameZone = timeZone === context.timeZone;
   if (contextKey === context.contextKey && sameZone) {
@@ -62,3 +62,14 @@ export const moveFinderContext = (
   }
   return 'slots';
 };
+
+/** A phrase whose reading was let go of: the days it names are the old zone's. */
+export const ZONE_MOVED = 'The time zone changed while reading — read it again.';
+
+/**
+ * What the finder says after a move. An error about the old context goes
+ * with it; that a phrase is to be read again stays true through another
+ * move, until something else is asked.
+ */
+export const errorAfterMove = (dropped: FinderDrop, error: string | null): string | null =>
+  dropped === 'nothing' ? error : dropped === 'reading' || error === ZONE_MOVED ? ZONE_MOVED : null;

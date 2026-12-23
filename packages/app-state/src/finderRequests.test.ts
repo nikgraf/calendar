@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { beginReading, endReading, finderRequests, moveFinderContext } from './finderRequests.ts';
+import {
+  beginReading,
+  endReading,
+  errorAfterMove,
+  finderRequests,
+  moveFinderContext,
+  ZONE_MOVED,
+} from './finderRequests.ts';
 import { beginSearch, endSearch, nextRequest } from './threadRequests.ts';
 
 // An answer lands, and ends the wait, only while its number is `latest`.
@@ -69,6 +76,18 @@ describe('the finder when what its slots depend on changes', () => {
     const reading = beginReading(requests);
     expect(moveFinderContext(requests, instance)).toBe('slots');
     expect(requests.latest).toBe(reading);
+  });
+
+  it('keeps asking for the phrase again through a second move, and drops any other error', () => {
+    const requests = finderRequests(instance);
+    beginReading(requests);
+    const asked = errorAfterMove(moveFinderContext(requests, inTokyo), null);
+    expect(asked).toBe(ZONE_MOVED);
+    // Back to the old zone, then another scope, before the phrase is read again.
+    const back = errorAfterMove(moveFinderContext(requests, instance), asked);
+    expect(back).toBe(ZONE_MOVED);
+    expect(errorAfterMove(moveFinderContext(requests, series), back)).toBe(ZONE_MOVED);
+    expect(errorAfterMove(moveFinderContext(requests, instance), 'No free slots')).toBeNull();
   });
 
   it('drops nothing while the scope and the zone stay the same', () => {
