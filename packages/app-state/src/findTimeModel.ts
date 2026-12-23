@@ -21,7 +21,9 @@ import {
   withFinderWindow,
 } from '@calendar/core';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { type FinderContext, finderRequests, moveFinderContext } from './finderRequests.ts';
 import { useToday } from './hooks.ts';
+import { beginSearch, endSearch, nextRequest } from './threadRequests.ts';
 
 /** What the finder's exclusion knows of an existing series' master (`useEventMaster`). */
 export interface MasterSeries {
@@ -117,7 +119,8 @@ export const useFindTimeModel = ({
   readonly backend: BackendClient;
   /**
    * Names what `excludeEvent` depends on (the series edit's scope): when
-   * it changes, slots found under the old exclusion are dropped.
+   * it changes, slots found under the old exclusion are dropped, and a
+   * search still out with them.
    */
   readonly contextKey?: string | undefined;
   /** The form's current duration (its start to its end), the finder's starting one. */
@@ -134,7 +137,7 @@ export const useFindTimeModel = ({
   // A search or a read takes a while; a constraint changed, or the finder
   // reopened, meanwhile makes its answer stale. Each change bumps the
   // request, and an answer counts only while it is the latest.
-  const request = useRef(0);
+  const requests = useRef(finderRequests({ contextKey, timeZone }));
   // The latest render's callback: the title it checks is the one typed by then.
   const onTitleRef = useRef(onTitle);
   useEffect(() => {
@@ -151,7 +154,7 @@ export const useFindTimeModel = ({
 
   /** Drops the slots on show and any answer still coming; nothing is busy after it. */
   const invalidate = () => {
-    request.current += 1;
+    nextRequest(requests.current);
     setSlots(null);
     setError(null);
     setBusy(false);
@@ -165,31 +168,35 @@ export const useFindTimeModel = ({
   // touch the form, which stays mounted.
   useEffect(
     () => () => {
-      request.current += 1;
+      nextRequest(requests.current);
     },
     [],
   );
-  // The exclusion changed under the slots (the scope control): they were
-  // found with other rows free.
-  const seenContext = useRef(contextKey);
-  const invalidateStale = useEffectEvent(() => invalidate());
-  // Only a changed key invalidates.
-  useEffect(() => {
-    if (seenContext.current !== contextKey) {
-      seenContext.current = contextKey;
-      invalidateStale();
+  // The exclusion changed under the slots (the scope control), or the zone
+  // their times are in: they were found with other rows free. A search
+  // still out goes with them; a phrase being read still lands.
+  const moveContext = useEffectEvent((context: FinderContext) => {
+    const dropped = moveFinderContext(requests.current, context);
+    if (dropped === 'nothing') {
+      return;
     }
-  }, [contextKey]);
+    setSlots(null);
+    setError(null);
+    if (dropped === 'search') {
+      setBusy(false);
+    }
+  });
+  useEffect(() => moveContext({ contextKey, timeZone }), [contextKey, timeZone]);
 
   const search = async () => {
-    const mine = ++request.current;
+    const mine = beginSearch(requests.current);
     setBusy(true);
     setError(null);
     try {
       const found = await Effect.runPromise(
         findSlotsFor(backend, constraints, timeZone, { exclude: excludeEvent }),
       );
-      if (mine !== request.current) {
+      if (mine !== requests.current.latest) {
         return;
       }
       if ('reason' in found) {
@@ -200,7 +207,8 @@ export const useFindTimeModel = ({
         setError(found.length === 0 ? 'No free slots match — widen the window?' : null);
       }
     } finally {
-      if (mine === request.current) {
+      endSearch(requests.current, mine);
+      if (mine === requests.current.latest) {
         setBusy(false);
       }
     }
@@ -211,7 +219,7 @@ export const useFindTimeModel = ({
     if (!phrase.trim()) {
       return;
     }
-    const mine = ++request.current;
+    const mine = nextRequest(requests.current);
     setBusy(true);
     setError(null);
     try {
@@ -222,7 +230,7 @@ export const useFindTimeModel = ({
         referenceDate: today,
         timeZone,
       });
-      if (mine !== request.current) {
+      if (mine !== requests.current.latest) {
         return;
       }
       if (parsed.kind === 'rejected') {
@@ -234,11 +242,11 @@ export const useFindTimeModel = ({
         onTitleRef.current?.(parsed.title);
       }
     } catch {
-      if (mine === request.current) {
+      if (mine === requests.current.latest) {
         setError('The Assistant’s model is not available.');
       }
     } finally {
-      if (mine === request.current) {
+      if (mine === requests.current.latest) {
         setBusy(false);
       }
     }
