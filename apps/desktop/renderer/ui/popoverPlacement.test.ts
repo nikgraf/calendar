@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { placeBeside, placeOver, popoverTop, samePlace } from './popoverPlacement.ts';
+import {
+  placeBeside,
+  placeOver,
+  POPOVER_MARGIN,
+  popoverTop,
+  samePlace,
+  topOffPointer,
+} from './popoverPlacement.ts';
 
 describe('popoverTop', () => {
   it('opens under the opener when the panel fits', () => {
@@ -27,6 +34,57 @@ describe('popoverTop', () => {
     expect(popoverTop({ above: 300, prefer: 'above', y: 348 }, 142, 800)).toBe(158);
     // No room above: under it after all.
     expect(popoverTop({ above: 100, prefer: 'above', y: 148 }, 142, 800)).toBe(148);
+  });
+});
+
+describe('topOffPointer', () => {
+  it('leaves a panel that is clear of the pointer where it is', () => {
+    expect(topOffPointer(200, 106, 768, 199)).toBe(200);
+    expect(topOffPointer(200, 106, 768, 307)).toBe(200);
+  });
+
+  it('slides the shorter way, until the pointer is past its edge', () => {
+    // Near the panel's end: up, its bottom 4 px over the pointer.
+    expect(topOffPointer(200, 106, 768, 290)).toBe(180);
+    // Near its top: down, 4 px under it.
+    expect(topOffPointer(200, 106, 768, 215)).toBe(219);
+  });
+
+  it('slides the longer way when the shorter leaves the window', () => {
+    expect(topOffPointer(20, 106, 768, 100)).toBe(104);
+    expect(topOffPointer(654, 106, 768, 660)).toBe(550);
+  });
+
+  it('goes as low as it can in a window too short for either way', () => {
+    // 212 px over or under a pointer at 200 do not fit 400: the pointer is 20 px into it.
+    expect(topOffPointer(100, 212, 400, 200)).toBe(180);
+    expect(topOffPointer(8, 500, 400, 200)).toBe(8);
+  });
+
+  it('is never under the pointer in a window of twice its height, nor its answers in a shorter one', () => {
+    // The question before a delete, from one line to a series with a long title.
+    const heights = [106, 162, 212, 232, 288, 304];
+    // Its two buttons, at its end, with the padding around them.
+    const answers = 56;
+    const wrong: Array<string> = [];
+    for (const height of heights) {
+      // From the shortest window the app allows.
+      for (let window = 400; window <= 1000; window += 40) {
+        for (let y = -40; y <= window; y += 10) {
+          const opened = popoverTop({ y: Math.max(POPOVER_MARGIN, y) }, height, window);
+          for (let pointer = 0; pointer < window; pointer += 7) {
+            const top = topOffPointer(opened, height, window, pointer);
+            const clear = pointer < top || pointer > top + height;
+            const roomy = window >= 2 * height + 24;
+            const inside = top >= POPOVER_MARGIN && top + height <= window - POPOVER_MARGIN;
+            if (!inside || (!clear && (roomy || pointer > top + height - answers))) {
+              wrong.push(`${height} in ${window}, opened at ${opened}, pointer at ${pointer}`);
+            }
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 });
 

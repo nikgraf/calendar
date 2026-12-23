@@ -222,14 +222,16 @@ These choices still shape Solunivo. For how they work, see the
 - **Closing an editor** (2026-12-07, #230, #232, #333, #417). Ask before
   discarding edits. On save, wait for the grid to catch up so the old event
   doesn't flash. A late save must never close a different editor.
-- **Deleting asks in a popover at the source, on Mac** (2026-12-16, #476). The
-  Delete key deletes the selected event after a question beside its block. The
-  Delete button asks above itself. The popover never opens under the pointer,
-  so a second click in place can't delete. Return deletes, Escape keeps. A
-  repeating event's scope is picked in the question and travels with the
-  answer, so cancelling leaves the sidebar's scope alone. Rejected: a
-  window-blocking alert, press twice, undo afterwards. Open: the key does
-  nothing for a to-do. iOS keeps its alert.
+- **Deleting asks in a popover at the source, on Mac** (2026-12-23, #476, #515).
+  The Delete key asks beside the selected event's block, the Delete button above
+  itself. A second click in place can't delete: when the side panel moved the
+  event from under the pointer, the question slides up or down off it. Return
+  deletes, Escape keeps. A repeating event's scope is picked in the question and
+  travels with the answer, so cancelling leaves the sidebar's scope alone.
+  Rejected: a window-blocking alert, press twice, undo afterwards, and another
+  side of the event picked from a guessed height, which put Delete under a
+  pointer that had been clear. Open: the key does nothing for a to-do. iOS keeps
+  its alert.
 - **Multiple time zones** (2026-10-10, #95, #174). Show up to three zones.
   The primary zone defines the date and time on the grid. Resolve `device`
   each time so it follows travel. Notifications and floating Apple times

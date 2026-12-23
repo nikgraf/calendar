@@ -34,6 +34,7 @@ import {
   VideoIcon,
   XIcon,
 } from '../../ui/icons.tsx';
+import type { ScreenPoint } from '../../ui/popoverPlacement.ts';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
 import { DeleteConfirm, deleteDetail, type DeleteFrom, locateDelete } from '../DeleteConfirm.tsx';
 import { InviteeName } from '../InviteeName.tsx';
@@ -52,9 +53,10 @@ export interface InspectorActions {
   /**
    * The Delete key on the calendar: asks before deleting, beside the
    * event's block on the grid, or over the Delete button when the block
-   * is not on show.
+   * is not on show. `pointer` is where the pointer rests: the question
+   * keeps off it.
    */
-  readonly askDelete: () => void;
+  readonly askDelete: (pointer: ScreenPoint | null) => void;
 }
 
 /**
@@ -128,15 +130,20 @@ export function EventInspector({
   } = model;
   // What the delete's question points at: the block for the key, the button for a click on it.
   const deleteButton = useRef<HTMLButtonElement>(null);
-  const [deleteFrom, setDeleteFrom] = useState<DeleteFrom>('button');
-  const askDelete = (from: DeleteFrom) => {
+  const [asked, setAsked] = useState<{
+    readonly from: DeleteFrom;
+    readonly pointer: ScreenPoint | null;
+  }>({ from: 'button', pointer: null });
+  const askDelete = (from: DeleteFrom, pointer: ScreenPoint | null) => {
     if (readOnly) {
       return;
     }
-    setDeleteFrom(from);
+    setAsked({ from, pointer });
     void remove();
   };
-  useImperativeHandle(actions, () => ({ askDelete: () => askDelete('block') }));
+  useImperativeHandle(actions, () => ({
+    askDelete: (pointer) => askDelete('block', pointer),
+  }));
   // The inspector's model only ever asks before a delete.
   const deleteRequest =
     moveConfirmation.pending?.kind === 'delete' ? moveConfirmation.pending : null;
@@ -339,11 +346,12 @@ export function EventInspector({
       {deleteRequest ? (
         <DeleteConfirm
           detail={deleteDetail(event, timeZone)}
-          locate={() => locateDelete(deleteFrom, deleteButton.current)}
+          locate={() => locateDelete(asked.from, deleteButton.current)}
           onAnswer={(answer) => {
             answeredScope.current = typeof answer === 'object' ? answer.scope : null;
             moveConfirmation.answer(answer);
           }}
+          pointer={asked.pointer}
           request={deleteRequest}
         />
       ) : null}
@@ -352,7 +360,7 @@ export function EventInspector({
           <Button
             aria-busy={busy}
             data-testid="inspector-delete"
-            onClick={() => askDelete('button')}
+            onClick={() => askDelete('button', null)}
             ref={deleteButton}
             size="sm"
             variant="danger"

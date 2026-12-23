@@ -75,6 +75,7 @@ import { Dialog, isDialogOpen, openDialogCount } from '../Dialog.tsx';
 import { NoticeStack } from '../NoticeStack.tsx';
 import { parseLessonId } from '../onboarding/lessons.ts';
 import { requestSetup } from '../onboarding/setupRequests.ts';
+import type { ScreenPoint } from '../ui/popoverPlacement.ts';
 import { SlidingColumn } from '../ui/SlidingColumn.tsx';
 import { useMediaQuery } from '../useMediaQuery.ts';
 import { BirthdayDetail } from './BirthdayDetail.tsx';
@@ -588,6 +589,11 @@ function CalendarBody({
   const scrollRef = useRef<HTMLDivElement>(null);
   // The open inspector, for the Delete key.
   const inspector = useRef<InspectorActions>(null);
+  // Where the pointer rests, for the question that key asks: it opens clear of it.
+  const pointer = useRef<ScreenPoint | null>(null);
+  const notePointer = ({ clientX, clientY }: React.PointerEvent) => {
+    pointer.current = { x: clientX, y: clientY };
+  };
   const gridAnchor = useGridAnchor();
   const strip = useWeekStrip(days, slide);
   const visible = visibleColumns(days.length, slide);
@@ -680,11 +686,11 @@ function CalendarBody({
         step(1);
       } else if ((key.key === 'Backspace' || key.key === 'Delete') && !key.repeat) {
         // Delete on the selected event (the one its inspector shows) asks
-        // first, beside its block: the eyes and the pointer are there.
+        // first, beside its block: the eyes are there, and often the pointer.
         // Without one, the key is left alone.
         if (inspector.current) {
           key.preventDefault();
-          inspector.current.askDelete();
+          inspector.current.askDelete(pointer.current);
         }
       }
     };
@@ -904,7 +910,11 @@ function CalendarBody({
             : panel.kind;
 
   return (
-    <div className="flex h-screen flex-col bg-canvas text-ink">
+    <div
+      className="flex h-screen flex-col bg-canvas text-ink"
+      onPointerDownCapture={notePointer}
+      onPointerMoveCapture={notePointer}
+    >
       <Toolbar
         onNew={openNew}
         onSearch={() => (panel.kind === 'search' ? setPanel(CLOSED) : openSearch())}

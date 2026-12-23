@@ -41,6 +41,38 @@ export const popoverTop = (
   return above ?? Math.max(POPOVER_MARGIN, bottom - height);
 };
 
+/** A point in the window, in viewport px. */
+export interface ScreenPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** How far a popover keeps from the pointer it slid off, in px. */
+const POINTER_GAP = 4;
+
+/**
+ * The top of a panel that would open on the pointer (at `pointerY`, in its
+ * columns), slid up or down until it is clear of it: the shorter way of
+ * the two that fit the window. In a window too short for either (under
+ * twice the panel's height) it goes as low as it can, so that its first
+ * lines are under the pointer and never the answers at its end.
+ */
+export const topOffPointer = (
+  top: number,
+  height: number,
+  viewportHeight: number,
+  pointerY: number,
+): number => {
+  if (pointerY < top || pointerY > top + height) {
+    return top;
+  }
+  const lowest = Math.max(POPOVER_MARGIN, viewportHeight - POPOVER_MARGIN - height);
+  const over = pointerY - POINTER_GAP - height;
+  const under = pointerY + POINTER_GAP;
+  const fits = [over, under].filter((place) => place >= POPOVER_MARGIN && place <= lowest);
+  return fits.toSorted((one, other) => Math.abs(one - top) - Math.abs(other - top))[0] ?? lowest;
+};
+
 /**
  * The point a popover's arrow points at, in viewport px: `y` for an arrow
  * on the side facing the opener, `x` for one on the panel's top or bottom.
