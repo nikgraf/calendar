@@ -661,6 +661,25 @@ describe('what ends hands-free', () => {
     expect(play.state()).toBe(closed);
   });
 
+  it('the editor gone while what was said is read: its words are not sent', () => {
+    const finished: DictationEvent = { heard: heardAs('Lunch tomorrow.'), kind: 'finished' };
+    const read = listening();
+    expect(
+      read.dispatch(quick(read, 'Lunch tomorrow'), ...TAP, { kind: 'closed' }, finished),
+    ).toEqual([{ kind: 'finish' }]);
+
+    // A phrase still on its way as the microphone closed, or was lost.
+    const landing = flying();
+    landing.dispatch(...TAP);
+    const landed = readAs(landing, 'Lunch tomorrow.');
+    expect(landing.dispatch({ kind: 'closed' }, landed)).toEqual([]);
+
+    const stray = flying();
+    const strayed = readAs(stray, 'Lunch tomorrow.');
+    stray.dispatch({ kind: 'lost', listening: listeningIn(stray) });
+    expect(stray.dispatch({ kind: 'closed' }, strayed)).toEqual([]);
+  });
+
   it('the editor gone while the microphone is asked for: the start is given up', () => {
     const play = dictation();
     play.dispatch({ kind: 'down' });

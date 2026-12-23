@@ -224,7 +224,7 @@ describe('Hands-free dictation', () => {
     await cdp.waitUntil(($) => $.has('[data-testid="assistant-example"]'));
     // Stopped in the quiet before the first phrase: no words are shown, and
     // the recording is still read for a moment, its words to go over a
-    // pick. Noted as the line says so: reading an empty recording is quick.
+    // pick. Noted as the line says so.
     await cdp.clickTestId('quick-add-mic');
     // Recording, nothing heard yet (a stop while it still prepares only ends it).
     await cdp.waitUntil(
