@@ -514,7 +514,6 @@ const openingTextFields = (seed: EventEditorSeed) => ({
 /**
  * The time fields an editor opens with: an existing event's own, else a
  * quick-add result's, else the seed's day and slot (`seedTimeFields`).
- * `openedDate` is an existing event's first day.
  */
 export const openingTimeFields = (seed: EventEditorSeed, timeZone: string) => {
   const existing = seed.event;
@@ -522,17 +521,15 @@ export const openingTimeFields = (seed: EventEditorSeed, timeZone: string) => {
   // An existing event's span in days: a multi-day event ends on a later
   // day, an overnight one on the next.
   const openedDates = existing ? editorDatesOf(existing, timeZone) : undefined;
-  const openedDate = openedDates?.date;
   const seeded = seedDayFields(seed);
   return {
-    date: openedDate ?? prefill?.date ?? seeded.date,
+    date: openedDates?.date ?? prefill?.date ?? seeded.date,
     endDate: openedDates?.endDate ?? prefill?.endDate ?? prefill?.date ?? seeded.endDate,
     endTime:
       existing && !existing.isAllDay
         ? timeString(existing.endUtc, timeZone)
         : seedTimeFields(seed).endTime,
     isAllDay: existing?.isAllDay ?? prefill?.isAllDay ?? seeded.isAllDay,
-    openedDate,
     startTime:
       existing && !existing.isAllDay
         ? timeString(existing.startUtc, timeZone)
@@ -684,17 +681,23 @@ export const useEventEditorModel = ({
   });
   const openingTimes = openingTimeFields(seed, timeZone);
   const [isAllDay, setIsAllDay] = useState(openingTimes.isAllDay);
-  const openedDate = openingTimes.openedDate;
   const [date, setDate] = useState(openingTimes.date);
   const [endDate, setEndDate] = useState(openingTimes.endDate);
   const [startTime, setStartTime] = useState(openingTimes.startTime);
   const [endTime, setEndTime] = useState(openingTimes.endTime);
-  // The time fields as the form opened (`timeFieldsChanged`).
-  const [openedTimes] = useState(() => ({ date, endDate, endTime, isAllDay, startTime }));
+  // The time fields as the form opened, or as a Save stored them whose
+  // move then failed (`timeFieldsChanged`).
+  const [openedTimes, setOpenedTimes] = useState(() => ({
+    date,
+    endDate,
+    endTime,
+    isAllDay,
+    startTime,
+  }));
   const openedOccurrence: OpenedOccurrence | undefined =
-    existing && isRecurring && openedDate !== undefined
+    existing && isRecurring
       ? {
-          date: openedDate,
+          date: openedTimes.date,
           endDate: openedTimes.endDate,
           // The series' kind: what a series or following save switches from.
           isAllDay: master.isAllDay ?? existing.isAllDay,
@@ -860,7 +863,7 @@ export const useEventEditorModel = ({
   // update sends only what differs from them (`eventEditorChanges`) —
   // captured once, never re-read from the record, so an edit made
   // elsewhere meanwhile survives a Save that did not touch it.
-  const [opened] = useState<EventEditorValues>(() => ({
+  const [opened, setOpened] = useState<EventEditorValues>(() => ({
     attendees,
     description: description.trim(),
     geo,
@@ -1099,12 +1102,13 @@ export const useEventEditorModel = ({
   // The last word on the place: a pick's late answer counts only while
   // no chip or "As said" spoke after it.
   const placeWord = useRef(latestWord()).current;
-  const latestLocation = useLatest(location);
+  const latestPlace = useLatest({ geo, location });
   /**
    * A typeahead row was picked: its label becomes the location text and
    * MapKit resolves that exact place. A slow answer for an older pick is
-   * dropped (`pinOfPick`): the field may read another place by then, or
-   * another draft's, with a pin of its own.
+   * harmless — coordinates only count while they match the current text —
+   * unless "As said" put that very text back meanwhile, or the field reads
+   * a text with a pin of its own by then: then it is dropped (`pinOfPick`).
    */
   const pickPlace = async (suggestion: PlaceSuggestion) => {
     const label = placeSuggestionLabel(suggestion);
@@ -1114,7 +1118,7 @@ export const useEventEditorModel = ({
     try {
       const resolved = await mutations.resolveLocation({ location: label, suggestion });
       const pin = pinOfPick({
-        location: latestLocation.current,
+        ...latestPlace.current,
         resolved,
         stands: placeWord.stands(word),
       });
@@ -1209,6 +1213,16 @@ export const useEventEditorModel = ({
       : undefined;
   };
 
+  /** The form beyond its times and rule, as an update compares and sends it. */
+  const shownValues = (): EventEditorValues => ({
+    attendees,
+    description: description.trim(),
+    geo,
+    location: location.trim(),
+    reminders,
+    title: title.trim(),
+  });
+
   /**
    * What an update of the existing event sends: only what differs from the
    * form as it opened (`eventEditorChanges`), and the rule only when the
@@ -1232,14 +1246,7 @@ export const useEventEditorModel = ({
     // occurrence switched on its own does not show.
     const ruleAllDay = sendsTimes ? isAllDay : (master.isAllDay ?? isAllDay);
     return eventEditorChanges({
-      current: {
-        attendees,
-        description: description.trim(),
-        geo,
-        location: location.trim(),
-        reminders,
-        title: title.trim(),
-      },
+      current: shownValues(),
       initial: opened,
       // The rule only when changed: lines for a new one, null for "does not repeat".
       recurrence:
@@ -1351,6 +1358,12 @@ export const useEventEditorModel = ({
           }
         } else if (edited) {
           await mutations.updateEvent({ accountId, calendarId, changes, eventId: existing.id });
+        }
+        if (edited) {
+          // Stored now, also when the move below fails and the form stays: a
+          // field set back after that is a change, no longer an untouched one.
+          setOpened(shownValues());
+          setOpenedTimes({ date, endDate, endTime, isAllDay, startTime });
         }
       } else {
         const draft = createDraft(accountId, calendarId, built, spec);

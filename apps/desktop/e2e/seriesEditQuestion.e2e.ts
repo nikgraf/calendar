@@ -260,4 +260,28 @@ describe('A save answered or pressed again later writes what the form shows', ()
     await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
     expect((await stored(invited.id))?.startUtc).toBe(invited.startUtc + HOUR_MS);
   });
+
+  it('what is set back after a refused move is written back', async () => {
+    const { cdp } = app;
+    const title = (value: string) =>
+      cdp.evaluate(($, text: string) => $.setValue('input[placeholder="Title"]', text), value);
+    await retime('[title^="Team call"]', '17:00', '18:00');
+    await title('Team sync');
+    await cdp.evaluate(($) => $.setValue('select[aria-label="Calendar"]', 'acc-e2e:cal-other'));
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => $.has('[data-testid="form-error"]'));
+    const refused = await stored(invited.id);
+    expect(refused?.title).toBe('Team sync');
+    expect(refused?.startUtc).toBe(invited.startUtc + HOUR_MS);
+    await cdp.evaluate(($) => $.setValue('select[aria-label="Calendar"]', 'acc-e2e:cal-e2e'));
+    await title('Team call');
+    await cdp.evaluate(($, selector: string) => $.setValue(selector, '16:00'), START);
+    await cdp.evaluate(($, selector: string) => $.setValue(selector, '17:00'), END);
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    const saved = await stored(invited.id);
+    expect(saved?.title).toBe('Team call');
+    expect(saved?.startUtc).toBe(invited.startUtc);
+    expect(saved?.endUtc).toBe(invited.endUtc);
+  });
 });
