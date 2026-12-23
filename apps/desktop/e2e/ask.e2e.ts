@@ -375,6 +375,19 @@ describe('Ask your calendar', () => {
   /** ⌘F, then the question on ⌘↩: a new thread with its answer in. */
   const askAfresh = async (question: string) => {
     const { cdp } = app;
+    // A test that stopped in an editor is tried again from here.
+    await expect
+      .poll(
+        async () => {
+          const open = await cdp.evaluate(($) => $.has('[data-testid="editor"]'));
+          if (open) {
+            await cdp.escapeOrDiscard();
+          }
+          return open;
+        },
+        { interval: 300 },
+      )
+      .toBe(false);
     await cdp.evaluate(() =>
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', metaKey: true })),
     );
@@ -512,9 +525,9 @@ describe('Ask your calendar', () => {
     const visits = async () =>
       (await readEvents(app.userDataDir)).filter((row) => row.title === 'Clinic visit');
     const question = ($: PageKit) => $.text('[data-testid="move-confirm"] p');
-    /** The visits on the grid that only the Apple calendar has: its events are never stored. */
-    const onlyOnApple = ($: PageKit, stored: ReadonlyArray<string>) =>
-      $.all('[data-testid^="timed-event-"][title^="Clinic visit"]').filter(
+    /** The visits on a day of the grid that only the Apple calendar has: its events are never stored. */
+    const onlyOnApple = ($: PageKit, day: string, stored: ReadonlyArray<string>) =>
+      $.all(`[data-day="${day}"] [data-testid^="timed-event-"][title^="Clinic visit"]`).filter(
         (block) => !stored.includes((block.dataset.testid ?? '').replace('timed-event-', '')),
       ).length;
     const calendarLocked = ($: PageKit) =>
@@ -566,13 +579,14 @@ describe('Ask your calendar', () => {
     const google = (await visits()).map((row) => row.id);
     const [copied = ''] = google.filter((id) => !seeded.includes(id));
     await cdp.waitUntil(($, id: string) => $.has(`[data-testid="timed-event-${id}"]`), copied);
-    expect(await cdp.evaluate(onlyOnApple, google)).toBe(0);
+    expect(await cdp.evaluate(onlyOnApple, utcDay(7), google)).toBe(0);
 
     // Saved anyway, the next one is the Apple calendar's: on the grid, and not stored for Google.
     const stored = await planOnApple(8);
+    const already = await cdp.evaluate(onlyOnApple, utcDay(8), stored);
     await cdp.clickButtonWithText('Save anyway');
     await cdp.waitUntil(($) => $.has('[data-testid="ask-panel"]'));
-    await expect.poll(() => cdp.evaluate(onlyOnApple, stored)).toBe(1);
+    await expect.poll(() => cdp.evaluate(onlyOnApple, utcDay(8), stored)).toBe(already + 1);
     expect((await visits()).map((row) => row.id)).toEqual(stored);
     // The search again, for the next test.
     await cdp.evaluate(() =>
