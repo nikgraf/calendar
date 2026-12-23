@@ -137,10 +137,14 @@ const pickPriority = ($: PageKit, label: string) => {
 const asked = ($: PageKit) => $.has('[data-testid="move-confirm"]');
 const ALERT = '[data-testid="reminder-alarm"]';
 const NOTES = 'textarea[placeholder="Add notes"]';
+const EVENT_NOTES = '[data-testid="editor-notes"]';
+const URL_FIELD = 'input[placeholder="https://"]';
 const REPEAT = 'select[aria-label="Repeat"]';
 const alertLabel = ($: PageKit, alert: string) => $.text(`${alert} option:checked`);
 const disabled = ($: PageKit, testId: string) =>
   $.el<HTMLButtonElement>(`[data-testid="${testId}"]`)?.disabled === true;
+/** Not to be typed into, by itself or by the fieldset around it. */
+const isOff = ($: PageKit, selector: string) => $.el(selector)?.matches(':disabled') === true;
 const colorAt = ($: PageKit, start: string) =>
   $.el(`[data-testid="draft-block"][data-draft-start="${start}"]`)?.dataset.color ?? '';
 
@@ -519,6 +523,8 @@ describe('The draft thread', () => {
     // land on the draft focused by then.
     expect(await cdp.evaluate(disabled, 'draft-next')).toBe(true);
     expect(await cdp.evaluate(disabled, 'draft-remove')).toBe(true);
+    // Nor is the form typed into meanwhile: a place added now would go unasked.
+    expect(await cdp.evaluate(isOff, TITLE)).toBe(true);
     await cdp.clickTestId('move-confirm-yes');
     await cdp.waitUntil(headingIs, 'New task');
     expect(await cdp.evaluate(titleIs, TITLE, 'Dinner')).toBe(true);
@@ -530,6 +536,127 @@ describe('The draft thread', () => {
     await cdp.clickTestId('draft-next');
     await cdp.waitUntil(titleIs, TITLE, 'Retro');
     await cdp.waitUntil(headingIs, 'New event');
+  });
+
+  it('keeps notes typed before the first phrase when it is read as the other kind', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.showEditorView('form');
+    await cdp.type(EVENT_NOTES, 'door code 4711');
+    await cdp.showEditorView('assistant');
+    await cdp.say('todo: Let the plumber in | +1');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    await cdp.waitUntil(titleIs, TITLE, 'Let the plumber in');
+    expect(await cdp.evaluate(valueOf, NOTES)).toBe('door code 4711');
+    expect(await cdp.evaluate(card, 'notes')).toBe('door code 4711');
+  });
+
+  it('takes the note and notification a first phrase gives an event made of a new to-do', async () => {
+    const { cdp } = app;
+    const open = async () => {
+      await cdp.evaluate(commandN);
+      await cdp.waitUntil(headingIs, 'New event');
+      await cdp.showEditorView('form');
+      await cdp.clickTestId('mode-reminder');
+      await cdp.waitUntil(headingIs, 'New reminder');
+      await cdp.type(NOTES, 'ring twice');
+    };
+    const saysDentist = async () => {
+      await cdp.showEditorView('assistant');
+      await cdp.say('Dentist | +2 | 10:00-11:00 | | remind 30, note: bring the card');
+    };
+    const holds = ($: PageKit) =>
+      $.value('[data-testid="editor-notes"]') === 'ring twice\nbring the card' &&
+      $.value('[data-testid="event-reminder-0"]') === '30';
+    // Nothing is lost on the way: no question.
+    await open();
+    await saysDentist();
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.waitUntil(holds);
+    await leaveEditor(cdp);
+    // A priority is: the switch asks first.
+    await open();
+    await cdp.evaluate(pickPriority, 'High');
+    await saysDentist();
+    await cdp.waitUntil(asked);
+    await cdp.clickTestId('move-confirm-yes');
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.waitUntil(holds);
+  });
+
+  it('keeps a link a reminder brought into an event with that draft, not the next one', async () => {
+    const { cdp } = app;
+    const link = 'https://example.com/invoice/42';
+    await cdp.evaluate(
+      paste,
+      ['Pay invoice | +0 | 09:00-09:30', 'Cinema | +0 | 20:00-22:00'].join('\n'),
+    );
+    await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
+    await cdp.waitUntil(titleIs, TITLE, 'Pay invoice');
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('mode-reminder');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    await cdp.type(URL_FIELD, link);
+    await cdp.waitUntil(($, field: string, url: string) => $.value(field) === url, URL_FIELD, link);
+    await cdp.clickTestId('mode-event');
+    await cdp.waitUntil(headingIs, 'New event');
+    // Past the other draft and back: the event still has its link.
+    await cdp.clickTestId('draft-next');
+    await cdp.waitUntil(titleIs, TITLE, 'Cinema');
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Pay invoice');
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(titleIs, TITLE, 'Cinema');
+    await cdp.waitUntil(($) => $.button('Save')?.disabled === false);
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    await expect
+      .poll(async () => {
+        const events = await readEvents(app.userDataDir);
+        return ['Pay invoice', 'Cinema'].map((title) => {
+          const event = events.find((each) => each.title === title);
+          return event === undefined ? 'missing' : (event.description?.includes(link) ?? false);
+        });
+      })
+      .toEqual([true, false]);
+  });
+
+  it('writes the draft on show as it is once Add all comes to it, its kind held until then', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(
+      paste,
+      ['Standing desk | +0 | 09:00-09:30', 'Return parcel | +0 | 11:00-11:30'].join('\n'),
+    );
+    await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('draft-next');
+    await cdp.waitUntil(titleIs, TITLE, 'Return parcel');
+    await cdp.clickTestId('mode-reminder');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Standing desk');
+    await cdp.waitUntil(headingIs, 'New event');
+    expect(await cdp.evaluate(disabled, 'mode-task')).toBe(false);
+    // The reminder is written first, and waits as on a slow EventKit.
+    app.holdEventKitWrites(true);
+    try {
+      await cdp.clickTestId('draft-add-all');
+      // A switch now would settle on the next draft.
+      await cdp.waitUntil(disabled, 'mode-task');
+      await cdp.type(TITLE, ' delivery');
+      await cdp.waitUntil(titleIs, TITLE, 'Standing desk delivery');
+    } finally {
+      app.holdEventKitWrites(false);
+    }
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    await expect
+      .poll(async () =>
+        (await readEvents(app.userDataDir))
+          .map((event) => event.title)
+          .filter((title) => title.startsWith('Standing desk')),
+      )
+      .toEqual(['Standing desk delivery']);
   });
 
   it('gives a to-do the alert the phrase says, writes it on a Reminders list, and refuses one where the list keeps none', async () => {

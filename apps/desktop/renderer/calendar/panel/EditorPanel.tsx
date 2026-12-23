@@ -504,8 +504,8 @@ export function EditorPanel({
         >
           {/* The lesson's frame is over the form too: the lesson goes on there after the Assistant. */}
           {lessonBanner}
-          {/* An older step on show is looked at, not edited. */}
-          <fieldset className="contents" disabled={previewing}>
+          {/* An older step on show is looked at, not edited; nor is a form whose switch or move is being asked about. */}
+          <fieldset className="contents" disabled={previewing || moveConfirmation.pending !== null}>
             {showToggle ? (
               <SegmentedControl
                 className="mb-4 w-full"
@@ -516,6 +516,9 @@ export function EditorPanel({
                   disabled:
                     previewing ||
                     moveConfirmation.pending !== null ||
+                    editor.write.busy ||
+                    eventModel.busy ||
+                    taskModel.busy ||
                     (option !== 'event' && convertBlocked),
                   label: KIND_LABELS[option],
                   testId: `mode-${option}`,

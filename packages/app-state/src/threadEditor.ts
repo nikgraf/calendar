@@ -259,7 +259,10 @@ export const reportingEdits = <Model extends object>(
         const result: unknown = Reflect.apply(call, undefined, args);
         if (isThenable(result)) {
           // Either way it settles: a refusal changed nothing, which reads as nothing.
-          void Promise.resolve(result).then(onEdit, onEdit);
+          void Promise.resolve(result).then(
+            () => onEdit(),
+            () => onEdit(),
+          );
         }
         return result;
       }) as Model[typeof key];
@@ -773,22 +776,26 @@ export const useThreadEditor = ({
    * as the other kind switches, with the switch's question), and what the
    * form holds beyond the item follows the draft — all of it at once,
    * with the take-in below, while the kind stays. When it changes, the
-   * item and a to-do's own fields follow once the switch has settled,
-   * the apply held open until then; the event form's extras at once.
+   * item and all it holds follow once the switch has settled, the apply
+   * held open until then: the switch fills the form from the other one,
+   * and what the phrase gave (a note, a notification) goes over that.
    * What the step changed is marked from the thread itself
    * (`shownMarks`), not from here.
    */
   const applyDraft = (draft: Draft) => {
     const taken = apply(draft.item);
-    // The form starts clean for a draft it never held: nothing typed
-    // for another draft — guests, notes, notifications — follows it.
-    eventModel.restoreExtras(draft.extras);
     if (isThenable(taken)) {
       setOpenApplies((open) => open + 1);
       void Promise.resolve(taken)
-        .then(() => applyTodoFields(draft))
+        .then(() => {
+          eventModel.restoreExtras(draft.extras);
+          applyTodoFields(draft);
+        })
         .finally(() => setOpenApplies((open) => open - 1));
     } else {
+      // The form starts clean for a draft it never held: nothing typed
+      // for another draft — guests, notes, notifications — follows it.
+      eventModel.restoreExtras(draft.extras);
       applyTodoFields(draft);
     }
   };
@@ -1241,6 +1248,8 @@ export const useThreadEditor = ({
         : guestsRefusal(guests, invites))
     );
   };
+  // The latest render's: the kind or the list may be switched while a phrase is read.
+  const latestRefuse = useLatest(refuseTurn);
   /**
    * What of a draft is saved where it goes: what its card and row show
    * (`cardLines`, `describeDraft`). A to-do's alerts and repeat go where
@@ -1301,7 +1310,7 @@ export const useThreadEditor = ({
         fallbackDate: seed.initialDate.toString(),
         heard,
         read: readForm,
-        refuse: refuseTurn,
+        refuse: (...turn) => latestRefuse.current(...turn),
       });
     } catch (error) {
       return Schema.is(ModelUnavailableError)(error)
@@ -1355,6 +1364,7 @@ export const useThreadEditor = ({
   // which closes the editor. A failed write stops the batch with its
   // reason; what was written has left the thread, the rest stays.
   const canAddAll = drafts.length > 1;
+  const forms = useLatest({ event: eventModel, mode, todo: taskModel });
   const addAll = () =>
     write.run(async () => {
       setBatchError(null);
@@ -1399,7 +1409,8 @@ export const useThreadEditor = ({
       }
       closingAll.current = true;
       try {
-        await (mode === 'event' ? eventModel.save() : taskModel.save());
+        // The form as it is now: a turn may have landed while the others were written.
+        await forms.current[forms.current.mode].save();
       } finally {
         closingAll.current = false;
       }

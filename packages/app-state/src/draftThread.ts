@@ -18,13 +18,15 @@ import {
 import {
   type AttendeeInput,
   type BackendClient,
+  canonicalReminders,
   type EventRecord,
-  type EventReminders,
+  EventReminders,
   type FreeSlot,
   type GeoLocation,
   draftMinutes,
   normalizeLocationKey,
   type PlaceCandidate,
+  ReminderOverride,
   Temporal,
 } from '@calendar/core';
 import { Cache, Effect } from 'effect';
@@ -65,6 +67,7 @@ import {
 import { type PlaceChange, type PlaceChoice, settlePlace } from './draftPlaces.ts';
 import { type Asked, askedAfterTurn } from './draftQuestions.ts';
 import type { EventEditorPrefill } from './editorModel.ts';
+import { useLatest } from './latest.ts';
 import { type OtherReading, otherReadings, type ReadingOutcome } from './otherReadings.ts';
 import { convertQuickAddItem, type QuickAddItem } from './quickAddItem.ts';
 import { recurrenceKey, recurrenceKeyOn, seedRepeatFields } from './repeatState.ts';
@@ -132,6 +135,8 @@ export interface DraftExtras {
   readonly taskNotes?: string | undefined;
   /** A to-do whose due day the form let go of: its stored day is a placeholder. */
   readonly undated?: boolean | undefined;
+  /** A to-do's link the event took over: the event form has no field for it, Save writes it. */
+  readonly url?: string | undefined;
 }
 
 export interface Draft {
@@ -1146,6 +1151,14 @@ export const mergeRefinement = (
       prefill: mergeFields(fresh.prefill, sameRuleAs(before.prefill, after.prefill), after.prefill),
     };
   }
+  if (before.kind === after.kind) {
+    // The kind was switched by hand while the model answered: the turn left it alone.
+    return mergeRefinement(
+      fresh,
+      convertQuickAddItem(before, fresh.kind),
+      convertQuickAddItem(after, fresh.kind),
+    );
+  }
   return after;
 };
 
@@ -1216,6 +1229,48 @@ const foldShown = (state: DraftThreadState, form: FormSnapshot): DraftThreadStat
     form.extras,
   );
 
+/** What `landRefinement` lands: the turn's changes, and the readings of the form around it. */
+interface Landing {
+  readonly changes: ReadonlyArray<DraftChange>;
+  /** The form now, if it was read. */
+  readonly fresh?: FormSnapshot | undefined;
+  /** The form when the turn was sent, if it was read. */
+  readonly submitted?: FormSnapshot | undefined;
+  readonly targetId: string | undefined;
+}
+
+/**
+ * A turn's changes as they land: the thread with the form as it is now
+ * folded in, and the target's item merged onto it (`mergeRefinement`).
+ * Where its kind was switched by hand meanwhile, guests, a place and a
+ * calendar or list were said of the kind it no longer is, and are left out.
+ */
+export const landingOf = (
+  state: DraftThreadState,
+  { changes, fresh, submitted, targetId }: Landing,
+): { readonly base: DraftThreadState; readonly changes: ReadonlyArray<DraftChange> } => {
+  const index = state.drafts.findIndex((draft) => draft.id === targetId);
+  const base = fresh === undefined || index === -1 ? undefined : foldShown(state, fresh);
+  const current = base?.drafts[index]?.item;
+  if (submitted === undefined || base === undefined || current === undefined) {
+    return { base: state, changes };
+  }
+  return {
+    base,
+    changes: changes.map((change) => {
+      if (change.id !== targetId) {
+        return change;
+      }
+      const item = mergeRefinement(current, submitted.item, change.item);
+      if (current.kind === submitted.item.kind) {
+        return { ...change, item };
+      }
+      const { container: _container, guests: _guests, place: _place, ...rest } = change;
+      return { ...rest, item };
+    }),
+  };
+};
+
 /**
  * A refinement's changes folded in once the model answered. The form as
  * it is now (`fresh`) goes into the draft it shows first — the target
@@ -1229,40 +1284,17 @@ const foldShown = (state: DraftThreadState, form: FormSnapshot): DraftThreadStat
 export const landRefinement = (
   state: DraftThreadState,
   {
-    changes,
-    fresh,
     id,
-    submitted,
-    targetId,
     utterance,
-  }: {
-    readonly changes: ReadonlyArray<DraftChange>;
-    /** The form now, if it was read. */
-    readonly fresh?: FormSnapshot | undefined;
+    ...landing
+  }: Landing & {
     /** The turn's id, for one that must find its turn again (`withReadings`). */
     readonly id?: (() => string) | undefined;
-    /** The form when the turn was sent, if it was read. */
-    readonly submitted?: FormSnapshot | undefined;
-    readonly targetId: string | undefined;
     readonly utterance: string;
   },
 ): DraftThreadState => {
-  const index = state.drafts.findIndex((draft) => draft.id === targetId);
-  const base = fresh === undefined || index === -1 ? undefined : foldShown(state, fresh);
-  const current = base?.drafts[index]?.item;
-  if (submitted === undefined || base === undefined || current === undefined) {
-    return refineThread(state, utterance, changes, id);
-  }
-  return refineThread(
-    base,
-    utterance,
-    changes.map((change) =>
-      change.id === targetId
-        ? { ...change, item: mergeRefinement(current, submitted.item, change.item) }
-        : change,
-    ),
-    id,
-  );
+  const { base, changes } = landingOf(state, landing);
+  return refineThread(base, utterance, changes, id);
 };
 
 /**
@@ -1733,12 +1765,35 @@ export type ReadForm = () => FormSnapshot;
  * undated must not clear the day the words gave ("call the bank
  * tomorrow"). Undefined stays undefined.
  */
-export const firstDraftExtras = (extras: DraftExtras | undefined): DraftExtras | undefined => {
+export const firstDraftExtras = (
+  extras: DraftExtras | undefined,
+  kind: QuickAddItem['kind'],
+): DraftExtras | undefined => {
   if (extras === undefined) {
     return undefined;
   }
   const { undated: _undated, ...kept } = extras;
-  return kept;
+  // The form's own notes, link and alerts, whichever kind it showed, go with either kind.
+  const notes = kept.taskNotes ?? kept.description;
+  if (kind === 'task') {
+    return { ...kept, taskNotes: notes };
+  }
+  if (kept.reminder === undefined) {
+    return { ...kept, description: notes };
+  }
+  // From a to-do: what the hidden event form still holds of these is not what was on show.
+  const popups = kept.reminder.alarms
+    .filter((offset) => offset <= 0)
+    .map((offset) => ReminderOverride.make({ method: 'popup', minutes: -offset }));
+  return {
+    ...kept,
+    description: notes,
+    reminders:
+      popups.length === 0
+        ? undefined
+        : canonicalReminders(EventReminders.make({ overrides: popups, useDefault: false })),
+    url: kept.reminder.url.trim() || undefined,
+  };
 };
 
 /** The form before any draft, as the draft a refusal is asked about (`formLoss`): no draft carries this id. */
@@ -1826,6 +1881,44 @@ export type Refuse = (
   reminders: ReminderChange | undefined,
   container?: ContainerChange,
 ) => string | undefined;
+
+/**
+ * Why a turn cannot land (`Refuse`), or undefined: asked of the thread as
+ * it is when the answer arrives and of the changes as they land on it
+ * (`landingOf`). A draft switched to a to-do while the turn was read, on
+ * show still or not, is held to what its list keeps.
+ */
+export const landingRefusal = (
+  state: DraftThreadState,
+  landing: Landing,
+  refuse: Refuse | undefined,
+): string | undefined => {
+  const { base, changes } = landingOf(state, landing);
+  return changes
+    .map((change) => {
+      const draft = base.drafts.find((each) => each.id === change.id);
+      return draft === undefined
+        ? undefined
+        : refuse?.(
+            draft,
+            change.item,
+            changesGuests(change.guests),
+            change.reminders,
+            change.container,
+          );
+    })
+    .find((message) => message !== undefined);
+};
+
+/** A draft as it is now, the form's reading folded in; as it was, once it is gone. */
+export const draftNow = (
+  state: DraftThreadState,
+  fresh: FormSnapshot | undefined,
+  draft: Draft,
+): Draft =>
+  (fresh === undefined ? state : foldShown(state, fresh)).drafts.find(
+    (each) => each.id === draft.id,
+  ) ?? draft;
 
 /** What a phrase is said with. */
 export interface PhraseOptions {
@@ -1999,6 +2092,8 @@ export const useDraftThread = ({
   // is on, written once when the editor goes (`finishedSession`). Read
   // through refs: a turn ends, and the editor closes, renders later.
   const trace = useRef<SessionTrace>(EMPTY_TRACE);
+  // A draft may be switched to another kind, and left, while a phrase is read.
+  const latestState = useLatest(state);
   const sink = useRef(sessions);
   const ended = useRef({ state, timeZone });
   useEffect(() => {
@@ -2285,25 +2380,16 @@ export const useDraftThread = ({
           ? rejected.reason
           : "That couldn't be read — try rephrasing.";
       }
+      const fresh = read?.();
       // What the item cannot hold is said, and nothing of the turn lands.
-      const refused = changes
-        .map((change) => {
-          const draft = current.drafts.find((each) => each.id === change.id);
-          return draft === undefined
-            ? undefined
-            : refuse?.(
-                draft,
-                change.item,
-                changesGuests(change.guests),
-                change.reminders,
-                change.container,
-              );
-        })
-        .find((message) => message !== undefined);
+      const refused = landingRefusal(
+        latestState.current,
+        { changes, fresh, submitted, targetId: focusedId },
+        refuse,
+      );
       if (refused !== undefined) {
         return refused;
       }
-      const fresh = read?.();
       const turnId = nextDraftId();
       const landing = {
         changes,
@@ -2410,7 +2496,7 @@ export const useDraftThread = ({
         if (canStart === false) {
           return NOT_OPEN_YET;
         }
-        const extras = firstDraftExtras(read?.().extras);
+        const extras = firstDraftExtras(read?.().extras, 'event');
         const started = startThread([slotItem(best, result.title)], utterance, {
           extras,
           ...said,
@@ -2424,16 +2510,12 @@ export const useDraftThread = ({
       }
       // The notifications said with it land on the draft too: a to-do's
       // alert counts, where its list keeps none.
-      const refused = refuse?.(
-        target,
-        itemAtSlot(target.item, best, result.title),
-        false,
-        reminders,
-      );
+      const fresh = read?.();
+      const held = draftNow(latestState.current, fresh, target);
+      const refused = refuse?.(held, itemAtSlot(held.item, best, result.title), false, reminders);
       if (refused !== undefined) {
         return refused;
       }
-      const fresh = read?.();
       const turnId = nextDraftId();
       const landing = {
         fresh,
@@ -2528,7 +2610,7 @@ export const useDraftThread = ({
     }
     // What the form held before the phrase: the first draft's, and where a name is looked up from.
     const form = read?.();
-    const held = firstDraftExtras(form?.extras);
+    const held = firstDraftExtras(form?.extras, result.kind === 'task' ? 'task' : 'event');
     const container =
       result.kind === 'task'
         ? containerChange(result, 'task', containers, held?.listKey)
