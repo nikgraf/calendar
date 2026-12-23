@@ -425,6 +425,13 @@ These choices still shape Solunivo. For how they work, see the
   iCloud, CalDAV or Exchange account is unverified, the app has no Free/Busy
   control, and a device on an older version can put such copies back until
   its mirror pauses.
+- **Security audit of the Mac's local entry points** (2026-12-23, #509). A
+  forged answer no longer ends a Google sign-in: it waits for the real one.
+  The approval queue checks its limit and duplicates in one transaction. The
+  administrator step for the `solunivo` command refuses a folder other users
+  can change. Rejected: refusing links to a missing copy, as the audit asked,
+  since a deleted copy leaves one behind and Settings must be able to replace
+  it. Open: a copy is known by its path, not its code signature.
 
 ## Brand and website
 
