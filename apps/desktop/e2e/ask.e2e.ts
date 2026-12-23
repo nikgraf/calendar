@@ -5,6 +5,7 @@ import {
   CalendarInfo,
   EventRecord,
   searchDateLabel,
+  TaskListInfo,
 } from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, DICTATION_LOOP_MS, launchApp, readEvents } from './harness.ts';
@@ -55,7 +56,7 @@ const seed = {
       id: 'acc-e2e',
       provider: 'google',
       status: 'ok',
-      tasksEnabled: false,
+      tasksEnabled: true,
     }),
     Account.make({
       contactsEnabled: false,
@@ -107,6 +108,15 @@ const seed = {
     }),
     event('evt-lunch-pier', 'Lunch at the pier', dayAt(5, 12)),
     event('evt-clinic', 'Clinic visit', dayAt(-6, 16), { visibility: 'private' }),
+  ],
+  taskLists: [
+    TaskListInfo.make({
+      accountId: 'acc-e2e',
+      id: 'list-errands',
+      isVisible: true,
+      provider: 'google',
+      title: 'Errands',
+    }),
   ],
 };
 
@@ -561,7 +571,9 @@ describe('Ask your calendar', () => {
     await cdp.type('[data-testid="quick-add-input"]', '| +9');
     await cdp.pressEnter();
     await cdp.waitUntil(
-      ($) => $.text('[data-testid="quick-add-status"]') === 'Answer the question first.',
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') ===
+        'Answer the question first, then send it again.',
     );
     expect(await cdp.evaluate(($) => $.text('[data-testid="step-position"]'))).toBe(position);
     // Back in the form, a Google calendar still has the mark to keep.
@@ -569,6 +581,13 @@ describe('Ask your calendar', () => {
     await cdp.clickButtonWithText('Keep editing');
     await cdp.waitUntil(($) => !$.has('[data-testid="move-confirm"]'));
     expect(await cdp.evaluate(calendarLocked)).toBe(false);
+    // A to-do holds no mark either: the switch names it before it is gone.
+    await cdp.clickTestId('mode-task');
+    expect(await cdp.waitForValue(question)).toBe(
+      'Switching to a task drops the time and the “Private” mark.',
+    );
+    await cdp.clickTestId('move-confirm-no');
+    await cdp.waitUntil(($) => !$.has('[data-testid="move-confirm"]'));
     await cdp.evaluate(($) => $.setValue('select[aria-label="Calendar"]', 'acc-e2e:cal-work'));
     await cdp.clickButtonWithText('Save');
     await expect

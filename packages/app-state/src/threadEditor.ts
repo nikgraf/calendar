@@ -45,6 +45,7 @@ import {
   type DraftExtras,
   type FormSnapshot,
   type HandStep,
+  QUESTION_OPEN,
   stepRule,
   threadLine,
   updateDraft,
@@ -587,8 +588,10 @@ export const useThreadEditor = ({
   // A write's own question (a lossy move, a delete) is no write yet:
   // while it is asked, leaving would lose what the form holds (`writing`).
   const [asking, setAsking] = useState(0);
+  const dropForQuestion = useLatest(thread.dropForQuestion);
   const askFirst = useCallback(
     async (request: EditorConfirmRequest): Promise<EditorConfirmAnswer> => {
+      dropForQuestion.current();
       setAsking((open) => open + 1);
       try {
         return await confirm(request);
@@ -596,7 +599,7 @@ export const useThreadEditor = ({
         setAsking((open) => open - 1);
       }
     },
-    [confirm],
+    [confirm, dropForQuestion],
   );
 
   const taskModel = useTaskEditorModel({
@@ -1281,7 +1284,7 @@ export const useThreadEditor = ({
     }
     // The answer writes what the form held as it was asked, not what the words would make of it.
     if (asking > 0) {
-      return 'Answer the question first.';
+      return QUESTION_OPEN;
     }
     try {
       const item = currentItem();

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { makeFixtureLanguageModel } from '@calendar/ai';
-import { Account, CalendarInfo } from '@calendar/core';
+import { Account, CalendarInfo, EventRecord } from '@calendar/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp } from './harness.ts';
 import type { PageKit } from './page.ts';
@@ -17,6 +17,8 @@ import type { PageKit } from './page.ts';
 // and nothing depends on the date. The own model is off (the harness's
 // CALENDAR_ASSISTANT_MODEL=off): only the server can answer here, but in
 // the last describe, where the own model answers for a server that is down.
+/** Today at noon, on the week the app opens on. */
+const NOON = new Date().setUTCHours(12, 0, 0, 0);
 const seed = {
   accounts: [
     Account.make({
@@ -42,7 +44,23 @@ const seed = {
       timeZone: 'Europe/Vienna',
     }),
   ],
-  events: [],
+  events: [
+    EventRecord.make({
+      accountId: 'acc-e2e',
+      calendarId: 'cal-e2e',
+      endUtc: NOON + 60 * 60 * 1000,
+      etag: '"evt-review"',
+      id: 'evt-review',
+      isAllDay: false,
+      startTimeZone: 'UTC',
+      startUtc: NOON,
+      status: 'confirmed',
+      syncedAt: 1,
+      syncStatus: 'synced',
+      title: 'Harbour review',
+      updatedAt: 1,
+    }),
+  ],
 };
 
 const MODEL = 'fixture-model';
@@ -120,6 +138,8 @@ const schemaOf = (format: unknown): unknown => (format === 'json' ? undefined : 
 const fakeOllama = async (): Promise<{
   readonly chats: Array<ChatRequest>;
   readonly completions: Array<Completion>;
+  /** While set, an answer on /api/chat waits for it. */
+  held: Promise<void> | undefined;
   readonly port: number;
   readonly server: Server;
   /** How often the app asked for the list, as each status check does. */
@@ -132,6 +152,7 @@ const fakeOllama = async (): Promise<{
   const fake = {
     chats,
     completions,
+    held: undefined as Promise<void> | undefined,
     port: 0,
     server: null as unknown as Server,
     tagReads: 0,
@@ -159,6 +180,10 @@ const fakeOllama = async (): Promise<{
           .generateJson({
             jsonSchema: schemaOf(chat.format),
             prompt: chat.messages[0]?.content ?? '',
+          })
+          .then(async (answer) => {
+            await fake.held;
+            return answer;
           })
           .then(
             (answer) =>
@@ -261,6 +286,42 @@ describe('A model server', () => {
     expect(chat.format).toMatchObject({ properties: { nothingToSchedule: {} }, type: 'object' });
     expect(chat.think).toBe(false);
     expect(chat.messages[0]?.content).toContain('Dinner | +2 | 19:00-20:00');
+  });
+
+  it('lets go of a phrase still being read when the editor asks a question, and keeps its words', async () => {
+    const { cdp } = app;
+    const words = '| | 21:00-22:00';
+    const atNine = ($: PageKit) => $.has('[data-testid="draft-block"][data-draft-start="21:00"]');
+    await cdp.openEditor('[data-testid="timed-event-evt-review"]');
+    await cdp.showEditorView('assistant');
+    const before = ollama.chats.length;
+    let answerNow = () => {};
+    ollama.held = new Promise((resolve) => {
+      answerNow = resolve;
+    });
+    try {
+      await cdp.say(words);
+      await expect.poll(() => ollama.chats.length).toBeGreaterThan(before);
+      // Any question does: its answer is about what the form showed as it was asked.
+      await cdp.clickTestId('editor-delete');
+      await cdp.waitUntil(($) => $.has('[data-testid="delete-confirm"]'));
+    } finally {
+      ollama.held = undefined;
+      answerNow();
+    }
+    await cdp.waitUntil(
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') ===
+        'Answer the question first, then send it again.',
+    );
+    expect(await cdp.evaluate(atNine)).toBe(false);
+    // Answered, the same words land.
+    await cdp.clickTestId('delete-confirm-no');
+    await cdp.waitUntil(($) => !$.has('[data-testid="delete-confirm"]'));
+    expect(await cdp.evaluate(($) => $.value('[data-testid="quick-add-input"]'))).toBe(words);
+    await cdp.evaluate(($) => $.el('[data-testid="quick-add-input"]')!.focus());
+    await cdp.pressEnter();
+    await cdp.waitUntil(atNine);
   });
 
   it('plans a question to Ask your calendar on the server, in JSON mode', async () => {

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
   beginSearch,
   endSearch,
+  letGoBy,
   nextRequest,
   noRequests,
+  questionOpens,
   unscopeSearch,
 } from './threadRequests.ts';
 
@@ -45,5 +47,40 @@ describe('a change of scope', () => {
     endSearch(requests, search);
     expect(unscopeSearch(requests)).toBe(false);
     expect(requests.latest).toBe(search);
+  });
+});
+
+describe('a question before a write', () => {
+  it('lets go of the phrase being read, and names it', () => {
+    const requests = noRequests();
+    const phrase = nextRequest(requests);
+    questionOpens(requests);
+    expect(requests.latest).not.toBe(phrase);
+    expect(letGoBy(requests, phrase)).toBe('question');
+  });
+
+  it('is not why an older phrase went: something else overtook that one', () => {
+    const requests = noRequests();
+    const older = nextRequest(requests);
+    const newer = nextRequest(requests);
+    questionOpens(requests);
+    expect(letGoBy(requests, older)).toBeUndefined();
+    expect(letGoBy(requests, newer)).toBe('question');
+  });
+
+  it('is told from a change of scope', () => {
+    const requests = noRequests();
+    const search = beginSearch(requests);
+    unscopeSearch(requests);
+    questionOpens(requests);
+    expect(letGoBy(requests, search)).toBe('scope');
+  });
+
+  it('leaves the next phrase alone', () => {
+    const requests = noRequests();
+    questionOpens(requests);
+    const next = nextRequest(requests);
+    expect(requests.latest).toBe(next);
+    expect(letGoBy(requests, next)).toBeUndefined();
   });
 });

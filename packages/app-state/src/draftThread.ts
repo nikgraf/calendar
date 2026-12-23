@@ -90,8 +90,10 @@ import type { ReminderFields } from './taskEditorModel.ts';
 import {
   beginSearch,
   endSearch,
+  letGoBy,
   nextRequest,
   noRequests,
+  questionOpens,
   type ThreadRequests,
   unscopeSearch,
 } from './threadRequests.ts';
@@ -1857,6 +1859,9 @@ const NOT_OPEN_YET = 'Still opening — try again in a moment.';
 /** A finder phrase whose search was let go of: what it applies to changed under it. */
 const SCOPE_MOVED = '“Apply to” changed while searching — send it again.';
 
+/** A phrase said, or still being read, while the editor asks before a write. */
+export const QUESTION_OPEN = 'Answer the question first, then send it again.';
+
 /** A finder phrase on an all-day draft, or none: the length searched for. */
 const DEFAULT_SLOT_MINUTES = 60;
 /** How long a turn waits for a place's candidates at most; past it the text stays as said. */
@@ -2036,6 +2041,21 @@ export const useDraftThread = ({
     nextRequest(requests.current);
     setBusy(false);
   };
+  /**
+   * What a phrase says whose answer no longer lands: why, with its words
+   * back in the field to send again. Nothing where something else overtook
+   * it (a step shown, an Undo): that was the user's next move.
+   */
+  const letGo = (mine: number, notes: TurnNotes | undefined): string | undefined => {
+    const by = letGoBy(requests.current, mine);
+    if (by === undefined) {
+      return undefined;
+    }
+    if (notes) {
+      notes.dropped = true;
+    }
+    return by === 'scope' ? SCOPE_MOVED : QUESTION_OPEN;
+  };
   // The editor gone: other readings still to be tried are not
   // (`offerReadings`), and the thread's record is kept, if a phrase was
   // said to it and sessions are still kept.
@@ -2210,7 +2230,7 @@ export const useDraftThread = ({
         }),
       );
       if (mine !== requests.current.latest) {
-        return undefined;
+        return letGo(mine, notes);
       }
       // One lookup per place text in a turn: "both at Figlmüller" for two
       // drafts asks MapKit once (it throttles searches).
@@ -2280,7 +2300,7 @@ export const useDraftThread = ({
         }),
       );
       if (mine !== requests.current.latest) {
-        return undefined;
+        return letGo(mine, notes);
       }
       if (changes.length === 0) {
         const rejected = results.find(({ result }) => result?.kind === 'rejected')?.result;
@@ -2391,13 +2411,7 @@ export const useDraftThread = ({
         timeZone,
       });
       if (mine !== requests.current.latest) {
-        // Let go of because what it applies to changed: said, and the
-        // words stay in the field to send again. Anything else that
-        // overtook it (a step shown, an Undo) was the user's next move.
-        if (kept && requests.current.unscoped === mine) {
-          kept.dropped = true;
-        }
-        return requests.current.unscoped === mine ? SCOPE_MOVED : undefined;
+        return letGo(mine, kept);
       }
       if (result.kind === 'rejected') {
         return result.reason;
@@ -2509,7 +2523,7 @@ export const useDraftThread = ({
     );
     // Cleared or undone meanwhile: a draft from before must not come back.
     if (mine !== requests.current.latest) {
-      return undefined;
+      return letGo(mine, notes);
     }
     if (result.kind === 'rejected') {
       return result.reason;
@@ -2527,7 +2541,7 @@ export const useDraftThread = ({
           )
         : [undefined, undefined];
     if (mine !== requests.current.latest) {
-      return undefined;
+      return letGo(mine, notes);
     }
     // What the form held before the phrase: the first draft's, and where a name is looked up from.
     const form = read?.();
@@ -2636,6 +2650,11 @@ export const useDraftThread = ({
         setBusy(false);
       }
       setState((latest) => dropSlots(latest));
+    },
+    /** The editor asks before a write: a phrase being read does not land under the question, and says so. */
+    dropForQuestion: () => {
+      questionOpens(requests.current);
+      setBusy(false);
     },
     focus: (index: number) => setState((latest) => focusDraft(latest, index)),
     /** A saved item's thread starts as that item (`openThread`); a thread under way stays. */
