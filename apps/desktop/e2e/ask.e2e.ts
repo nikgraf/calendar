@@ -80,6 +80,8 @@ const seed = {
   ],
 };
 
+/** How long the fixture microphone's words are read once it closed: long enough to leave meanwhile. */
+const READ_MS = 1500;
 const SEARCH_INPUT = '[data-testid="search-input"]';
 const ASK_INPUT = '[data-testid="ask-input"]';
 const panelKind = ($: PageKit) => $.el('[data-testid="panel"]')?.dataset.panelKind;
@@ -116,7 +118,7 @@ describe('Ask your calendar', () => {
     app = await launchApp(seed, {
       env: { TZ: 'UTC' },
       // The fixture microphone asks this when dictation is on.
-      microphone: { phrases: ['standup | | count'], readMs: 500 },
+      microphone: { phrases: ['change: | +1'], readMs: READ_MS },
       model: 'fixture',
       // CI's screen: the Today rail yields to a narrow window.
       window: { height: 682, width: 1024 },
@@ -491,5 +493,27 @@ describe('Ask your calendar', () => {
     );
     expect(await cdp.evaluate(answered, 1)).toBe(true);
     expect(await cdp.evaluate(($, input: string) => $.value(input), ASK_INPUT)).toBe('gym');
+  });
+
+  it('sends nothing dictated once Escape left the thread while it was still read', async () => {
+    const { cdp } = app;
+    await askAfresh('lunch | | next');
+    // An entry to act on: without one, the words would open nothing anyway.
+    expect(
+      await cdp.evaluate(($) => $.count('[data-testid="ask-answer"] [data-search-result]')),
+    ).toBe(1);
+    await cdp.clickTestId('ask-mic');
+    // An act on the lunch, said whole; the microphone is pressed before its pause ends.
+    await cdp.waitUntil(($) => $.text('[data-testid="ask-pending"]').includes('change: | +1'));
+    await cdp.clickTestId('ask-mic');
+    await cdp.waitUntil(
+      ($) => $.el('[data-testid="ask-mic"]')?.getAttribute('aria-pressed') !== 'true',
+    );
+    await cdp.pressEscape();
+    await cdp.waitUntil(($) => $.has('[data-testid="search-panel"]'));
+    // Past the reading: its words opened the lunch in the editor, over the search.
+    await new Promise((resolve) => setTimeout(resolve, READ_MS + 1000));
+    expect(await cdp.evaluate(panelKind)).toBe('search');
+    expect(await cdp.evaluate(($) => $.has('[data-testid="search-panel"]'))).toBe(true);
   });
 });
