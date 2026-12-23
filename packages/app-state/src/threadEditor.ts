@@ -594,10 +594,10 @@ export const useThreadEditor = ({
   const dropForQuestion = useLatest(thread.dropForQuestion);
   const askFirst = useCallback(
     async (request: EditorConfirmRequest): Promise<EditorConfirmAnswer> => {
-      // The answer to a write's question writes the form it was asked of:
-      // nothing lands under it. A switch reads the form again once answered,
-      // and asks again if it drops more (`agreeLoss`), so what is being read
-      // may land.
+      // A yes to a write's question writes the form as it is then: an answer
+      // of the Assistant's landing as it is given would be written unseen. A
+      // switch writes nothing, and asks again if it drops more by then
+      // (`agreeLoss`), so what is being read may land.
       if (request.kind !== 'switch') {
         dropForQuestion.current();
       }
@@ -1297,7 +1297,7 @@ export const useThreadEditor = ({
     if (previewing) {
       return 'An earlier step is on show — use it or go forward first.';
     }
-    // The question is about the form as it is, not what new words would make of it.
+    // Their answer would come in under the question, or as it is answered.
     if (asking > 0) {
       return QUESTION_OPEN;
     }

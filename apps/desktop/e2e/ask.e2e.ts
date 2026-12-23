@@ -542,6 +542,8 @@ describe('Ask your calendar', () => {
       $.all(`[data-day="${day}"] [data-testid^="timed-event-"][title^="Clinic visit"]`).filter(
         (block) => !stored.includes((block.dataset.testid ?? '').replace('timed-event-', '')),
       ).length;
+    const pickCalendar = (key: string) =>
+      cdp.evaluate(($, wanted: string) => $.setValue('select[aria-label="Calendar"]', wanted), key);
     const calendarLocked = ($: PageKit) =>
       $.el('select[aria-label="Calendar"]')?.matches(':disabled') ?? false;
     /** Another visit `days` from now as a draft, sent to the Apple calendar by hand, Save pressed. */
@@ -551,23 +553,18 @@ describe('Ask your calendar', () => {
       await cdp.pressEnter();
       await cdp.waitUntil(stepIs, '2 of 2');
       await cdp.showEditorView('form');
-      await cdp.evaluate(
-        ($, key: string) => $.setValue('select[aria-label="Calendar"]', key),
-        `${APPLE_CALENDAR_ACCOUNT_ID}:ek-home`,
-      );
+      await pickCalendar(`${APPLE_CALENDAR_ACCOUNT_ID}:ek-home`);
       await cdp.clickButtonWithText('Save');
       expect(await cdp.waitForValue(question)).toBe(
         'Saving this event in an Apple calendar drops the “Private” mark it was copied with.',
       );
       expect(await visits()).toEqual(before);
-      // The answer is about what the form shows, so that stays as it is until then.
-      expect(await cdp.evaluate(calendarLocked)).toBe(true);
       return before.map((row) => row.id);
     };
 
     await askAfresh('clinic | | latest');
     const seeded = await planOnApple(7);
-    // Nor do words said meanwhile change it: they stay in the field.
+    // Words said meanwhile stay in the field: their answer could land as the question is answered.
     await cdp.showEditorView('assistant');
     const position = await cdp.evaluate(($) => $.text('[data-testid="step-position"]'));
     await cdp.type('[data-testid="quick-add-input"]', '| +9');
@@ -582,16 +579,20 @@ describe('Ask your calendar', () => {
     await cdp.showEditorView('form');
     await cdp.clickButtonWithText('Keep editing');
     await cdp.waitUntil(($) => !$.has('[data-testid="move-confirm"]'));
-    expect(await cdp.evaluate(calendarLocked)).toBe(false);
     // A to-do holds no mark either: the switch names it before it is gone.
     await cdp.clickTestId('mode-task');
     expect(await cdp.waitForValue(question)).toBe(
       'Switching to a task drops the time and the “Private” mark.',
     );
+    expect(await cdp.evaluate(calendarLocked)).toBe(true);
     await cdp.clickTestId('move-confirm-no');
     await cdp.waitUntil(($) => !$.has('[data-testid="move-confirm"]'));
-    await cdp.evaluate(($) => $.setValue('select[aria-label="Calendar"]', 'acc-e2e:cal-work'));
+    // The calendar picked under Save's question is the one saved to, mark and all.
     await cdp.clickButtonWithText('Save');
+    await cdp.waitForValue(question);
+    expect(await cdp.evaluate(calendarLocked)).toBe(false);
+    await pickCalendar('acc-e2e:cal-work');
+    await cdp.clickButtonWithText('Save anyway');
     await expect
       .poll(async () => (await visits()).filter((row) => !seeded.includes(row.id)))
       .toMatchObject([{ calendarId: 'cal-work', startUtc: dayAt(7, 16), visibility: 'private' }]);

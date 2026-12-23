@@ -506,10 +506,14 @@ export function EditorPanel({
           {lessonBanner}
           {/*
            * An older step on show is looked at, not edited; nor is a form
-           * that is being asked about: Save writes, and a switch carries,
-           * what it showed under the question.
+           * between two kinds while its switch asks. Save's question is over
+           * a form that can still be edited: a yes saves it as it is then
+           * (`runAskedSave`).
            */}
-          <fieldset className="contents" disabled={previewing || moveConfirmation.pending !== null}>
+          <fieldset
+            className="contents"
+            disabled={previewing || moveConfirmation.pending?.kind === 'switch'}
+          >
             {showToggle ? (
               <SegmentedControl
                 className="mb-4 w-full"

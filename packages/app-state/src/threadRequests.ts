@@ -4,7 +4,8 @@
  * scope or an opening question let go of. An older turn may still be out
  * after a later one began (dictation takes a phrase back and sends it
  * grown), so everything here is told from the numbers, not from what has
- * ended.
+ * ended. The form's "Find a time" counts its searches and readings the
+ * same way (`finderRequests.ts`).
  */
 export interface ThreadRequests {
   /** The newest request; whatever lets an answer go moves it on. */
@@ -60,9 +61,9 @@ export const unscopeSearch = (requests: ThreadRequests): boolean => {
 };
 
 /**
- * The editor asks before it writes: whatever is out is let go of. The
- * answer writes what the form held as it was asked, so nothing may land
- * under the question.
+ * The editor asks before it writes: whatever is out is let go of. A yes
+ * is to the form as it is then, edits by hand included (`runAskedSave`);
+ * an answer landing as it is given would be written unseen.
  */
 export const questionOpens = (requests: ThreadRequests): void => {
   requests.questioned.add(requests.latest);

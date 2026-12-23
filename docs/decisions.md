@@ -200,11 +200,12 @@ These choices still shape Solunivo. For how they work, see the
   "Another one like it" keeps the mark on its draft, whatever calendar is
   picked. Saving it in an Apple calendar asks first, and so does a switch to any
   to-do: its list can still become a shared Reminders list. "Public" is not
-  copied, as the form shows no mark. While the editor asks, new words wait in
-  their field. A question before a write lets go of a phrase still being read; a
-  switch of kind writes nothing, so there it lands (#516). Rejected: letting the
-  Apple calendar refuse the event; no Save while a phrase is read, as a slow
-  model server would block it. Open: nothing in the form shows or removes the mark.
+  copied, as the form shows no mark. While Save asks, the form can be edited
+  (#520), but the Assistant's words wait: an answer landing as the yes is given
+  would be saved unseen. A switch of kind writes nothing, so what is being read
+  lands under it (#516). Rejected: letting the Apple calendar refuse the event;
+  no Save while a phrase is read, as a slow model server would block it. Open:
+  nothing in the form shows or removes the mark.
 - **Recurring events** (2026-11-23, #281, #374). Google keeps exceptions whose
   original dates and times still occur under the new rule. Preview the actual
   edit in a transaction and roll it back. That way the warning about lost
@@ -228,6 +229,14 @@ These choices still shape Solunivo. For how they work, see the
 
 - **Save only changes** (2026-10-14, #208). Send only fields the user edited.
   Sending the entire form could overwrite changes that arrived while it was open.
+- **A yes is to the form as it is then** (2026-12-23, #520). The Mac asks
+  Save's questions under a form that can still be edited. A form changed
+  meanwhile is saved as it is when the yes comes, and asks again only what
+  was not answered. After a refused calendar move, a field is sent when it
+  differs from the form as it opened or from what that Save stored. Rejected:
+  locking the form under the question; taking what was stored as the new
+  opening, since an occurrence keeps its own values through an edit of all
+  events. Open: the time is still written before the move, so Cancel leaves it.
 - **Closing an editor** (2026-12-07, #230, #232, #333, #417). Ask before
   discarding edits. On save, wait for the grid to catch up so the old event
   doesn't flash. A late save must never close a different editor.
