@@ -940,7 +940,10 @@ export class Cdp {
    * each press (`watchPress`): one that misses reaches nothing on the page,
    * and the element is measured again.
    */
-  private async clickOn(selector: string, options: { avoid?: string } = {}): Promise<void> {
+  private async clickOn(
+    selector: string,
+    options: { avoid?: string; index?: number } = {},
+  ): Promise<void> {
     const deadline = Date.now() + 15_000;
     for (;;) {
       const point = await this.locate(selector, options);
@@ -1195,9 +1198,9 @@ export class Cdp {
     await this.waitUntil(($) => !$.has('[data-testid="discard-confirm"]'));
   }
 
-  /** Clicks an event on the grid and waits for its inspector in the side panel. */
-  async openInspector(selector: string): Promise<void> {
-    await this.clickOn(selector);
+  /** Clicks an event on the grid (the `index`th that matches) and waits for its inspector in the side panel. */
+  async openInspector(selector: string, options: { index?: number } = {}): Promise<void> {
+    await this.clickOn(selector, options);
     await this.waitUntil(($) => $.has('[data-testid="inspector"]'));
   }
 

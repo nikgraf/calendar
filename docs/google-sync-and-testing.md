@@ -188,6 +188,8 @@ The last command explores editor actions. For a single built-app spec run
 - The harness hides scrollbars, so the last column reads the same on every Mac. Launch with `scrollbars: 'classic'` to test the layout beside one.
 - Run a spec that looks at today on a Saturday, a Sunday and a weekday. For one in the Mac's own zone, `TZ=Etc/GMT+12` and `TZ=Pacific/Kiritimati` reach the day before and the day after for part of each day. A spec that pins its zone with `env: { TZ }` ignores that: change its zone.
 - Click an event or a chip through `openInspector`, `openEditor` or `clickTaskChip`, not `locate` and `click`. The editor closes a moment after the grid shows its write. In a narrow window (CI's is 1024 px) the days then widen, and a point measured before that opens a new event on another day. These methods hold back a press that misses and measure again.
+- Do not count on a frame landing in a short stretch of a gesture: a slow runner draws none for 60 ms and more. Measure after each step too.
+- A green CI run can hide a test that failed first: Vitest does not print the error of an attempt whose retry passed. Search the job's log for `retry x`, and compare weekdays over several runs. To see the first failure, run the spec with `--retry=0`, `window: { height: 768, width: 1024 }` and `reducedMotion('reduce')`, as CI's runner has them.
 - Give each attempt of a spec that writes its own event, by title and hour, and dump failures per attempt. A retry that meets the failed attempt's event edits that one.
 - Run one suite at a time. Scroll with `locate`, measure after layout settles and wait for the saved value, not just a closed sheet. CI can be narrower than your screen. Wait for Electron to exit before removing the profile.
 
