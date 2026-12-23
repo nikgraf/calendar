@@ -187,6 +187,8 @@ The last command explores editor actions. For a single built-app spec run
 - Seed with `localDayAt`, `localIsoDaysAgo` or `localIsoOf`. Locate by `data-testid`, not styling: `solunivo/no-class-selector` fails a class selector. Use `openInspector` and `openEditor`. Keep page functions typed in `e2e/page.ts`. CDP evaluation bypasses CSP.
 - The harness hides scrollbars, so the last column reads the same on every Mac. Launch with `scrollbars: 'classic'` to test the layout beside one.
 - Run a spec that looks at today on a Saturday, a Sunday and a weekday. For one in the Mac's own zone, `TZ=Etc/GMT+12` and `TZ=Pacific/Kiritimati` reach the day before and the day after for part of each day. A spec that pins its zone with `env: { TZ }` ignores that: change its zone.
+- Click an event or a chip through `openInspector`, `openEditor` or `clickTaskChip`, not `locate` and `click`. The editor closes a moment after the grid shows its write. In a narrow window (CI's is 1024 px) the days then widen, and a point measured before that opens a new event on another day. These methods hold back a press that misses and measure again.
+- Give each attempt of a spec that writes its own event, by title and hour, and dump failures per attempt. A retry that meets the failed attempt's event edits that one.
 - Run one suite at a time. Scroll with `locate`, measure after layout settles and wait for the saved value, not just a closed sheet. CI can be narrower than your screen. Wait for Electron to exit before removing the profile.
 
 ## iOS e2e
@@ -277,6 +279,12 @@ the other checks alone can look green when nothing ran. When you add a job to
 1. Download artifacts with `gh run download <run>`. Compare the failure screenshot, command log and simulator log. In `e2e-app-state/calendar.db`, a row updated at the action points to stale UI. A missing or much later row suggests a lost or delayed write.
 2. Reproduce with the same build, display size, time zone and fixtures. Check for a permission prompt, stale installation, lost keystrokes or a driver that never connected. See [platform notes](platform-notes.md) and [retry rules](../apps/ios/e2e/ci/maestroRetry.ts).
 3. If the runner failed, wait until the whole run ends, then use `gh run rerun <run> --failed`. Do not push a dummy change or add a retry that hides an app bug.
+
+**The real Apple Calendar spec never finds the event it created outside the app:**
+seen in five runs on 8 to 14 December 2026 (runner image `20261111`), not in the
+103 after them on `20261207`, and not explained. In three of them the retry saw
+the event. The dump of attempt 0 tells whether the block is missing from the page
+(the change never reached the app) or covered.
 
 **A swipe that neither pages nor reveals:** Inspect `device-simulator.log`.
 Control actions followed by gesture actions mean the pan took over. Only control

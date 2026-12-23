@@ -99,7 +99,12 @@ describe.skipIf(!REAL)('Apple Calendar through the real helper', () => {
   });
   afterEach(async (context) => {
     if (context.task.result?.state === 'fail') {
-      await app.dump(context.task.name);
+      // Per attempt: the retry's dump used to replace the first failure's.
+      await app.dump(`retry-${String(context.task.result.retryCount ?? 0)}-${context.task.name}`);
+      // The retry starts without the failed attempt's editor, which would ask before it goes.
+      if (await app.cdp.evaluate(($) => $.has('[data-testid="editor"]'))) {
+        await app.cdp.discardEditor();
+      }
     }
   });
 
@@ -118,8 +123,16 @@ describe.skipIf(!REAL)('Apple Calendar through the real helper', () => {
       .toBeGreaterThan(0);
   });
 
-  it('shows an event created outside the app, edits and deletes it in EventKit', async () => {
+  // An event of its own per attempt, by title and hour (the series below by
+  // title): a failed one leaves its events until `afterAll`, and the retry
+  // edited the one left over.
+  it('shows an event created outside the app, edits and deletes it in EventKit', async (context) => {
     const { cdp } = app;
+    const attempt = context.task.result?.retryCount ?? 0;
+    const title = `Solunivo ci event ${String(attempt + 1)}`;
+    const edited = `${title} edited`;
+    // The grid's block of either title: `<title> · 10:00 AM`.
+    const block = (of: string) => `[title^=${JSON.stringify(`${of} ·`)}]`;
     const writable = (await readCalendars(app.userDataDir)).find(
       (calendar) => calendar.accessRole === 'owner',
     );
@@ -128,11 +141,11 @@ describe.skipIf(!REAL)('Apple Calendar through the real helper', () => {
       calendarId: writable!.id,
       event: {
         availability: 'free',
-        endUtc: at(11),
+        endUtc: at(11 + 2 * attempt),
         isAllDay: false,
-        startUtc: at(10),
+        startUtc: at(10 + 2 * attempt),
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        title: 'Solunivo ci event',
+        title,
       },
     })) as { event: { availability?: string; id: string } };
     created.push(event.id);
@@ -144,26 +157,27 @@ describe.skipIf(!REAL)('Apple Calendar through the real helper', () => {
     expect(event.availability).toBe(supportsFree ? 'free' : undefined);
 
     // EKEventStoreChanged reaches the app's helper and repaints the view.
-    await cdp.openEditor('[title^="Solunivo ci event"]');
-    await cdp.evaluate(($) => $.setValue('input[placeholder="Title"]', 'Solunivo ci event edited'));
+    await cdp.openEditor(block(title));
+    await cdp.evaluate(($, next: string) => $.setValue('input[placeholder="Title"]', next), edited);
     await cdp.clickButtonWithText('Save');
     await expect
       .poll(async () => (await todaysEvents()).find((entry) => entry.id === event.id)?.title)
-      .toBe('Solunivo ci event edited');
+      .toBe(edited);
 
-    await cdp.openEditor('[title^="Solunivo ci event edited"]');
+    await cdp.openEditor(block(edited));
     await cdp.clickButtonWithText('Delete');
     await cdp.confirmDelete();
     await expect
       .poll(async () => (await todaysEvents()).some((entry) => entry.id === event.id))
       .toBe(false);
-    await cdp.waitUntil({ timeoutMs: 15_000 }, ($) => !$.has('[title^="Solunivo ci event"]'));
+    await cdp.waitUntil({ timeoutMs: 15_000 }, ($, gone: string) => !$.has(gone), block(edited));
   });
 
   // No window involved: the identifiers are EventKit's, and this is the
   // one place they are read on a Mac (docs/google-sync-and-testing.md →
   // Apple Calendar; the iOS side was probed on the simulator).
-  it('writes an occurrence changed on its own by its series and slot, at any distance', async () => {
+  it('writes an occurrence changed on its own by its series and slot, at any distance', async (context) => {
+    const title = `Solunivo ci series ${String((context.task.result?.retryCount ?? 0) + 1)}`;
     const writable = (await readCalendars(app.userDataDir)).find(
       (calendar) => calendar.accessRole === 'owner',
     );
@@ -179,7 +193,7 @@ describe.skipIf(!REAL)('Apple Calendar through the real helper', () => {
           recurrence: [{ count: 4, freq: 'weekly', interval: 1 }],
           startUtc: start,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          title: 'Solunivo ci series',
+          title,
         },
       }),
     );
@@ -188,7 +202,7 @@ describe.skipIf(!REAL)('Apple Calendar through the real helper', () => {
     /** The series' occurrences as the bridge itself answers them, by slot. */
     const raw = async () =>
       ((await callHelper('calendar.events', range)) as EventsResult).events
-        .filter((event) => event.title.startsWith('Solunivo ci series'))
+        .filter((event) => event.title.startsWith(title))
         .sort((a, b) => (a.occurrenceStartUtc ?? 0) - (b.occurrenceStartUtc ?? 0));
     const slots = (await raw()).map((event) => event.occurrenceStartUtc);
     expect(slots).toHaveLength(4);
@@ -219,12 +233,12 @@ describe.skipIf(!REAL)('Apple Calendar through the real helper', () => {
 
     // By series and slot it is read, edited and deleted where it sits.
     await Effect.runPromise(
-      client.update({ changes: { title: 'Solunivo ci series moved' }, ref, span: 'thisEvent' }),
+      client.update({ changes: { title: `${title} moved` }, ref, span: 'thisEvent' }),
     );
     expect(await Effect.runPromise(client.occurrence(ref))).toMatchObject({
       id: series.id,
       startUtc: slot + 40 * DAY,
-      title: 'Solunivo ci series moved',
+      title: `${title} moved`,
     });
     await Effect.runPromise(client.delete({ ref, span: 'thisEvent' }));
     expect(await Effect.runPromise(client.occurrence(ref))).toBeUndefined();

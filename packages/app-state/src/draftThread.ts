@@ -87,6 +87,14 @@ import {
   withTracedReadings,
 } from './sessionTrace.ts';
 import type { ReminderFields } from './taskEditorModel.ts';
+import {
+  beginSearch,
+  endSearch,
+  nextRequest,
+  noRequests,
+  type ThreadRequests,
+  unscopeSearch,
+} from './threadRequests.ts';
 
 /**
  * The thread behind a new item: what the user said, turn by turn, and the
@@ -1989,7 +1997,7 @@ export const useDraftThread = ({
 }) => {
   const [state, setState] = useState<DraftThreadState>(EMPTY_THREAD);
   const [busy, setBusy] = useState(false);
-  const request = useRef(0);
+  const requests = useRef<ThreadRequests>(noRequests());
   // The session log: what the thread keeps of its turns while the switch
   // is on, written once when the editor goes (`finishedSession`). Read
   // through refs: a turn ends, and the editor closes, renders later.
@@ -2019,17 +2027,13 @@ export const useDraftThread = ({
       trace.current = endTurn(trace.current, notes.ended, notes, {});
     }
   };
-  // The request that is searching for free slots, and the one such search
-  // a change of scope let go of (`dropSlots`).
-  const searching = useRef<number | undefined>(undefined);
-  const unscoped = useRef<number | undefined>(undefined);
   /**
    * An answer still on its way is dropped (it would land on drafts that
    * are no longer the ones it was asked about), and with it the wait: a
    * turn clears `busy` only while it is still the latest request.
    */
   const abandon = () => {
-    request.current += 1;
+    nextRequest(requests.current);
     setBusy(false);
   };
   // The editor gone: other readings still to be tried are not
@@ -2037,7 +2041,7 @@ export const useDraftThread = ({
   // said to it and sessions are still kept.
   useEffect(
     () => () => {
-      request.current += 1;
+      nextRequest(requests.current);
       const store = sink.current;
       if (store?.on() !== true) {
         return;
@@ -2063,7 +2067,7 @@ export const useDraftThread = ({
     utterance: string,
     options?: StartOptions,
   ): DraftThreadState => {
-    request.current += 1;
+    nextRequest(requests.current);
     const started = startThread(items, utterance, options);
     setState(started);
     return started;
@@ -2074,7 +2078,7 @@ export const useDraftThread = ({
    * of them (`otherReadings`), each read as the words were, and the ones
    * that would change the draft — and that it can hold (`refuse`) — put
    * under the answer (`withReadings`). Offered, never taken. Let go of
-   * once anything else is asked (`request`), and so is the answer.
+   * once anything else is asked (`requests`), and so is the answer.
    */
   const offerReadings = async ({
     base,
@@ -2100,7 +2104,7 @@ export const useDraftThread = ({
     const { clock, referenceDate } = saidNow(timeZone);
     const readings = await otherReadings({
       heard,
-      stillAsked: () => mine === request.current,
+      stillAsked: () => mine === requests.current.latest,
       utterance,
       would: async (text) => {
         const { rest } = readExtras(text);
@@ -2138,7 +2142,7 @@ export const useDraftThread = ({
           : undefined;
       },
     });
-    if (mine === request.current) {
+    if (mine === requests.current.latest) {
       setState((latest) => {
         const next = withReadings(latest, turnId, readings, draft);
         // The log keeps them only where they were put under the answer.
@@ -2169,7 +2173,7 @@ export const useDraftThread = ({
       notes.route = 'change';
     }
     // A draft focused meanwhile is not where the answer lands (`landRefinement`).
-    const mine = ++request.current;
+    const mine = nextRequest(requests.current);
     const submitted = read?.();
     const current = submitted === undefined ? state : foldShown(state, submitted);
     const focusedId = current.drafts[current.focused]?.id;
@@ -2205,7 +2209,7 @@ export const useDraftThread = ({
           return { draft, result };
         }),
       );
-      if (mine !== request.current) {
+      if (mine !== requests.current.latest) {
         return undefined;
       }
       // One lookup per place text in a turn: "both at Figlmüller" for two
@@ -2275,7 +2279,7 @@ export const useDraftThread = ({
           );
         }),
       );
-      if (mine !== request.current) {
+      if (mine !== requests.current.latest) {
         return undefined;
       }
       if (changes.length === 0) {
@@ -2340,7 +2344,7 @@ export const useDraftThread = ({
       }
       return 'The Assistant’s model is not available.';
     } finally {
-      if (mine === request.current) {
+      if (mine === requests.current.latest) {
         setBusy(false);
       }
     }
@@ -2364,7 +2368,7 @@ export const useDraftThread = ({
     if (kept) {
       kept.route = 'finder';
     }
-    const mine = ++request.current;
+    const mine = beginSearch(requests.current);
     const said = {
       ...(notes ? { notes } : {}),
       ...(reminders ? { reminders } : {}),
@@ -2378,7 +2382,6 @@ export const useDraftThread = ({
         ? draftMinutes(target.item.prefill, timeZone)
         : 0;
     setBusy(true);
-    searching.current = mine;
     try {
       const result = await proposeSlots(finder, backend, {
         ...(exclude ? { exclude } : {}),
@@ -2387,14 +2390,14 @@ export const useDraftThread = ({
         referenceDate: Temporal.Now.plainDateISO(timeZone).toString(),
         timeZone,
       });
-      if (mine !== request.current) {
+      if (mine !== requests.current.latest) {
         // Let go of because what it applies to changed: said, and the
         // words stay in the field to send again. Anything else that
         // overtook it (a step shown, an Undo) was the user's next move.
-        if (kept && unscoped.current === mine) {
+        if (kept && requests.current.unscoped === mine) {
           kept.dropped = true;
         }
-        return unscoped.current === mine ? SCOPE_MOVED : undefined;
+        return requests.current.unscoped === mine ? SCOPE_MOVED : undefined;
       }
       if (result.kind === 'rejected') {
         return result.reason;
@@ -2458,10 +2461,8 @@ export const useDraftThread = ({
       }
       return 'The Assistant’s model is not available.';
     } finally {
-      if (searching.current === mine) {
-        searching.current = undefined;
-      }
-      if (mine === request.current) {
+      endSearch(requests.current, mine);
+      if (mine === requests.current.latest) {
         setBusy(false);
       }
     }
@@ -2494,7 +2495,7 @@ export const useDraftThread = ({
     if (canStart === false) {
       return NOT_OPEN_YET;
     }
-    const mine = request.current;
+    const mine = requests.current.latest;
     const reading = openRead(notes);
     const result = reading.done(
       await reader.first({
@@ -2507,7 +2508,7 @@ export const useDraftThread = ({
       }),
     );
     // Cleared or undone meanwhile: a draft from before must not come back.
-    if (mine !== request.current) {
+    if (mine !== requests.current.latest) {
       return undefined;
     }
     if (result.kind === 'rejected') {
@@ -2525,7 +2526,7 @@ export const useDraftThread = ({
             ),
           )
         : [undefined, undefined];
-    if (mine !== request.current) {
+    if (mine !== requests.current.latest) {
       return undefined;
     }
     // What the form held before the phrase: the first draft's, and where a name is looked up from.
@@ -2631,9 +2632,8 @@ export const useDraftThread = ({
      * being read that searches for nothing lands as it would have.
      */
     dropSlots: () => {
-      if (searching.current !== undefined) {
-        unscoped.current = searching.current;
-        abandon();
+      if (unscopeSearch(requests.current)) {
+        setBusy(false);
       }
       setState((latest) => dropSlots(latest));
     },
