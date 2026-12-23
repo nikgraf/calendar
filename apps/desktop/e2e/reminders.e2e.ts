@@ -646,8 +646,8 @@ describe('Reminder repeat rules with weekdays', () => {
   /**
    * Opens a lane chip's editor by its body, past the leading checkbox. A
    * saved editor closes only once the write's reply is back, after the
-   * database already shows it: measured while it is open, the chip sits in
-   * the week the panel narrowed, and the click lands beside it.
+   * database already shows it: until then its "Edit reminder" would pass
+   * for the chip's.
    */
   const openChip = async (id: string) => {
     await app.cdp.waitUntil(($) => !$.has('[data-testid="panel"][data-panel-kind="editTask"]'));

@@ -1,6 +1,14 @@
-import { Account, CalendarInfo, EventRecord, Temporal } from '@calendar/core';
+import {
+  Account,
+  CalendarInfo,
+  EventRecord,
+  TaskListInfo,
+  TaskRecord,
+  Temporal,
+} from '@calendar/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { type App, launchApp } from './harness.ts';
+import { type App, launchApp, readTasks } from './harness.ts';
+import type { PageKit } from './page.ts';
 
 // The harness's own click on the grid (`Cdp.clickOn`). After Save the
 // editor closes a moment after the grid shows the write, and in a 1024 px
@@ -24,7 +32,7 @@ const seed = {
       id: 'acc-e2e',
       provider: 'google',
       status: 'ok',
-      tasksEnabled: false,
+      tasksEnabled: true,
     }),
   ],
   calendars: [
@@ -57,11 +65,55 @@ const seed = {
       updatedAt: 1,
     }),
   ],
+  taskLists: [
+    TaskListInfo.make({
+      accountId: 'acc-e2e',
+      id: 'list-e2e',
+      isVisible: true,
+      provider: 'google',
+      title: 'My Tasks',
+    }),
+  ],
+  tasks: [
+    TaskRecord.make({
+      accountId: 'acc-e2e',
+      dueDate: thursday.toString(),
+      id: 'task-water',
+      listId: 'list-e2e',
+      provider: 'google',
+      status: 'needsAction',
+      title: 'Water plants',
+      updatedAt: 1,
+    }),
+  ],
 };
 const PLAN = '[title^="Plan the week"]';
-/** What a press met: the day under it, and whether an editor was open as it came. */
-type Press = { readonly day: string; readonly editor: boolean };
+const WATER = '[data-testid="all-day-task-task-water"]';
+
+/** What a press met: the day and the control under it, and whether an editor was open as it came. */
+type Press = { readonly day: string; readonly editor: boolean; readonly onButton: boolean };
 type Pressed = Window & { __presses?: Array<Press> };
+
+/** Notes every press from here on, also one the harness then holds back. */
+const watchPresses = ($: PageKit): void => {
+  const page = window as Pressed;
+  if (!page.__presses) {
+    window.addEventListener(
+      'pointerdown',
+      (press) => {
+        const hit = document.elementFromPoint(press.clientX, press.clientY);
+        page.__presses?.push({
+          day: hit?.closest('[data-day]')?.getAttribute('data-day') ?? 'none',
+          editor: $.has('[data-testid="editor"]'),
+          onButton: Boolean(hit?.closest('button')),
+        });
+      },
+      true,
+    );
+  }
+  page.__presses = [];
+};
+const presses = (): ReadonlyArray<Press> => (window as Pressed).__presses ?? [];
 
 describe('A click on the grid', () => {
   let app: App;
@@ -87,21 +139,8 @@ describe('A click on the grid', () => {
     // A new event's editor, as it opened: Cancel closes it without a question.
     await cdp.clickButtonWithText('New');
     await cdp.waitUntil(($) => $.has('[data-testid="editor"]'));
+    await cdp.evaluate(watchPresses);
     await cdp.evaluate(($, selector: string) => {
-      const presses: Array<Press> = [];
-      (window as Pressed).__presses = presses;
-      // Every press, also one the harness then keeps from the app.
-      window.addEventListener(
-        'pointerdown',
-        (press) => {
-          const hit = document.elementFromPoint(press.clientX, press.clientY);
-          presses.push({
-            day: hit?.closest('[data-day]')?.getAttribute('data-day') ?? 'none',
-            editor: $.has('[data-testid="editor"]'),
-          });
-        },
-        true,
-      );
       // `locate` scrolls to the block, then measures it. The editor closes
       // once that is done, before the harness is told the point.
       const block = $.el(selector)!;
@@ -116,11 +155,42 @@ describe('A click on the grid', () => {
     expect(await cdp.evaluate(($) => $.text('[data-testid="inspector-title"]'))).toBe(
       'Plan the week',
     );
-    const [missed, landed, ...more] = await cdp.evaluate(() => (window as Pressed).__presses ?? []);
+    const [missed, landed, ...more] = await cdp.evaluate(presses);
     expect(more).toEqual([]);
     expect(missed?.day).not.toBe(thursday.toString());
-    // The app never heard the first press: it would have opened a new event there.
-    expect(landed).toEqual({ day: thursday.toString(), editor: false });
+    // The first press stayed off the grid: it would have opened a new event there.
+    expect(landed).toMatchObject({ day: thursday.toString(), editor: false });
     await cdp.reducedMotion();
+  });
+
+  it('opens a to-do whose checkbox moved under the press, and leaves it open', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(watchPresses);
+    await cdp.evaluate(($, selector: string) => {
+      // Once measured, the chip slides until its checkbox is where its middle was.
+      const chip = $.el(selector)!;
+      const middle = (el: Element) => {
+        const box = el.getBoundingClientRect();
+        return box.left + box.width / 2;
+      };
+      chip.scrollIntoView = (options) => {
+        Reflect.deleteProperty(chip, 'scrollIntoView');
+        chip.scrollIntoView(options);
+        void Promise.resolve().then(() => {
+          chip.style.translate = `${middle(chip) - middle(chip.querySelector('button')!)}px`;
+          window.addEventListener('click', () => chip.style.removeProperty('translate'), {
+            capture: true,
+            once: true,
+          });
+        });
+      };
+    }, WATER);
+
+    await cdp.clickTaskChip(WATER);
+    expect((await cdp.evaluate(presses)).map(({ onButton }) => onButton)).toEqual([true, false]);
+    await cdp.waitUntil(($) => $.text('[data-testid="editor-title"]') === 'Edit task');
+    expect(await readTasks(app.userDataDir)).toMatchObject([
+      { id: 'task-water', status: 'needsAction' },
+    ]);
   });
 });

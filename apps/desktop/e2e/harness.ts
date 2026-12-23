@@ -527,7 +527,8 @@ type AimingWindow = typeof window & {
 /**
  * `clickOn`'s watch, set up in the page: judges the next press as it
  * lands. One that is not on the element `locate` measured (`avoid` as
- * there) is kept from the app, down to its click.
+ * there) reaches nothing on the page, down to its click. The app's own
+ * capture listeners on the window still hear it: they were there first.
  */
 const watchPress = (_: PageKit, avoid: string | null): void => {
   const page = window as AimingWindow;
@@ -936,8 +937,8 @@ export class Cdp {
    * measuring and the press: an editor closes a moment after the grid
    * shows its write, the columns widen, and the press landed on the empty
    * slot now at that point and opened a new event's form. The page judges
-   * each press (`watchPress`): one that misses never reaches the app, and
-   * the element is measured again.
+   * each press (`watchPress`): one that misses reaches nothing on the page,
+   * and the element is measured again.
    */
   private async clickOn(selector: string, options: { avoid?: string } = {}): Promise<void> {
     const deadline = Date.now() + 15_000;
