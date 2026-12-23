@@ -343,10 +343,9 @@ These choices still shape Solunivo. For how they work, see the
   and notes count, guests, a place and a calendar said of the old kind do not.
   What the new list can't keep is refused as if said to it. Rejected: letting
   the answer switch the kind back, and dropping the answer. Notes and links
-  typed before the first phrase follow it to either kind. Open: a reminder's
-  alert set by hand is lost when the first phrase makes an event of it, and a
-  place whose coordinates arrive after paging to another draft clears that
-  draft's pin.
+  typed before the first phrase follow it to either kind, and what the phrase
+  gives goes over what the switch carried. Open: a place whose coordinates
+  arrive after paging to another draft clears that draft's pin.
 - **Model and code** (2026-12-08, #307, #407, #416, #421). The Assistant's
   on-device model interprets the request. Code reads the calendar, calculates
   dates and checks the result. Ask acts on one entry at a time and doesn't

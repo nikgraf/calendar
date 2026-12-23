@@ -776,22 +776,26 @@ export const useThreadEditor = ({
    * as the other kind switches, with the switch's question), and what the
    * form holds beyond the item follows the draft — all of it at once,
    * with the take-in below, while the kind stays. When it changes, the
-   * item and a to-do's own fields follow once the switch has settled,
-   * the apply held open until then; the event form's extras at once.
+   * item and all it holds follow once the switch has settled, the apply
+   * held open until then: the switch fills the form from the other one,
+   * and what the phrase gave (a note, a notification) goes over that.
    * What the step changed is marked from the thread itself
    * (`shownMarks`), not from here.
    */
   const applyDraft = (draft: Draft) => {
     const taken = apply(draft.item);
-    // The form starts clean for a draft it never held: nothing typed
-    // for another draft — guests, notes, notifications — follows it.
-    eventModel.restoreExtras(draft.extras);
     if (isThenable(taken)) {
       setOpenApplies((open) => open + 1);
       void Promise.resolve(taken)
-        .then(() => applyTodoFields(draft))
+        .then(() => {
+          eventModel.restoreExtras(draft.extras, { switched: true });
+          applyTodoFields(draft);
+        })
         .finally(() => setOpenApplies((open) => open - 1));
     } else {
+      // The form starts clean for a draft it never held: nothing typed
+      // for another draft — guests, notes, notifications — follows it.
+      eventModel.restoreExtras(draft.extras);
       applyTodoFields(draft);
     }
   };

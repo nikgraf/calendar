@@ -552,6 +552,39 @@ describe('The draft thread', () => {
     expect(await cdp.evaluate(card, 'notes')).toBe('door code 4711');
   });
 
+  it('takes the note and notification a first phrase gives an event made of a new to-do', async () => {
+    const { cdp } = app;
+    const open = async () => {
+      await cdp.evaluate(commandN);
+      await cdp.waitUntil(headingIs, 'New event');
+      await cdp.showEditorView('form');
+      await cdp.clickTestId('mode-reminder');
+      await cdp.waitUntil(headingIs, 'New reminder');
+      await cdp.type(NOTES, 'ring twice');
+    };
+    const saysDentist = async () => {
+      await cdp.showEditorView('assistant');
+      await cdp.say('Dentist | +2 | 10:00-11:00 | | remind 30, note: bring the card');
+    };
+    const holds = ($: PageKit) =>
+      $.value('[data-testid="editor-notes"]') === 'ring twice\nbring the card' &&
+      $.value('[data-testid="event-reminder-0"]') === '30';
+    // Nothing is lost on the way: no question.
+    await open();
+    await saysDentist();
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.waitUntil(holds);
+    await leaveEditor(cdp);
+    // A priority is: the switch asks first.
+    await open();
+    await cdp.evaluate(pickPriority, 'High');
+    await saysDentist();
+    await cdp.waitUntil(asked);
+    await cdp.clickTestId('move-confirm-yes');
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.waitUntil(holds);
+  });
+
   it('keeps a link a reminder brought into an event with that draft, not the next one', async () => {
     const { cdp } = app;
     const link = 'https://example.com/invoice/42';

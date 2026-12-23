@@ -992,7 +992,8 @@ export const useEventEditorModel = ({
    * Another draft's extras take the form over (undefined: a draft the form
    * never held, which starts clean), so nothing typed for one draft shows
    * on the next — its calendar too, while it can still take events; a
-   * draft never given one keeps the form's.
+   * draft never given one keeps the form's. Just `switched` from a to-do,
+   * the form keeps the alert that brought where the draft names none.
    */
   const restoreExtras = (
     next:
@@ -1006,6 +1007,7 @@ export const useEventEditorModel = ({
           readonly url?: string | undefined;
         }
       | undefined,
+    { switched = false }: { readonly switched?: boolean } = {},
   ) => {
     const restored = writableCalendarKey(calendars, next?.calendarKey, calendarKey);
     setCalendarKey(restored);
@@ -1018,7 +1020,7 @@ export const useEventEditorModel = ({
     setCarried({ url: next?.url });
     if (next?.reminders) {
       updateReminders(next.reminders);
-    } else {
+    } else if (!switched) {
       setReminders(
         existing
           ? opened.reminders
