@@ -1244,6 +1244,8 @@ export const useThreadEditor = ({
         : guestsRefusal(guests, invites))
     );
   };
+  // The latest render's: the kind or the list may be switched while a phrase is read.
+  const latestRefuse = useLatest(refuseTurn);
   /**
    * What of a draft is saved where it goes: what its card and row show
    * (`cardLines`, `describeDraft`). A to-do's alerts and repeat go where
@@ -1304,7 +1306,7 @@ export const useThreadEditor = ({
         fallbackDate: seed.initialDate.toString(),
         heard,
         read: readForm,
-        refuse: refuseTurn,
+        refuse: (...turn) => latestRefuse.current(...turn),
       });
     } catch (error) {
       return Schema.is(ModelUnavailableError)(error)

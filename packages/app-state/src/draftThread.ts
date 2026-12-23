@@ -1226,6 +1226,48 @@ const foldShown = (state: DraftThreadState, form: FormSnapshot): DraftThreadStat
     form.extras,
   );
 
+/** What `landRefinement` lands: the turn's changes, and the readings of the form around it. */
+interface Landing {
+  readonly changes: ReadonlyArray<DraftChange>;
+  /** The form now, if it was read. */
+  readonly fresh?: FormSnapshot | undefined;
+  /** The form when the turn was sent, if it was read. */
+  readonly submitted?: FormSnapshot | undefined;
+  readonly targetId: string | undefined;
+}
+
+/**
+ * A turn's changes as they land: the thread with the form as it is now
+ * folded in, and the target's item merged onto it (`mergeRefinement`).
+ * Where its kind was switched by hand meanwhile, guests, a place and a
+ * calendar or list were said of the kind it no longer is, and are left out.
+ */
+export const landingOf = (
+  state: DraftThreadState,
+  { changes, fresh, submitted, targetId }: Landing,
+): { readonly base: DraftThreadState; readonly changes: ReadonlyArray<DraftChange> } => {
+  const index = state.drafts.findIndex((draft) => draft.id === targetId);
+  const base = fresh === undefined || index === -1 ? undefined : foldShown(state, fresh);
+  const current = base?.drafts[index]?.item;
+  if (submitted === undefined || base === undefined || current === undefined) {
+    return { base: state, changes };
+  }
+  return {
+    base,
+    changes: changes.map((change) => {
+      if (change.id !== targetId) {
+        return change;
+      }
+      const item = mergeRefinement(current, submitted.item, change.item);
+      if (current.kind === submitted.item.kind) {
+        return { ...change, item };
+      }
+      const { container: _container, guests: _guests, place: _place, ...rest } = change;
+      return { ...rest, item };
+    }),
+  };
+};
+
 /**
  * A refinement's changes folded in once the model answered. The form as
  * it is now (`fresh`) goes into the draft it shows first — the target
@@ -1239,40 +1281,17 @@ const foldShown = (state: DraftThreadState, form: FormSnapshot): DraftThreadStat
 export const landRefinement = (
   state: DraftThreadState,
   {
-    changes,
-    fresh,
     id,
-    submitted,
-    targetId,
     utterance,
-  }: {
-    readonly changes: ReadonlyArray<DraftChange>;
-    /** The form now, if it was read. */
-    readonly fresh?: FormSnapshot | undefined;
+    ...landing
+  }: Landing & {
     /** The turn's id, for one that must find its turn again (`withReadings`). */
     readonly id?: (() => string) | undefined;
-    /** The form when the turn was sent, if it was read. */
-    readonly submitted?: FormSnapshot | undefined;
-    readonly targetId: string | undefined;
     readonly utterance: string;
   },
 ): DraftThreadState => {
-  const index = state.drafts.findIndex((draft) => draft.id === targetId);
-  const base = fresh === undefined || index === -1 ? undefined : foldShown(state, fresh);
-  const current = base?.drafts[index]?.item;
-  if (submitted === undefined || base === undefined || current === undefined) {
-    return refineThread(state, utterance, changes, id);
-  }
-  return refineThread(
-    base,
-    utterance,
-    changes.map((change) =>
-      change.id === targetId
-        ? { ...change, item: mergeRefinement(current, submitted.item, change.item) }
-        : change,
-    ),
-    id,
-  );
+  const { base, changes } = landingOf(state, landing);
+  return refineThread(base, utterance, changes, id);
 };
 
 /**
@@ -2304,10 +2323,13 @@ export const useDraftThread = ({
           ? rejected.reason
           : "That couldn't be read — try rephrasing.";
       }
-      // What the item cannot hold is said, and nothing of the turn lands.
-      const refused = changes
+      const fresh = read?.();
+      // What the item cannot hold is said, and nothing of the turn lands:
+      // asked of the turn as it lands, since the kind may have been switched meanwhile.
+      const lands = landingOf(current, { changes, fresh, submitted, targetId: focusedId });
+      const refused = lands.changes
         .map((change) => {
-          const draft = current.drafts.find((each) => each.id === change.id);
+          const draft = lands.base.drafts.find((each) => each.id === change.id);
           return draft === undefined
             ? undefined
             : refuse?.(
@@ -2322,7 +2344,6 @@ export const useDraftThread = ({
       if (refused !== undefined) {
         return refused;
       }
-      const fresh = read?.();
       const turnId = nextDraftId();
       const landing = {
         changes,

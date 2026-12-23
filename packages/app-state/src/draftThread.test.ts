@@ -14,6 +14,7 @@ import {
   itemAtSlot,
   keepShown,
   landPlacement,
+  landingOf,
   landRefinement,
   mergeRefinement,
   refinedItem,
@@ -49,6 +50,7 @@ import { livePlaceChoice, pickedCandidate, readsAsSaid } from './draftPlaces.ts'
 import { lineChanges as draftChangesOf } from './threadSteps.ts';
 import { seedRepeatFields } from './repeatState.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
+import { todoTimeRefusal } from './threadRefusal.ts';
 
 const dinner: QuickAddItem = {
   kind: 'event',
@@ -1057,6 +1059,49 @@ describe('itemAtSlot, slotItem and isAtSlot', () => {
         slot,
       ),
     ).toBe(false);
+  });
+});
+
+describe('landingOf', () => {
+  // Review: an answer read for an event landed on the to-do it had become
+  // with what a Google list does not keep, unrefused.
+  const started = startThread([dinner], 'x', { id: ids() });
+  const todo = {
+    kind: 'task' as const,
+    prefill: { date: dinner.prefill.date, title: 'Dinner' },
+  };
+  const change = {
+    container: { key: 'acc:home', kind: 'calendar' as const, name: 'Home' },
+    guests: { add: [{ email: 'anna@example.com' }], choices: [], invited: ['Anna'], remove: [] },
+    id: 'd1',
+    item: { kind: 'event' as const, prefill: { ...dinner.prefill, startTime: '15:00' } },
+  };
+
+  it('gives the turn as the to-do it lands on, for the refusal to be asked of', () => {
+    const { base, changes } = landingOf(started, {
+      changes: [change],
+      fresh: { item: todo, shown: 'd1' },
+      submitted: { item: dinner, shown: 'd1' },
+      targetId: 'd1',
+    });
+    const before = base.drafts[0]!.item;
+    const [landed] = changes;
+    expect(before).toEqual(todo);
+    expect(landed).toEqual({
+      id: 'd1',
+      item: { kind: 'task', prefill: { ...todo.prefill, time: '15:00' } },
+    });
+    expect(todoTimeRefusal(before, landed!.item, false)).toBeDefined();
+  });
+
+  it('keeps guests and the calendar said while the kind stays', () => {
+    const { changes } = landingOf(started, {
+      changes: [change],
+      fresh: { item: dinner, shown: 'd1' },
+      submitted: { item: dinner, shown: 'd1' },
+      targetId: 'd1',
+    });
+    expect(changes).toEqual([change]);
   });
 });
 

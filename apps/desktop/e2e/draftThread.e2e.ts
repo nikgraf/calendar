@@ -523,7 +523,7 @@ describe('The draft thread', () => {
     // land on the draft focused by then.
     expect(await cdp.evaluate(disabled, 'draft-next')).toBe(true);
     expect(await cdp.evaluate(disabled, 'draft-remove')).toBe(true);
-    // Nor is the form typed into meanwhile: the switch would leave that behind.
+    // Nor is the form typed into meanwhile: a place added now would go unasked.
     expect(await cdp.evaluate(isOff, TITLE)).toBe(true);
     await cdp.clickTestId('move-confirm-yes');
     await cdp.waitUntil(headingIs, 'New task');
