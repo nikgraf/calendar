@@ -1464,7 +1464,7 @@ export interface LaunchOptions {
     readonly phrases: ReadonlyArray<
       string | { readonly segments: ReadonlyArray<TranscriptSegment> }
     >;
-    /** How long a reading of the phrase takes while listening goes on (the helper's, about a second). */
+    /** How long a reading takes, while listening goes on and once the microphone closed (the helper's, about a second). */
     readonly readMs?: number;
   };
   /**

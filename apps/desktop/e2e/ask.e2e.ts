@@ -117,8 +117,8 @@ describe('Ask your calendar', () => {
   beforeAll(async () => {
     app = await launchApp(seed, {
       env: { TZ: 'UTC' },
-      // The fixture microphone asks this when dictation is on.
-      microphone: { phrases: ['change: | +1'], readMs: READ_MS },
+      // The fixture microphone asks this when dictation is on: once more for a retry, which finds the first one used up.
+      microphone: { phrases: ['change: | +1', 'change: | +1'], readMs: READ_MS },
       model: 'fixture',
       // CI's screen: the Today rail yields to a narrow window.
       window: { height: 682, width: 1024 },
@@ -497,6 +497,14 @@ describe('Ask your calendar', () => {
 
   it('sends nothing dictated once Escape left the thread while it was still read', async () => {
     const { cdp } = app;
+    // A failed attempt leaves the editor open, which ⌘F does not take away.
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (!(await cdp.evaluate(($) => $.has('[data-testid="editor"]')))) {
+        break;
+      }
+      await cdp.escapeOrDiscard();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
     await askAfresh('lunch | | next');
     // An entry to act on: without one, the words would open nothing anyway.
     expect(
