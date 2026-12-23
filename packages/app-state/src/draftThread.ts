@@ -18,13 +18,15 @@ import {
 import {
   type AttendeeInput,
   type BackendClient,
+  canonicalReminders,
   type EventRecord,
-  type EventReminders,
+  EventReminders,
   type FreeSlot,
   type GeoLocation,
   draftMinutes,
   normalizeLocationKey,
   type PlaceCandidate,
+  ReminderOverride,
   Temporal,
 } from '@calendar/core';
 import { Cache, Effect } from 'effect';
@@ -1771,13 +1773,27 @@ export const firstDraftExtras = (
     return undefined;
   }
   const { undated: _undated, ...kept } = extras;
-  // The form's own notes and link, whichever kind it showed, go with either kind.
+  // The form's own notes, link and alerts, whichever kind it showed, go with either kind.
   const notes = kept.taskNotes ?? kept.description;
   if (kind === 'task') {
     return { ...kept, taskNotes: notes };
   }
-  const url = (kept.reminder ? kept.reminder.url.trim() : kept.url) || undefined;
-  return { ...kept, description: notes, url };
+  if (kept.reminder === undefined) {
+    return { ...kept, description: notes };
+  }
+  // From a to-do: what the hidden event form still holds of these is not what was on show.
+  const popups = kept.reminder.alarms
+    .filter((offset) => offset <= 0)
+    .map((offset) => ReminderOverride.make({ method: 'popup', minutes: -offset }));
+  return {
+    ...kept,
+    description: notes,
+    reminders:
+      popups.length === 0
+        ? undefined
+        : canonicalReminders(EventReminders.make({ overrides: popups, useDefault: false })),
+    url: kept.reminder.url.trim() || undefined,
+  };
 };
 
 /** The form before any draft, as the draft a refusal is asked about (`formLoss`): no draft carries this id. */

@@ -788,7 +788,7 @@ export const useThreadEditor = ({
       setOpenApplies((open) => open + 1);
       void Promise.resolve(taken)
         .then(() => {
-          eventModel.restoreExtras(draft.extras, { switched: true });
+          eventModel.restoreExtras(draft.extras);
           applyTodoFields(draft);
         })
         .finally(() => setOpenApplies((open) => open - 1));

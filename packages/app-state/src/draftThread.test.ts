@@ -1326,6 +1326,26 @@ describe('firstDraftExtras', () => {
       description: 'bring cake',
       url: 'https://example.com/42',
     });
+    // Review: a notification the event form held before the switch replaced the alert on show.
+    const alerts = (alarms: ReadonlyArray<number>) =>
+      firstDraftExtras(
+        {
+          ...asTodo,
+          reminder: { ...reminder, alarms },
+          reminders: EventReminders.make({
+            overrides: [ReminderOverride.make({ method: 'popup', minutes: 10 })],
+            useDefault: false,
+          }),
+        },
+        'event',
+      )?.reminders;
+    expect(alerts([-30])).toEqual(
+      EventReminders.make({
+        overrides: [ReminderOverride.make({ method: 'popup', minutes: 30 })],
+        useDefault: false,
+      }),
+    );
+    expect(alerts([])).toBeUndefined();
     // Notes cleared in the to-do form stay cleared.
     expect(firstDraftExtras({ ...asTodo, taskNotes: '' }, 'event')?.description).toBe('');
     // A link the event form already carries stays with it.
