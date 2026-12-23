@@ -188,7 +188,7 @@ These choices still shape Solunivo. For how they work, see the
   only its owner sees, or for "public". Rejected: asking only for shared Apple
   calendars, which EventKit does not tell apart. Open: an Apple event's own
   private mark can't be read, so a move to Google drops it unnamed.
-- **A private event the Assistant copies** (2026-12-23, `todo/copy-private-mark`).
+- **A private event the Assistant copies** (2026-12-23, #512).
   "Another one like it" keeps the mark on its draft, whatever calendar is
   picked. Saving it in an Apple calendar asks first, and so does a switch to any
   to-do: its list can still become a shared Reminders list. "Public" is not
