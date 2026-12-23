@@ -206,21 +206,27 @@ describe('requests', () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  it.effect('finds a waiting duplicate, counts pending, and expires old ones', () =>
+  it.effect('joins a waiting duplicate, holds each agent to its limit, and expires old ones', () =>
     Effect.gen(function* () {
       const requests = yield* AgentRequestRepo;
-      yield* requests.insert(request({ createdAt: 100, id: 'old' }));
-      yield* requests.insert(request({ createdAt: 900, dedupeKey: 'other', id: 'fresh' }));
-      yield* requests.insert(request({ agentId: 'agent-2', createdAt: 900, id: 'theirs' }));
-
-      expect((yield* requests.findPending('agent-1', 'create_event:{}'))?.id).toBe('old');
-      expect(yield* requests.findPending('agent-1', 'nothing')).toBeUndefined();
-      expect(yield* requests.countPending('agent-1')).toBe(2);
+      const ask = (overrides: Parameters<typeof request>[0]) =>
+        requests.ask({ ...request(overrides), status: 'pending' }, 2);
+      expect(yield* ask({ createdAt: 100, id: 'old' })).toEqual({ kind: 'queued' });
+      expect(yield* ask({ createdAt: 900, dedupeKey: 'other', id: 'fresh' })).toEqual({
+        kind: 'queued',
+      });
+      expect(yield* ask({ dedupeKey: 'third', id: 'third' })).toEqual({ kind: 'full' });
+      // The same write joins even at the limit; another agent has its own.
+      expect(yield* ask({ id: 'again' })).toMatchObject({ kind: 'joined', request: { id: 'old' } });
+      expect(yield* ask({ agentId: 'agent-2', createdAt: 900, id: 'theirs' })).toEqual({
+        kind: 'queued',
+      });
 
       expect(yield* requests.expireOlderThan(500, 1000)).toEqual(['old']);
       expect((yield* requests.get('old'))?.status).toBe('expired');
-      expect(yield* requests.countPending('agent-1')).toBe(1);
       expect((yield* requests.listPending).map((row) => row.id)).toEqual(['fresh', 'theirs']);
+      // The expired one frees its place.
+      expect(yield* ask({ dedupeKey: 'third', id: 'third' })).toEqual({ kind: 'queued' });
     }).pipe(Effect.provide(layer)),
   );
 

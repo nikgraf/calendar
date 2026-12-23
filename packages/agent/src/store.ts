@@ -266,8 +266,25 @@ export class AgentRepo extends Context.Service<AgentRepo, AgentRepoShape>()(
     Layer.effect(AgentRepo)(makeAgentRepo);
 }
 
+/** What became of a write that asks first. */
+export type AskOutcome =
+  /** The agent already has as many requests waiting as it may. */
+  | { readonly kind: 'full' }
+  /** The same write already waits: `request` is that one. */
+  | { readonly kind: 'joined'; readonly request: AgentRequestRecord }
+  | { readonly kind: 'queued' };
+
 export interface AgentRequestRepoShape {
-  readonly countPending: (agentId: string) => Effect.Effect<number, SqlError>;
+  /**
+   * Queues a pending request, unless the same write (`dedupeKey`) already
+   * waits or the agent has `limit` requests waiting. The look and the
+   * insert are one transaction, so calls sent at once can neither pass the
+   * limit nor queue one write twice.
+   */
+  readonly ask: (
+    request: AgentRequestRecord & { readonly dedupeKey: string; readonly status: 'pending' },
+    limit: number,
+  ) => Effect.Effect<AskOutcome, SqlError>;
   /** A removed agent's pending requests can never run; returns their ids. */
   readonly expireForAgent: (
     agentId: string,
@@ -280,10 +297,6 @@ export interface AgentRequestRepoShape {
   ) => Effect.Effect<ReadonlyArray<string>, SqlError>;
   /** Requests left mid-execution by a quit: approved → failed. */
   readonly failInterrupted: (now: number, error: AgentErrorJson) => Effect.Effect<void, SqlError>;
-  readonly findPending: (
-    agentId: string,
-    dedupeKey: string,
-  ) => Effect.Effect<AgentRequestRecord | undefined, SqlError>;
   readonly get: (id: string) => Effect.Effect<AgentRequestRecord | undefined, SqlError>;
   readonly insert: (
     request: AgentRequestRecord & { readonly dedupeKey: string },
@@ -325,12 +338,34 @@ const first = (rows: ReadonlyArray<RequestRow>) => (rows[0] ? requestFromRow(row
 const makeAgentRequestRepo: Effect.Effect<AgentRequestRepoShape, never, SqlClient> = Effect.gen(
   function* () {
     const sql = yield* SqlClient;
+    const insert: AgentRequestRepoShape['insert'] = (request) =>
+      Effect.asVoid(sql`INSERT INTO agent_requests
+          (id, agent_id, agent_name, tool, input, dedupe_key, summary, status,
+           created_at, decided_at, finished_at, result, error)
+          VALUES (${request.id}, ${request.agentId}, ${request.agentName}, ${request.tool},
+            ${JSON.stringify(request.input ?? null)}, ${request.dedupeKey},
+            ${JSON.stringify(request.summary)}, ${request.status}, ${request.createdAt},
+            ${request.decidedAt ?? null}, ${request.finishedAt ?? null},
+            ${jsonOrNull(request.result)}, ${jsonOrNull(request.error)})`);
     return {
-      countPending: (agentId) =>
-        Effect.map(
-          sql`SELECT COUNT(*) AS total FROM agent_requests
-            WHERE agent_id = ${agentId} AND status = 'pending'`.pipe(rowsOf(TotalRow)),
-          (rows) => rows[0]?.total ?? 0,
+      ask: (request, limit) =>
+        sql.withTransaction(
+          Effect.gen(function* () {
+            const [waiting] = yield* sql`SELECT * FROM agent_requests
+              WHERE agent_id = ${request.agentId} AND dedupe_key = ${request.dedupeKey}
+                AND status = 'pending'
+              ORDER BY created_at LIMIT 1`.pipe(rowsOf(RequestRow));
+            if (waiting) {
+              return { kind: 'joined', request: requestFromRow(waiting) } as const;
+            }
+            const [count] = yield* sql`SELECT COUNT(*) AS total FROM agent_requests
+              WHERE agent_id = ${request.agentId} AND status = 'pending'`.pipe(rowsOf(TotalRow));
+            if ((count?.total ?? 0) >= limit) {
+              return { kind: 'full' } as const;
+            }
+            yield* insert(request);
+            return { kind: 'queued' } as const;
+          }),
         ),
       expireForAgent: (agentId, now) =>
         Effect.map(
@@ -353,27 +388,12 @@ const makeAgentRequestRepo: Effect.Effect<AgentRequestRepoShape, never, SqlClien
           SET status = 'failed', finished_at = ${now}, error = ${JSON.stringify(error)},
             input = 'null'
           WHERE status = 'approved'`),
-      findPending: (agentId, dedupeKey) =>
-        Effect.map(
-          sql`SELECT * FROM agent_requests
-            WHERE agent_id = ${agentId} AND dedupe_key = ${dedupeKey} AND status = 'pending'
-            ORDER BY created_at LIMIT 1`.pipe(rowsOf(RequestRow)),
-          first,
-        ),
       get: (id) =>
         Effect.map(
           sql`SELECT * FROM agent_requests WHERE id = ${id}`.pipe(rowsOf(RequestRow)),
           first,
         ),
-      insert: (request) =>
-        Effect.asVoid(sql`INSERT INTO agent_requests
-          (id, agent_id, agent_name, tool, input, dedupe_key, summary, status,
-           created_at, decided_at, finished_at, result, error)
-          VALUES (${request.id}, ${request.agentId}, ${request.agentName}, ${request.tool},
-            ${JSON.stringify(request.input ?? null)}, ${request.dedupeKey},
-            ${JSON.stringify(request.summary)}, ${request.status}, ${request.createdAt},
-            ${request.decidedAt ?? null}, ${request.finishedAt ?? null},
-            ${jsonOrNull(request.result)}, ${jsonOrNull(request.error)})`),
+      insert,
       list: (limit) =>
         Effect.map(
           sql`SELECT * FROM agent_requests

@@ -93,7 +93,7 @@ describe('runGoogleSignIn', () => {
     );
   });
 
-  it('reads a refused consent as cancelled, and a foreign state as a failure', async () => {
+  it('reads a refused consent as cancelled', async () => {
     const refused = await start();
     expect(await refused.callback({ error: 'access_denied', state: refused.state })).toContain(
       'Sign-in cancelled',
@@ -102,14 +102,28 @@ describe('runGoogleSignIn', () => {
     expect(Exit.isFailure(refusedExit) && JSON.stringify(refusedExit.cause)).toContain(
       'SignInCancelledError',
     );
+  });
 
-    const forged = await start();
-    const page = await forged.callback({ code: 'stolen', state: 'not-ours' });
-    expect(page).toContain('Sign-in failed');
-    expect(failureOf(await forged.outcome)).toEqual({
-      detail: 'state mismatch — possible CSRF',
-      message: "Google's answer belongs to another sign-in. Try again.",
+  it('a request that is not Google’s answer leaves the sign-in waiting for it', async () => {
+    const codes: Array<string> = [];
+    const flow = await start((options) => {
+      codes.push(options.code);
+      return exchangeOk(options);
     });
+    for (const forged of [
+      { code: 'stolen', state: 'not-ours' },
+      { error: 'access_denied', state: 'not-ours' },
+      { code: 'stolen' },
+    ]) {
+      expect(await flow.callback(forged)).toContain('does not belong to the sign-in');
+    }
+    // A path that is no URL at all.
+    const { port } = new URL(flow.auth.searchParams.get('redirect_uri')!);
+    expect((await fetch(`http://127.0.0.1:${port}//`)).status).toBe(404);
+
+    expect(await flow.callback({ code: 'the-code', state: flow.state })).toContain('Signed in');
+    expect(Exit.isSuccess(await flow.outcome)).toBe(true);
+    expect(codes).toEqual(['the-code']);
   });
 
   it("says what Google's page answered when it is no code", async () => {

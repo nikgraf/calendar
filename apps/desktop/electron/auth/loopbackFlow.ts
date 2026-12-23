@@ -29,6 +29,8 @@ const closingPage = (message: string): string => `<!doctype html><meta charset="
 
 const SIGNED_IN = 'Signed in — you can close this tab and return to Solunivo.';
 const CANCELLED = 'Sign-in cancelled — you can close this tab.';
+const FOREIGN =
+  'This answer does not belong to the sign-in Solunivo started. You can close this tab.';
 const failed = (why: string) => `Sign-in failed: ${why}. Return to Solunivo and try again.`;
 
 const FLOW_TIMEOUT_MS = 5 * 60 * 1000;
@@ -91,22 +93,24 @@ export const runGoogleSignIn = (
         let port = 0;
 
         const server = createServer((request, response) => {
-          const url = new URL(request.url ?? '/', `http://127.0.0.1:${port}`);
-          if (url.pathname !== '/callback' || Deferred.isDoneUnsafe(pending)) {
+          // Null for a path that is no URL (`//`): any local process can send one.
+          const url = URL.parse(request.url ?? '/', `http://127.0.0.1:${port}`);
+          if (url?.pathname !== '/callback' || Deferred.isDoneUnsafe(pending)) {
             response.writeHead(404).end();
             return;
           }
-          const answer = (message: string) => {
+          const answer = (message: string, status = 200) => {
             response
-              .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+              .writeHead(status, { 'content-type': 'text/html; charset=utf-8' })
               .end(closingPage(message));
           };
           const error = url.searchParams.get('error');
           const code = url.searchParams.get('code');
-          // State first: a callback this flow did not start reports nothing.
+          // State first: a callback this flow did not start changes nothing.
+          // Any page or local process can send one, so the flow keeps
+          // waiting for Google's own answer.
           if (url.searchParams.get('state') !== state) {
-            answer(failed('this answer does not belong to the sign-in Solunivo started'));
-            finish(Effect.fail(signInFailed('foreignAnswer', 'state mismatch — possible CSRF')));
+            answer(FOREIGN, 400);
           } else if (error === 'access_denied') {
             answer(CANCELLED);
             cancel();
