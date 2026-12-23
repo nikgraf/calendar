@@ -222,12 +222,13 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
   'reminders.useDefault': "a calendar's default notifications",
   rsvp: 'an answer to an invitation',
   url: 'a link',
+  visibility: 'the “Private” mark',
 };
 
 /**
  * A field the target provider cannot store: a Reminders-only task field
- * sent to a Google list, or on an Apple calendar event guests, an RSVP or
- * a repeat rule EventKit cannot express (`field` names it).
+ * sent to a Google list, or on an Apple calendar event guests, an RSVP, a
+ * private mark or a repeat rule EventKit cannot express (`field` names it).
  */
 export class UnsupportedForProviderError extends Schema.TaggedError<
   UnsupportedForProviderError,

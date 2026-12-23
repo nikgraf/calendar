@@ -117,6 +117,7 @@ describe('what a refused change says', () => {
     ['reminders.email', 'apple', "Apple can't store email notifications."],
     ['recurrence (BYSETPOS, COUNT)', 'apple', "Apple can't store this repeat rule."],
     ['recurrence', 'google', "Google can't store this repeat rule."],
+    ['visibility', 'apple', "Apple can't store the “Private” mark."],
     ['priority', 'google', "Google can't store a priority."],
     ['something new', 'google', "Google can't store this change."],
   ] as const)('names the field %s the %s provider cannot hold', async (field, provider, text) => {

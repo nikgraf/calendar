@@ -39,6 +39,7 @@ import {
   toGcalRemindersInsert,
   toGcalRemindersPatch,
   toGcalTimesPatch,
+  toGcalVisibilityInsert,
 } from '@calendar/google';
 import { Cause, Clock, DateTime, Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
@@ -3103,6 +3104,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           ...toGcalRemindersInsert(op.payload),
           // A copy or a split-off half of an event marked free stays free.
           ...(isMarkedFree(op.payload) ? { transparency: 'transparent' as const } : {}),
+          // A copy, a split-off half or an event made again stays private.
+          ...toGcalVisibilityInsert(op.payload),
           attendees: toGcalAttendees(op.payload),
         },
         sendUpdates: sendUpdatesFor(op.payload, false, guestMode),

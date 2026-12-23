@@ -842,6 +842,78 @@ describe('SyncEngine over HTTP (fake Google)', () => {
     }).pipe(Effect.provide(engineLayer(google)));
   });
 
+  it.effect('the half split off a private series is private on Google too', () => {
+    const google = newFake();
+    google.putEvent('cal-1', {
+      end: { dateTime: '2026-07-01T09:30:00Z', timeZone: 'UTC' },
+      id: 'daily',
+      recurrence: ['RRULE:FREQ=DAILY'],
+      start: { dateTime: '2026-07-01T09:00:00Z', timeZone: 'UTC' },
+      status: 'confirmed',
+      summary: 'Daily',
+      visibility: 'private',
+    });
+    return Effect.gen(function* () {
+      yield* seedAccount(false);
+      const mutations = yield* EventMutations;
+      yield* (yield* SyncEngine).syncAll;
+      yield* mutations.updateRecurring({
+        accountId: 'acc-1',
+        calendarId: 'cal-1',
+        changes: { title: 'Talks' },
+        masterId: 'daily',
+        originalStartUtc: Date.parse('2026-07-04T09:00:00Z'),
+        scope: 'following',
+      });
+      for (let round = 0; round < 6; round += 1) {
+        yield* mutations.processPendingOps;
+        yield* TestClock.adjust('5 minutes');
+      }
+      expect(google.eventsOf('cal-1').map((event) => [event.summary, event.visibility])).toEqual([
+        ['Daily', 'private'],
+        ['Talks', 'private'],
+      ]);
+    }).pipe(Effect.provide(engineLayer(google)));
+  });
+
+  it.effect(
+    'a private event Google deleted is private again when the user keeps their edit',
+    () => {
+      const google = newFake();
+      google.putEvent('cal-1', {
+        end: { dateTime: '2026-07-01T09:30:00Z', timeZone: 'UTC' },
+        id: 'checkup',
+        start: { dateTime: '2026-07-01T09:00:00Z', timeZone: 'UTC' },
+        status: 'confirmed',
+        summary: 'Checkup',
+        visibility: 'private',
+      });
+      return Effect.gen(function* () {
+        yield* seedAccount(false);
+        const mutations = yield* EventMutations;
+        yield* (yield* SyncEngine).syncAll;
+        google.cancelEvent('cal-1', 'checkup');
+        yield* mutations.updateEvent({
+          accountId: 'acc-1',
+          calendarId: 'cal-1',
+          changes: { title: 'Checkup with Dr. Weiss' },
+          eventId: 'checkup',
+        });
+        yield* mutations.processPendingOps;
+        const parked = (yield* (yield* PendingOpRepo).listAll)[0];
+        expect(parked?.conflictAt).toBeDefined();
+        yield* mutations.resolveConflict({ choice: 'mine', opId: parked!.id });
+        yield* mutations.processPendingOps;
+        expect(
+          google
+            .eventsOf('cal-1')
+            .filter((event) => event.status !== 'cancelled')
+            .map((event) => [event.summary, event.visibility]),
+        ).toEqual([['Checkup with Dr. Weiss', 'private']]);
+      }).pipe(Effect.provide(engineLayer(google)));
+    },
+  );
+
   it.effect('tasks: full pass, then a watermark pass applies a deleted tombstone', () => {
     const google = newFake();
     google.putTask('list-1', { due: '2026-08-30T00:00:00.000Z', id: 't1', title: 'Pay rent' });

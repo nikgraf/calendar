@@ -5,6 +5,7 @@ import {
   Attendee,
   CalendarInfo,
   EventRecord,
+  isLossy,
   plainDateToUtcMs,
   Temporal,
 } from '@calendar/core';
@@ -332,6 +333,7 @@ describe('moveEvent inside one Google account', () => {
         freeMark: false,
         meetingLink: false,
         modifiedOccurrences: 0,
+        privateMark: false,
         unsupportedRuleParts: [],
       });
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-1', 'cal-2']));
@@ -746,6 +748,7 @@ describe('moveEvent across accounts and providers', () => {
           freeMark: false,
           meetingLink: false,
           modifiedOccurrences: 0,
+          privateMark: false,
           unsupportedRuleParts: [],
         });
         yield* mutations.moveEvent(params);
@@ -1169,6 +1172,61 @@ describe('moving an event marked free', () => {
       yield* mutations.processPendingOps;
       expect(sent).toEqual(['transparent']);
     }).pipe(noYield, Effect.provide(testLayer(google, appleFake())));
+  });
+});
+
+describe('moving an event marked private', () => {
+  it.effect('Google → another Google account: the copy keeps its visibility', () => {
+    const sent: Array<string> = [];
+    const google = recordingGoogle([], {
+      insertEvent: ({ event }) => {
+        sent.push(`${event.summary}: ${event.visibility ?? 'not sent'}`);
+        return Effect.succeed({ ...(event as GcalEvent), etag: '"new"', status: 'confirmed' });
+      },
+    });
+    return Effect.gen(function* () {
+      yield* seed(
+        (['confidential', 'default', 'private', 'public'] as const).map((visibility) =>
+          googleEvent({ id: `evt-${visibility}`, title: visibility, visibility }),
+        ),
+      );
+      const mutations = yield* EventMutations;
+      const asked: Array<boolean> = [];
+      for (const visibility of ['confidential', 'default', 'private', 'public']) {
+        const params = move(['acc-1', 'cal-1', `evt-${visibility}`], ['acc-2', 'cal-3']);
+        asked.push(isLossy(yield* mutations.previewMove(params)));
+        yield* mutations.moveEvent(params);
+      }
+      yield* mutations.processPendingOps;
+      expect(sent.sort()).toEqual([
+        'confidential: confidential',
+        'default: not sent',
+        'private: private',
+        'public: public',
+      ]);
+      expect(asked).toEqual([false, false, false, false]);
+    }).pipe(noYield, Effect.provide(testLayer(google, appleFake())));
+  });
+
+  it.effect('Google → Apple: a named loss, since EventKit has no such mark', () => {
+    const apple = appleFake();
+    return Effect.gen(function* () {
+      yield* seed([
+        googleEvent({ visibility: 'private' }),
+        googleEvent({ id: 'evt-b', title: 'Review', visibility: 'default' }),
+      ]);
+      const mutations = yield* EventMutations;
+      const ekWork: [string, string] = [APPLE_CALENDAR_ACCOUNT_ID, 'ek-work'];
+      const hidden = move(['acc-1', 'cal-1', 'evt-a'], ekWork);
+      const plain = move(['acc-1', 'cal-1', 'evt-b'], ekWork);
+      expect(yield* mutations.previewMove(hidden)).toMatchObject({ privateMark: true });
+      expect(yield* mutations.previewMove(plain)).toMatchObject({ privateMark: false });
+      // Agreed to, the move goes through without it.
+      yield* mutations.moveEvent(hidden);
+      expect([...apple.state.series.values()].map((entry) => entry.event.title)).toContain(
+        'Planning',
+      );
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
   });
 });
 

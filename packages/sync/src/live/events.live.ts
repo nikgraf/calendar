@@ -95,6 +95,34 @@ describe('Google: events', () => {
     }).pipe(Effect.provide(scenario.engine)),
   );
 
+  it.live('an insert that says who may read it is kept so; one that does not is default', () =>
+    Effect.gen(function* () {
+      const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
+      const hidden = yield* mutations.createEvent(timed('private', 3, { visibility: 'private' }));
+      const older = yield* mutations.createEvent(
+        timed('confidential', 4, { visibility: 'confidential' }),
+      );
+      const open = yield* mutations.createEvent(timed('public', 5, { visibility: 'public' }));
+      const plain = yield* mutations.createEvent(timed('default', 6));
+      yield* drain(mutations);
+      const onGoogle = (id: string) =>
+        Effect.map(google.getEvent(calendar(), id), (event) => event.visibility ?? 'default');
+      expect(yield* onGoogle(hidden.id)).toBe('private');
+      expect(yield* onGoogle(older.id)).toBe('confidential');
+      expect(yield* onGoogle(open.id)).toBe('public');
+      expect(yield* onGoogle(plain.id)).toBe('default');
+      yield* engine.syncAll;
+      const events = yield* EventRepo;
+      const here = (id: string) =>
+        Effect.map(events.getById(LIVE_ACCOUNT_ID, calendar(), id), (row) => row?.visibility);
+      expect(yield* here(hidden.id)).toBe('private');
+      expect(yield* here(older.id)).toBe('confidential');
+      expect(yield* here(open.id)).toBe('public');
+      expect(yield* here(plain.id)).toBe('default');
+      expect(yield* pendingOps).toEqual([]);
+    }).pipe(Effect.provide(scenario.engine)),
+  );
+
   it.live('re-posting a client id Google already holds is a 409', () =>
     Effect.gen(function* () {
       // The drain reads a 409 on insert as "already landed" — this pins

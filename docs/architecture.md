@@ -91,10 +91,11 @@ edited the same field. Apply the same comparison on a pull and after a `412`.
 - Keep the user's version visible. A further edit to a paused change stays paused. Never turn a second edit into silent consent to overwrite Google.
 
 **Keep mine** resends without `If-Match`. If the event is gone, recreate the
-edit as a standalone event with a new ID. **Take theirs** fetches the current
-Google version, removes the disputed change and reapplies remaining edits.
-Resolve an earlier series move first. If a rule change is abandoned, restore
-exceptions still in the rule and drop work for slots that no longer exist.
+edit as a standalone event with a new ID and the same visibility. **Take
+theirs** fetches the current Google version, removes the disputed change and
+reapplies remaining edits. Resolve an earlier series move first. If a rule
+change is abandoned, restore exceptions still in the rule and drop work for
+slots that no longer exist.
 
 ### Moves and conversions
 
@@ -104,11 +105,13 @@ and ask for confirmation. Reject fields a provider cannot store with
 
 - **Same Google account:** queue the native move. Move the whole event series or the task with its children. Move dependent edits to the destination behind it. Do not send the source etag after an event move. A failed move takes dependent edits back to the source.
 - **Apple to Apple, same item type:** change the calendar or list in EventKit. An event move affects the whole series. Only its “Free” mark can get lost, in a calendar that keeps none.
-- **Different accounts, providers or item types:** create a copy and remove the source. Copies omit guests and changed occurrences. An event’s copy keeps the “Free” mark, except in an Apple calendar that keeps none. When copying to Apple, create there first. A failed delete may leave a duplicate.
+- **Different accounts, providers or item types:** create a copy and remove the source. Copies omit guests and changed occurrences. An event’s copy keeps the “Free” mark, except in an Apple calendar that keeps none. A copy on Google also keeps the visibility. Apple cannot store it, so a private event asks first on its way to an Apple calendar or a Reminders list. When copying to Apple, create there first. A failed delete may leave a duplicate.
 - **Copying to Google:** keep `PendingOp.copySource` until the copy lands. Hold Google source deletes. For Apple, remove the original after queuing and keep a recovery snapshot. On failure recreate it with a new ID, without detached occurrences. If EventKit refuses, keep the copy queued with its snapshot: the drain retries, and a discard or account removal fails with `SourceNotRestoredError`. If its calendar or list can no longer be found (`SourceGoneError`: deleted, or given a new identifier by a full sync), a discard or account removal asks first (`ConfirmSourceLossError`) and, agreed with `confirmSourceLoss`, lets the source go. Never recreate it elsewhere or in a calendar matched by title. Pass recovery data along if the user moves the copy again. Release it before removing a destination account.
 
 An event can become a task for one occurrence or the entire series, not
 “this and following.” Converting one occurrence cancels only that slot.
+A private event becomes a Google task without a question: nobody else sees a
+task without a time, and the app's Google tasks have only a day.
 A task conversion must account for children that deleting the parent removes.
 
 When changing the queue, run the [seeded sequences](../packages/sync/src/queueSequence.test.ts)

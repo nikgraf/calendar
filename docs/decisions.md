@@ -180,6 +180,14 @@ These choices still shape Solunivo. For how they work, see the
   original only after the copy lands (queued Apple deletes); recreating in the
   default calendar or one matched by title (it may be shared, the item private).
   Open: 409 frequency; a lost restore answer can recreate twice.
+- **A private event made again** (2026-12-22, #508). An insert without a
+  visibility gets the calendar's default, so a copy for another Google account,
+  a split's new half and an edit kept after Google's delete send the event's
+  own. EventKit has no such field: a move to an Apple calendar and a conversion
+  to a reminder name the mark as lost. No question for a Google task, which
+  only its owner sees, or for "public". Rejected: asking only for shared Apple
+  calendars, which EventKit does not tell apart. Open: an Apple event's own
+  private mark can't be read, so a move to Google drops it unnamed.
 - **Recurring events** (2026-11-23, #281, #374). Google keeps exceptions whose
   original dates and times still occur under the new rule. Preview the actual
   edit in a transaction and roll it back. That way the warning about lost

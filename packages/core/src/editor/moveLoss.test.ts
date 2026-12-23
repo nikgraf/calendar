@@ -46,6 +46,7 @@ describe('moveLoss', () => {
       freeMark: false,
       meetingLink: true,
       modifiedOccurrences: 2,
+      privateMark: false,
       unsupportedRuleParts: [],
     });
     expect(moveLossSummary(loss, false)).toBe(
@@ -98,6 +99,27 @@ describe('moveLoss', () => {
         true,
       ).emailReminders,
     ).toBe(0);
+  });
+
+  it('names the “Private” mark only toward Apple, whichever word Google has for it', () => {
+    const toApple = { sameAccount: false, source: 'google', target: 'apple' } as const;
+    const toGoogle = { sameAccount: false, source: 'google', target: 'google' } as const;
+    for (const visibility of ['private', 'confidential'] as const) {
+      const loss = moveLoss({ isAllDay: false, visibility }, toApple, 0, true);
+      expect(isLossy(loss)).toBe(true);
+      expect(moveLossSummary(loss, false)).toBe(
+        'Moving this event to another account drops the “Private” mark.',
+      );
+      expect(isLossy(moveLoss({ isAllDay: false, visibility }, toGoogle, 0, true))).toBe(false);
+    }
+    const both = moveLoss({ isAllDay: false, ...free, visibility: 'private' }, toApple, 0, false);
+    expect(moveLossSummary(both, false)).toBe(
+      'Moving this event to another account drops the “Free” mark and the “Private” mark.',
+    );
+    // Everyone an Apple calendar is shared with reads its events in full.
+    for (const visibility of ['default', 'public', undefined] as const) {
+      expect(isLossy(moveLoss({ isAllDay: false, visibility }, toApple, 0, true))).toBe(false);
+    }
   });
 
   it('is empty for a plain event moving Apple → Google', () => {

@@ -144,11 +144,14 @@ branch (slashes become dashes: `todo/discard-confirm` →
 
 ```bash
 WT="$SCRATCH/pr-screenshots"
-if git fetch -q origin pr-screenshots 2>/dev/null; then git worktree add -q -B pr-screenshots "$WT" FETCH_HEAD; else git worktree add -q --orphan -b pr-screenshots "$WT"; fi
+if git fetch -q origin +pr-screenshots:refs/remotes/origin/pr-screenshots 2>/dev/null; then git worktree add -q --no-track -B pr-screenshots "$WT" origin/pr-screenshots; else git worktree add -q --orphan -b pr-screenshots "$WT"; fi
 mkdir -p "$WT/<branch-slug>" && cp <images> "$WT/<branch-slug>/"
 git -C "$WT" add <branch-slug> && git -C "$WT" commit -q --no-verify -m "Screenshots for <branch>"
 git -C "$WT" push -q origin pr-screenshots && git worktree remove "$WT"
 ```
+
+It names the remote branch on purpose: `FETCH_HEAD` is whatever was fetched
+last, and `scripts/review.sh` running beside it fetches `main` (#508).
 
 From a shell outside the desktop login (the Keychain case in `SKILL.md`,
 step 8) run the whole block from Terminal, not only the push: the fetch

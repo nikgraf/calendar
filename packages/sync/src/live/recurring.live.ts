@@ -1,6 +1,7 @@
 import {
   assembleWindow,
   compactUtc,
+  type EventVisibility,
   googleInstanceId,
   plainDateToUtcMs,
   Temporal,
@@ -49,7 +50,11 @@ const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'] as const;
  * occurrence's UTC instant, and a zoned weekly rule shifts by an hour
  * across a DST change — `start + n * WEEK` would name the wrong instance.
  */
-const createWeekly = (mutations: Pick<EventMutationsShape, 'createEvent'>, name: string) =>
+const createWeekly = (
+  mutations: Pick<EventMutationsShape, 'createEvent'>,
+  name: string,
+  visibility?: EventVisibility,
+) =>
   mutations.createEvent({
     accountId: LIVE_ACCOUNT_ID,
     calendarId: calendar(),
@@ -59,6 +64,7 @@ const createWeekly = (mutations: Pick<EventMutationsShape, 'createEvent'>, name:
     startTimeZone: 'UTC',
     startUtc: hoursFromNow(2),
     title: titleFor(config, name),
+    visibility,
   });
 
 const target = (masterId: string, originalStartUtc: number) => ({
@@ -181,7 +187,7 @@ describe('Google: recurring series', () => {
   it.live('this-and-following truncates the master with UNTIL and starts a new one', () =>
     Effect.gen(function* () {
       const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
-      const master = yield* createWeekly(mutations, 'split');
+      const master = yield* createWeekly(mutations, 'split', 'private');
       yield* drain(mutations);
       const fourth = master.startUtc + 3 * WEEK;
       yield* mutations.updateRecurring({
@@ -200,6 +206,8 @@ describe('Google: recurring series', () => {
       expect(tailRow).toBeDefined();
       const tail = yield* google.getEvent(calendar(), tailRow!.id);
       expect(tail.recurrence?.some((line) => line.includes('COUNT=3'))).toBe(true);
+      // A private series stays private on both sides of the cut.
+      expect([truncated.visibility, tail.visibility]).toEqual(['private', 'private']);
       // The rule lines say how Google stores the cut; its own expansion says
       // where the days are. The old series ends the week before the cut, the
       // new one starts on it, and between them every day is drawn once.

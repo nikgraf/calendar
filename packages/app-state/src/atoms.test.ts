@@ -246,6 +246,7 @@ describe('backend atoms', () => {
             freeMark: false,
             meetingLink: false,
             modifiedOccurrences: 0,
+            privateMark: false,
             unsupportedRuleParts: [],
           };
         }),

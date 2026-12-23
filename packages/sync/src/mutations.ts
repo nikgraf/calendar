@@ -595,6 +595,8 @@ const copyDraft = (
     // Dropped by an Apple calendar that keeps no such mark (moveLoss names it).
     ...(isMarkedFree(master) ? { transparency: 'transparent' as const } : {}),
     ...(url ? { url } : {}),
+    // EventKit has no such field: a private event's was confirmed away.
+    ...(targetProvider === 'google' && master.visibility ? { visibility: master.visibility } : {}),
   };
 };
 
@@ -2184,6 +2186,7 @@ const make: Effect.Effect<
             title: draft.title,
             transparency: draft.transparency,
             updatedAt: now,
+            visibility: draft.visibility,
           }),
         );
         yield* eventRepo.upsertMany([record]);

@@ -161,6 +161,7 @@ describe('switchEditorMode on an occurrence of a series', () => {
             dueTime: true,
             location: false,
             modifiedOccurrences: 0,
+            privateMark: false,
             recurrence: false,
             reminders: 0,
           },
