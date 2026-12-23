@@ -211,6 +211,14 @@ These choices still shape Solunivo. For how they work, see the
 
 - **Save only changes** (2026-10-14, #208). Send only fields the user edited.
   Sending the entire form could overwrite changes that arrived while it was open.
+- **A yes is to the form as it is then** (2026-12-23, #520). The Mac asks
+  Save's questions under a form that can still be edited. A form changed
+  meanwhile is saved as it is when the yes comes, and asks again only what
+  was not answered. After a refused calendar move, a field is sent when it
+  differs from the form as it opened or from what that Save stored. Rejected:
+  locking the form under the question; taking what was stored as the new
+  opening, since an occurrence keeps its own values through an edit of all
+  events. Open: the time is still written before the move, so Cancel leaves it.
 - **Closing an editor** (2026-12-07, #230, #232, #333, #417). Ask before
   discarding edits. On save, wait for the grid to catch up so the old event
   doesn't flash. A late save must never close a different editor.
