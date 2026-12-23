@@ -102,14 +102,26 @@ export const awaitingCode = (): boolean => setup === 'open' || setup === 'openin
 export const settingsCodeWaiting = (): boolean => pending !== null;
 
 /**
+ * Hands the waiting code to `take`, which answers whether it took it: a
+ * code that was taken is gone from the inbox, one that was not waits on.
+ */
+export const offerSettingsCode = (take: (code: string) => boolean): void => {
+  if (pending !== null && take(pending)) {
+    pending = null;
+    notify();
+  }
+};
+
+/**
  * A reader's side: registered while its screen is in front, so a code
  * that arrives goes to it rather than to a new screen; `onCode` hears the
  * waiting code (now, or when it arrives), which is then gone from the
  * inbox. A stack keeps the screens under the top one mounted (the copy
  * step under the copied one, under "Set up by hand"): those neither count
- * as a reader nor take a code.
+ * as a reader nor take a code. `onCode` answers whether it took the code:
+ * one that comes while the reader is `busy` waits here for its turn.
  */
-export const useSettingsCodeReader = (onCode: (code: string) => void): void => {
+export const useSettingsCodeReader = (onCode: (code: string) => boolean, busy: boolean): void => {
   const focused = useIsFocused();
   const code = useSyncExternalStore(subscribe, () => pending);
   const take = useEffectEvent((value: string) => onCode(value));
@@ -124,10 +136,8 @@ export const useSettingsCodeReader = (onCode: (code: string) => void): void => {
   }, [focused]);
   useEffect(() => {
     // Still waiting: two readers that rendered the same code take it once.
-    if (focused && code !== null && pending === code) {
-      pending = null;
-      notify();
-      take(code);
+    if (focused && !busy && code !== null) {
+      offerSettingsCode((waiting) => waiting === code && take(waiting));
     }
-  }, [code, focused]);
+  }, [busy, code, focused]);
 };

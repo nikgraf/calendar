@@ -266,7 +266,10 @@ accounts. Keep unmatched visibility settings until the next provider list arrive
 The Mac watches a variant-specific JSONC file under `~/.solunivo` and preserves
 comments when writing back. The [settings code](../packages/core/src/settingsCode.ts)
 compresses a portable subset for QR or text transfer. Validate size before and
-after decompression, then use the same parser as a file import.
+after decompression, then use the same parser as a file import. On the
+iPhone each screen that reads codes takes one code or file at a time: a code from
+outside waits in the [inbox](../apps/ios/src/settingsCodeInbox.ts) until that
+screen is free, and a newer code replaces one that waits.
 
 Show first-run setup only when no account is connected and setup has not ended.
 Decide once per launch or window. Apply individual lesson changes under a lock
