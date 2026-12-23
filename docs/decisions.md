@@ -281,6 +281,12 @@ These choices still shape Solunivo. For how they work, see the
   and minor typos without native SQLite changes. Apple event search
   covers two years in either direction. Stop expanding repeats once the next
   or most recent match is known.
+- **A failed search takes the results down** (2026-12-23, #522). The message
+  stands in their place on both platforms, and the Mac's keys and read-out
+  no longer reach them. That holds for the same words searched again after an
+  edit: a list that could not be refreshed may be wrong. Rejected: keeping the
+  results under the message, which reads as an answer to the new words. Open:
+  a failed search is not tried again until the words or the data change.
 - **A sync pass that changed nothing tells nobody** (2026-12-17, #485).
   Writes a pass repeats (calendar and task lists, pulled tasks, Reminders
   snapshots, stale-row deletes) notify only when a row changed, so search
