@@ -504,8 +504,12 @@ export function EditorPanel({
         >
           {/* The lesson's frame is over the form too: the lesson goes on there after the Assistant. */}
           {lessonBanner}
-          {/* An older step on show is looked at, not edited. */}
-          <fieldset className="contents" disabled={previewing}>
+          {/*
+           * An older step on show is looked at, not edited. And a question's
+           * answer writes what the form showed as it was asked: nothing
+           * changes under it.
+           */}
+          <fieldset className="contents" disabled={previewing || moveConfirmation.pending !== null}>
             {showToggle ? (
               <SegmentedControl
                 className="mb-4 w-full"

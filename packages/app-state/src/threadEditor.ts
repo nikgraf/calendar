@@ -1279,6 +1279,10 @@ export const useThreadEditor = ({
     if (previewing) {
       return 'An earlier step is on show — use it or go forward first.';
     }
+    // The answer writes what the form held as it was asked, not what the words would make of it.
+    if (asking > 0) {
+      return 'Answer the question first.';
+    }
     try {
       const item = currentItem();
       // An undated to-do: its stored day is a placeholder the form had let go of.

@@ -512,6 +512,13 @@ describe('Ask your calendar', () => {
     const visits = async () =>
       (await readEvents(app.userDataDir)).filter((row) => row.title === 'Clinic visit');
     const question = ($: PageKit) => $.text('[data-testid="move-confirm"] p');
+    /** The visits on the grid that only the Apple calendar has: its events are never stored. */
+    const onlyOnApple = ($: PageKit, stored: ReadonlyArray<string>) =>
+      $.all('[data-testid^="timed-event-"][title^="Clinic visit"]').filter(
+        (block) => !stored.includes((block.dataset.testid ?? '').replace('timed-event-', '')),
+      ).length;
+    const calendarLocked = ($: PageKit) =>
+      $.el('select[aria-label="Calendar"]')?.matches(':disabled') ?? false;
     /** Another visit `days` from now as a draft, sent to the Apple calendar by hand, Save pressed. */
     const planOnApple = async (days: number) => {
       const before = await visits();
@@ -527,34 +534,45 @@ describe('Ask your calendar', () => {
       expect(await cdp.waitForValue(question)).toBe(
         'Saving this event in an Apple calendar drops the “Private” mark it was copied with.',
       );
-      // Asked before anything is written.
       expect(await visits()).toEqual(before);
+      // The answer is about what the form shows, so that stays as it is until then.
+      expect(await cdp.evaluate(calendarLocked)).toBe(true);
       return before.map((row) => row.id);
     };
 
     await askAfresh('clinic | | latest');
     const seeded = await planOnApple(7);
+    // Nor do words said meanwhile change it: they stay in the field.
+    await cdp.showEditorView('assistant');
+    const position = await cdp.evaluate(($) => $.text('[data-testid="step-position"]'));
+    await cdp.type('[data-testid="quick-add-input"]', '| +9');
+    await cdp.pressEnter();
+    await cdp.waitUntil(
+      ($) => $.text('[data-testid="quick-add-status"]') === 'Answer the question first.',
+    );
+    expect(await cdp.evaluate(($) => $.text('[data-testid="step-position"]'))).toBe(position);
     // Back in the form, a Google calendar still has the mark to keep.
+    await cdp.showEditorView('form');
     await cdp.clickButtonWithText('Keep editing');
     await cdp.waitUntil(($) => !$.has('[data-testid="move-confirm"]'));
+    expect(await cdp.evaluate(calendarLocked)).toBe(false);
     await cdp.evaluate(($) => $.setValue('select[aria-label="Calendar"]', 'acc-e2e:cal-work'));
     await cdp.clickButtonWithText('Save');
     await expect
       .poll(async () => (await visits()).filter((row) => !seeded.includes(row.id)))
       .toMatchObject([{ calendarId: 'cal-work', startUtc: dayAt(7, 16), visibility: 'private' }]);
     await cdp.waitUntil(($) => $.has('[data-testid="ask-panel"]'));
+    // Asked before anything was written: that day shows the Google copy, and none of Apple's.
+    const google = (await visits()).map((row) => row.id);
+    const [copied = ''] = google.filter((id) => !seeded.includes(id));
+    await cdp.waitUntil(($, id: string) => $.has(`[data-testid="timed-event-${id}"]`), copied);
+    expect(await cdp.evaluate(onlyOnApple, google)).toBe(0);
 
     // Saved anyway, the next one is the Apple calendar's: on the grid, and not stored for Google.
     const stored = await planOnApple(8);
     await cdp.clickButtonWithText('Save anyway');
     await cdp.waitUntil(($) => $.has('[data-testid="ask-panel"]'));
-    await cdp.waitUntil(
-      ($, known: ReadonlyArray<string>) =>
-        $.all('[data-testid^="timed-event-"][title^="Clinic visit"]').some(
-          (block) => !known.includes(block.dataset.testid ?? ''),
-        ),
-      stored.map((id) => `timed-event-${id}`),
-    );
+    await expect.poll(() => cdp.evaluate(onlyOnApple, stored)).toBe(1);
     expect((await visits()).map((row) => row.id)).toEqual(stored);
     // The search again, for the next test.
     await cdp.evaluate(() =>
