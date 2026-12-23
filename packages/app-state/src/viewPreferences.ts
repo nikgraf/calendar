@@ -62,6 +62,7 @@ export const useWeekendEditor = (): WeekendEditor | null => {
   const preferences = useViewPreferences();
   const { setViewPreferences } = useBackendMutations();
   const [current, save] = useSettingsEditor<WeekendChoice, void>(
+    'viewPreferences',
     preferences && {
       days: sortWeekdays(preferences.weekendDays ?? DEFAULT_WEEKEND_DAYS),
       shading: preferences.weekendShading ?? true,

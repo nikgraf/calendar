@@ -54,6 +54,7 @@ export function TimeZonesSections() {
   const tried = useLessonTried();
   const mutations = useBackendMutations();
   const [settings, persist] = useSettingsEditor(
+    'timeZoneSettings',
     useTimeZoneSettings(),
     mutations.setTimeZoneSettings,
   );

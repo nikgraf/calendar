@@ -61,7 +61,7 @@ import {
   rangeKey,
   runMutation,
 } from './atoms.ts';
-import { settingsEditorView } from './settingsEditor.ts';
+import { isSettingRead, settingsEditorView } from './settingsEditor.ts';
 
 const AtomsContext = createContext<BackendAtoms | null>(null);
 
@@ -661,26 +661,41 @@ export const useTaskNotificationSettings = (): TaskNotificationSettings | null =
   return Option.getOrNull(AsyncResult.value(result));
 };
 
+/** The settings atoms an editor reads. */
+type SettingAtom =
+  | 'birthdayReminderSettings'
+  | 'eventNotificationSettings'
+  | 'newEventSettings'
+  | 'taskNotificationSettings'
+  | 'timeZoneSettings'
+  | 'viewPreferences';
+
 /**
  * A device-local setting as its editor sees it: the stored value until
  * the first change, then the last value sent until its saves are back and
- * the stored value has caught up with it. Merging a change into the read value instead loses
+ * the setting has been read again. Merging a change into the read value instead loses
  * the previous change whenever the second click lands before the re-read
- * (two quick toggles). Once the save has landed the stored value is the
- * truth again: other editors write the same keys (the Getting started
- * lessons hold their own, an import, the settings file), and a last
- * value kept for good hid their changes and wrote over them on the next
+ * (two quick toggles). After that read the stored value is the
+ * truth again, whatever it says: other editors write the same keys (the
+ * other window, an import, the settings file), and one that wrote while a
+ * save was still out (a permission prompt holds it for as long as it is
+ * open) would otherwise stay hidden and be written over on the next
  * save. A failed save falls back to the stored one (the last save only:
  * an earlier one failing leaves a later one's value in place).
  */
 export const useSettingsEditor = <A extends object, R>(
+  setting: SettingAtom,
   stored: A | null,
   persist: (next: A) => Promise<R>,
 ): readonly [current: A | null, save: (change: Partial<A>) => Promise<R>] => {
   const [sent, setSent] = useState<A | null>(null);
   const [inFlight, setInFlight] = useState(0);
   const lastSeq = useRef(0);
-  const { current, landed } = settingsEditorView(sent, stored, inFlight);
+  // A save's invalidation runs before the save resolves, so once it is
+  // back a setting that counts as read already holds it.
+  const atom: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>> = useBackendAtoms()[setting];
+  const read = isSettingRead(useAtomValue(atom));
+  const { current, landed } = settingsEditorView(sent, stored, inFlight > 0 || !read);
   if (landed) {
     // Render-phase state adjustment (the React "derive from props" pattern).
     setSent(null);
