@@ -49,8 +49,7 @@ const sameGeo = (one: GeoLocation | undefined, other: GeoLocation | undefined): 
 
 /**
  * What the form holds of an event beyond its times and rule, in submitted
- * form (text trimmed): what an update compares with the form as it opened
- * or was last stored.
+ * form (text trimmed): what an update compares with the form as it opened.
  */
 export interface EventEditorValues {
   readonly attendees: ReadonlyArray<AttendeeInput>;
@@ -68,9 +67,8 @@ export interface EventEditorValues {
  * device, an agent through the gateway, Google itself — and sync lands
  * those edits in the row while the form is open; resending an untouched
  * field would overwrite such an edit with the value the form was seeded
- * with. Everything is compared against the *opening* snapshot (or
- * what the form's own last Save stored, when its move then failed and the
- * form stayed open), never the live row: a field the user never touched stays untouched whatever
+ * with. Everything is compared against the *opening* snapshot, never the
+ * live row: a field the user never touched stays untouched whatever
  * happened to it meanwhile. An untouched Save is `{}`, and writes nothing.
  *
  * Compared by value, not by a flag an edit sets: a guest added and taken

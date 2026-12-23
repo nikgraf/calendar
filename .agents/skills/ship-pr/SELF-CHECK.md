@@ -114,7 +114,9 @@ The class found in the most PRs (54), almost all by Opus.
 - Does a removal prune the undo history that refers to it?
 - A Save of two writes (an update, then a move) whose second fails: what
   does Save again send? What landed must not be applied twice, and a
-  field set back to its opening value is a change by then.
+  field set back to its opening value is a change by then. Nor is what
+  the form showed stored everywhere: an occurrence with an end or a title
+  of its own keeps it through a write to all events.
 - Does a snapshot keep what Save validates, in the form Save validates it
   (the raw repeat text), not a normalised value?
 

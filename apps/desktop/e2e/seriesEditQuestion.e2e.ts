@@ -152,6 +152,34 @@ const invited = EventRecord.make({
   startUtc: at(-7, 16),
   title: 'Team call',
 });
+// Another of theirs, kept in Los Angeles: eleven here is that same day
+// there, eight in the morning still the day before.
+const review = EventRecord.make({
+  ...invited,
+  endUtc: at(-7, 12),
+  id: 'evt-review',
+  startTimeZone: 'America/Los_Angeles',
+  startUtc: at(-7, 11),
+  title: 'Review',
+});
+const lunch = EventRecord.make({
+  ...invited,
+  endUtc: at(-7, 13),
+  id: 'evt-lunch',
+  startUtc: at(-7, 12),
+  title: 'Lunch',
+});
+// Today's, renamed and cut to half an hour on its own.
+const shortLunch = EventRecord.make({
+  ...lunch,
+  endUtc: at(0, 12) + HOUR_MS / 2,
+  id: googleInstanceId(lunch.id, at(0, 12), false),
+  originalStartUtc: at(0, 12),
+  recurrence: undefined,
+  recurringEventId: lunch.id,
+  startUtc: at(0, 12),
+  title: 'Short lunch',
+});
 const moveSeed = {
   ...seed,
   calendars: [
@@ -168,7 +196,7 @@ const moveSeed = {
       timeZone: TZ,
     }),
   ],
-  events: [...seed.events, invited],
+  events: [...seed.events, invited, review, lunch, shortLunch],
 };
 
 describe('A save answered or pressed again later writes what the form shows', () => {
@@ -283,5 +311,46 @@ describe('A save answered or pressed again later writes what the form shows', ()
     expect(saved?.title).toBe('Team call');
     expect(saved?.startUtc).toBe(invited.startUtc);
     expect(saved?.endUtc).toBe(invited.endUtc);
+  });
+
+  /** Saves a calendar only the organizer can move to: the form stays, with the reason. */
+  const saveRefused = async () => {
+    const { cdp } = app;
+    await cdp.evaluate(($) => $.setValue('select[aria-label="Calendar"]', 'acc-e2e:cal-other'));
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => $.has('[data-testid="form-error"]'));
+  };
+
+  it('one occurrence with an end of its own takes the end after the series did', async () => {
+    const { cdp } = app;
+    await cdp.openEditor('[title^="Short lunch"]');
+    await pickScope('All events');
+    await cdp.evaluate(($, selector: string) => $.setValue(selector, '13:30'), END);
+    await saveRefused();
+    // The series took the new end; this one kept its own.
+    expect((await stored(lunch.id))?.endUtc).toBe(lunch.endUtc + HOUR_MS / 2);
+    expect((await stored(shortLunch.id))?.endUtc).toBe(shortLunch.endUtc);
+    await pickScope('This event');
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    expect((await stored(shortLunch.id))?.endUtc).toBe(shortLunch.endUtc + HOUR_MS);
+  });
+
+  it('a series saved onto another day of its own zone no longer turns all-day', async () => {
+    const { cdp } = app;
+    await retime('[title^="Review"]', '08:00', '09:00');
+    await saveRefused();
+    expect((await stored(review.id))?.startUtc).toBe(review.startUtc - 3 * HOUR_MS);
+    await cdp.evaluate(($) => $.setValue('select[aria-label="Calendar"]', 'acc-e2e:cal-e2e'));
+    await cdp.evaluate(($) => {
+      $.all<HTMLLabelElement>('[data-testid="editor"] label')
+        .find((label) => label.textContent?.trim() === 'All-day')!
+        .click();
+    });
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) =>
+      $.text('[data-testid="form-error"]').includes('In its own time zone'),
+    );
+    expect((await stored(review.id))?.isAllDay).toBe(false);
   });
 });
