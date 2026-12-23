@@ -211,10 +211,12 @@ export function SearchPanel({
     }
   }, [saveScrollTop, search.key]);
 
-  const { results } = search;
+  // A failed search says so in the list's place: the keys and the read-out
+  // must not reach an earlier answer's results, which are not on screen.
+  const results = search.failed ? null : search.results;
   const suggestions = searchFieldSuggestions({
     calendars,
-    results,
+    results: search.results,
     state: field.state,
     taskLists,
     today,
