@@ -57,6 +57,11 @@ const isPermissionError = (error: unknown): boolean => {
   return code === 'EACCES' || code === 'EPERM' || code === 'EROFS';
 };
 
+const isMissing = (error: unknown): boolean => {
+  const code = errorCode(error);
+  return code === 'ENOENT' || code === 'ENOTDIR';
+};
+
 /** Gatekeeper runs a quarantined app from a random read-only mount that is gone once it quits. */
 const isTranslocated = (wrapper: string): boolean => wrapper.includes('/AppTranslocation/');
 
@@ -71,7 +76,9 @@ const sameFile = async (a: string, b: string): Promise<boolean> => {
 /**
  * Whether a link to `target` is another copy of the app's. What the target
  * leads to counts too, as long as it exists: a copy that was deleted
- * leaves a dangling link behind, and that one may be replaced.
+ * leaves a dangling link behind, and that one may be replaced. Rejects
+ * when the target can't be followed for another reason (a folder this user
+ * may not read): what it leads to is unknown.
  */
 const isOtherCopy = async (path: string, target: string): Promise<boolean> => {
   if (!target.endsWith(WRAPPER_SUFFIX)) {
@@ -80,8 +87,11 @@ const isOtherCopy = async (path: string, target: string): Promise<boolean> => {
   try {
     const real = await realpath(path);
     return real.endsWith(WRAPPER_SUFFIX) && (await lstat(real)).isFile();
-  } catch {
-    return true;
+  } catch (error) {
+    if (isMissing(error)) {
+      return true;
+    }
+    throw error;
   }
 };
 
@@ -92,8 +102,7 @@ export const readCommandLink = async (place: CommandPlace): Promise<CommandLink>
   try {
     isLink = (await lstat(path)).isSymbolicLink();
   } catch (error) {
-    const code = errorCode(error);
-    if (code === 'ENOENT' || code === 'ENOTDIR') {
+    if (isMissing(error)) {
       return isTranslocated(place.wrapper)
         ? { kind: 'translocated', path }
         : { kind: 'absent', path };
@@ -110,18 +119,18 @@ export const readCommandLink = async (place: CommandPlace): Promise<CommandLink>
   let target: string;
   try {
     target = await readlink(path);
+    if (target === place.wrapper || (await sameFile(path, place.wrapper))) {
+      return { kind: 'installed', path };
+    }
+    if (!(await isOtherCopy(path, target))) {
+      return { kind: 'taken', path };
+    }
   } catch (error) {
     return {
       kind: 'unreadable',
       path,
       reason: error instanceof Error ? error.message : failureText(error),
     };
-  }
-  if (target === place.wrapper || (await sameFile(path, place.wrapper))) {
-    return { kind: 'installed', path };
-  }
-  if (!(await isOtherCopy(path, target))) {
-    return { kind: 'taken', path };
   }
   return isTranslocated(place.wrapper)
     ? { kind: 'translocated', path }

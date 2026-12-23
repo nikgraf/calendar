@@ -139,6 +139,22 @@ describe('the solunivo command on PATH', () => {
     }
   });
 
+  it('a link it may not follow is unreadable, not another copy’s', async () => {
+    const locked = join(root, 'locked');
+    const target = join(locked, 'Other.app/Contents/Resources/solunivo-cli');
+    mkdirSync(dir);
+    mkdirSync(locked);
+    symlinkSync(target, link());
+    chmodSync(locked, 0o000);
+    try {
+      expect(await readCommandLink(place())).toMatchObject({ kind: 'unreadable', path: link() });
+      await expect(installCommandLink(place(), noAdmin)).rejects.toThrow(/could not be read/u);
+      expect(readlinkSync(link())).toBe(target);
+    } finally {
+      chmodSync(locked, 0o755);
+    }
+  });
+
   it('the script replaces and removes another copy’s link, dangling or not', async () => {
     const other = join(root, 'Old.app/Contents/Resources/solunivo-cli');
     mkdirSync(dir);
