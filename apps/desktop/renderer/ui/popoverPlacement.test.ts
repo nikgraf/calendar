@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { placeBeside, placeOver, popoverTop, samePlace } from './popoverPlacement.ts';
+import {
+  placeBeside,
+  placeOver,
+  POPOVER_MARGIN,
+  popoverTop,
+  samePlace,
+  topOffPointer,
+} from './popoverPlacement.ts';
 
 describe('popoverTop', () => {
   it('opens under the opener when the panel fits', () => {
@@ -30,15 +37,62 @@ describe('popoverTop', () => {
   });
 });
 
-/** A delete's question: its width, and the most its height can be. */
-const PANEL = { height: 304, width: 272 };
-const WIDE = { height: 800, width: 1200 };
+describe('topOffPointer', () => {
+  it('leaves a panel that is clear of the pointer where it is', () => {
+    expect(topOffPointer(200, 106, 768, 199)).toBe(200);
+    expect(topOffPointer(200, 106, 768, 307)).toBe(200);
+  });
+
+  it('slides the shorter way, until the pointer is past its edge', () => {
+    // Near the panel's end: up, its bottom 4 px over the pointer.
+    expect(topOffPointer(200, 106, 768, 290)).toBe(180);
+    // Near its top: down, 4 px under it.
+    expect(topOffPointer(200, 106, 768, 215)).toBe(219);
+  });
+
+  it('slides the longer way when the shorter leaves the window', () => {
+    expect(topOffPointer(20, 106, 768, 100)).toBe(104);
+    expect(topOffPointer(654, 106, 768, 660)).toBe(550);
+  });
+
+  it('goes as low as it can in a window too short for either way', () => {
+    // 212 px over or under a pointer at 200 do not fit 400: the pointer is 20 px into it.
+    expect(topOffPointer(100, 212, 400, 200)).toBe(180);
+    expect(topOffPointer(8, 500, 400, 200)).toBe(8);
+  });
+
+  it('is never under the pointer in a window of twice its height, nor its answers in a shorter one', () => {
+    // The question before a delete, from one line to a series with a long title.
+    const heights = [106, 162, 212, 232, 288, 304];
+    // Its two buttons, at its end, with the padding around them.
+    const answers = 56;
+    const wrong: Array<string> = [];
+    for (const height of heights) {
+      // From the shortest window the app allows.
+      for (let window = 400; window <= 1000; window += 40) {
+        for (let y = -40; y <= window; y += 10) {
+          const opened = popoverTop({ y: Math.max(POPOVER_MARGIN, y) }, height, window);
+          for (let pointer = 0; pointer < window; pointer += 7) {
+            const top = topOffPointer(opened, height, window, pointer);
+            const clear = pointer < top || pointer > top + height;
+            const roomy = window >= 2 * height + 24;
+            const inside = top >= POPOVER_MARGIN && top + height <= window - POPOVER_MARGIN;
+            if (!inside || (!clear && (roomy || pointer > top + height - answers))) {
+              wrong.push(`${height} in ${window}, opened at ${opened}, pointer at ${pointer}`);
+            }
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+});
 
 describe('placeBeside', () => {
   const block = { bottom: 464, left: 436, right: 526, top: 434 };
 
   it('opens to the right of the block, its arrow on the block’s middle', () => {
-    expect(placeBeside(block, PANEL, WIDE)).toEqual({
+    expect(placeBeside(block, 272, 1200)).toEqual({
       align: 'start',
       anchor: { x: 536, y: 422 },
       arrow: { y: 449 },
@@ -47,7 +101,7 @@ describe('placeBeside', () => {
 
   it('opens to the left when only that side has room', () => {
     // 526 + 10 + 272 + 8 is past a 800 px window; 436 - 10 - 272 is not.
-    expect(placeBeside(block, PANEL, { height: 800, width: 800 })).toEqual({
+    expect(placeBeside(block, 272, 800)).toEqual({
       align: 'end',
       anchor: { x: 426, y: 422 },
       arrow: { y: 449 },
@@ -56,84 +110,18 @@ describe('placeBeside', () => {
 
   it('opens under a block with room on neither side, inside the window', () => {
     // A bar across the week: 40 to 1160 of a 1200 px window.
-    expect(placeBeside({ ...block, left: 40, right: 1160 }, PANEL, WIDE)).toEqual({
+    expect(placeBeside({ ...block, left: 40, right: 1160 }, 272, 1200)).toEqual({
       align: 'start',
       anchor: { above: 424, x: 40, y: 474 },
       arrow: { x: 600 },
     });
     // One that ends past the panel's last place: the panel keeps the window's margin.
-    expect(
-      placeBeside({ ...block, left: 200, right: 290 }, PANEL, { height: 800, width: 500 }).anchor.x,
-    ).toBe(200);
-    expect(
-      placeBeside({ ...block, left: 240, right: 330 }, PANEL, { height: 800, width: 500 }).anchor.x,
-    ).toBe(220);
-  });
-
-  it('opens on the other side of a pointer the block moved away from', () => {
-    // On the block, as after a click that moved nothing: to its right.
-    expect(placeBeside(block, PANEL, WIDE, { x: 500, y: 450 })).toEqual(
-      placeBeside(block, PANEL, WIDE),
-    );
-    // Right of it, where the panel would be: 536 to 808.
-    const left = { align: 'end', anchor: { x: 426, y: 422 }, arrow: { y: 449 } };
-    expect(placeBeside(block, PANEL, WIDE, { x: 536, y: 450 })).toEqual(left);
-    expect(placeBeside(block, PANEL, WIDE, { x: 808, y: 450 })).toEqual(left);
-    expect(placeBeside(block, PANEL, WIDE, { x: 809, y: 450 }).align).toBe('start');
-    // Above and below the panel, from 422 to 726 at the most, it is clear.
-    expect(placeBeside(block, PANEL, WIDE, { x: 700, y: 421 }).align).toBe('start');
-    expect(placeBeside(block, PANEL, WIDE, { x: 700, y: 727 }).align).toBe('start');
-  });
-
-  it('opens under or over a block whose only side with room has the pointer', () => {
-    const early = { ...block, left: 200, right: 290 };
-    const under = {
-      align: 'start',
-      anchor: { above: 424, x: 200, y: 474 },
-      arrow: { x: 245 },
-    };
-    // Level with the block, or above it: under the block is clear of it.
-    expect(placeBeside(early, PANEL, WIDE, { x: 400, y: 450 })).toEqual(under);
-    // Lower than the block: over it, when there is room.
-    expect(placeBeside(early, PANEL, WIDE, { x: 400, y: 500 }).anchor.prefer).toBe('above');
-  });
-
-  it('is clear of a pointer level with the block, wherever the block moved to', () => {
-    // A 1024 × 768 window with the sidebar closed or open, and every block
-    // from half an hour to a whole day in it. The question about one event
-    // is 106 px high, a series' 212, and a title's second line adds 20.
-    const viewport = { height: 768, width: 1024 };
-    const covered: Array<string> = [];
-    for (const height of [106, 212, 232]) {
-      for (let left = 66; left <= 612; left += 26) {
-        for (let top = 140; top <= 740; top += 40) {
-          for (let bottom = top + 24; bottom <= 768; bottom += 40) {
-            const rect = { bottom, left, right: left + 50, top };
-            for (let y = top; y <= bottom; y += 12) {
-              for (let x = 66; x <= 1016; x += 38) {
-                const place = placeBeside(rect, PANEL, viewport, { x, y });
-                const panelTop = popoverTop(place.anchor, height, viewport.height);
-                const panelLeft =
-                  place.align === 'end' ? place.anchor.x - PANEL.width : place.anchor.x;
-                if (
-                  x >= panelLeft &&
-                  x <= panelLeft + PANEL.width &&
-                  y >= panelTop &&
-                  y <= panelTop + height
-                ) {
-                  covered.push(JSON.stringify({ height, rect, x, y }));
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-    expect(covered.slice(0, 3)).toEqual([]);
+    expect(placeBeside({ ...block, left: 200, right: 290 }, 272, 500).anchor.x).toBe(200);
+    expect(placeBeside({ ...block, left: 240, right: 330 }, 272, 500).anchor.x).toBe(220);
   });
 
   it('keeps the top margin for a block that starts above the window', () => {
-    expect(placeBeside({ ...block, top: -40 }, PANEL, WIDE).anchor.y).toBe(8);
+    expect(placeBeside({ ...block, top: -40 }, 272, 1200).anchor.y).toBe(8);
   });
 });
 
@@ -152,21 +140,21 @@ describe('samePlace', () => {
   const button = { bottom: 738, left: 916, right: 970, top: 710 };
 
   it('is the same place for the same block or button, measured again', () => {
-    expect(samePlace(placeBeside(block, PANEL, WIDE), placeBeside({ ...block }, PANEL, WIDE))).toBe(
+    expect(samePlace(placeBeside(block, 272, 1200), placeBeside({ ...block }, 272, 1200))).toBe(
       true,
     );
     expect(samePlace(placeOver(button), placeOver({ ...button }))).toBe(true);
   });
 
   it('is another place once what it points at moved, grew or changed sides', () => {
-    const beside = placeBeside(block, PANEL, WIDE);
-    expect(samePlace(beside, placeBeside({ ...block, left: 430, right: 520 }, PANEL, WIDE))).toBe(
+    const beside = placeBeside(block, 272, 1200);
+    expect(samePlace(beside, placeBeside({ ...block, left: 430, right: 520 }, 272, 1200))).toBe(
       false,
     );
     // Longer: the panel's corner stays, the arrow goes to the new middle.
-    expect(samePlace(beside, placeBeside({ ...block, bottom: 494 }, PANEL, WIDE))).toBe(false);
+    expect(samePlace(beside, placeBeside({ ...block, bottom: 494 }, 272, 1200))).toBe(false);
     // The same block in a narrower window: the panel is on its left now.
-    expect(samePlace(beside, placeBeside(block, PANEL, { height: 800, width: 800 }))).toBe(false);
+    expect(samePlace(beside, placeBeside(block, 272, 800))).toBe(false);
     expect(samePlace(beside, placeOver(button))).toBe(false);
     expect(samePlace(placeOver(button), placeOver({ ...button, top: 700 }))).toBe(false);
     // An arrow down the side is not one along the top, at the same number.

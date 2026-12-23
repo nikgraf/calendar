@@ -17,47 +17,29 @@ import {
 } from '../ui/popoverPlacement.ts';
 import { selectedBlockRect } from './selectedBlock.ts';
 
-/**
- * The popover's size in px, which `placeBeside` needs before the panel is
- * drawn: its width (`w-68`), and the most its height can be, with a title
- * that scrolls, a date on two lines and a series' three choices.
- */
-const PANEL = { height: 304, width: 272 };
+/** The popover's width (`w-68`), in px: `placeBeside` needs it before the panel is drawn. */
+const WIDTH = 272;
 
-/**
- * What asked for a delete: the Delete key on the calendar, for the
- * selected event's block, or a Delete button. The key says where the
- * pointer rested as it was pressed: a question that followed the pointer
- * from there on would run from the hand that goes to answer it.
- */
-export type DeleteFrom =
-  | { readonly kind: 'block'; readonly pointer: ScreenPoint | null }
-  | { readonly kind: 'button' };
+/** What asked for a delete: the Delete key on the calendar, for the selected event's block, or a Delete button. */
+export type DeleteFrom = 'block' | 'button';
 
 /**
  * Where a delete's question opens, as the window is now: beside the
- * event's block on the grid, clear of the pointer, when the Delete key
- * asked and the block is on show, else over the Delete button. With
- * neither to point at, in the window's middle.
+ * event's block on the grid when the Delete key asked and the block is on
+ * show, else over the Delete button. With neither to point at, in the
+ * window's middle.
  */
 export const locateDelete = (from: DeleteFrom, button: Element | null): PopoverPlace => {
-  if (from.kind === 'block') {
-    const block = selectedBlockRect();
-    if (block) {
-      return placeBeside(
-        block,
-        PANEL,
-        { height: window.innerHeight, width: window.innerWidth },
-        from.pointer,
-      );
-    }
+  const block = from === 'block' ? selectedBlockRect() : null;
+  if (block) {
+    return placeBeside(block, WIDTH, window.innerWidth);
   }
   if (button) {
     return placeOver(button.getBoundingClientRect());
   }
   return {
     align: 'start',
-    anchor: { x: (window.innerWidth - PANEL.width) / 2, y: window.innerHeight / 3 },
+    anchor: { x: (window.innerWidth - WIDTH) / 2, y: window.innerHeight / 3 },
   };
 };
 
@@ -74,10 +56,12 @@ export const deleteDetail = (event: EventRecord, timeZone: string): string => {
 
 /**
  * The question before a delete, in a popover that points at what was
- * acted on (`locate`): the event's block, or the Delete button. It opens
- * clear of the pointer, also where the panel moved the event from under
- * it, so a second click where the first one landed cannot delete; a click
- * anywhere else, Escape and Cancel keep the item.
+ * acted on (`locate`): the event's block, or the Delete button. It never
+ * opens under the pointer, so a second click where the first one landed
+ * cannot delete; a click anywhere else, Escape and Cancel keep the item.
+ * Beside the block is not enough for that: the panel that opens as an
+ * event is selected narrows the days, and the block moves from under the
+ * pointer (`pointer`).
  * It is placed before the first paint, and it follows what it points at:
  * measured again every frame while it is open, it moves when that moved.
  * The grid gives way to the panel that opens as an event is selected, a
@@ -96,6 +80,7 @@ export function DeleteConfirm({
   detail,
   locate,
   onAnswer,
+  pointer,
   request,
 }: {
   /** A line under the question: when the event is. */
@@ -103,6 +88,8 @@ export function DeleteConfirm({
   /** Where it opens, measured now (`locateDelete`). */
   readonly locate: () => PopoverPlace;
   readonly onAnswer: (answer: EditorConfirmAnswer) => void;
+  /** Where the pointer rested as the Delete key asked; none for a click on a Delete button, which it opens over. */
+  readonly pointer?: ScreenPoint | null | undefined;
   readonly request: EditorConfirmRequest;
 }) {
   const { series } = request;
@@ -133,6 +120,7 @@ export function DeleteConfirm({
       closeLabel="Keep"
       label="Delete"
       onClose={() => onAnswer(false)}
+      pointer={pointer}
     >
       <form
         className="flex flex-col gap-2.5 p-1.5"

@@ -708,7 +708,7 @@ function EditorFooter({
               ? deleteDetail(eventModel.existing, timeZone)
               : undefined
           }
-          locate={() => locateDelete({ kind: 'button' }, deleteButton.current)}
+          locate={() => locateDelete('button', deleteButton.current)}
           onAnswer={moveConfirmation.answer}
           request={pending}
         />
