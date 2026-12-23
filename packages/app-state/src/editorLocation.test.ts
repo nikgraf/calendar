@@ -1,6 +1,6 @@
 import { GeoLocation } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
-import { keptAsSaid, latestWord, locationToLookUp } from './editorLocation.ts';
+import { keptAsSaid, latestWord, locationToLookUp, pinOfPick } from './editorLocation.ts';
 
 const figl = GeoLocation.make({ lat: 48.2, lng: 16.37, source: 'Figlmüller' });
 
@@ -31,5 +31,16 @@ describe('latestWord', () => {
     const kept = word.speak();
     expect(word.stands(pick)).toBe(false);
     expect(word.stands(kept)).toBe(true);
+  });
+});
+
+describe('pinOfPick', () => {
+  it('leaves a pin only on the text it was picked for', () => {
+    const answer = { location: 'Figlmüller', resolved: figl, stands: true };
+    expect(pinOfPick(answer)).toBe(figl);
+    // The form went on to another draft: the answer took that one's own pin.
+    expect(pinOfPick({ ...answer, location: 'Lugeck' })).toBeUndefined();
+    expect(pinOfPick({ ...answer, stands: false })).toBeUndefined();
+    expect(pinOfPick({ ...answer, resolved: null })).toBeUndefined();
   });
 });

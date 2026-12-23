@@ -22,12 +22,14 @@ import {
 import type { QuickAddTaskPrefill } from '@calendar/ai';
 import { useState } from 'react';
 import { errorMessage } from './action.ts';
+import { runAskedSave, type SaveAsk, type SavedForm } from './askedSave.ts';
 import { deleteTaskQuestion } from './deleteQuestion.ts';
 import type { CreatedItem } from './createdItem.ts';
 import { reminderAlarmLabel } from './draftExtras.ts';
 import type { EditorConfirm } from './editorModel.ts';
 import { CONVERT_SCOPE_HINT } from './editorOptions.ts';
 import { useBackendMutations, useTaskReadOnlyLookup } from './hooks.ts';
+import { useLatest } from './latest.ts';
 import { useOneWrite } from './oneWrite.ts';
 import {
   type RepeatFields,
@@ -461,7 +463,7 @@ export const useTaskEditorModel = ({
     };
   };
 
-  const save = async () => {
+  const save = async (ask: SaveAsk) => {
     if (readOnly) {
       setError('This list is read-only in Reminders.');
       return;
@@ -499,7 +501,7 @@ export const useTaskEditorModel = ({
         if (
           isEventToTaskLossy(preview.loss) &&
           summary &&
-          !(await confirm({ kind: 'convert', subject: 'event', summary }))
+          !(await ask({ kind: 'convert', subject: 'event', summary }))
         ) {
           return;
         }
@@ -522,7 +524,7 @@ export const useTaskEditorModel = ({
         if (
           isTaskMoveLossy(loss) &&
           summary &&
-          !(await confirm({ kind: 'move', subject: 'task', summary }))
+          !(await ask({ kind: 'move', subject: 'task', summary }))
         ) {
           return;
         }
@@ -560,6 +562,11 @@ export const useTaskEditorModel = ({
       setError(errorMessage(error));
     }
   };
+
+  const saved = useLatest<SavedForm>({
+    form: JSON.stringify([currentValues(listKey), repeatState.repeatFields, convertScope]),
+    save,
+  });
 
   const toggleCompletion = async (task: TaskRecord, confirmDiscard?: () => Promise<boolean>) => {
     try {
@@ -647,7 +654,7 @@ export const useTaskEditorModel = ({
     ...repeatState,
     restoreAlarms,
     restoreReminderFields,
-    save: () => write.run(save),
+    save: () => write.run(() => runAskedSave({ confirm, latest: () => saved.current })),
     setAlarm,
     /** The scope the fields a conversion carried in stand for (`switchEditorMode`). */
     setConvertScope,

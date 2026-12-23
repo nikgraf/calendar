@@ -56,8 +56,9 @@ import {
 } from '@calendar/core';
 import { useCallback, useRef, useState } from 'react';
 import { errorMessage } from './action.ts';
+import { runAskedSave, type SaveAsk, type SavedForm } from './askedSave.ts';
 import { deleteQuestion, deleteScope } from './deleteQuestion.ts';
-import { keptAsSaid, latestWord, locationToLookUp } from './editorLocation.ts';
+import { keptAsSaid, latestWord, locationToLookUp, pinOfPick } from './editorLocation.ts';
 import {
   eventEditorChanges,
   type EventEditorValues,
@@ -71,6 +72,7 @@ import {
   useLocationGeo,
   useNewEventSettings,
 } from './hooks.ts';
+import { useLatest } from './latest.ts';
 import { useOneWrite } from './oneWrite.ts';
 import { useRepeatState } from './repeatState.ts';
 import type { CreatedItem } from './createdItem.ts';
@@ -1097,11 +1099,12 @@ export const useEventEditorModel = ({
   // The last word on the place: a pick's late answer counts only while
   // no chip or "As said" spoke after it.
   const placeWord = useRef(latestWord()).current;
+  const latestLocation = useLatest(location);
   /**
    * A typeahead row was picked: its label becomes the location text and
    * MapKit resolves that exact place. A slow answer for an older pick is
-   * harmless — coordinates only count while they match the current text —
-   * unless "As said" put that very text back meanwhile: then it is dropped.
+   * dropped (`pinOfPick`): the field may read another place by then, or
+   * another draft's, with a pin of its own.
    */
   const pickPlace = async (suggestion: PlaceSuggestion) => {
     const label = placeSuggestionLabel(suggestion);
@@ -1110,8 +1113,13 @@ export const useEventEditorModel = ({
     setPicking(true);
     try {
       const resolved = await mutations.resolveLocation({ location: label, suggestion });
-      if (resolved && placeWord.stands(word)) {
-        setGeo(resolved);
+      const pin = pinOfPick({
+        location: latestLocation.current,
+        resolved,
+        stands: placeWord.stands(word),
+      });
+      if (pin) {
+        setGeo(pin);
       }
     } catch {
       // No coordinates: the text is still a perfectly good location.
@@ -1283,7 +1291,15 @@ export const useEventEditorModel = ({
     };
   };
 
-  const save = async () => {
+  // Where a series edit that landed put this occurrence. The backend shifts
+  // a series by the hours between the slot it is given and the new start: a
+  // Save again after its move failed is measured from here, or it would
+  // shift the series by the same hours twice.
+  const landedSlot = useRef<number | undefined>(undefined);
+  const slotOf = (event: EventRecord): number =>
+    landedSlot.current ?? event.originalStartUtc ?? event.startUtc;
+
+  const save = async (ask: SaveAsk) => {
     const fields = { calendarKey, date, endDate, endTime, isAllDay, startTime, title };
     const spec = repeatSpec();
     const invalid = saveError(fields, spec);
@@ -1301,11 +1317,7 @@ export const useEventEditorModel = ({
         // Ask before writing anything, so "keep it here" leaves no trace.
         const loss = await mutations.previewMove(move);
         const summary = moveLossSummary(loss, move.accountId === move.target.accountId);
-        if (
-          isLossy(loss) &&
-          summary &&
-          !(await confirm({ kind: 'move', subject: 'event', summary }))
-        ) {
+        if (isLossy(loss) && summary && !(await ask({ kind: 'move', subject: 'event', summary }))) {
           return;
         }
       }
@@ -1320,7 +1332,7 @@ export const useEventEditorModel = ({
             calendarId,
             changes,
             masterId,
-            originalStartUtc: existing.originalStartUtc ?? existing.startUtc,
+            originalStartUtc: slotOf(existing),
             scope,
           };
           // A new start or rule for all events drops the occurrences
@@ -1330,10 +1342,13 @@ export const useEventEditorModel = ({
             scope === 'instance'
               ? null
               : seriesEditLossSummary(await mutations.previewSeriesEdit(edit));
-          if (lost && !(await confirm({ kind: 'allEvents', subject: 'event', summary: lost }))) {
+          if (lost && !(await ask({ kind: 'allEvents', subject: 'event', summary: lost }))) {
             return;
           }
           await mutations.updateRecurring(edit);
+          if (scope === 'series') {
+            landedSlot.current = changes.startUtc ?? landedSlot.current;
+          }
         } else if (edited) {
           await mutations.updateEvent({ accountId, calendarId, changes, eventId: existing.id });
         }
@@ -1352,7 +1367,7 @@ export const useEventEditorModel = ({
           if (
             isTaskToEventLossy(loss) &&
             summary &&
-            !(await confirm({ kind: 'convert', subject: 'task', summary }))
+            !(await ask({ kind: 'convert', subject: 'task', summary }))
           ) {
             return;
           }
@@ -1378,6 +1393,11 @@ export const useEventEditorModel = ({
       setError(errorMessage(error));
     }
   };
+
+  const saved = useLatest<SavedForm>({
+    form: JSON.stringify([toPrefill(), extras(), repeatState.repeatFields, calendarKey, scope]),
+    save,
+  });
 
   const respond = async (response: RsvpResponse) => {
     if (!existing) {
@@ -1419,7 +1439,7 @@ export const useEventEditorModel = ({
           accountId: existing.accountId,
           calendarId: existing.calendarId,
           masterId: existing.recurringEventId,
-          originalStartUtc: existing.originalStartUtc ?? existing.startUtc,
+          originalStartUtc: slotOf(existing),
           scope: deleteScope(answer, scope),
         });
       } else {
@@ -1509,7 +1529,7 @@ export const useEventEditorModel = ({
     ruleAnswered: existing === undefined || !isRecurring || master.answered,
     /** Names the rule a stored event's repeat fields were seeded with: another one once its master's lines arrive or change. */
     ruleKey: repeatSeed.key,
-    save: () => write.run(save),
+    save: () => write.run(() => runAskedSave({ confirm, latest: () => saved.current })),
     scope,
     setCalendarKey,
     setDate: moveDate,
