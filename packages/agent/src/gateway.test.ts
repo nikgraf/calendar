@@ -930,12 +930,21 @@ describe('ask first', () => {
       const agent = yield* storedAgent();
       const asked = yield* watchApprovals;
       const input = newEvent(refs.calendar('work'));
+      let refused = 0;
       const calls = yield* Effect.forkChild(
         Effect.all(
           Array.from({ length: MAX_PENDING_PER_AGENT + 5 }, (_, index) =>
-            Effect.result(
-              // The first two are the same write.
-              callTool(agent, 'create_event', { ...input, title: `Dinner ${Math.max(index, 1)}` }),
+            // The first two are the same write.
+            callTool(agent, 'create_event', {
+              ...input,
+              title: `Dinner ${Math.max(index, 1)}`,
+            }).pipe(
+              Effect.tapError(() =>
+                Effect.sync(() => {
+                  refused += 1;
+                }),
+              ),
+              Effect.result,
             ),
           ),
           { concurrency: 'unbounded' },
@@ -944,12 +953,19 @@ describe('ask first', () => {
           Effect.provideService(Scheduler.MaxOpsBeforeYield, 1),
         ),
       );
-      // Long enough for every call to be waiting or refused, not only the first ten.
-      for (let spins = 0; spins < 3000; spins += 1) {
+      // Every write is queued or refused, bar the one that joins its twin.
+      for (
+        let spins = 0;
+        spins < 50_000 && asked.length + refused < MAX_PENDING_PER_AGENT + 4;
+        spins += 1
+      ) {
         yield* Effect.yieldNow;
       }
       expect(asked).toHaveLength(MAX_PENDING_PER_AGENT);
-      yield* TestClock.adjust('26 seconds');
+      // More than once: a call may start its wait after the clock moved.
+      for (let turns = 0; turns < 50 && calls.pollUnsafe() === undefined; turns += 1) {
+        yield* TestClock.adjust('26 seconds');
+      }
       const results = yield* Fiber.join(calls);
       expect(results.slice(0, 2).map((result) => result._tag)).toEqual(['Success', 'Success']);
       expect(
