@@ -160,7 +160,7 @@ tags:
       - openLink: 'solunivo-dev://capture-fixture?text=SOLUNIVO%3A1%3AAAAAAAAAAAAAAAAA'
       - extendedWaitUntil:
           visible: 'Open'
-          timeout: 5000
+          timeout: 15000
           optional: true
       - runFlow:
           when:

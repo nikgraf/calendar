@@ -269,7 +269,9 @@ compresses a portable subset for QR or text transfer. Validate size before and
 after decompression, then use the same parser as a file import. On the
 iPhone each screen that reads codes takes one code or file at a time: a code from
 outside waits in the [inbox](../apps/ios/src/settingsCodeInbox.ts) until that
-screen is free, and a newer code replaces one that waits.
+screen is free and in front, and a newer code replaces one that waits. A code
+that waited while the setup went on to "Copied" is read on the way back, or in
+Settings once the setup closes.
 
 Show first-run setup only when no account is connected and setup has not ended.
 Decide once per launch or window. Apply individual lesson changes under a lock

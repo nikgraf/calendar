@@ -119,7 +119,9 @@ export const offerSettingsCode = (take: (code: string) => boolean): void => {
  * inbox. A stack keeps the screens under the top one mounted (the copy
  * step under the copied one, under "Set up by hand"): those neither count
  * as a reader nor take a code. `onCode` answers whether it took the code:
- * one that comes while the reader is `busy` waits here for its turn.
+ * one that comes while the reader is `busy` waits here for its turn. If
+ * another screen is in front by then, it waits on: for the way back, or
+ * for the setup to close (`setSetupPhase`).
  */
 export const useSettingsCodeReader = (onCode: (code: string) => boolean, busy: boolean): void => {
   const focused = useIsFocused();
