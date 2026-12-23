@@ -315,6 +315,14 @@ These choices still shape Solunivo. For how they work, see the
 - **Guests** (2026-12-06, #401, #413). Rank contact suggestions, but let the
   user choose. Even a strong match can invite the wrong person. Notify guests
   of changes, including removals.
+- **An address still in the Invitees field** (2026-12-23, #524). The editor
+  model holds the field's text, and whatever reads the form counts a whole
+  address in it as a guest: Save, the discard question, a switch to a task.
+  The iPhone's Save button takes no focus, so no blur turns it into a chip
+  first. Rejected: blurring from Save, whose event arrives after the form was
+  read. Enter takes the tinted row and nothing else. A whole address tints
+  none until the arrows pick one, since a look-alike contact is another
+  person. Open: a contact sync can move rows under the highlight.
 - **Birthdays** (2026-10-04, #108). Match people by normalized name, month
   and day to avoid showing one birthday twice. Use the same key for personal
   reminder settings so they survive a change of source. A rename resets them.
