@@ -279,8 +279,8 @@ export function SearchPanel({
 
   // Enter pressed while the results still answer an earlier text (the
   // debounce, the lookup) opens the top result of what was typed once its
-  // results are in; typing on cancels it, and so does a failure: a sync may
-  // run the search again much later.
+  // results are in; typing on cancels it, and so does a failure of those
+  // words: a sync may run the search again much later.
   const enterWaits = useRef(false);
   const openWaited = useEffectEvent(() => {
     const top = rows[firstResult];
@@ -289,13 +289,13 @@ export function SearchPanel({
     }
   });
   useEffect(() => {
-    if (search.failed) {
+    if (failedAsTyped) {
       enterWaits.current = false;
     } else if (enterWaits.current && !search.stale) {
       enterWaits.current = false;
       openWaited();
     }
-  }, [search.failed, search.key, search.results, search.stale]);
+  }, [failedAsTyped, search.results, search.stale]);
 
   const onKey = (key: KeyboardEvent<HTMLInputElement>) => {
     if (key.nativeEvent.isComposing) {

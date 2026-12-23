@@ -202,3 +202,12 @@ it('still waits for the results of words typed on after a failure', () => {
   draw(found('lunch'));
   expect(onOpenEvent).toHaveBeenCalledExactlyOnceWith(lunch);
 });
+
+// "dentist" was still being looked up when "lunch" was typed over it.
+it('still waits when the search before the words typed fails meanwhile', () => {
+  press({ ...dentistFailed, failed: false }, ['Enter'], 'lunch');
+  draw(dentistFailed, 'lunch');
+  draw({ ...found('lunch'), results: null, stale: true });
+  draw(found('lunch'));
+  expect(onOpenEvent).toHaveBeenCalledExactlyOnceWith(lunch);
+});
