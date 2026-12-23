@@ -161,6 +161,14 @@ describe('eventDraftFromPrefill', () => {
     expect(
       eventDraftFromPrefill(dinner, { accountId: 'acc', calendarId: 'cal', extras, timeZone: TZ }),
     ).not.toHaveProperty('attendees');
+    expect(
+      eventDraftFromPrefill(dinner, {
+        accountId: 'acc',
+        calendarId: 'cal',
+        extras: { ...extras, visibility: 'private' },
+        timeZone: TZ,
+      }),
+    ).toMatchObject({ visibility: 'private' });
     // Review: picked coordinates go with the draft, only while they match its text.
     const geo = GeoLocation.make({ lat: 48.2, lng: 16.4, source: "Luigi's" });
     const placed = { ...dinner, location: "Luigi's" };

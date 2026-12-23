@@ -8,6 +8,7 @@ import {
   EventSearchHit,
   geoMatches,
   isCalendarWritable,
+  isMarkedPrivate,
   type SearchBestHit,
   type TaskListInfo,
   type TaskRecord,
@@ -146,7 +147,10 @@ const timeOf = (epochMs: number, timeZone: string): string =>
  * Another one like an entry, as a draft on `today`: its title, its times
  * and length, its place, and the calendar or list it is in when that can
  * take a new one. Not its guests, notes or repeat — "another lunch with
- * Sarah" invites nobody and is one lunch. Today is where it waits for the
+ * Sarah" invites nobody and is one lunch. A private entry's copy is
+ * private too, or its title would be read by whoever shares the calendar;
+ * a "public" one's is not public: the form shows no such mark, so nobody
+ * would know. Today is where it waits for the
  * day: the words that asked for it usually say one, and a turn that says
  * none leaves it there to be seen. `day` is the entry's own, which a
  * stretch said of it ("two weeks after that") counts from; none for a
@@ -211,6 +215,7 @@ export const askActCopy = (
         : {}),
       // Coordinates the entry already holds for this text go with it.
       ...(location && geoMatches(event.geo, location) ? { geo: event.geo } : {}),
+      ...(isMarkedPrivate(event) ? { visibility: event.visibility } : {}),
     },
     item: { kind: 'event', prefill },
   };

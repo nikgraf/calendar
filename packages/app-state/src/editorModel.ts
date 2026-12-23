@@ -21,6 +21,7 @@ import {
   emailKey,
   geoMatches,
   meetingUrl,
+  newEventLossSummary,
   openInMapsUrl,
   placeSuggestionLabel,
   shiftEditorTimes,
@@ -40,6 +41,7 @@ import {
   type EventDraft,
   type EventRecord,
   EventReminders,
+  type EventVisibility,
   type FreeSlot,
   type GeoLocation,
   type ItemKind,
@@ -390,10 +392,11 @@ export const repeatScopeError = ({
  * `delete` keeps it — its `summary` is the whole question
  * (`deleteQuestion`, `deleteTaskQuestion`) — and `allEvents` (a save for
  * all events that drops occurrences changed on their own,
- * `seriesEditLossSummary`) goes back to the form.
+ * `seriesEditLossSummary`) goes back to the form, as `create` does (a new
+ * event whose calendar cannot hold all of it, `newEventLossSummary`).
  */
 export interface EditorConfirmRequest {
-  readonly kind: 'allEvents' | 'convert' | 'delete' | 'move' | 'switch';
+  readonly kind: 'allEvents' | 'convert' | 'create' | 'delete' | 'move' | 'switch';
   /**
    * A `delete` of a series' occurrence, for a platform that asks which
    * events go in the question itself (the Mac): the question without a
@@ -884,6 +887,9 @@ export const useEventEditorModel = ({
   // The URL a task carried in: the form has no control for it, so it goes
   // out with the create draft as it came.
   const [carried, setCarried] = useState<{ readonly url?: string | undefined }>({});
+  // The private mark a copy came with (`askActCopy`): no control for it
+  // either. It stays while another calendar is picked, for a pick back.
+  const [visibility, setVisibility] = useState<EventVisibility | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const write = useOneWrite();
 
@@ -911,10 +917,11 @@ export const useEventEditorModel = ({
       timeChosen,
       title: title.trim(),
       url: carried.url,
+      visibility,
     };
   };
 
-  /** Takes a task's fields over (a create-mode flip or a conversion); guests and location stay. */
+  /** Takes a task's fields over (a create-mode flip or a conversion); guests, location and a copy's mark stay. */
   const adopt = (next: EventConvertValues) => {
     setTitle(next.title);
     setIsAllDay(next.isAllDay);
@@ -974,7 +981,8 @@ export const useEventEditorModel = ({
 
   /**
    * What the form holds beyond the prefill — guests, notes, notifications
-   * (as edited, else undefined) — for a thread to keep with its draft.
+   * (as edited, else undefined), a copy's private mark — for a thread to
+   * keep with its draft.
    */
   const extras = () => ({
     attendees,
@@ -985,6 +993,7 @@ export const useEventEditorModel = ({
     // A stored event's notifications are its own whether edited or not; a
     // new one's are undefined until they leave the calendar's default.
     reminders: existing !== undefined || remindersTouched ? reminders : undefined,
+    visibility,
   });
 
   /**
@@ -1002,6 +1011,7 @@ export const useEventEditorModel = ({
           readonly geo?: GeoLocation | undefined;
           readonly locationAsSaid?: string | undefined;
           readonly reminders: EventReminders | undefined;
+          readonly visibility?: EventVisibility | undefined;
         }
       | undefined,
   ) => {
@@ -1013,6 +1023,7 @@ export const useEventEditorModel = ({
     setDescription(next?.description ?? '');
     setGeo(next?.geo);
     setAsSaid(next?.locationAsSaid ?? '');
+    setVisibility(next?.visibility);
     if (next?.reminders) {
       updateReminders(next.reminders);
     } else {
@@ -1280,6 +1291,8 @@ export const useEventEditorModel = ({
       title: title.trim(),
       ...built,
       ...(targetProvider === 'apple' && carried.url ? { url: carried.url } : {}),
+      // An Apple calendar has no such mark: Save asked before dropping it.
+      ...(targetProvider === 'google' && visibility ? { visibility } : {}),
     };
   };
 
@@ -1363,6 +1376,14 @@ export const useEventEditorModel = ({
             taskListId: task.listId,
           });
         } else {
+          const lost = newEventLossSummary(
+            { visibility },
+            calendarOf(calendarKey)?.provider ?? 'google',
+          );
+          // Ask before writing anything: "keep editing" can pick another calendar.
+          if (lost && !(await confirm({ kind: 'create', subject: 'event', summary: lost }))) {
+            return;
+          }
           await mutations.createEvent(draft);
           created = { event: draft, kind: 'event' };
         }
@@ -1462,7 +1483,7 @@ export const useEventEditorModel = ({
     endTime,
     error,
     existing,
-    /** Guests, notes and edited notifications, for a thread to keep with its draft. */
+    /** Guests, notes, edited notifications and a copy's private mark, for a thread to keep with its draft. */
     extras,
     isAllDay,
     isRecurring,

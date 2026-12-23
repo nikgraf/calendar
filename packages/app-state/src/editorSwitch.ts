@@ -6,6 +6,7 @@ import {
   eventToTaskLossSummary,
   eventValuesToTaskValues,
   isEventToTaskLossy,
+  isMarkedPrivate,
   isTaskMoveLossy,
   isTaskToEventLossy,
   type ItemKind,
@@ -166,7 +167,13 @@ export const switchEditorMode = async ({
   const source = eventModel.values();
   const provider = target?.provider ?? taskModel.provider;
   if (sourceKind === 'new') {
-    const loss = eventToTaskLoss(source, provider, 0);
+    // A copy's private mark is named whatever the list: before Save the
+    // to-do can still go to a shared Reminders list, by hand or in words,
+    // and nothing asks then.
+    const loss = {
+      ...eventToTaskLoss(source, provider, 0),
+      privateMark: isMarkedPrivate(source),
+    };
     const summary = eventToTaskLossSummary(loss, `Switching to a ${next}`);
     if (
       isEventToTaskLossy(loss) &&

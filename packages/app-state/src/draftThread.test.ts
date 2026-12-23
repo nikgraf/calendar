@@ -1955,6 +1955,30 @@ describe('a calendar or a list from the words', () => {
     expect(phraseSteps(same)[0]?.summary).toBe('Dinner with Teo · Fri, Aug 28 · 19:00–20:00');
   });
 
+  it('keeps the private mark a copy came with, wherever the words send it, and through Undo', () => {
+    const marked = { ...inPersonal, visibility: 'private' } as const;
+    const copy = startThread([dinner], 'when was dinner with Teo?', { extras: marked, id: ids() });
+    const sent = refineThread(copy, 'in my work calendar, and invite Anna', [
+      {
+        container: work,
+        guests: {
+          add: [{ email: 'anna@example.com' }],
+          choices: [],
+          invited: ['Anna'],
+          remove: [],
+        },
+        id: 'd1',
+        item: dinner,
+      },
+    ]);
+    expect(sent.drafts[0]?.extras).toMatchObject({
+      attendees: [{ email: 'anna@example.com' }],
+      calendarKey: 'acc:work',
+      visibility: 'private',
+    });
+    expect(undoTurn(sent).drafts[0]?.extras).toEqual(marked);
+  });
+
   it('starts a to-do on the list the phrase named, on blank extras for a form that held none', () => {
     const state = startThread([milk], 'put milk on the shopping list', {
       container: shopping,

@@ -91,6 +91,37 @@ describe('switchEditorMode', () => {
     });
   });
 
+  it('names a private copy’s mark on the way to either to-do kind, and keeps the event on a no', async () => {
+    const form = {
+      ...eventModel,
+      values: () => ({ ...eventModel.values(), visibility: 'private' as const }),
+    };
+    for (const [next, listKey] of [
+      ['reminder', 'apple-reminders:reminders'],
+      // Its list can still become a shared Reminders list before Save.
+      ['task', 'google-a:inbox'],
+    ] as const) {
+      const asked: Array<string> = [];
+      const { model, picked } = taskModel(listKey);
+      const switched = await switchEditorMode({
+        confirm: ({ summary }) => {
+          asked.push(summary);
+          return Promise.resolve(false);
+        },
+        eventModel: form,
+        from: 'event',
+        next,
+        previewEventToTask: () => Promise.reject(new Error('unused')),
+        sourceKind: 'new',
+        taskModel: model,
+        timeZone: 'UTC',
+      });
+      expect(asked).toEqual([`Switching to a ${next} drops the “Private” mark.`]);
+      expect(switched).toBe(false);
+      expect(picked).toEqual([]);
+    }
+  });
+
   it('cannot switch to a kind without a list', async () => {
     const { model } = taskModel('google-a:inbox');
     const switched = await switchEditorMode({

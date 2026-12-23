@@ -20,6 +20,7 @@ import {
   type BackendClient,
   type EventRecord,
   type EventReminders,
+  type EventVisibility,
   type FreeSlot,
   type GeoLocation,
   draftMinutes,
@@ -124,6 +125,8 @@ export interface DraftExtras {
   readonly taskNotes?: string | undefined;
   /** A to-do whose due day the form let go of: its stored day is a placeholder. */
   readonly undated?: boolean | undefined;
+  /** The private mark of the event the draft is a copy of (`askActCopy`): no control shows or sets it. */
+  readonly visibility?: EventVisibility | undefined;
 }
 
 export interface Draft {

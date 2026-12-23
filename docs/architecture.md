@@ -114,6 +114,12 @@ A private event becomes a Google task without a question: nobody else sees a
 task without a time, and the app's Google tasks have only a day.
 A task conversion must account for children that deleting the parent removes.
 
+The Assistant's “another one like it” is a new event, not a move, but it
+keeps a private mark too (`askActCopy`, then `DraftExtras.visibility`). No
+control shows the mark, so “public” is not copied. Save asks before an Apple
+calendar drops the mark. Switching such a draft to a task or a reminder always
+names it, because the list can still change without a question before Save.
+
 When changing the queue, run the [seeded sequences](../packages/sync/src/queueSequence.test.ts)
 as well as unit tests. Cover lost replies, discard, moves, reordering, restarts
 and edits made while another request is in flight. Backfill existing operations
