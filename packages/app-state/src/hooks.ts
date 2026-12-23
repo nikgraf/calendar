@@ -61,7 +61,7 @@ import {
   rangeKey,
   runMutation,
 } from './atoms.ts';
-import { isSettingRead, settingsEditorView } from './settingsEditor.ts';
+import { settingsEditorView } from './settingsEditor.ts';
 
 const AtomsContext = createContext<BackendAtoms | null>(null);
 
@@ -692,10 +692,9 @@ export const useSettingsEditor = <A extends object, R>(
   const [inFlight, setInFlight] = useState(0);
   const lastSeq = useRef(0);
   // A save's invalidation runs before the save resolves, so once it is
-  // back a setting that counts as read already holds it.
+  // back a setting that counts as read (`isSettingRead`) holds it.
   const atom: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>> = useBackendAtoms()[setting];
-  const read = isSettingRead(useAtomValue(atom));
-  const { current, landed } = settingsEditorView(sent, stored, inFlight > 0 || !read);
+  const { current, landed } = settingsEditorView(sent, stored, inFlight, useAtomValue(atom));
   if (landed) {
     // Render-phase state adjustment (the React "derive from props" pattern).
     setSent(null);

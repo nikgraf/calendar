@@ -10,17 +10,19 @@ export const isSettingRead = (result: AsyncResult.AsyncResult<unknown, unknown>)
 
 /**
  * What a settings editor shows (`useSettingsEditor`): the stored value,
- * or the last value sent while it is `settling` (saves in flight, or the
- * read after them). `landed`: that read is back, so the editor drops what
- * it sent and shows what is stored, another editor's change included. Not
- * before: a change undone at once (tick, untick) matches the stored value
- * before the first save's re-read brings the ticked one in.
+ * or the last value sent while saves are in flight or `read`, the
+ * setting's read after them, is not back. `landed`: both are, so the
+ * editor drops what it sent and shows what is stored, another editor's
+ * change included. Not before: a change undone at once (tick, untick)
+ * matches the stored value before the first save's re-read brings the
+ * ticked one in.
  */
 export const settingsEditorView = <A>(
   sent: A | null,
   stored: A | null,
-  settling: boolean,
+  inFlight: number,
+  read: AsyncResult.AsyncResult<unknown, unknown>,
 ): { readonly current: A | null; readonly landed: boolean } => {
-  const landed = sent !== null && stored !== null && !settling;
+  const landed = sent !== null && stored !== null && inFlight === 0 && isSettingRead(read);
   return { current: landed ? stored : (sent ?? stored), landed };
 };

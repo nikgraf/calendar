@@ -271,9 +271,12 @@ describe('backend atoms', () => {
     const { client } = makeStubClient();
     let stored = { enabled: false, includeAppleCalendar: false };
     const reply = Deferred.makeUnsafe<void>();
+    // Open but for the read after the reply.
+    let gate: Effect.Effect<void> = Effect.void;
+    const lastRead = Deferred.makeUnsafe<void>();
     const atoms = makeBackendAtoms({
       ...client,
-      getEventNotificationSettings: () => Effect.sync(() => stored).pipe(Effect.delay('5 millis')),
+      getEventNotificationSettings: () => Effect.suspend(() => gate).pipe(Effect.map(() => stored)),
       // Stored at once; the reply waits for the permission prompt.
       setEventNotificationSettings: (settings) =>
         Effect.sync(() => {
@@ -292,10 +295,12 @@ describe('backend atoms', () => {
     await vi.waitFor(() => expect(stored.enabled).toBe(true));
     // The other window writes the same setting while the prompt is open.
     stored = { enabled: true, includeAppleCalendar: true };
+    gate = Deferred.await(lastRead);
     await Effect.runPromise(Deferred.succeed(reply, undefined));
     await save;
     // What useSettingsEditor builds on: never "read" with the value from before.
     expect(isSettingRead(registry.get(setting))).toBe(false);
+    await Effect.runPromise(Deferred.succeed(lastRead, undefined));
     const read = await waitFor(() => registry.get(setting), isSettingRead);
     expect(AsyncResult.getOrThrow(read)).toEqual({ enabled: true, includeAppleCalendar: true });
     unmount();
