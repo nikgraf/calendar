@@ -3,7 +3,8 @@
  * latest, whether it searches for free time, and which search a change of
  * scope let go of. An older turn may still be out after a later one began
  * (dictation takes a phrase back and sends it grown), so everything here
- * is told from the numbers, not from what has ended.
+ * is told from the numbers, not from what has ended. The form's "Find a
+ * time" counts its searches and readings the same way (`finderRequests.ts`).
  */
 export interface ThreadRequests {
   /** The newest request; whatever lets an answer go moves it on. */
