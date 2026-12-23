@@ -364,6 +364,14 @@ describe('The question before a delete', () => {
       expect((await cdp.evaluate(edges, '[data-selected]')).right).toBeLessThan(pointer.x);
       await cdp.pressDelete();
       await cdp.waitUntil(besideSelected, PANEL, null);
+      const underPointer = await cdp.evaluate(
+        (_: PageKit, panel: string, x: number, y: number) =>
+          document.elementFromPoint(x, y)?.closest(panel) !== null,
+        PANEL,
+        pointer.x,
+        pointer.y,
+      );
+      expect(underPointer).toBe(false);
       // A second click in place keeps the event.
       await cdp.click(pointer.x, pointer.y);
       await cdp.waitUntil(($, question: string) => !$.has(question), QUESTION);

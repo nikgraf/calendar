@@ -75,6 +75,12 @@ export interface AnchorRect {
   readonly top: number;
 }
 
+/** A panel's or the window's size, in px. */
+export interface Size {
+  readonly height: number;
+  readonly width: number;
+}
+
 /** A point in the window, in viewport px. */
 export interface ScreenPoint {
   readonly x: number;
@@ -96,28 +102,39 @@ const BESIDE_LEAD = 12;
  *
  * `pointer` is where the pointer rests, when that may be off the block:
  * the panel that opens as an event is selected narrows the days, and the
- * event moves from under it. A side whose columns hold the pointer counts
- * as one without room, at any height: the panel's own is not known here.
+ * event moves from under it. A side where the panel could cover it counts
+ * as one without room. `panel.height` is the most the panel can take: it
+ * is not drawn yet. Only a panel far taller than usual (a title of four
+ * lines) finds no clear place, beside the first days of a small window.
  */
 export const placeBeside = (
   rect: AnchorRect,
-  panelWidth: number,
-  viewportWidth: number,
+  panel: Size,
+  viewport: Size,
   pointer: ScreenPoint | null = null,
 ): PopoverPlace => {
-  const clear = (left: number): boolean =>
-    pointer === null || pointer.x < left || pointer.x > left + panelWidth;
   const right = rect.right + POPOVER_GAP;
-  const left = rect.left - POPOVER_GAP - panelWidth;
+  const left = rect.left - POPOVER_GAP - panel.width;
   const anchorY = Math.max(POPOVER_MARGIN, rect.top - BESIDE_LEAD);
+  // The highest a panel of that height starts (`popoverTop` moves it up to end inside the window).
+  const highest = Math.min(
+    anchorY,
+    Math.max(POPOVER_MARGIN, viewport.height - POPOVER_MARGIN - panel.height),
+  );
+  const clear = (panelLeft: number): boolean =>
+    pointer === null ||
+    pointer.x < panelLeft ||
+    pointer.x > panelLeft + panel.width ||
+    pointer.y < highest ||
+    pointer.y > anchorY + panel.height;
   const arrow = { y: (rect.top + rect.bottom) / 2 };
-  if (right + panelWidth + POPOVER_MARGIN <= viewportWidth && clear(right)) {
+  if (right + panel.width + POPOVER_MARGIN <= viewport.width && clear(right)) {
     return { align: 'start', anchor: { x: right, y: anchorY }, arrow };
   }
   if (left >= POPOVER_MARGIN && clear(left)) {
     return { align: 'end', anchor: { x: rect.left - POPOVER_GAP, y: anchorY }, arrow };
   }
-  const lastLeft = Math.max(POPOVER_MARGIN, viewportWidth - POPOVER_MARGIN - panelWidth);
+  const lastLeft = Math.max(POPOVER_MARGIN, viewport.width - POPOVER_MARGIN - panel.width);
   return {
     align: 'start',
     anchor: {

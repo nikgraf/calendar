@@ -17,8 +17,12 @@ import {
 } from '../ui/popoverPlacement.ts';
 import { selectedBlockRect } from './selectedBlock.ts';
 
-/** The popover's width (`w-68`), in px: `placeBeside` needs it before the panel is drawn. */
-const WIDTH = 272;
+/**
+ * The popover's size in px, which `placeBeside` needs before the panel is
+ * drawn: its width (`w-68`), and the most its height can be, with a title
+ * that scrolls, a date on two lines and a series' three choices.
+ */
+const PANEL = { height: 304, width: 272 };
 
 /**
  * What asked for a delete: the Delete key on the calendar, for the
@@ -40,7 +44,12 @@ export const locateDelete = (from: DeleteFrom, button: Element | null): PopoverP
   if (from.kind === 'block') {
     const block = selectedBlockRect();
     if (block) {
-      return placeBeside(block, WIDTH, window.innerWidth, from.pointer);
+      return placeBeside(
+        block,
+        PANEL,
+        { height: window.innerHeight, width: window.innerWidth },
+        from.pointer,
+      );
     }
   }
   if (button) {
@@ -48,7 +57,7 @@ export const locateDelete = (from: DeleteFrom, button: Element | null): PopoverP
   }
   return {
     align: 'start',
-    anchor: { x: (window.innerWidth - WIDTH) / 2, y: window.innerHeight / 3 },
+    anchor: { x: (window.innerWidth - PANEL.width) / 2, y: window.innerHeight / 3 },
   };
 };
 
