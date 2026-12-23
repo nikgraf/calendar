@@ -381,6 +381,11 @@ These choices still shape Solunivo. For how they work, see the
 - **Hands-free dictation** (2026-11-24, #377, #378, #381). Pause live speech
   recognition while processing a phrase, then resume. Parakeet can reread
   a finished phrase locally when installed.
+- **A closed field sends no more words** (2026-12-23, #518). A field that goes
+  drops what was said into it and not sent yet, also while it is still read:
+  on the Mac, words left behind in Ask opened the editor over the search.
+  Rejected: a check in Ask alone, since every field had it. Open: a question
+  typed while a recording is read is replaced by the recording's words.
 - **Assistant history** (2026-11-26, #386). Saving sessions is opt-in. Keep
   at most 200 on the device as text, not audio.
 - **Model evaluation** (2026-11-15, #327). Reserve a blind set to measure
