@@ -110,6 +110,71 @@ describe('the solunivo command on PATH', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('a link that only looks like another copy’s stays', async () => {
+    // Named like the wrapper, but no app; and one that leads out of its app.
+    const loose = join(root, 'evil/Contents/Resources/solunivo-cli');
+    const bundled = join(root, 'Evil.app/Contents/Resources/solunivo-cli');
+    const script = join(root, 'script');
+    writeFileSync(script, '#!/bin/sh\n');
+    mkdirSync(join(root, 'evil/Contents/Resources'), { recursive: true });
+    mkdirSync(join(root, 'Evil.app/Contents/Resources'), { recursive: true });
+    writeFileSync(loose, '#!/bin/sh\n');
+    symlinkSync(script, bundled);
+    mkdirSync(dir);
+    for (const target of [loose, bundled]) {
+      const plant = () => {
+        rmSync(link(), { force: true });
+        symlinkSync(target, link());
+      };
+      plant();
+      expect(await readCommandLink(place())).toEqual({ kind: 'taken', path: link() });
+      // Planted while the dialog is open, the script judges it the same.
+      rmSync(link());
+      chmodSync(dir, 0o555);
+      await expect(installCommandLink(place(), fakeAdmin([], plant))).rejects.toThrow(
+        /not Solunivo’s/u,
+      );
+      expect(readlinkSync(link())).toBe(target);
+      rmSync(link());
+    }
+  });
+
+  it('the script replaces and removes another copy’s link, dangling or not', async () => {
+    const other = join(root, 'Old.app/Contents/Resources/solunivo-cli');
+    mkdirSync(dir);
+    for (const exists of [false, true]) {
+      if (exists) {
+        mkdirSync(join(root, 'Old.app/Contents/Resources'), { recursive: true });
+        writeFileSync(other, '#!/bin/sh\n');
+      }
+      symlinkSync(other, link());
+      chmodSync(dir, 0o555);
+      expect(await installCommandLink(place(), fakeAdmin([]))).toBe('done');
+      expect(readlinkSync(link())).toBe(wrapper);
+      rmSync(link());
+      symlinkSync(other, link());
+      chmodSync(dir, 0o555);
+      expect(await removeCommandLink(place(), fakeAdmin([]))).toBe('done');
+      expect(await readCommandLink(place())).toEqual({ kind: 'absent', path: link() });
+    }
+  });
+
+  it('the script leaves a folder alone that other users can change', async () => {
+    mkdirSync(dir);
+    const open = () => chmodSync(dir, 0o777);
+    chmodSync(dir, 0o555);
+    await expect(installCommandLink(place(), fakeAdmin([], open))).rejects.toThrow(
+      /Other users can change/u,
+    );
+    expect(await readCommandLink(place())).toEqual({ kind: 'absent', path: link() });
+    symlinkSync(wrapper, link());
+    chmodSync(dir, 0o555);
+    await expect(removeCommandLink(place(), fakeAdmin([], open))).rejects.toThrow(
+      /Other users can change/u,
+    );
+    expect(readlinkSync(link())).toBe(wrapper);
+  });
+
   it('replaces another copy’s link, even a dangling one', async () => {
     const other = '/Applications/Old Solunivo.app/Contents/Resources/solunivo-cli';
     await installCommandLink({ dir, name: 'solunivo', wrapper: other }, noAdmin);

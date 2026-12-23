@@ -318,26 +318,28 @@ const requestApproval = (
   Effect.gen(function* () {
     const requests = yield* AgentRequestRepo;
     const signals = yield* AgentSignals;
-    const dedupeKey = `${name}:${stable(input)}`;
+    const asking = {
+      agentId: agent.id,
+      agentName: agent.name,
+      createdAt: yield* Clock.currentTimeMillis,
+      id: newId(),
+      input,
+      status: 'pending',
+      summary,
+      tool: name,
+    } as const;
+    const asked = yield* requests.ask(
+      { ...asking, dedupeKey: `${name}:${stable(input)}` },
+      MAX_PENDING_PER_AGENT,
+    );
+    if (asked.kind === 'full') {
+      return yield* AgentLimitError.make({
+        message: `${MAX_PENDING_PER_AGENT} requests are already waiting for the user's approval. Wait for those before asking for more.`,
+      });
+    }
     // A retry of the same write joins the request already waiting.
-    let request = yield* requests.findPending(agent.id, dedupeKey);
-    if (!request) {
-      if ((yield* requests.countPending(agent.id)) >= MAX_PENDING_PER_AGENT) {
-        return yield* AgentLimitError.make({
-          message: `${MAX_PENDING_PER_AGENT} requests are already waiting for the user's approval. Wait for those before asking for more.`,
-        });
-      }
-      request = {
-        agentId: agent.id,
-        agentName: agent.name,
-        createdAt: yield* Clock.currentTimeMillis,
-        id: newId(),
-        input,
-        status: 'pending',
-        summary,
-        tool: name,
-      };
-      yield* requests.insert({ ...request, dedupeKey });
+    const request = asked.kind === 'joined' ? asked.request : asking;
+    if (asked.kind === 'queued') {
       yield* signals.publish({ request, type: 'approvalRequested' });
     }
     yield* signals.awaitSettled(request.id, APPROVAL_WAIT_MS);

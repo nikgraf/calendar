@@ -19,6 +19,8 @@ checks permissions. The app's internal RPC handlers do not.
 Each app has separate grants, tokens and storage. Packaged apps link their
 command into `/usr/local/bin` and may request administrator approval. Move
 the app to Applications first. The installer leaves unrelated programs alone.
+The administrator step also refuses a folder that belongs to another user or
+that everyone can write to.
 The packaged relay can start the app in the background. Start the dev app yourself.
 
 ## Tools
@@ -108,7 +110,7 @@ occurrence's own day.
 
 ### Ask first
 
-1. `callTool` resolves and checks the write. The app stores the input and creates its own full summary. Identical pending requests share one entry.
+1. `callTool` resolves and checks the write. The app stores the input and creates its own full summary. Identical pending requests share one entry. An agent can have ten waiting. `AgentRequestRepo.ask` checks both in the transaction that queues the request.
 2. The Mac app notifies the user. Only the in-app dialog can approve. After about 25 seconds the tool returns `pending_approval` with a `requestId`. Poll `get_request` rather than resubmitting.
 3. Accept only a pending request, once, within 24 hours. Replan from stored input using the current agent, permissions and item. Run only if `sameSummary` matches exactly. Otherwise fail without writing.
 

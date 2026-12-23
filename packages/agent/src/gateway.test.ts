@@ -2,14 +2,14 @@ import { AppleCalendarUnavailableError } from '@calendar/apple-calendar';
 import { APPLE_CALENDAR_ACCOUNT_ID, APPLE_REMINDERS_ACCOUNT_ID, TaskRecord } from '@calendar/core';
 import { AccountRepo, EventRepo, PendingOpRepo, TaskRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
-import { Effect, Fiber } from 'effect';
+import { Effect, Fiber, Scheduler } from 'effect';
 import { TestClock } from 'effect/testing';
 import { describe } from 'vite-plus/test';
 import type { CalendarDto, EventDto, TaskDto } from './dto.ts';
 import { callTool, decideRequest, MAX_PENDING_PER_AGENT } from './gateway.ts';
 import { createAgent, removeAgent, updateAgent } from './manage.ts';
 import { EMPTY_POLICY } from './policy.ts';
-import type { AgentRecord } from './store.ts';
+import { type AgentRecord, AgentRequestRepo } from './store.ts';
 import { activity, failureOf, jsonText, untilAsked, watchApprovals } from './testing/calls.ts';
 import {
   ACCOUNT,
@@ -921,6 +921,44 @@ describe('ask first', () => {
         (yield* failureOf(callTool(agent, 'create_event', { ...input, title: 'One too many' })))
           ._tag,
       ).toBe('RateLimited');
+    }).pipe(Effect.provide(world.layer));
+  });
+
+  it.effect('writes sent at once neither pass the cap nor queue one write twice', () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      const agent = yield* storedAgent();
+      const asked = yield* watchApprovals;
+      const input = newEvent(refs.calendar('work'));
+      const calls = yield* Effect.forkChild(
+        Effect.all(
+          Array.from({ length: MAX_PENDING_PER_AGENT + 5 }, (_, index) =>
+            Effect.result(
+              // The first two are the same write.
+              callTool(agent, 'create_event', { ...input, title: `Dinner ${Math.max(index, 1)}` }),
+            ),
+          ),
+          { concurrency: 'unbounded' },
+        ).pipe(
+          // Every step gives way to the other calls, so they meet between a look and its insert.
+          Effect.provideService(Scheduler.MaxOpsBeforeYield, 1),
+        ),
+      );
+      // Long enough for every call to be waiting or refused, not only the first ten.
+      for (let spins = 0; spins < 3000; spins += 1) {
+        yield* Effect.yieldNow;
+      }
+      expect(asked).toHaveLength(MAX_PENDING_PER_AGENT);
+      yield* TestClock.adjust('26 seconds');
+      const results = yield* Fiber.join(calls);
+      expect(results.slice(0, 2).map((result) => result._tag)).toEqual(['Success', 'Success']);
+      expect(
+        results.flatMap((result) => (result._tag === 'Failure' ? [result.failure._tag] : [])),
+      ).toEqual(Array.from({ length: 4 }, () => 'RateLimited'));
+      expect(new Set(asked.map((request) => request.summary.title)).size).toBe(
+        MAX_PENDING_PER_AGENT,
+      );
+      expect(yield* (yield* AgentRequestRepo).listPending).toHaveLength(MAX_PENDING_PER_AGENT);
     }).pipe(Effect.provide(world.layer));
   });
 

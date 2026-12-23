@@ -42,8 +42,8 @@ export type AdminRunner = (
   args: ReadonlyArray<string>,
 ) => Promise<AdminOutcome>;
 
-/** A link the bundled wrapper of some copy of the app would be. */
-const WRAPPER_SUFFIX = '/Contents/Resources/solunivo-cli';
+/** Where the bundled wrapper of some copy of the app would be. */
+const WRAPPER_SUFFIX = '.app/Contents/Resources/solunivo-cli';
 
 const linkPath = (place: CommandPlace): string => join(place.dir, place.name);
 
@@ -65,6 +65,23 @@ const sameFile = async (a: string, b: string): Promise<boolean> => {
     return (await realpath(a)) === (await realpath(b));
   } catch {
     return false;
+  }
+};
+
+/**
+ * Whether a link to `target` is another copy of the app's. What the target
+ * leads to counts too, as long as it exists: a copy that was deleted
+ * leaves a dangling link behind, and that one may be replaced.
+ */
+const isOtherCopy = async (path: string, target: string): Promise<boolean> => {
+  if (!target.endsWith(WRAPPER_SUFFIX)) {
+    return false;
+  }
+  try {
+    const real = await realpath(path);
+    return real.endsWith(WRAPPER_SUFFIX) && (await lstat(real)).isFile();
+  } catch {
+    return true;
   }
 };
 
@@ -103,7 +120,7 @@ export const readCommandLink = async (place: CommandPlace): Promise<CommandLink>
   if (target === place.wrapper || (await sameFile(path, place.wrapper))) {
     return { kind: 'installed', path };
   }
-  if (!target.endsWith(WRAPPER_SUFFIX)) {
+  if (!(await isOtherCopy(path, target))) {
     return { kind: 'taken', path };
   }
   return isTranslocated(place.wrapper)
@@ -114,25 +131,41 @@ export const readCommandLink = async (place: CommandPlace): Promise<CommandLink>
 /*
  * The privileged scripts. Paths arrive as arguments, never in the text.
  * Install creates the folder when it is missing (`/usr/local/bin`, and
- * `/usr/local` with it, root's like the rest of /usr); apart from that,
- * each one touches nothing but Solunivo's own symlink at "$link", judged
- * again as root as `readCommandLink` judged it: anything else put there
- * after the pane read it (a file, another program's link) stops it.
+ * `/usr/local` with it, root's like the rest of /usr). Apart from that,
+ * each one touches nothing but Solunivo's own symlink at "$link":
+ * - OWN_FOLDER: the folder must belong to whoever runs the script (root)
+ *   and not be writable by everyone. Otherwise another user could have put
+ *   the link there, or swap it between the check and the change.
+ * - ONLY_OURS judges the link again as root as `readCommandLink` judged
+ *   it: anything else put there after the pane read it (a file, another
+ *   program's link) stops it.
  */
+const ARGS = 'dir="$1"; wrapper="$2"; link="$3"';
+const OWN_FOLDER = [
+  'if [ ! -O "$dir" ] || [ -n "$(/usr/bin/find -H "$dir" -prune -perm -0002)" ]; then',
+  '  echo "Other users can change $dir, so Solunivo leaves it alone." >&2; exit 4',
+  'fi',
+];
 const ONLY_OURS = [
+  'not_ours() { echo "$link is not Solunivo’s" >&2; exit 3; }',
+  `is_wrapper() { case "$1" in *${WRAPPER_SUFFIX}) ;; *) return 1 ;; esac; }`,
   'if [ -L "$link" ]; then',
-  '  case "$(/usr/bin/readlink "$link")" in',
-  `    */Contents/Resources/solunivo-cli) ;;`,
-  '    *) [ "$link" -ef "$wrapper" ] || { echo "$link is not Solunivo’s" >&2; exit 3; } ;;',
-  '  esac',
-  'elif [ -e "$link" ]; then echo "$link is not Solunivo’s" >&2; exit 3; fi',
+  '  if [ ! "$link" -ef "$wrapper" ]; then',
+  '    is_wrapper "$(/usr/bin/readlink "$link")" || not_ours',
+  '    if [ -e "$link" ]; then',
+  '      [ -f "$link" ] && is_wrapper "$(/bin/realpath "$link")" || not_ours',
+  '    fi',
+  '  fi',
+  'elif [ -e "$link" ]; then not_ours; fi',
 ];
 const INSTALL_SCRIPT = [
-  'dir="$1"; wrapper="$2"; link="$3"',
+  ARGS,
+  '/bin/mkdir -p "$dir" || exit 1',
+  ...OWN_FOLDER,
   ...ONLY_OURS,
-  '/bin/mkdir -p "$dir" && /bin/ln -sfn "$wrapper" "$link"',
+  '/bin/ln -sfn "$wrapper" "$link"',
 ].join('\n');
-const REMOVE_SCRIPT = ['link="$1"; wrapper="$2"', ...ONLY_OURS, '/bin/rm -f "$link"'].join('\n');
+const REMOVE_SCRIPT = [ARGS, ...OWN_FOLDER, ...ONLY_OURS, '/bin/rm -f "$link"'].join('\n');
 
 const refusal = (current: CommandLink): Error => {
   switch (current.kind) {
@@ -209,7 +242,7 @@ export const removeCommandLink = async (
   return admin(
     `Solunivo wants to remove the ${place.name} command from ${place.dir}.`,
     REMOVE_SCRIPT,
-    [path, place.wrapper],
+    [place.dir, place.wrapper, path],
   );
 };
 
