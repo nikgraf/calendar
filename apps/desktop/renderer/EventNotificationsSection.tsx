@@ -22,6 +22,7 @@ import { useState } from 'react';
 export function EventNotificationsSection() {
   const { setEventNotificationSettings } = useBackendMutations();
   const [settings, persist] = useSettingsEditor(
+    'eventNotificationSettings',
     useEventNotificationSettings(),
     setEventNotificationSettings,
   );

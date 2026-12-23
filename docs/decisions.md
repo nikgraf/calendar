@@ -160,6 +160,14 @@ These choices still shape Solunivo. For how they work, see the
   way: holding the iPhone's microphone right after a thumb slipped off it no
   longer turns it off. Rejected: `useReducer`, which needs an effect again to
   carry out each step, and shows a second press in one frame the old state.
+- **When a settings editor lets go** (2026-12-23, #517). It shows what it
+  sent until its saves are back and the setting has been read again, then
+  whatever is stored. Waiting for the stored value to equal the sent one hid
+  a change another window made while the permission prompt held the save, and
+  the next save wrote over it. A failed read doesn't count. Rejected:
+  comparing values as well, which cannot tell an old value from another
+  editor's. Open: an editor still saves the whole setting, so two windows
+  changing it before either has read the other's keep the later one.
 - **Full event history** (2026-09-14). Download Google events in pages, with
   no start date. A single initial sync takes longer, but older events work
   offline and we don't need a second backfill process.

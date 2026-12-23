@@ -9,7 +9,7 @@ import {
   TaskRecord,
 } from '@calendar/core';
 import { ACCOUNTS_KEY, deviceSettingsKey, EVENTS_KEY, TASKS_KEY } from '@calendar/db/keys';
-import { Effect } from 'effect';
+import { Deferred, Effect } from 'effect';
 import { AsyncResult, Atom, AtomRegistry } from 'effect/reactivity';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import {
@@ -21,6 +21,7 @@ import {
   runMutation,
   searchKey,
 } from './atoms.ts';
+import { isSettingRead } from './settingsEditor.ts';
 
 const account = Account.make({
   contactsEnabled: false,
@@ -263,6 +264,46 @@ describe('backend atoms', () => {
     const [first, second] = await Promise.all([call('first'), call('second')]);
     expect([first.attendees, second.attendees]).toEqual([1, 2]);
     expect(finished.sort()).toEqual(['first', 'second']);
+    registry.dispose();
+  });
+
+  it('a settings save comes back to a setting that waits for its read, which brings what is stored', async () => {
+    const { client } = makeStubClient();
+    let stored = { enabled: false, includeAppleCalendar: false };
+    const reply = Deferred.makeUnsafe<void>();
+    // Open but for the read after the reply.
+    let gate: Effect.Effect<void> = Effect.void;
+    const lastRead = Deferred.makeUnsafe<void>();
+    const atoms = makeBackendAtoms({
+      ...client,
+      getEventNotificationSettings: () => Effect.suspend(() => gate).pipe(Effect.map(() => stored)),
+      // Stored at once; the reply waits for the permission prompt.
+      setEventNotificationSettings: (settings) =>
+        Effect.sync(() => {
+          stored = settings;
+        }).pipe(Effect.andThen(Deferred.await(reply)), Effect.as({ notificationsGranted: true })),
+    });
+    const registry = AtomRegistry.make();
+    const setting = atoms.eventNotificationSettings;
+    const unmount = registry.mount(setting);
+    await waitFor(() => registry.get(setting), isSettingRead);
+
+    const save = runMutation(registry, atoms, 'setEventNotificationSettings', {
+      enabled: true,
+      includeAppleCalendar: false,
+    });
+    await vi.waitFor(() => expect(stored.enabled).toBe(true));
+    // The other window writes the same setting while the prompt is open.
+    stored = { enabled: true, includeAppleCalendar: true };
+    gate = Deferred.await(lastRead);
+    await Effect.runPromise(Deferred.succeed(reply, undefined));
+    await save;
+    // What useSettingsEditor builds on: never "read" with the value from before.
+    expect(isSettingRead(registry.get(setting))).toBe(false);
+    await Effect.runPromise(Deferred.succeed(lastRead, undefined));
+    const read = await waitFor(() => registry.get(setting), isSettingRead);
+    expect(AsyncResult.getOrThrow(read)).toEqual({ enabled: true, includeAppleCalendar: true });
+    unmount();
     registry.dispose();
   });
 

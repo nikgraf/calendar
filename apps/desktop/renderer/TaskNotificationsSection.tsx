@@ -21,6 +21,7 @@ import { ReminderTimeInput } from './BirthdayReminderList.tsx';
 export function TaskNotificationsSection() {
   const { setTaskNotificationSettings } = useBackendMutations();
   const [settings, persist] = useSettingsEditor(
+    'taskNotificationSettings',
     useTaskNotificationSettings(),
     setTaskNotificationSettings,
   );
