@@ -61,6 +61,12 @@ import {
   rangeKey,
   runMutation,
 } from './atoms.ts';
+import {
+  overrideFailed,
+  overrideSaved,
+  type OverrideSaves,
+  pendingOverride,
+} from './birthdayOverrideSaves.ts';
 import { settingsEditorView } from './settingsEditor.ts';
 
 const AtomsContext = createContext<BackendAtoms | null>(null);
@@ -550,7 +556,8 @@ export interface BirthdayOverrideEditor {
 /**
  * The detail view's per-person reminder editor. A save shows its value at
  * once and keeps showing it until the refetch it set off has landed, so
- * two quick toggles both land; after that the stored list is the truth
+ * two quick toggles both land; one that fails gives way to the save
+ * before it. After that the stored list is the truth
  * again, so a change made elsewhere while the view stays open (Reset in
  * Settings, an import, the settings file) shows up instead of being
  * shadowed by the last value sent.
@@ -598,25 +605,12 @@ export const useBirthdayOverrideEditor = (
   const loaded = refreshed && settings !== null && overrides !== null;
   const { setBirthdayReminderOverride } = useBackendMutations();
   const key = birthdayMergeKey(record);
-  // The latest save, shown until stored data has caught up with it.
-  // `reminders: null` sent "use the general ones".
-  const [sent, setSent] = useState<
-    | {
-        readonly key: string;
-        readonly reminders: ReadonlyArray<BirthdayReminder> | null;
-        /** The backend acknowledged it; its refetch was already under way. */
-        readonly saved: boolean;
-        readonly seq: number;
-      }
-    | undefined
-  >(undefined);
+  const [sent, setSent] = useState<OverrideSaves>([]);
   const lastSeq = useRef(0);
-  // A save's invalidation runs before the save resolves, so once it is
-  // acknowledged a list that is no longer waiting already holds it.
-  const pending = sent?.key === key && !(sent.saved && !overridesResult.waiting) ? sent : undefined;
-  if (sent !== undefined && pending === undefined) {
+  const pending = pendingOverride(sent, key, overridesResult.waiting);
+  if (sent.length > 0 && pending === undefined) {
     // Render-phase state adjustment (the React "derive from props" pattern).
-    setSent(undefined);
+    setSent([]);
   }
   const stored = overrides ? findBirthdayOverride(overrides, record)?.reminders : undefined;
   const own = pending ? pending.reminders : stored;
@@ -625,16 +619,16 @@ export const useBirthdayOverrideEditor = (
     lastSeq.current += 1;
     const seq = lastSeq.current;
     const reminders = next === null ? null : canonicalBirthdayReminders(next);
-    setSent({ key, reminders, saved: false, seq });
+    setSent((saves) => [...saves, { key, reminders, saved: false, seq }]);
     return setBirthdayReminderOverride({
       day: record.day,
       displayName: record.displayName,
       month: record.month,
       reminders,
     }).then(
-      () => setSent((current) => (current?.seq === seq ? { ...current, saved: true } : current)),
+      () => setSent((saves) => overrideSaved(saves, seq)),
       (error: unknown) => {
-        setSent((current) => (current?.seq === seq ? undefined : current));
+        setSent((saves) => overrideFailed(saves, seq));
         throw error;
       },
     );
