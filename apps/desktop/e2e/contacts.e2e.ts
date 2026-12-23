@@ -242,6 +242,40 @@ describe('invitee combobox', () => {
     expect(await chips()).toEqual(['e2e@example.com', 'bob@example.com']);
   });
 
+  it('tints the row Enter takes: none beside a whole address, until the arrows pick one', async () => {
+    const { cdp } = app;
+    const tinted = () =>
+      cdp.evaluate(($) =>
+        $.all('[role="option"][aria-selected="true"]').map((el) => el.textContent),
+      );
+    // A whole address that is also the start of a contact's.
+    await typeInvitee('dan@example.co');
+    await cdp.waitUntil(($) => $.has('[role="option"]:not([data-stale])'));
+    expect(await tinted()).toEqual([]);
+    await pressKey('Enter');
+    await cdp.waitUntil(($) => $.has('[data-invitee="dan@example.co"]'));
+
+    await typeInvitee('kevin@example.co');
+    await cdp.waitUntil(($) => $.has('[role="option"]:not([data-stale])'));
+    await pressKey('ArrowDown');
+    await cdp.waitUntil(($) => $.has('[role="option"][aria-selected="true"]'));
+    expect(await tinted()).toEqual([expect.stringContaining('Kevin Saved')]);
+    await pressKey('Enter');
+    await cdp.waitUntil(($) => $.has('[data-invitee="kevin@example.com"]'));
+    expect(await chips()).toEqual([
+      'e2e@example.com',
+      'bob@example.com',
+      'dan@example.co',
+      'kevin@example.com',
+    ]);
+    for (const email of ['dan@example.co', 'kevin@example.com']) {
+      await cdp.evaluate(($, label: string) => {
+        $.el(`[aria-label="${label}"]`)!.click();
+      }, `Remove ${email}`);
+      await cdp.waitUntil(($, chip: string) => !$.has(`[data-invitee="${chip}"]`), email);
+    }
+  });
+
   it('saves the guest list as an update op that keeps the organizer intact', async () => {
     const { cdp } = app;
     await cdp.clickButtonWithText('Save');

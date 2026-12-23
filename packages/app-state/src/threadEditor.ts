@@ -189,6 +189,7 @@ const EVENT_EDITS = [
   'setDescription',
   'setEndDate',
   'setEndTime',
+  'setGuestText',
   'setIsAllDay',
   'setLocation',
   'setReminderMinutes',

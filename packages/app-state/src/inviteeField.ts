@@ -1,6 +1,8 @@
-import { emailKey, isValidEmail, type AttendeeInput, type Contact } from '@calendar/core';
+import { emailKey, type AttendeeInput, type Contact } from '@calendar/core';
 import { useEffect, useState } from 'react';
 import { useBackendMutations, useContactsSearch } from './hooks.ts';
+import { movedHighlight, shownHighlight } from './suggestionHighlight.ts';
+import { typedGuest } from './typedGuest.ts';
 
 /** Keystroke → query debounce; one rpc per pause, not per character. */
 const DEBOUNCE_MS = 150;
@@ -15,6 +17,9 @@ export interface InviteeFieldOptions {
   readonly isProtected?: ((email: string) => boolean) | undefined;
   readonly onAdd: (input: AttendeeInput) => boolean;
   readonly onRemove: (email: string) => void;
+  readonly setText: (text: string) => void;
+  /** The field's text, held by the editor model: Save counts a whole address in it (`withTypedGuest`). */
+  readonly text: string;
 }
 
 /**
@@ -32,10 +37,12 @@ export const useInviteeField = ({
   isProtected,
   onAdd,
   onRemove,
+  setText: setFieldText,
+  text,
 }: InviteeFieldOptions) => {
-  const [text, setTextState] = useState('');
   const [query, setQuery] = useState('');
-  const [highlight, setHighlight] = useState(0);
+  // The row pointed at with the arrows or the mouse; null until one is.
+  const [pointed, setPointed] = useState<number | null>(null);
   const [permission, setPermission] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { connectContacts } = useBackendMutations();
@@ -54,19 +61,24 @@ export const useInviteeField = ({
     .filter((contact) => !taken.has(emailKey(contact.email)))
     .slice(0, SHOWN);
   const stale = search.stale || query.trim() !== text.trim();
-  const highlighted = stale
-    ? undefined
-    : suggestions[Math.min(highlight, Math.max(suggestions.length - 1, 0))];
+  // The row Enter takes, and so the one tinted; -1 for none. A whole typed
+  // address wins over the first row, never over a row pointed at.
+  const highlight = shownHighlight({
+    count: suggestions.length,
+    pointed: pointed ?? (typedGuest(text) ? -1 : 0),
+    stale,
+  });
+  const highlighted = suggestions[highlight];
 
   const reset = () => {
-    setTextState('');
+    setFieldText('');
     setQuery('');
-    setHighlight(0);
+    setPointed(null);
   };
 
   const setText = (next: string) => {
-    setTextState(next);
-    setHighlight(0);
+    setFieldText(next);
+    setPointed(null);
   };
 
   const choose = (contact: Contact) => {
@@ -74,23 +86,26 @@ export const useInviteeField = ({
     reset();
   };
 
-  /** Accepts the typed address when it is one; returns whether it did. */
-  const addTyped = (): boolean => {
-    const trimmed = text.trim().replace(/,$/, '');
-    if (!isValidEmail(trimmed)) {
+  /**
+   * Accepts the typed address when it is one; returns whether it did.
+   * `typed`: text just entered that has not rendered yet.
+   */
+  const addTyped = (typed: string = text): boolean => {
+    const guest = typedGuest(typed);
+    if (guest === undefined) {
       return false;
     }
-    onAdd({ email: trimmed });
+    onAdd(guest);
     reset();
     return true;
   };
 
-  /** Enter: a fully typed address is explicit; otherwise the highlighted row, if any. */
+  /** Enter: the highlighted row, if any; otherwise a fully typed address. */
   const acceptEnter = () => {
-    if (isValidEmail(text) || !highlighted) {
-      addTyped();
-    } else {
+    if (highlighted) {
       choose(highlighted);
+    } else {
+      addTyped();
     }
   };
 
@@ -98,7 +113,14 @@ export const useInviteeField = ({
     if (stale || suggestions.length === 0) {
       return;
     }
-    setHighlight((index) => (index + delta + suggestions.length) % suggestions.length);
+    setPointed(movedHighlight(highlight, delta, suggestions.length));
+  };
+
+  /** The mouse over a row. Rows can appear under a resting mouse, so it never outranks a whole address. */
+  const setHighlight = (index: number) => {
+    if (!stale && !typedGuest(text)) {
+      setPointed(index);
+    }
   };
 
   /** Backspace on an empty input removes the last removable chip. */

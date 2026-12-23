@@ -43,11 +43,15 @@ export function InviteeField({
   attendeeStatus,
   onAdd,
   onRemove,
+  setText: setGuestText,
+  text: guestText,
 }: {
   attendees: ReadonlyArray<AttendeeInput>;
   attendeeStatus: (email: string) => Attendee | undefined;
   onAdd: (input: AttendeeInput) => boolean;
   onRemove: (email: string) => void;
+  setText: (text: string) => void;
+  text: string;
 }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -70,6 +74,8 @@ export function InviteeField({
     isProtected: (email) => attendeeStatus(email)?.isOrganizer === true,
     onAdd,
     onRemove,
+    setText: setGuestText,
+    text: guestText,
   });
 
   const load = useEffectEvent(() => void loadPermission());
@@ -120,15 +126,12 @@ export function InviteeField({
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="email-address"
-          onBlur={addTyped}
+          onBlur={() => addTyped()}
           onChangeText={(next) => {
             // A comma accepts the address typed before it, like desktop.
-            if (next.endsWith(',') && isValidEmail(next.slice(0, -1).trim())) {
-              setText(next.slice(0, -1));
-              queueMicrotask(addTyped);
-              return;
+            if (!next.endsWith(',') || !addTyped(next)) {
+              setText(next);
             }
-            setText(next);
           }}
           onKeyPress={({ nativeEvent }) => {
             if (nativeEvent.key === 'Backspace') {

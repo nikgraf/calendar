@@ -98,6 +98,21 @@ tags:
       - inputText: 'Museumsplatz 1, Vienna'
       - tapOn:
           id: 'location-done'
+      # A guest typed and never confirmed: Save takes no focus on iOS, so
+      # it has to count the address still in the field.
+      - scrollUntilVisible:
+          element:
+            id: 'invitee-input'
+          direction: DOWN
+          timeout: 10000
+      - tapOn:
+          id: 'invitee-input'
+      - runFlow:
+          file: ../common/type-text.yaml
+          env:
+            FIELD: 'invitee-input'
+            TEXT: 'late.guest@example.com'
+      - assertNotVisible: 'Remove late.guest@example.com'
       - tapOn:
           id: 'event-save'
       # Saving closes the sheet; reopen the event to read the saved place.
