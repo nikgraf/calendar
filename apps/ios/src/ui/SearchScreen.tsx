@@ -220,7 +220,8 @@ function SearchResultsList({
     () => new Map(taskLists.map((list) => [`${list.accountId}:${list.id}`, list])),
     [taskLists],
   );
-  const { results } = search;
+  // A failed search says so in the list's place, never under an earlier query's results.
+  const results = search.failed ? null : search.results;
   const sections = useMemo((): ReadonlyArray<Section> => {
     const asks: ReadonlyArray<Section> =
       question === ''
