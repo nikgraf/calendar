@@ -812,6 +812,7 @@ export const useThreadEditor = ({
     const { extras, item } = draft;
     undated.current = null;
     eventModel.restoreExtras(extras);
+    eventModel.setGuestText('');
     taskModel.setListKey(draftListKey(draft, taskLists, taskModel.listKey));
     taskModel.restoreReminderFields(extras?.reminder, item.prefill);
     taskModel.setNotes(extras?.taskNotes ?? '');
@@ -877,6 +878,7 @@ export const useThreadEditor = ({
       setFormOf(undefined);
       eventModel.applyPrefill(blankPrefill(seed));
       eventModel.restoreExtras(undefined);
+      eventModel.setGuestText('');
       // The to-do form too, back to the blank it opened as.
       const blank = { date: seed.initialDate.toString(), title: '' };
       taskModel.applyPrefill(blank);

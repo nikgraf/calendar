@@ -75,7 +75,7 @@ import {
 import { useLatest } from './latest.ts';
 import { useOneWrite } from './oneWrite.ts';
 import { useRepeatState } from './repeatState.ts';
-import { withTypedGuest } from './typedGuest.ts';
+import { unfinishedGuest, withTypedGuest } from './typedGuest.ts';
 import type { CreatedItem } from './createdItem.ts';
 
 /**
@@ -1041,7 +1041,7 @@ export const useEventEditorModel = ({
     // A stored event starts from what it holds, never from nothing: an
     // empty list there would be read as its guests taken off.
     setAttendees(next?.attendees ?? (existing ? opened.attendees : []));
-    setGuestText('');
+    setGuestText(unfinishedGuest);
     setDescription(next?.description ?? '');
     setGeo(next?.geo);
     setAsSaid(next?.locationAsSaid ?? '');

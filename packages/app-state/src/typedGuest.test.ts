@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { typedGuest, withTypedGuest } from './typedGuest.ts';
+import { typedGuest, unfinishedGuest, withTypedGuest } from './typedGuest.ts';
 
 describe('typedGuest', () => {
   it('reads a whole address, spaces and a closing comma aside', () => {
@@ -12,6 +12,13 @@ describe('typedGuest', () => {
     for (const text of ['', ',', 'Anna', 'anna@', 'anna@example']) {
       expect(typedGuest(text)).toBeUndefined();
     }
+  });
+});
+
+describe('unfinishedGuest', () => {
+  it('keeps a name half typed and lets go of a whole address', () => {
+    expect(unfinishedGuest('Ann')).toBe('Ann');
+    expect(unfinishedGuest('anna@example.com')).toBe('');
   });
 });
 

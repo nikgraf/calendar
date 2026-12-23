@@ -276,8 +276,12 @@ describe('invitee combobox', () => {
     }
   });
 
-  it('saves the guest list as an update op that keeps the organizer intact', async () => {
+  it('saves the guest list as an update op, a typed address with it and the organizer intact', async () => {
     const { cdp } = app;
+    // Typed and never confirmed: the click below is dispatched, so the
+    // field keeps the focus, as it does under the iPhone's Save button.
+    await typeInvitee('late@example.com');
+    expect(await chips()).toEqual(['e2e@example.com', 'bob@example.com']);
     await cdp.clickButtonWithText('Save');
     await cdp.waitUntil(() => !document.body.textContent.includes('Invitees'));
     await expect
@@ -293,6 +297,7 @@ describe('invitee combobox', () => {
           responseStatus: 'accepted',
         }),
         expect.objectContaining({ email: 'bob@example.com', responseStatus: 'needsAction' }),
+        expect.objectContaining({ email: 'late@example.com', responseStatus: 'needsAction' }),
       ]);
   });
 
