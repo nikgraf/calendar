@@ -21,7 +21,13 @@ import {
   withFinderWindow,
 } from '@calendar/core';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { type FinderContext, finderRequests, moveFinderContext } from './finderRequests.ts';
+import {
+  beginReading,
+  endReading,
+  type FinderContext,
+  finderRequests,
+  moveFinderContext,
+} from './finderRequests.ts';
 import { useToday } from './hooks.ts';
 import { beginSearch, endSearch, nextRequest } from './threadRequests.ts';
 
@@ -99,6 +105,9 @@ export const rescheduledEventExclusion = (
   };
 };
 
+/** A phrase whose reading was let go of: the days it names are the old zone's. */
+const ZONE_MOVED = 'The time zone changed while reading — read it again.';
+
 /**
  * The event form's "Find a time", shared by both shells: a few presets
  * (window, daily bounds, days, duration) over the pure solver, so a free
@@ -174,15 +183,16 @@ export const useFindTimeModel = ({
   );
   // The exclusion changed under the slots (the scope control), or the zone
   // their times are in: they were found with other rows free. A search
-  // still out goes with them; a phrase being read still lands.
+  // still out goes with them. A phrase being read still lands under a new
+  // scope; in a new zone its days may be others, so it is to be read again.
   const moveContext = useEffectEvent((context: FinderContext) => {
     const dropped = moveFinderContext(requests.current, context);
     if (dropped === 'nothing') {
       return;
     }
     setSlots(null);
-    setError(null);
-    if (dropped === 'search') {
+    setError(dropped === 'reading' ? ZONE_MOVED : null);
+    if (dropped !== 'slots') {
       setBusy(false);
     }
   });
@@ -219,7 +229,7 @@ export const useFindTimeModel = ({
     if (!phrase.trim()) {
       return;
     }
-    const mine = nextRequest(requests.current);
+    const mine = beginReading(requests.current);
     setBusy(true);
     setError(null);
     try {
@@ -246,6 +256,7 @@ export const useFindTimeModel = ({
         setError('The Assistant’s model is not available.');
       }
     } finally {
+      endReading(requests.current, mine);
       if (mine === requests.current.latest) {
         setBusy(false);
       }

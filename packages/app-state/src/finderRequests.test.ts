@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { finderRequests, moveFinderContext } from './finderRequests.ts';
+import { beginReading, endReading, finderRequests, moveFinderContext } from './finderRequests.ts';
 import { beginSearch, endSearch, nextRequest } from './threadRequests.ts';
 
 // An answer lands, and ends the wait, only while its number is `latest`.
@@ -8,13 +8,30 @@ const series = { ...instance, contextKey: 'series' };
 const inTokyo = { ...instance, timeZone: 'Asia/Tokyo' };
 
 describe('the finder when what its slots depend on changes', () => {
-  it('still lands a phrase being read, whether the scope or the zone moved', () => {
-    for (const moved of [series, inTokyo]) {
-      const requests = finderRequests(instance);
-      const reading = nextRequest(requests);
-      expect(moveFinderContext(requests, moved)).toBe('slots');
-      expect(requests.latest).toBe(reading);
-    }
+  it('still lands a phrase being read when the scope moved', () => {
+    const requests = finderRequests(instance);
+    const reading = beginReading(requests);
+    expect(moveFinderContext(requests, series)).toBe('slots');
+    expect(requests.latest).toBe(reading);
+  });
+
+  it('lets go of a phrase being read when the zone moved, and names it', () => {
+    // "Tomorrow", read at 20:00 UTC, is today in Tokyo.
+    const requests = finderRequests(instance);
+    const reading = beginReading(requests);
+    expect(moveFinderContext(requests, inTokyo)).toBe('reading');
+    expect(requests.latest).not.toBe(reading);
+  });
+
+  it('names no reading that is over, or that something else overtook', () => {
+    const over = finderRequests(instance);
+    endReading(over, beginReading(over));
+    expect(moveFinderContext(over, inTokyo)).toBe('slots');
+    const overtaken = finderRequests(instance);
+    beginReading(overtaken);
+    const next = nextRequest(overtaken);
+    expect(moveFinderContext(overtaken, inTokyo)).toBe('slots');
+    expect(overtaken.latest).toBe(next);
   });
 
   it('lets go of a search still out, whether the scope or the zone moved', () => {
@@ -36,7 +53,7 @@ describe('the finder when what its slots depend on changes', () => {
 
   it('lets go of the search that follows a phrase read through an earlier change', () => {
     const requests = finderRequests(instance);
-    nextRequest(requests);
+    beginReading(requests);
     moveFinderContext(requests, series);
     // The phrase landed: its constraints overtake the reading, then Search.
     nextRequest(requests);
@@ -49,8 +66,8 @@ describe('the finder when what its slots depend on changes', () => {
     const requests = finderRequests(instance);
     beginSearch(requests);
     moveFinderContext(requests, series);
-    const reading = nextRequest(requests);
-    expect(moveFinderContext(requests, inTokyo)).toBe('slots');
+    const reading = beginReading(requests);
+    expect(moveFinderContext(requests, instance)).toBe('slots');
     expect(requests.latest).toBe(reading);
   });
 
