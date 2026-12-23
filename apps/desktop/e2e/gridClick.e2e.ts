@@ -59,7 +59,9 @@ const seed = {
   ],
 };
 const PLAN = '[title^="Plan the week"]';
-type Pressed = Window & { __pressedDays?: Array<string> };
+/** What a press met: the day under it, and whether an editor was open as it came. */
+type Press = { readonly day: string; readonly editor: boolean };
+type Pressed = Window & { __presses?: Array<Press> };
 
 describe('A click on the grid', () => {
   let app: App;
@@ -86,14 +88,17 @@ describe('A click on the grid', () => {
     await cdp.clickButtonWithText('New');
     await cdp.waitUntil(($) => $.has('[data-testid="editor"]'));
     await cdp.evaluate(($, selector: string) => {
-      const days: Array<string> = [];
-      (window as Pressed).__pressedDays = days;
+      const presses: Array<Press> = [];
+      (window as Pressed).__presses = presses;
       // Every press, also one the harness then keeps from the app.
       window.addEventListener(
         'pointerdown',
         (press) => {
           const hit = document.elementFromPoint(press.clientX, press.clientY);
-          days.push(hit?.closest('[data-day]')?.getAttribute('data-day') ?? 'none');
+          presses.push({
+            day: hit?.closest('[data-day]')?.getAttribute('data-day') ?? 'none',
+            editor: $.has('[data-testid="editor"]'),
+          });
         },
         true,
       );
@@ -111,11 +116,11 @@ describe('A click on the grid', () => {
     expect(await cdp.evaluate(($) => $.text('[data-testid="inspector-title"]'))).toBe(
       'Plan the week',
     );
-    const days = await cdp.evaluate(() => (window as Pressed).__pressedDays ?? []);
-    // The first press met another day; the app heard only the second.
-    expect(days).toHaveLength(2);
-    expect(days[0]).not.toBe(thursday.toString());
-    expect(days[1]).toBe(thursday.toString());
+    const [missed, landed, ...more] = await cdp.evaluate(() => (window as Pressed).__presses ?? []);
+    expect(more).toEqual([]);
+    expect(missed?.day).not.toBe(thursday.toString());
+    // The app never heard the first press: it would have opened a new event there.
+    expect(landed).toEqual({ day: thursday.toString(), editor: false });
     await cdp.reducedMotion();
   });
 });
