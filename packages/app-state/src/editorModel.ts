@@ -56,8 +56,9 @@ import {
 } from '@calendar/core';
 import { useCallback, useRef, useState } from 'react';
 import { errorMessage } from './action.ts';
+import { runAskedSave, type SaveAsk, type SavedForm } from './askedSave.ts';
 import { deleteQuestion, deleteScope } from './deleteQuestion.ts';
-import { keptAsSaid, latestWord, locationToLookUp } from './editorLocation.ts';
+import { keptAsSaid, latestWord, locationToLookUp, pinOfPick } from './editorLocation.ts';
 import {
   eventEditorChanges,
   type EventEditorValues,
@@ -71,6 +72,7 @@ import {
   useLocationGeo,
   useNewEventSettings,
 } from './hooks.ts';
+import { useLatest } from './latest.ts';
 import { useOneWrite } from './oneWrite.ts';
 import { useRepeatState } from './repeatState.ts';
 import type { CreatedItem } from './createdItem.ts';
@@ -330,7 +332,7 @@ export const recurringTimesError = ({
   /** The editor's end date field now. */
   readonly endDate: string;
   readonly isAllDay: boolean;
-  /** The occurrence as the editor opened it. */
+  /** The occurrence as the editor opened it, or where a Save that landed put it (`LandedSave`). */
   readonly opened: OpenedOccurrence;
   readonly scope: RecurringScope;
   /**
@@ -512,7 +514,6 @@ const openingTextFields = (seed: EventEditorSeed) => ({
 /**
  * The time fields an editor opens with: an existing event's own, else a
  * quick-add result's, else the seed's day and slot (`seedTimeFields`).
- * `openedDate` is an existing event's first day.
  */
 export const openingTimeFields = (seed: EventEditorSeed, timeZone: string) => {
   const existing = seed.event;
@@ -520,17 +521,15 @@ export const openingTimeFields = (seed: EventEditorSeed, timeZone: string) => {
   // An existing event's span in days: a multi-day event ends on a later
   // day, an overnight one on the next.
   const openedDates = existing ? editorDatesOf(existing, timeZone) : undefined;
-  const openedDate = openedDates?.date;
   const seeded = seedDayFields(seed);
   return {
-    date: openedDate ?? prefill?.date ?? seeded.date,
+    date: openedDates?.date ?? prefill?.date ?? seeded.date,
     endDate: openedDates?.endDate ?? prefill?.endDate ?? prefill?.date ?? seeded.endDate,
     endTime:
       existing && !existing.isAllDay
         ? timeString(existing.endUtc, timeZone)
         : seedTimeFields(seed).endTime,
     isAllDay: existing?.isAllDay ?? prefill?.isAllDay ?? seeded.isAllDay,
-    openedDate,
     startTime:
       existing && !existing.isAllDay
         ? timeString(existing.startUtc, timeZone)
@@ -559,6 +558,23 @@ const popupDefaults = (calendar: CalendarInfo | undefined) =>
   (calendar?.defaultReminders ?? []).filter((override) => override.method === 'popup');
 
 /**
+ * What a Save wrote whose calendar move then failed, the form still open.
+ * Kept beside the form as it opened, not in its place: a field set back is
+ * a change from this, and one that a series edit left alone on an
+ * occurrence with a value of its own still is one from the opening.
+ */
+interface LandedSave {
+  /**
+   * Where a series edit put this occurrence. The backend shifts a series by
+   * the hours between the slot it is given and the new start: a Save again
+   * is measured from here, or it would shift the series twice.
+   */
+  readonly slot: number | undefined;
+  readonly times: EditorTimeFields & { readonly endDate: string };
+  readonly values: EventEditorValues;
+}
+
+/**
  * Whether an occurrence's slot falls on another day in its timed series'
  * own zone than in `timeZone`, the user's (`OpenedOccurrence`).
  */
@@ -566,12 +582,14 @@ const otherDayInOwnZone = (
   existing: EventRecord,
   master: { readonly isAllDay: boolean | undefined; readonly startTimeZone: string | undefined },
   timeZone: string,
+  /** Where a series edit that landed put it (`LandedSave`). */
+  landedSlot: number | undefined,
 ): boolean => {
   const seriesZone = master.startTimeZone ?? existing.startTimeZone;
   if ((master.isAllDay ?? existing.isAllDay) || seriesZone === undefined) {
     return false;
   }
-  const slot = existing.originalStartUtc ?? existing.startUtc;
+  const slot = landedSlot ?? existing.originalStartUtc ?? existing.startUtc;
   return !toZonedDateTime(slot, seriesZone)
     .toPlainDate()
     .equals(toZonedDateTime(slot, timeZone).toPlainDate());
@@ -682,21 +700,27 @@ export const useEventEditorModel = ({
   });
   const openingTimes = openingTimeFields(seed, timeZone);
   const [isAllDay, setIsAllDay] = useState(openingTimes.isAllDay);
-  const openedDate = openingTimes.openedDate;
   const [date, setDate] = useState(openingTimes.date);
   const [endDate, setEndDate] = useState(openingTimes.endDate);
   const [startTime, setStartTime] = useState(openingTimes.startTime);
   const [endTime, setEndTime] = useState(openingTimes.endTime);
+  const [landed, setLanded] = useState<LandedSave>();
   // The time fields as the form opened (`timeFieldsChanged`).
-  const [openedTimes] = useState(() => ({ date, endDate, endTime, isAllDay, startTime }));
+  const [openedTimes] = useState(() => ({
+    date,
+    endDate,
+    endTime,
+    isAllDay,
+    startTime,
+  }));
   const openedOccurrence: OpenedOccurrence | undefined =
-    existing && isRecurring && openedDate !== undefined
+    existing && isRecurring
       ? {
-          date: openedDate,
+          date: openedTimes.date,
           endDate: openedTimes.endDate,
           // The series' kind: what a series or following save switches from.
           isAllDay: master.isAllDay ?? existing.isAllDay,
-          otherDayInOwnZone: otherDayInOwnZone(existing, master, timeZone),
+          otherDayInOwnZone: otherDayInOwnZone(existing, master, timeZone, landed?.slot),
           switchesByOccurrence: !switchesKindAsWhole(
             master.recurrence ?? existing.recurrence ?? [],
           ),
@@ -1100,11 +1124,13 @@ export const useEventEditorModel = ({
   // The last word on the place: a pick's late answer counts only while
   // no chip or "As said" spoke after it.
   const placeWord = useRef(latestWord()).current;
+  const latestPlace = useLatest({ geo, location });
   /**
    * A typeahead row was picked: its label becomes the location text and
    * MapKit resolves that exact place. A slow answer for an older pick is
    * harmless — coordinates only count while they match the current text —
-   * unless "As said" put that very text back meanwhile: then it is dropped.
+   * unless "As said" put that very text back meanwhile, or the field reads
+   * a text with a pin of its own by then: then it is dropped (`pinOfPick`).
    */
   const pickPlace = async (suggestion: PlaceSuggestion) => {
     const label = placeSuggestionLabel(suggestion);
@@ -1113,8 +1139,13 @@ export const useEventEditorModel = ({
     setPicking(true);
     try {
       const resolved = await mutations.resolveLocation({ location: label, suggestion });
-      if (resolved && placeWord.stands(word)) {
-        setGeo(resolved);
+      const pin = pinOfPick({
+        ...latestPlace.current,
+        resolved,
+        stands: placeWord.stands(word),
+      });
+      if (pin) {
+        setGeo(pin);
       }
     } catch {
       // No coordinates: the text is still a perfectly good location.
@@ -1154,6 +1185,11 @@ export const useEventEditorModel = ({
   const attendeeStatus = (email: string): Attendee | undefined =>
     existing?.attendees?.find((attendee) => emailKey(attendee.email) === emailKey(email));
 
+  /** The time fields are not the ones the form opened with, or a Save that landed wrote others. */
+  const timesChanged = (fields: EditorTimeFields): boolean =>
+    timeFieldsChanged(fields, openedTimes) ||
+    (landed !== undefined && timeFieldsChanged(fields, landed.times));
+
   /**
    * Why Save refuses the form, or undefined: the draft's own fields, then
    * the rule being written, then what a repeating event's times and rule
@@ -1170,15 +1206,20 @@ export const useEventEditorModel = ({
     (spec && (!existing || ruleChanged)
       ? (byDayError(spec) ?? repeatUntilError(spec, date))
       : undefined) ??
+    // The days it may keep: the ones it opened on, while they are still its own.
     (openedOccurrence
-      ? recurringTimesError({
-          date,
-          endDate,
-          isAllDay,
-          opened: openedOccurrence,
-          scope,
-          timesChanged: timeFieldsChanged(fields, openedTimes),
-        })
+      ? [openedTimes, landed?.times ?? openedTimes]
+          .map((times) =>
+            recurringTimesError({
+              date,
+              endDate,
+              isAllDay,
+              opened: { ...openedOccurrence, date: times.date, endDate: times.endDate },
+              scope,
+              timesChanged: timesChanged(fields),
+            }),
+          )
+          .find((refusal) => refusal !== undefined)
       : undefined) ??
     repeatScopeError({
       dirty: ruleChanged,
@@ -1204,10 +1245,21 @@ export const useEventEditorModel = ({
       : undefined;
   };
 
+  /** The form beyond its times and rule, as an update compares and sends it. */
+  const shownValues = (): EventEditorValues => ({
+    attendees,
+    description: description.trim(),
+    geo,
+    location: location.trim(),
+    reminders,
+    title: title.trim(),
+  });
+
   /**
    * What an update of the existing event sends: only what differs from the
-   * form as it opened (`eventEditorChanges`), and the rule only when the
-   * event belongs to a series and its rule is another one.
+   * form as it opened, or from what a Save that landed wrote
+   * (`eventEditorChanges`), and the rule only when the event belongs to a
+   * series and its rule is another one.
    */
   const updateChanges = (
     fields: EditorTimeFields,
@@ -1218,7 +1270,7 @@ export const useEventEditorModel = ({
     // A title-only edit must not rebuild the span: untouched times
     // stay out of an update, and the stored ones are kept as they are.
     const sendsTimes = updateSendsTimes({
-      changed: timeFieldsChanged(fields, openedTimes),
+      changed: timesChanged(fields),
       isRecurring,
       scope,
     });
@@ -1226,16 +1278,8 @@ export const useEventEditorModel = ({
     // its times go along (a switch), else the series' own, which an
     // occurrence switched on its own does not show.
     const ruleAllDay = sendsTimes ? isAllDay : (master.isAllDay ?? isAllDay);
-    return eventEditorChanges({
-      current: {
-        attendees,
-        description: description.trim(),
-        geo,
-        location: location.trim(),
-        reminders,
-        title: title.trim(),
-      },
-      initial: opened,
+    const update = {
+      current: shownValues(),
       // The rule only when changed: lines for a new one, null for "does not repeat".
       recurrence:
         masterId && ruleChanged
@@ -1244,7 +1288,11 @@ export const useEventEditorModel = ({
             : null
           : undefined,
       times: sendsTimes ? { ...built, isAllDay } : undefined,
-    });
+    };
+    return {
+      ...(landed ? eventEditorChanges({ ...update, initial: landed.values }) : {}),
+      ...eventEditorChanges({ ...update, initial: opened }),
+    };
   };
 
   /**
@@ -1286,7 +1334,10 @@ export const useEventEditorModel = ({
     };
   };
 
-  const save = async () => {
+  const slotOf = (event: EventRecord): number =>
+    landed?.slot ?? event.originalStartUtc ?? event.startUtc;
+
+  const save = async (ask: SaveAsk) => {
     const fields = { calendarKey, date, endDate, endTime, isAllDay, startTime, title };
     const spec = repeatSpec();
     const invalid = saveError(fields, spec);
@@ -1304,11 +1355,7 @@ export const useEventEditorModel = ({
         // Ask before writing anything, so "keep it here" leaves no trace.
         const loss = await mutations.previewMove(move);
         const summary = moveLossSummary(loss, move.accountId === move.target.accountId);
-        if (
-          isLossy(loss) &&
-          summary &&
-          !(await confirm({ kind: 'move', subject: 'event', summary }))
-        ) {
+        if (isLossy(loss) && summary && !(await ask({ kind: 'move', subject: 'event', summary }))) {
           return;
         }
       }
@@ -1323,7 +1370,7 @@ export const useEventEditorModel = ({
             calendarId,
             changes,
             masterId,
-            originalStartUtc: existing.originalStartUtc ?? existing.startUtc,
+            originalStartUtc: slotOf(existing),
             scope,
           };
           // A new start or rule for all events drops the occurrences
@@ -1333,12 +1380,20 @@ export const useEventEditorModel = ({
             scope === 'instance'
               ? null
               : seriesEditLossSummary(await mutations.previewSeriesEdit(edit));
-          if (lost && !(await confirm({ kind: 'allEvents', subject: 'event', summary: lost }))) {
+          if (lost && !(await ask({ kind: 'allEvents', subject: 'event', summary: lost }))) {
             return;
           }
           await mutations.updateRecurring(edit);
         } else if (edited) {
           await mutations.updateEvent({ accountId, calendarId, changes, eventId: existing.id });
+        }
+        if (edited) {
+          // For a Save again, should the move below fail and the form stay.
+          setLanded({
+            slot: scope === 'series' ? (changes.startUtc ?? landed?.slot) : landed?.slot,
+            times: { date, endDate, endTime, isAllDay, startTime },
+            values: shownValues(),
+          });
         }
       } else {
         const draft = createDraft(accountId, calendarId, built, spec);
@@ -1355,7 +1410,7 @@ export const useEventEditorModel = ({
           if (
             isTaskToEventLossy(loss) &&
             summary &&
-            !(await confirm({ kind: 'convert', subject: 'task', summary }))
+            !(await ask({ kind: 'convert', subject: 'task', summary }))
           ) {
             return;
           }
@@ -1381,6 +1436,11 @@ export const useEventEditorModel = ({
       setError(errorMessage(error));
     }
   };
+
+  const saved = useLatest<SavedForm>({
+    form: JSON.stringify([toPrefill(), extras(), repeatState.repeatFields, calendarKey, scope]),
+    save,
+  });
 
   const respond = async (response: RsvpResponse) => {
     if (!existing) {
@@ -1422,7 +1482,7 @@ export const useEventEditorModel = ({
           accountId: existing.accountId,
           calendarId: existing.calendarId,
           masterId: existing.recurringEventId,
-          originalStartUtc: existing.originalStartUtc ?? existing.startUtc,
+          originalStartUtc: slotOf(existing),
           scope: deleteScope(answer, scope),
         });
       } else {
@@ -1512,7 +1572,7 @@ export const useEventEditorModel = ({
     ruleAnswered: existing === undefined || !isRecurring || master.answered,
     /** Names the rule a stored event's repeat fields were seeded with: another one once its master's lines arrive or change. */
     ruleKey: repeatSeed.key,
-    save: () => write.run(save),
+    save: () => write.run(() => runAskedSave({ confirm, latest: () => saved.current })),
     scope,
     setCalendarKey,
     setDate: moveDate,

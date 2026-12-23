@@ -57,3 +57,28 @@ export const latestWord = () => {
     stands: (word: number) => word === spoken,
   };
 };
+
+/**
+ * The pin a pick's late answer leaves on the form: none once a later word
+ * was said, nor when the field reads another text by then that has a pin
+ * of its own (another draft's or step's), which the answer would take the
+ * place of. Over any other text it is kept: it counts again once the
+ * picked text is back.
+ */
+export const pinOfPick = ({
+  geo,
+  location,
+  resolved,
+  stands,
+}: {
+  /** The pin the form holds now. */
+  readonly geo: GeoLocation | undefined;
+  /** What the field reads now. */
+  readonly location: string;
+  readonly resolved: GeoLocation | null;
+  /** The pick is still the last word on the place (`latestWord`). */
+  readonly stands: boolean;
+}): GeoLocation | undefined =>
+  resolved !== null && stands && (geoMatches(resolved, location) || !geoMatches(geo, location))
+    ? resolved
+    : undefined;
