@@ -58,7 +58,7 @@ export const useViewSwitch = (initial: EditorView) => {
     to: EditorView;
   } | null>(null);
   // The animations of a switch that ended, let go of once the pane that
-  // left is hidden (`fill: 'forwards'` holds it at its end until then).
+  // left is hidden (`fill: 'both'` holds it at its end until then).
   const ended = useRef<ReadonlyArray<Animation>>([]);
 
   const settle = () => {
@@ -84,10 +84,11 @@ export const useViewSwitch = (initial: EditorView) => {
       const first = run.animations[0];
       const current = Number(first?.currentTime ?? 0);
       const duration = Number(first?.effect?.getTiming().duration ?? SWITCH_MS);
-      for (const animation of run.animations) {
-        animation.reverse();
-      }
+      // Not `reverse()`: before the first frame that jumps to the far end.
       run.backwards = !run.backwards;
+      for (const animation of run.animations) {
+        animation.updatePlaybackRate(run.backwards ? -1 : 1);
+      }
       run.to = to;
       const left = leftAfterTurn(current, run.backwards, duration);
       clearTimeout(run.timer);
@@ -132,7 +133,8 @@ export const useViewSwitch = (initial: EditorView) => {
     const options: KeyframeAnimationOptions = {
       duration: reduced ? FADE_MS : SWITCH_MS,
       easing: reduced ? 'ease-out' : MOVE,
-      fill: 'forwards',
+      // Both ends are held: a run turned round ends at its start.
+      fill: 'both',
     };
     const formFrames = [
       { opacity: 0, transform: `translateY(${String(offset)}px)` },
