@@ -160,6 +160,14 @@ These choices still shape Solunivo. For how they work, see the
   way: holding the iPhone's microphone right after a thumb slipped off it no
   longer turns it off. Rejected: `useReducer`, which needs an effect again to
   carry out each step, and shows a second press in one frame the old state.
+- **When a settings editor lets go** (2026-12-23, #517). It shows what it
+  sent until its saves are back and the setting has been read again, then
+  whatever is stored. Waiting for the stored value to equal the sent one hid
+  a change another window made while the permission prompt held the save, and
+  the next save wrote over it. A failed read doesn't count. Rejected:
+  comparing values as well, which cannot tell an old value from another
+  editor's. Open: an editor still saves the whole setting, so two windows
+  changing it before either has read the other's keep the later one.
 - **Full event history** (2026-09-14). Download Google events in pages, with
   no start date. A single initial sync takes longer, but older events work
   offline and we don't need a second backfill process.
@@ -192,11 +200,11 @@ These choices still shape Solunivo. For how they work, see the
   "Another one like it" keeps the mark on its draft, whatever calendar is
   picked. Saving it in an Apple calendar asks first, and so does a switch to any
   to-do: its list can still become a shared Reminders list. "Public" is not
-  copied, as the form shows no mark. While the editor asks anything, the draft
-  stays as it is: the form is locked, and a phrase waits in its field. Rejected:
-  letting the Apple calendar refuse the event; no Save while a phrase is read, as
-  a slow model server would block it. Open: nothing in the form shows or removes
-  the mark.
+  copied, as the form shows no mark. While the editor asks, new words wait in
+  their field. A question before a write lets go of a phrase still being read; a
+  switch of kind writes nothing, so there it lands (#516). Rejected: letting the
+  Apple calendar refuse the event; no Save while a phrase is read, as a slow
+  model server would block it. Open: nothing in the form shows or removes the mark.
 - **Recurring events** (2026-11-23, #281, #374). Google keeps exceptions whose
   original dates and times still occur under the new rule. Preview the actual
   edit in a transaction and roll it back. That way the warning about lost
@@ -223,14 +231,16 @@ These choices still shape Solunivo. For how they work, see the
 - **Closing an editor** (2026-12-07, #230, #232, #333, #417). Ask before
   discarding edits. On save, wait for the grid to catch up so the old event
   doesn't flash. A late save must never close a different editor.
-- **Deleting asks in a popover at the source, on Mac** (2026-12-16, #476). The
-  Delete key deletes the selected event after a question beside its block. The
-  Delete button asks above itself. The popover never opens under the pointer,
-  so a second click in place can't delete. Return deletes, Escape keeps. A
-  repeating event's scope is picked in the question and travels with the
-  answer, so cancelling leaves the sidebar's scope alone. Rejected: a
-  window-blocking alert, press twice, undo afterwards. Open: the key does
-  nothing for a to-do. iOS keeps its alert.
+- **Deleting asks in a popover at the source, on Mac** (2026-12-23, #476, #515).
+  The Delete key asks beside the selected event's block, the Delete button above
+  itself. A second click in place can't delete: when the side panel moved the
+  event from under the pointer, the question slides up or down off it. Return
+  deletes, Escape keeps. A repeating event's scope is picked in the question and
+  travels with the answer, so cancelling leaves the sidebar's scope alone.
+  Rejected: a window-blocking alert, press twice, undo afterwards, and another
+  side of the event picked from a guessed height, which put Delete under a
+  pointer that had been clear. Open: the key does nothing for a to-do. iOS keeps
+  its alert.
 - **Multiple time zones** (2026-10-10, #95, #174). Show up to three zones.
   The primary zone defines the date and time on the grid. Resolve `device`
   each time so it follows travel. Notifications and floating Apple times
@@ -347,6 +357,14 @@ These choices still shape Solunivo. For how they work, see the
 
 - **One draft** (2026-11-12, #308). Assistant and Form edit the same draft.
   Users can switch between them without losing a correction or starting over.
+- **A kind picked by hand wins** (2026-12-23, #516). An answer read while the
+  person switched the item's kind lands on the new kind: its day, time, title
+  and notes count, guests, a place and a calendar said of the old kind do not.
+  What the new list can't keep is refused as if said to it. Rejected: letting
+  the answer switch the kind back, and dropping the answer. Notes and links
+  typed before the first phrase follow it to either kind, and what the phrase
+  gives goes over what the switch carried. Open: a place whose coordinates
+  arrive after paging to another draft clears that draft's pin.
 - **Model and code** (2026-12-08, #307, #407, #416, #421). The Assistant's
   on-device model interprets the request. Code reads the calendar, calculates
   dates and checks the result. Ask acts on one entry at a time and doesn't
@@ -390,6 +408,11 @@ These choices still shape Solunivo. For how they work, see the
 - **Hands-free dictation** (2026-11-24, #377, #378, #381). Pause live speech
   recognition while processing a phrase, then resume. Parakeet can reread
   a finished phrase locally when installed.
+- **A closed field sends no more words** (2026-12-23, #518). A field that goes
+  drops what was said into it and not sent yet, also while it is still read:
+  on the Mac, words left behind in Ask opened the editor over the search.
+  Rejected: a check in Ask alone, since every field had it. Open: a question
+  typed while a recording is read is replaced by the recording's words.
 - **Assistant history** (2026-11-26, #386). Saving sessions is opt-in. Keep
   at most 200 on the device as text, not audio.
 - **Model evaluation** (2026-11-15, #327). Reserve a blind set to measure

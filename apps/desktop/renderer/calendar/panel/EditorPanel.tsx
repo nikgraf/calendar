@@ -505,9 +505,9 @@ export function EditorPanel({
           {/* The lesson's frame is over the form too: the lesson goes on there after the Assistant. */}
           {lessonBanner}
           {/*
-           * An older step on show is looked at, not edited. And a question's
-           * answer writes what the form showed as it was asked: nothing
-           * changes under it.
+           * An older step on show is looked at, not edited; nor is a form
+           * that is being asked about: Save writes, and a switch carries,
+           * what it showed under the question.
            */}
           <fieldset className="contents" disabled={previewing || moveConfirmation.pending !== null}>
             {showToggle ? (
@@ -520,6 +520,9 @@ export function EditorPanel({
                   disabled:
                     previewing ||
                     moveConfirmation.pending !== null ||
+                    editor.write.busy ||
+                    eventModel.busy ||
+                    taskModel.busy ||
                     (option !== 'event' && convertBlocked),
                   label: KIND_LABELS[option],
                   testId: `mode-${option}`,

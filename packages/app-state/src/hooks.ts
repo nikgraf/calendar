@@ -61,6 +61,12 @@ import {
   rangeKey,
   runMutation,
 } from './atoms.ts';
+import {
+  overrideFailed,
+  overrideSaved,
+  type OverrideSaves,
+  pendingOverride,
+} from './birthdayOverrideSaves.ts';
 import { settingsEditorView } from './settingsEditor.ts';
 
 const AtomsContext = createContext<BackendAtoms | null>(null);
@@ -550,7 +556,8 @@ export interface BirthdayOverrideEditor {
 /**
  * The detail view's per-person reminder editor. A save shows its value at
  * once and keeps showing it until the refetch it set off has landed, so
- * two quick toggles both land; after that the stored list is the truth
+ * two quick toggles both land; one that fails gives way to the save
+ * before it. After that the stored list is the truth
  * again, so a change made elsewhere while the view stays open (Reset in
  * Settings, an import, the settings file) shows up instead of being
  * shadowed by the last value sent.
@@ -598,25 +605,12 @@ export const useBirthdayOverrideEditor = (
   const loaded = refreshed && settings !== null && overrides !== null;
   const { setBirthdayReminderOverride } = useBackendMutations();
   const key = birthdayMergeKey(record);
-  // The latest save, shown until stored data has caught up with it.
-  // `reminders: null` sent "use the general ones".
-  const [sent, setSent] = useState<
-    | {
-        readonly key: string;
-        readonly reminders: ReadonlyArray<BirthdayReminder> | null;
-        /** The backend acknowledged it; its refetch was already under way. */
-        readonly saved: boolean;
-        readonly seq: number;
-      }
-    | undefined
-  >(undefined);
+  const [sent, setSent] = useState<OverrideSaves>([]);
   const lastSeq = useRef(0);
-  // A save's invalidation runs before the save resolves, so once it is
-  // acknowledged a list that is no longer waiting already holds it.
-  const pending = sent?.key === key && !(sent.saved && !overridesResult.waiting) ? sent : undefined;
-  if (sent !== undefined && pending === undefined) {
+  const pending = pendingOverride(sent, key, overridesResult.waiting);
+  if (sent.length > 0 && pending === undefined) {
     // Render-phase state adjustment (the React "derive from props" pattern).
-    setSent(undefined);
+    setSent([]);
   }
   const stored = overrides ? findBirthdayOverride(overrides, record)?.reminders : undefined;
   const own = pending ? pending.reminders : stored;
@@ -625,16 +619,16 @@ export const useBirthdayOverrideEditor = (
     lastSeq.current += 1;
     const seq = lastSeq.current;
     const reminders = next === null ? null : canonicalBirthdayReminders(next);
-    setSent({ key, reminders, saved: false, seq });
+    setSent((saves) => [...saves, { key, reminders, saved: false, seq }]);
     return setBirthdayReminderOverride({
       day: record.day,
       displayName: record.displayName,
       month: record.month,
       reminders,
     }).then(
-      () => setSent((current) => (current?.seq === seq ? { ...current, saved: true } : current)),
+      () => setSent((saves) => overrideSaved(saves, seq)),
       (error: unknown) => {
-        setSent((current) => (current?.seq === seq ? undefined : current));
+        setSent((saves) => overrideFailed(saves, seq));
         throw error;
       },
     );
@@ -661,26 +655,40 @@ export const useTaskNotificationSettings = (): TaskNotificationSettings | null =
   return Option.getOrNull(AsyncResult.value(result));
 };
 
+/** The settings atoms an editor reads. */
+type SettingAtom =
+  | 'birthdayReminderSettings'
+  | 'eventNotificationSettings'
+  | 'newEventSettings'
+  | 'taskNotificationSettings'
+  | 'timeZoneSettings'
+  | 'viewPreferences';
+
 /**
  * A device-local setting as its editor sees it: the stored value until
  * the first change, then the last value sent until its saves are back and
- * the stored value has caught up with it. Merging a change into the read value instead loses
+ * the setting has been read again. Merging a change into the read value instead loses
  * the previous change whenever the second click lands before the re-read
- * (two quick toggles). Once the save has landed the stored value is the
- * truth again: other editors write the same keys (the Getting started
- * lessons hold their own, an import, the settings file), and a last
- * value kept for good hid their changes and wrote over them on the next
+ * (two quick toggles). After that read the stored value is the
+ * truth again, whatever it says: other editors write the same keys (the
+ * other window, an import, the settings file), and one that wrote while a
+ * save was still out (a permission prompt holds it for as long as it is
+ * open) would otherwise stay hidden and be written over on the next
  * save. A failed save falls back to the stored one (the last save only:
  * an earlier one failing leaves a later one's value in place).
  */
 export const useSettingsEditor = <A extends object, R>(
+  setting: SettingAtom,
   stored: A | null,
   persist: (next: A) => Promise<R>,
 ): readonly [current: A | null, save: (change: Partial<A>) => Promise<R>] => {
   const [sent, setSent] = useState<A | null>(null);
   const [inFlight, setInFlight] = useState(0);
   const lastSeq = useRef(0);
-  const { current, landed } = settingsEditorView(sent, stored, inFlight);
+  // A save's invalidation runs before the save resolves, so once it is
+  // back a setting that counts as read (`isSettingRead`) holds it.
+  const atom: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>> = useBackendAtoms()[setting];
+  const { current, landed } = settingsEditorView(sent, stored, inFlight, useAtomValue(atom));
   if (landed) {
     // Render-phase state adjustment (the React "derive from props" pattern).
     setSent(null);

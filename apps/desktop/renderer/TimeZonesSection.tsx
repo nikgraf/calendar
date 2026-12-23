@@ -31,7 +31,11 @@ import { Button } from './ui/Button.tsx';
  */
 export function TimeZonesSection() {
   const { setTimeZoneSettings } = useBackendMutations();
-  const [settings, persist] = useSettingsEditor(useTimeZoneSettings(), setTimeZoneSettings);
+  const [settings, persist] = useSettingsEditor(
+    'timeZoneSettings',
+    useTimeZoneSettings(),
+    setTimeZoneSettings,
+  );
   const deviceZone = useDeviceZone();
   const [picking, setPicking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);

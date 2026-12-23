@@ -97,8 +97,10 @@ export const useDefaultCalendarEditor = (): DefaultCalendarEditor | null => {
   const accounts = useAccounts();
   const calendars = useCalendars();
   const { setNewEventSettings } = useBackendMutations();
-  const [current, save] = useSettingsEditor<NewEventSettings, void>(stored, (next) =>
-    setNewEventSettings({ calendar: next.calendar }),
+  const [current, save] = useSettingsEditor<NewEventSettings, void>(
+    'newEventSettings',
+    stored,
+    (next) => setNewEventSettings({ calendar: next.calendar }),
   );
   if (!current) {
     return null;

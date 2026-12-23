@@ -57,11 +57,12 @@ export interface NotificationEditor<A> {
 
 /** One device-local notification setting: its editor, plus what the last save learned. */
 const useNotificationEditor = <A extends { readonly enabled: boolean }>(
+  setting: Parameters<typeof useSettingsEditor>[0],
   stored: A | null,
   persistTo: (next: A) => Promise<{ readonly notificationsGranted: boolean }>,
   recheck: () => void,
 ): NotificationEditor<A> => {
-  const [settings, persist] = useSettingsEditor(stored, persistTo);
+  const [settings, persist] = useSettingsEditor(setting, stored, persistTo);
   const [failure, setFailure] = useState<string | null>(null);
   const [refused, setRefused] = useState(false);
   const save = (change: Partial<A>) =>
@@ -97,16 +98,19 @@ export function NotificationSettingsProvider({ children }: { children: ReactNode
     useBackendMutations();
   const [permission, recheck] = useNotificationPermission();
   const events = useNotificationEditor(
+    'eventNotificationSettings',
     useEventNotificationSettings(),
     setEventNotificationSettings,
     recheck,
   );
   const tasks = useNotificationEditor(
+    'taskNotificationSettings',
     useTaskNotificationSettings(),
     setTaskNotificationSettings,
     recheck,
   );
   const birthdays = useNotificationEditor(
+    'birthdayReminderSettings',
     useBirthdayReminderSettings(),
     setBirthdayReminderSettings,
     recheck,

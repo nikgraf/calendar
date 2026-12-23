@@ -8,7 +8,13 @@ import {
 } from 'react';
 import { openDialogLayer } from '../Dialog.tsx';
 import { FocusTrap } from './FocusTrap.tsx';
-import { type PopoverAnchor, type PopoverArrow, popoverTop } from './popoverPlacement.ts';
+import {
+  type PopoverAnchor,
+  type PopoverArrow,
+  popoverTop,
+  type ScreenPoint,
+  topOffPointer,
+} from './popoverPlacement.ts';
 
 /** How far the arrow's square reaches out of the panel: its middle sits on the panel's border. */
 const ARROW_OUT = -6;
@@ -55,10 +61,10 @@ const arrowLook = (
  * filter's choices, the calendar color picker in Settings › Accounts.
  * The window cannot clip it either: with no room under its opener it
  * opens above (`popoverTop`). One that asks about something points at it
- * with an arrow (`arrow`). The keyboard stays inside while it is open
- * (`FocusTrap`) and goes back to the opener when it closes. The
- * backdrop's name is what tests and screen readers see, so it is
- * required.
+ * with an arrow (`arrow`), and can keep off the pointer (`pointer`). The
+ * keyboard stays inside while it is open (`FocusTrap`) and goes back to
+ * the opener when it closes. The backdrop's name is what tests and
+ * screen readers see, so it is required.
  */
 export function Popover({
   align = 'start',
@@ -69,6 +75,7 @@ export function Popover({
   closeLabel,
   label,
   onClose,
+  pointer = null,
 }: {
   /** 'end': the panel's right edge at `anchor.x`, for an opener at the end of a row. */
   readonly align?: 'end' | 'start';
@@ -81,6 +88,13 @@ export function Popover({
   readonly closeLabel: string;
   readonly label: string;
   readonly onClose: () => void;
+  /**
+   * Where the pointer rested as this was asked for, by a key: the panel
+   * does not open under it (`topOffPointer`), so a click that comes too
+   * late or twice cannot land on an answer. Not where the pointer is now:
+   * the panel would run from the hand that goes to answer it.
+   */
+  readonly pointer?: ScreenPoint | null | undefined;
 }) {
   const open = anchor !== null;
   const panelRef = useRef<HTMLDivElement>(null);
@@ -117,7 +131,16 @@ export function Popover({
       setTop(null);
       return;
     }
-    const place = () => setTop(popoverTop(anchor, panel.offsetHeight, window.innerHeight));
+    const place = () => {
+      const height = panel.offsetHeight;
+      const opened = popoverTop(anchor, height, window.innerHeight);
+      const { left, right } = panel.getBoundingClientRect();
+      setTop(
+        pointer && pointer.x >= left && pointer.x <= right
+          ? topOffPointer(opened, height, window.innerHeight, pointer.y)
+          : opened,
+      );
+    };
     place();
     const observer = new ResizeObserver(place);
     observer.observe(panel);
@@ -126,13 +149,13 @@ export function Popover({
       observer.disconnect();
       window.removeEventListener('resize', place);
     };
-  }, [anchor]);
+  }, [anchor, pointer]);
 
   if (!anchor) {
     return null;
   }
   // Drawn once the panel is measured: before that its side is not known.
-  const pointer = arrow && top !== null ? arrowLook(arrow, align, anchor, top) : null;
+  const arrowAt = arrow && top !== null ? arrowLook(arrow, align, anchor, top) : null;
   return (
     <>
       <button
@@ -156,11 +179,11 @@ export function Popover({
           }
           tabIndex={-1}
         >
-          {pointer ? (
+          {arrowAt ? (
             <span
               aria-hidden
-              className={`pointer-events-none absolute size-2.5 rotate-45 border-hairline bg-surface-raised ${pointer.className}`}
-              style={pointer.style}
+              className={`pointer-events-none absolute size-2.5 rotate-45 border-hairline bg-surface-raised ${arrowAt.className}`}
+              style={arrowAt.style}
             />
           ) : null}
           {children}

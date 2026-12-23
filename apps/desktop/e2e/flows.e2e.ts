@@ -240,12 +240,6 @@ const waitForEvent = async (
   }
 };
 
-/** Clicks the nth element matching the selector. */
-const clickNth = async (selector: string, index: number): Promise<void> => {
-  const point = await app.cdp.locate(selector, { index });
-  await app.cdp.click(point.x, point.y);
-};
-
 /** Types into the editor's title field, React-style. */
 const setEditorTitle = async (title: string): Promise<void> => {
   await app.cdp.evaluate(
@@ -1032,7 +1026,7 @@ describe('calendar desktop e2e', () => {
   it('edits a single occurrence through the editor scope selector', async () => {
     const { cdp } = app;
     // First matching block is the override created by the drag test.
-    await clickNth('[title^="Daily sync"]', 0);
+    await cdp.openInspector('[title^="Daily sync"]');
     await cdp.waitUntil(() => document.body.textContent.includes('This and following'));
     await cdp.clickTestId('inspector-edit');
     await cdp.waitUntil(($) => $.text('[data-testid="editor-title"]') === 'Edit event');
@@ -1048,8 +1042,9 @@ describe('calendar desktop e2e', () => {
 
   it('renames the whole series with the All events scope', async () => {
     const { cdp } = app;
-    // Second matching block is a generated (non-override) instance.
-    await clickNth('[title^="Daily sync"]', 1);
+    // Second matching block is a generated (non-override) instance. The
+    // editor of the test before may still be closing: the days widen as it does.
+    await cdp.openInspector('[title^="Daily sync"]', { index: 1 });
     await cdp.waitUntil(() => document.body.textContent.includes('All events'));
     await cdp.clickTestId('inspector-edit');
     await cdp.waitUntil(($) => $.text('[data-testid="editor-title"]') === 'Edit event');
@@ -1075,7 +1070,7 @@ describe('calendar desktop e2e', () => {
     const { cdp } = app;
     // The first "Daily standup" block is the detached override (the series
     // rename reached it); the second is the next generated instance.
-    await clickNth('[title^="Daily standup"]', 1);
+    await cdp.openInspector('[title^="Daily standup"]', { index: 1 });
     await cdp.waitUntil(() => document.body.textContent.includes('This and following'));
     await cdp.clickTestId('inspector-edit');
     await cdp.waitUntil(($) => $.text('[data-testid="editor-title"]') === 'Edit event');
@@ -1104,8 +1099,7 @@ describe('calendar desktop e2e', () => {
     // blocks to render before counting them.
     await cdp.waitUntil(($) => $.count('[title^="Daily standup v2"]') > 0);
     const countBefore = await cdp.evaluate(($) => $.count('[title^="Daily standup v2"]'));
-    const block = await cdp.locate('[title^="Daily standup v2"]');
-    await cdp.click(block.x, block.y);
+    await cdp.openInspector('[title^="Daily standup v2"]');
     await cdp.waitUntil(() => document.body.textContent.includes('This event'));
     await cdp.clickButtonWithText('Delete');
     await cdp.confirmDelete();
@@ -1243,8 +1237,7 @@ describe('calendar desktop e2e', () => {
 
   it('accepts an invitation through the RSVP buttons', async () => {
     const { cdp } = app;
-    const block = await cdp.locate('[title^="Design review"]');
-    await cdp.click(block.x, block.y);
+    await cdp.openInspector('[title^="Design review"]');
     await cdp.waitUntil(() => document.body.textContent.includes('Invitees'));
     // The zoom link in the location surfaces as a Join button.
     await cdp.waitUntil(($) => $.button('Join meeting') !== null);
@@ -2530,8 +2523,12 @@ describe('collapsible all-day lane', () => {
     expect((await geometry()).grid).toBe(busy.grid);
 
     // A trackpad pan back, a week's columns a quarter at a time: the lane
-    // blends toward the busy week frame by frame, and in every frame the
-    // grid is where it was.
+    // blends toward the busy week as the busy day comes in, over the four
+    // steps of one column, and at every step and in every frame the grid
+    // is where it was. The steps are measured as well as the frames: the
+    // lane follows each wheel event at once, and a slow runner can draw no
+    // frame during those four. On Sundays they are the pan's first, when
+    // CI's frame was late nearly every time.
     const frames = await cdp.evaluate(async ($) => {
       const grid = $.el('[data-testid="week-grid"]')!;
       const lane = $.el('[data-testid="all-day-lane"]')!;
@@ -2540,14 +2537,17 @@ describe('collapsible all-day lane', () => {
       const tops: Array<number> = [];
       const lanes: Array<number> = [];
       let sampling = true;
-      const sample = () => {
+      const measure = () => {
         tops.push(grid.getBoundingClientRect().top);
         lanes.push(lane.getBoundingClientRect().height);
+      };
+      const eachFrame = () => {
+        measure();
         if (sampling) {
-          requestAnimationFrame(sample);
+          requestAnimationFrame(eachFrame);
         }
       };
-      requestAnimationFrame(sample);
+      requestAnimationFrame(eachFrame);
       const box = scroller.getBoundingClientRect();
       for (let step = 0; step < 28; step += 1) {
         scroller.dispatchEvent(
@@ -2560,6 +2560,7 @@ describe('collapsible all-day lane', () => {
             deltaY: 0,
           }),
         );
+        measure();
         await new Promise((resolve) => setTimeout(resolve, 16));
       }
       // The gesture gap, then the settle onto the nearest day.

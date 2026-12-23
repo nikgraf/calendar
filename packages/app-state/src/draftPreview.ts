@@ -1,4 +1,5 @@
 import {
+  appendLink,
   buildEventTimes,
   buildRecurrenceRule,
   byDayError,
@@ -393,7 +394,10 @@ export const eventDraftFromPrefill = (
   },
 ): EventDraft => {
   const recurrence = prefillRecurrence(prefill, timeZone);
-  const description = extras?.description.trim();
+  const ownDescription = extras?.description.trim() || undefined;
+  // A link carried in from a to-do: the event's own on Apple, in the description on Google.
+  const description =
+    provider === 'google' ? appendLink(ownDescription, extras?.url) : ownDescription;
   const location = prefill.location?.trim();
   // Only coordinates picked for this very text reach the write, as Save does it.
   const geo =
@@ -418,5 +422,6 @@ export const eventDraftFromPrefill = (
     // Sent to any calendar: an Apple one refuses it, so it is never dropped unasked.
     ...(extras?.visibility ? { visibility: extras.visibility } : {}),
     ...buildEventTimes(prefill, timeZone),
+    ...(provider === 'apple' && extras?.url ? { url: extras.url } : {}),
   };
 };

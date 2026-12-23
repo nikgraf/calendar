@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { makeFixtureLanguageModel } from '@calendar/ai';
-import { Account, CalendarInfo, EventRecord } from '@calendar/core';
+import { Account, CalendarInfo, EventRecord, TaskListInfo } from '@calendar/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { type App, launchApp } from './harness.ts';
+import { type App, launchApp, readEvents } from './harness.ts';
 import type { PageKit } from './page.ts';
 
 // A model server: the Assistant asks it instead of its own model, for all
@@ -17,6 +17,7 @@ import type { PageKit } from './page.ts';
 // and nothing depends on the date. The own model is off (the harness's
 // CALENDAR_ASSISTANT_MODEL=off): only the server can answer here, but in
 // the last describe, where the own model answers for a server that is down.
+const DAY_MS = 24 * 60 * 60 * 1000;
 /** Today at noon, on the week the app opens on. */
 const NOON = new Date().setHours(12, 0, 0, 0);
 const seed = {
@@ -28,7 +29,7 @@ const seed = {
       id: 'acc-e2e',
       provider: 'google',
       status: 'ok',
-      tasksEnabled: false,
+      tasksEnabled: true,
     }),
   ],
   calendars: [
@@ -59,6 +60,32 @@ const seed = {
       syncStatus: 'synced',
       title: 'Harbour review',
       updatedAt: 1,
+    }),
+    // Last week: the week the app opens on shows only the review.
+    EventRecord.make({
+      accountId: 'acc-e2e',
+      calendarId: 'cal-e2e',
+      endUtc: NOON - 7 * DAY_MS + 60 * 60 * 1000,
+      etag: '"evt-clinic"',
+      id: 'evt-clinic',
+      isAllDay: false,
+      startTimeZone: 'UTC',
+      startUtc: NOON - 7 * DAY_MS,
+      status: 'confirmed',
+      syncedAt: 1,
+      syncStatus: 'synced',
+      title: 'Clinic visit',
+      updatedAt: 1,
+      visibility: 'private',
+    }),
+  ],
+  taskLists: [
+    TaskListInfo.make({
+      accountId: 'acc-e2e',
+      id: 'list-errands',
+      isVisible: true,
+      provider: 'google',
+      title: 'Errands',
     }),
   ],
 };
@@ -273,6 +300,25 @@ describe('A model server', () => {
     }
   });
 
+  /** Says the words, and holds their answer back until `meanwhile` is done. */
+  const whileRead = async (words: string, meanwhile: () => Promise<void>) => {
+    const before = ollama.chats.length;
+    let answerNow = () => {};
+    ollama.held = new Promise((resolve) => {
+      answerNow = resolve;
+    });
+    try {
+      await app.cdp.say(words);
+      await expect.poll(() => ollama.chats.length).toBeGreaterThan(before);
+      await meanwhile();
+    } finally {
+      ollama.held = undefined;
+      answerNow();
+    }
+  };
+  const sendAgain = ($: PageKit) =>
+    $.text('[data-testid="quick-add-status"]') === 'Answer the question first, then send it again.';
+
   it('reads a phrase to the Assistant on the general prompt, under its schema, without thinking', async () => {
     const { cdp } = app;
     const add = await cdp.locate('button[aria-label="New event"]');
@@ -288,7 +334,7 @@ describe('A model server', () => {
     expect(chat.messages[0]?.content).toContain('Dinner | +2 | 19:00-20:00');
   });
 
-  it('lets go of a phrase still being read when the editor asks a question, and keeps its words', async () => {
+  it('lets go of a phrase still being read when the editor asks before a write, and keeps its words', async () => {
     const { cdp } = app;
     const words = '| | 21:00-22:00';
     const atNine = ($: PageKit) => $.has('[data-testid="draft-block"][data-draft-start="21:00"]');
@@ -296,26 +342,12 @@ describe('A model server', () => {
     await cdp.clickButtonWithText('Today');
     await cdp.openEditor('[data-testid="timed-event-evt-review"]');
     await cdp.showEditorView('assistant');
-    const before = ollama.chats.length;
-    let answerNow = () => {};
-    ollama.held = new Promise((resolve) => {
-      answerNow = resolve;
-    });
-    try {
-      await cdp.say(words);
-      await expect.poll(() => ollama.chats.length).toBeGreaterThan(before);
-      // Any question does: its answer is about what the form showed as it was asked.
+    await whileRead(words, async () => {
+      // Any question before a write does: its answer is about what the form showed as it was asked.
       await cdp.clickTestId('editor-delete');
       await cdp.waitUntil(($) => $.has('[data-testid="delete-confirm"]'));
-    } finally {
-      ollama.held = undefined;
-      answerNow();
-    }
-    await cdp.waitUntil(
-      ($) =>
-        $.text('[data-testid="quick-add-status"]') ===
-        'Answer the question first, then send it again.',
-    );
+    });
+    await cdp.waitUntil(sendAgain);
     expect(await cdp.evaluate(atNine)).toBe(false);
     // Answered, the same words land.
     await cdp.clickTestId('delete-confirm-no');
@@ -324,6 +356,65 @@ describe('A model server', () => {
     await cdp.evaluate(($) => $.el('[data-testid="quick-add-input"]')!.focus());
     await cdp.pressEnter();
     await cdp.waitUntil(atNine);
+  });
+
+  it('lands a phrase still being read when a switch of kind asks, on a private copy that stays private', async () => {
+    const { cdp } = app;
+    const question = ($: PageKit) => $.text('[data-testid="move-confirm"] p');
+    const headingIs = ($: PageKit, text: string) => $.text('[data-testid="editor-title"]') === text;
+    /** The day the draft on show is on, as days from today. */
+    const draftIsOn = ($: PageKit, days: number) => {
+      const day = new Date();
+      day.setDate(day.getDate() + days);
+      const [year, month, date] = [day.getFullYear(), day.getMonth() + 1, day.getDate()];
+      const want = [year, month, date].map((part) => String(part).padStart(2, '0')).join('-');
+      return $.has(`[data-day="${want}"] [data-testid="draft-block"]`);
+    };
+    const visits = async () =>
+      (await readEvents(app.userDataDir)).filter((row) => row.title === 'Clinic visit');
+    await cdp.evaluate(() =>
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', metaKey: true })),
+    );
+    await cdp.waitUntil(($) => document.activeElement === $.el('[data-testid="search-input"]'));
+    await cdp.type('[data-testid="search-input"]', 'clinic | | latest');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-ask"]'));
+    await cdp.clickTestId('search-ask');
+    await cdp.waitUntil(($) => $.has('[data-testid="ask-sentence"]'));
+    await cdp.type('[data-testid="ask-input"]', 'new: | +7');
+    await cdp.pressEnter();
+    await cdp.waitUntil(draftIsOn, 7);
+
+    const asks = 'Switching to a task drops the time and the “Private” mark.';
+    await whileRead('| +9', async () => {
+      await cdp.showEditorView('form');
+      await cdp.clickTestId('mode-task');
+      expect(await cdp.waitForValue(question)).toBe(asks);
+    });
+    // The switch writes nothing and reads the form again: the day lands under its question.
+    await cdp.waitUntil(draftIsOn, 9);
+    expect(await cdp.evaluate(question)).toBe(asks);
+    // New words are not taken while it asks.
+    await cdp.showEditorView('assistant');
+    await cdp.say('| +11');
+    await cdp.waitUntil(sendAgain);
+    expect(await cdp.evaluate(draftIsOn, 9)).toBe(true);
+    await cdp.clickTestId('move-confirm-yes');
+    await cdp.waitUntil(headingIs, 'New task');
+    expect(await cdp.evaluate(($) => $.has('[data-testid="move-confirm"]'))).toBe(false);
+
+    // The to-do on the new day; the same words, read as it is one, still leave the mark for the event.
+    await cdp.evaluate(($) => $.el('[data-testid="quick-add-input"]')!.focus());
+    await cdp.pressEnter();
+    await cdp.waitUntil(($) => $.value('[data-testid="quick-add-input"]') === '');
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('mode-event');
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.waitUntil(draftIsOn, 11);
+    await cdp.clickButtonWithText('Save');
+    await expect
+      .poll(async () => (await visits()).filter((row) => row.id !== 'evt-clinic'))
+      .toMatchObject([{ calendarId: 'cal-e2e', visibility: 'private' }]);
+    await cdp.pressEscape();
   });
 
   it('plans a question to Ask your calendar on the server, in JSON mode', async () => {

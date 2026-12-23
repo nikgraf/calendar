@@ -27,6 +27,7 @@ export function BirthdayRemindersSection() {
   const { setBirthdayReminderOverride, setBirthdayReminderSettings } = useBackendMutations();
   const overrides = useBirthdayReminderOverrides() ?? [];
   const [settings, persist] = useSettingsEditor(
+    'birthdayReminderSettings',
     useBirthdayReminderSettings(),
     setBirthdayReminderSettings,
   );

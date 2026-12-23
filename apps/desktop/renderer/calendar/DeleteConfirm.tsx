@@ -8,7 +8,13 @@ import { type EventRecord, formatPlainTime, type RecurringScope, Temporal } from
 import { useEffectEvent, useLayoutEffect, useState } from 'react';
 import { Button } from '../ui/Button.tsx';
 import { Popover } from '../ui/Popover.tsx';
-import { placeBeside, placeOver, type PopoverPlace, samePlace } from '../ui/popoverPlacement.ts';
+import {
+  placeBeside,
+  placeOver,
+  type PopoverPlace,
+  samePlace,
+  type ScreenPoint,
+} from '../ui/popoverPlacement.ts';
 import { selectedBlockRect } from './selectedBlock.ts';
 
 /** The popover's width (`w-68`), in px: `placeBeside` needs it before the panel is drawn. */
@@ -53,6 +59,9 @@ export const deleteDetail = (event: EventRecord, timeZone: string): string => {
  * acted on (`locate`): the event's block, or the Delete button. It never
  * opens under the pointer, so a second click where the first one landed
  * cannot delete; a click anywhere else, Escape and Cancel keep the item.
+ * Beside the block is not enough for that: the panel that opens as an
+ * event is selected narrows the days, and the block moves from under the
+ * pointer (`pointer`).
  * It is placed before the first paint, and it follows what it points at:
  * measured again every frame while it is open, it moves when that moved.
  * The grid gives way to the panel that opens as an event is selected, a
@@ -71,6 +80,7 @@ export function DeleteConfirm({
   detail,
   locate,
   onAnswer,
+  pointer,
   request,
 }: {
   /** A line under the question: when the event is. */
@@ -78,6 +88,8 @@ export function DeleteConfirm({
   /** Where it opens, measured now (`locateDelete`). */
   readonly locate: () => PopoverPlace;
   readonly onAnswer: (answer: EditorConfirmAnswer) => void;
+  /** Where the pointer rested as the Delete key asked; none for a click on a Delete button, which it opens over. */
+  readonly pointer?: ScreenPoint | null | undefined;
   readonly request: EditorConfirmRequest;
 }) {
   const { series } = request;
@@ -108,6 +120,7 @@ export function DeleteConfirm({
       closeLabel="Keep"
       label="Delete"
       onClose={() => onAnswer(false)}
+      pointer={pointer}
     >
       <form
         className="flex flex-col gap-2.5 p-1.5"

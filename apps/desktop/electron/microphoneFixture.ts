@@ -153,16 +153,18 @@ export const fixtureListening = {
   /**
    * The phrases said since the last one that landed, as the helper's
    * final reading answers; nothing for a listening that ended (as the
-   * helper answers it).
+   * helper answers it). Answered after `readMs`, the listening over at once.
    */
-  finish: (session: number): { segments: ReadonlyArray<TranscriptSegment> } => {
+  finish: async (session: number): Promise<{ segments: ReadonlyArray<TranscriptSegment> }> => {
     const active = listening;
     if (active?.session !== session) {
       return { segments: [] };
     }
     listening = undefined;
     landed = active.said;
-    return { segments: readFrom(active.base, active.said) };
+    const segments = readFrom(active.base, active.said);
+    await new Promise((resolve) => setTimeout(resolve, fixture?.readMs ?? 0));
+    return { segments };
   },
   /** The phrases said since the last one that landed, listening on: what was said by now, answered after `readMs`. */
   read: async (

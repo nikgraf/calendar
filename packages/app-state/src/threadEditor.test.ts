@@ -417,4 +417,16 @@ describe('reportingEdits', () => {
     await Promise.resolve();
     expect(calls).toEqual(['edit', 'edit']);
   });
+
+  it('never hands the call’s own answer on as the kind of edit', async () => {
+    // A kind switch answers `true`, which was read as a kind of edit: there and back left two steps.
+    const reports: Array<ReadonlyArray<unknown>> = [];
+    const model = { switchTo: () => Promise.resolve(true) };
+    const reporting = reportingEdits(model, ['switchTo'], (...args: ReadonlyArray<unknown>) =>
+      reports.push(args),
+    );
+    await reporting.switchTo();
+    await Promise.resolve();
+    expect(reports).toEqual([[], []]);
+  });
 });

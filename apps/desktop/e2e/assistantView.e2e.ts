@@ -503,6 +503,54 @@ describe('The editor’s Assistant and Form views', () => {
     }
   });
 
+  it('turned round mid-way, the switch goes on from where it is and never shows both views in full', async () => {
+    const { cdp } = app!;
+    // One switch in one task, the panes' own animations as the clock: to
+    // the form, `at` ms in back to the Assistant, then to the motion's end.
+    // Read there before React hides the form: what that frame would draw.
+    const turnedAt = async (_: PageKit, at: number) => {
+      const click = async (view: string) => {
+        document.querySelector<HTMLButtonElement>(`[data-testid="editor-view-${view}"]`)!.click();
+        // React renders a click in a microtask.
+        await Promise.resolve();
+      };
+      const panes = ['editor-assistant', 'editor-form'].map((id) =>
+        document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!,
+      );
+      const opacities = () => panes.map((pane) => Number(getComputedStyle(pane).opacity));
+      await click('form');
+      const motions = panes.flatMap((pane) => pane.getAnimations());
+      for (const motion of motions) {
+        motion.currentTime = at;
+      }
+      const before = opacities();
+      await click('assistant');
+      const turned = opacities();
+      for (const motion of motions) {
+        motion.finish();
+      }
+      return { before, end: opacities(), motions: motions.length, turned };
+    };
+    const settled = ($: PageKit) => !$.el('[data-testid="editor"]')!.hasAttribute('data-switching');
+
+    try {
+      await cdp.reducedMotion('no-preference');
+      await cdp.evaluate(commandN);
+      await cdp.waitUntil(headingIs, 'New event');
+      // Half-way, and before the first frame of the motion.
+      for (const at of [140, 0]) {
+        const seen = await cdp.evaluate(turnedAt, at);
+        expect(seen.motions).toBe(2);
+        expect(seen.turned).toEqual(seen.before);
+        expect(seen.end).toEqual([1, 0]);
+        await cdp.waitUntil(settled);
+        expect(await cdp.evaluate(view)).toBe('assistant');
+      }
+    } finally {
+      await cdp.reducedMotion();
+    }
+  });
+
   it('says in the Assistant why a save did nothing; in the form the form says it', async () => {
     const { cdp } = app!;
     await cdp.evaluate(commandN);

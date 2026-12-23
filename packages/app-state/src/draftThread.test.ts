@@ -14,6 +14,9 @@ import {
   itemAtSlot,
   keepShown,
   landPlacement,
+  draftNow,
+  landingOf,
+  landingRefusal,
   landRefinement,
   mergeRefinement,
   refinedItem,
@@ -49,6 +52,7 @@ import { livePlaceChoice, pickedCandidate, readsAsSaid } from './draftPlaces.ts'
 import { lineChanges as draftChangesOf } from './threadSteps.ts';
 import { seedRepeatFields } from './repeatState.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
+import { todoTimeRefusal } from './threadRefusal.ts';
 
 const dinner: QuickAddItem = {
   kind: 'event',
@@ -830,6 +834,29 @@ describe('focus, update and remove', () => {
     expect(mergeRefinement(fresh, before, todo)).toBe(todo);
   });
 
+  it('keeps a kind switched by hand while the turn was read, and takes its change', () => {
+    // "Move it" was read while the event was made a to-do: the answer made it an event again.
+    const todo = {
+      kind: 'task' as const,
+      prefill: { date: dinner.prefill.date, title: 'Dinner at home' },
+    };
+    const moved = { kind: 'event' as const, prefill: { ...dinner.prefill, date: '2026-08-31' } };
+    expect(mergeRefinement(todo, dinner, moved)).toEqual({
+      kind: 'task',
+      prefill: expect.objectContaining({ date: '2026-08-31', title: 'Dinner at home' }),
+    });
+    // The other way round.
+    const sent = waterItem({});
+    const event = {
+      kind: 'event' as const,
+      prefill: { ...dinner.prefill, date: sent.prefill.date, title: 'Water, then lunch' },
+    };
+    expect(mergeRefinement(event, sent, waterItem({ date: '2026-08-31' }))).toEqual({
+      kind: 'event',
+      prefill: { ...event.prefill, date: '2026-08-31' },
+    });
+  });
+
   it('keeps a repeat changed by hand while a turn about something else was answered', () => {
     // Review: the form's rule carries an interval of one, the answer's none, so
     // every turn read as a repeat change and put the old rule back.
@@ -1037,6 +1064,74 @@ describe('itemAtSlot, slotItem and isAtSlot', () => {
   });
 });
 
+/** A Google list's: it keeps no time. */
+const refuseTime: Refuse = (draft, after) => todoTimeRefusal(draft.item, after, false);
+
+describe('landingOf', () => {
+  // Review: an answer read for an event landed on the to-do it had become
+  // with what a Google list does not keep, unrefused.
+  const started = startThread([dinner], 'x', { id: ids() });
+  const todo = {
+    kind: 'task' as const,
+    prefill: { date: dinner.prefill.date, title: 'Dinner' },
+  };
+  const change = {
+    container: { key: 'acc:home', kind: 'calendar' as const, name: 'Home' },
+    guests: { add: [{ email: 'anna@example.com' }], choices: [], invited: ['Anna'], remove: [] },
+    id: 'd1',
+    item: { kind: 'event' as const, prefill: { ...dinner.prefill, startTime: '15:00' } },
+  };
+
+  it('gives the turn as the to-do it lands on, for the refusal to be asked of', () => {
+    const { base, changes } = landingOf(started, {
+      changes: [change],
+      fresh: { item: todo, shown: 'd1' },
+      submitted: { item: dinner, shown: 'd1' },
+      targetId: 'd1',
+    });
+    const before = base.drafts[0]!.item;
+    const [landed] = changes;
+    expect(before).toEqual(todo);
+    expect(landed).toEqual({
+      id: 'd1',
+      item: { kind: 'task', prefill: { ...todo.prefill, time: '15:00' } },
+    });
+    expect(todoTimeRefusal(before, landed!.item, false)).toBeDefined();
+  });
+
+  it('refuses what the to-do cannot keep, on show or left for another draft', () => {
+    // Review: paged on after the switch, the answer landed a time no Google list keeps.
+    const two = startThread([dinner, later], 'x', { id: ids() });
+    const landing = {
+      changes: [change],
+      submitted: { item: dinner, shown: 'd1' },
+      targetId: 'd1',
+    };
+    const shown = { item: todo, shown: 'd1' };
+    expect(landingRefusal(two, { ...landing, fresh: shown }, refuseTime)).toBeDefined();
+    const left = focusDraft(updateDraft(two, 0, todo), 1);
+    const fresh = { item: later, shown: 'd2' };
+    expect(landingRefusal(left, { ...landing, fresh }, refuseTime)).toBeDefined();
+    // Still the event it was asked of: taken.
+    expect(
+      landingRefusal(two, { ...landing, fresh: { item: dinner } }, refuseTime),
+    ).toBeUndefined();
+    // The finder's slot is asked of the same draft.
+    expect(draftNow(two, shown, two.drafts[0]!).item).toBe(todo);
+    expect(draftNow(left, fresh, two.drafts[0]!).item).toBe(todo);
+  });
+
+  it('keeps guests and the calendar said while the kind stays', () => {
+    const { changes } = landingOf(started, {
+      changes: [change],
+      fresh: { item: dinner, shown: 'd1' },
+      submitted: { item: dinner, shown: 'd1' },
+      targetId: 'd1',
+    });
+    expect(changes).toEqual([change]);
+  });
+});
+
 describe('landRefinement — the answer lands on the draft it was asked about', () => {
   const edited: QuickAddItem = {
     kind: 'event',
@@ -1090,6 +1185,32 @@ describe('landRefinement — the answer lands on the draft it was asked about', 
     expect(landed.drafts[1]?.item).toEqual(planningEdited);
     expect(landed.history.at(-1)?.drafts[1]?.item).toEqual(planningEdited);
     expect(landed.focused).toBe(1);
+  });
+
+  it('keeps a copy’s private mark with the to-do it was switched to by hand meanwhile', () => {
+    const extras = {
+      attendees: [],
+      description: '',
+      reminders: undefined,
+      visibility: 'private' as const,
+    };
+    const todo = {
+      kind: 'task' as const,
+      prefill: { date: dinner.prefill.date, title: 'Dinner' },
+    };
+    const landed = landRefinement(startThread([dinner], 'x', { extras, id: ids() }), {
+      changes: [
+        { id: 'd1', item: { kind: 'event', prefill: { ...dinner.prefill, date: '2026-08-31' } } },
+      ],
+      fresh: { extras: { ...extras, listKey: 'acc:errands', taskNotes: '' }, item: todo },
+      submitted: { extras, item: dinner },
+      targetId: 'd1',
+      utterance: 'move it to the 31st',
+    });
+    expect(landed.drafts[0]).toMatchObject({
+      extras: { visibility: 'private' },
+      item: { kind: 'task', prefill: { date: '2026-08-31' } },
+    });
   });
 
   it('without a form, the change is folded in as it is', () => {
@@ -1200,13 +1321,63 @@ describe('firstDraftExtras', () => {
       taskNotes: 'bring the card',
       undated: true,
     };
-    expect(firstDraftExtras(extras)).toEqual({
+    expect(firstDraftExtras(extras, 'task')).toEqual({
       attendees: [],
       description: 'notes',
       reminders: undefined,
       taskNotes: 'bring the card',
     });
-    expect(firstDraftExtras(undefined)).toBeUndefined();
+    expect(firstDraftExtras(undefined, 'task')).toBeUndefined();
+  });
+
+  it('hands the notes and link typed before the phrase to the kind it was read as', () => {
+    // A note typed in a new event's form was gone once the first phrase made a to-do of it.
+    const asEvent = { attendees: [], description: 'door code 4711', reminders: undefined };
+    expect(firstDraftExtras(asEvent, 'task')?.taskNotes).toBe('door code 4711');
+    const reminder = {
+      alarms: [],
+      repeat: seedRepeatFields(undefined),
+      url: ' https://example.com/42 ',
+    };
+    const asTodo = {
+      attendees: [],
+      // What the hidden event form still holds is not what was on show.
+      description: 'stale',
+      reminder,
+      reminders: undefined,
+      taskNotes: 'bring cake',
+      url: 'https://example.com/stale',
+    };
+    expect(firstDraftExtras(asTodo, 'event')).toMatchObject({
+      description: 'bring cake',
+      url: 'https://example.com/42',
+    });
+    // Review: a notification the event form held before the switch replaced the alert on show.
+    const alerts = (alarms: ReadonlyArray<number>) =>
+      firstDraftExtras(
+        {
+          ...asTodo,
+          reminder: { ...reminder, alarms },
+          reminders: EventReminders.make({
+            overrides: [ReminderOverride.make({ method: 'popup', minutes: 10 })],
+            useDefault: false,
+          }),
+        },
+        'event',
+      )?.reminders;
+    expect(alerts([-30])).toEqual(
+      EventReminders.make({
+        overrides: [ReminderOverride.make({ method: 'popup', minutes: 30 })],
+        useDefault: false,
+      }),
+    );
+    expect(alerts([])).toBeUndefined();
+    // Notes cleared in the to-do form stay cleared.
+    expect(firstDraftExtras({ ...asTodo, taskNotes: '' }, 'event')?.description).toBe('');
+    // A link the event form already carries stays with it.
+    expect(firstDraftExtras({ ...asEvent, url: 'https://example.com/42' }, 'event')?.url).toBe(
+      'https://example.com/42',
+    );
   });
 });
 

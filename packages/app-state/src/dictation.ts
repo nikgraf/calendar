@@ -878,15 +878,15 @@ const onListening = (
 };
 
 /**
- * The editor is gone: a phrase being said or on its way in the open
- * microphone belongs to nobody, and its answer lands nowhere.
+ * The editor is gone: a phrase being said, read or on its way belongs to
+ * nobody. What its reading comes back with is not sent, and its answer
+ * lands nowhere.
  */
-const onClosed = (state: DictationState): DictationStep => {
-  const closed: DictationState = { ...state, click: null, press: UP };
-  return listeningOf(state.mic)
-    ? step({ ...closed, mic: OFF }, { kind: 'cancel' })
-    : step(state.mic.kind === 'due' ? { ...closed, mic: OFF } : closed);
-};
+const onClosed = (state: DictationState): DictationStep =>
+  step(
+    { ...state, click: null, mic: OFF, press: UP, strays: [] },
+    ...(listeningOf(state.mic) ? [{ kind: 'cancel' as const }] : []),
+  );
 
 /** What happens to the field by hand, or by the editor's. */
 const onField = (

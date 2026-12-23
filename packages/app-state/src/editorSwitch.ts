@@ -21,7 +21,7 @@ import {
   todoProviderOf,
 } from '@calendar/core';
 import { errorMessage } from './action.ts';
-import type { EditorConfirm, useEventEditorModel } from './editorModel.ts';
+import type { EditorConfirm, EditorConfirmRequest, useEventEditorModel } from './editorModel.ts';
 import { getLastUsedTaskListKey, type useTaskEditorModel } from './taskEditorModel.ts';
 
 /** What the editor was opened with: a chip's item, or nothing (create mode). */
@@ -29,6 +29,30 @@ export type EditorSourceKind = 'birthday' | 'event' | 'new' | 'task';
 
 /** Which model the editor shows: the event form, or the task model (a task or a reminder). */
 export type EditorMode = 'event' | 'todo';
+
+/**
+ * Asks about what a switch drops, and again while an answer finds it drops
+ * something else: a phrase read meanwhile may have added a guest or a
+ * place. Resolves whether the person agreed, at once when nothing is lost.
+ */
+const agreeLoss = async (
+  confirm: EditorConfirm,
+  lossNow: () =>
+    | (Omit<EditorConfirmRequest, 'summary'> & { readonly summary: string | null })
+    | undefined,
+): Promise<boolean> => {
+  let agreed: string | undefined;
+  for (;;) {
+    const request = lossNow();
+    if (!request?.summary || request.summary === agreed) {
+      return true;
+    }
+    if (!(await confirm({ ...request, summary: request.summary }))) {
+      return false;
+    }
+    agreed = request.summary;
+  }
+};
 
 /**
  * The Event | Task | Reminder switch, shared by both shells. Flipping
@@ -53,6 +77,7 @@ export const switchEditorMode = async ({
   confirm,
   eventModel,
   from,
+  latest,
   next,
   previewEventToTask,
   sourceKind,
@@ -63,6 +88,11 @@ export const switchEditorMode = async ({
   readonly eventModel: ReturnType<typeof useEventEditorModel>;
   /** The mode the editor shows now. */
   readonly from: EditorMode;
+  /** Both forms as they are once a question or a preview was answered: a turn may have landed meanwhile. */
+  readonly latest: () => {
+    readonly eventModel: Pick<ReturnType<typeof useEventEditorModel>, 'values'>;
+    readonly taskModel: Pick<ReturnType<typeof useTaskEditorModel>, 'values'>;
+  };
   readonly next: ItemKind;
   /** The backend preview: it carries a series' rule and an Apple event's URL, which the record lacks. */
   readonly previewEventToTask: (params: PreviewEventToTaskParams) => Promise<EventToTaskPreview>;
@@ -78,27 +108,29 @@ export const switchEditorMode = async ({
       // Back to what it is: the event form was never touched.
       return true;
     }
-    const source = taskModel.values();
     if (sourceKind === 'new') {
-      const loss = taskToEventLoss({
-        ...source,
-        status: source.completed ? 'completed' : 'needsAction',
+      const agreed = await agreeLoss(confirm, () => {
+        const source = latest().taskModel.values();
+        const loss = taskToEventLoss({
+          ...source,
+          status: source.completed ? 'completed' : 'needsAction',
+        });
+        return isTaskToEventLossy(loss)
+          ? {
+              kind: 'switch',
+              subject: todoKindOf(taskModel.provider),
+              summary: taskToEventLossSummary(loss, 'Switching to an event'),
+              target: 'event',
+            }
+          : undefined;
       });
-      const summary = taskToEventLossSummary(loss, 'Switching to an event');
-      if (
-        isTaskToEventLossy(loss) &&
-        summary &&
-        !(await confirm({
-          kind: 'switch',
-          subject: todoKindOf(taskModel.provider),
-          summary,
-          target: 'event',
-        }))
-      ) {
+      if (!agreed) {
         return false;
       }
     }
-    eventModel.adopt(taskValuesToEventValues(source, eventModel.targetProvider));
+    eventModel.adopt(
+      taskValuesToEventValues(latest().taskModel.values(), eventModel.targetProvider),
+    );
     return true;
   }
 
@@ -135,22 +167,27 @@ export const switchEditorMode = async ({
     // home on a Google list (its URL folds into the notes); an existing
     // one moves on Save, which asks then.
     if (sourceKind === 'new' && next === 'task' && taskModel.provider === 'apple') {
-      const values = taskModel.values();
-      const loss = taskMoveLoss(
-        {
-          alarms: values.alarms,
-          dueTime: values.dueTime,
-          priority: values.priority,
-          recurrence: values.recurrence,
-        },
-        { sameAccount: false, source: 'apple', target: 'google' },
-      );
-      const summary = taskMoveLossSummary(loss, 'Switching to a task');
-      if (
-        isTaskMoveLossy(loss) &&
-        summary &&
-        !(await confirm({ kind: 'switch', subject: 'reminder', summary, target: 'task' }))
-      ) {
+      const agreed = await agreeLoss(confirm, () => {
+        const values = latest().taskModel.values();
+        const loss = taskMoveLoss(
+          {
+            alarms: values.alarms,
+            dueTime: values.dueTime,
+            priority: values.priority,
+            recurrence: values.recurrence,
+          },
+          { sameAccount: false, source: 'apple', target: 'google' },
+        );
+        return isTaskMoveLossy(loss)
+          ? {
+              kind: 'switch',
+              subject: 'reminder',
+              summary: taskMoveLossSummary(loss, 'Switching to a task'),
+              target: 'task',
+            }
+          : undefined;
+      });
+      if (!agreed) {
         return false;
       }
     }
@@ -164,29 +201,33 @@ export const switchEditorMode = async ({
     taskModel.setListKey(targetKey);
     return true;
   }
-  const source = eventModel.values();
   const provider = target?.provider ?? taskModel.provider;
   if (sourceKind === 'new') {
-    // A copy's private mark is named whatever the list: before Save the
-    // to-do can still go to a shared Reminders list, by hand or in words,
-    // and nothing asks then.
-    const loss = {
-      ...eventToTaskLoss(source, provider, 0),
-      privateMark: isMarkedPrivate(source),
-    };
-    const summary = eventToTaskLossSummary(loss, `Switching to a ${next}`);
-    if (
-      isEventToTaskLossy(loss) &&
-      summary &&
-      !(await confirm({ kind: 'switch', subject: 'event', summary, target: next }))
-    ) {
+    const agreed = await agreeLoss(confirm, () => {
+      const values = latest().eventModel.values();
+      // A copy's private mark is named whatever the list: before Save the
+      // to-do can still go to a shared Reminders list, by hand or in words,
+      // and nothing asks then.
+      const loss = {
+        ...eventToTaskLoss(values, provider, 0),
+        privateMark: isMarkedPrivate(values),
+      };
+      return isEventToTaskLossy(loss)
+        ? {
+            kind: 'switch',
+            subject: 'event',
+            summary: eventToTaskLossSummary(loss, `Switching to a ${next}`),
+            target: next,
+          }
+        : undefined;
+    });
+    if (!agreed) {
       return false;
     }
   }
-  const carried = eventValuesToTaskValues(source, timeZone);
   const event = eventModel.existing;
   if (event === undefined) {
-    taskModel.adopt(carried);
+    taskModel.adopt(eventValuesToTaskValues(latest().eventModel.values(), timeZone));
     taskModel.setListKey(targetKey);
     return true;
   }
@@ -211,6 +252,7 @@ export const switchEditorMode = async ({
     return false;
   }
   eventModel.showError(null);
+  const carried = eventValuesToTaskValues(latest().eventModel.values(), timeZone);
   taskModel.adopt({
     ...carried,
     recurrence: preview.carriedRecurrence,
