@@ -24,6 +24,8 @@ export const IOS_SETTINGS_PATH = 'Settings › Privacy & Security';
  */
 const STATUS_SETTLE_TRIES = 40;
 const STATUS_SETTLE_MS = 200;
+/** The statuses a granted connect ends on; any other right after one is an old answer. */
+const GRANTED = ['authorized', 'fullAccess', 'limited'];
 
 export type Connection = 'calendar' | 'contacts' | 'google' | 'reminders';
 export type DeviceConnection = Exclude<Connection, 'google'>;
@@ -54,6 +56,12 @@ interface SettingsConnections {
   reminders: string;
 }
 
+/**
+ * What each mounted provider does when another one's connect ends: a
+ * lesson opened from Settings stands over it with a provider of its own.
+ */
+const otherConnects = new Set<(provider: DeviceConnection, granted: boolean | undefined) => void>();
+
 const SettingsConnectionsContext = createContext<SettingsConnections | null>(null);
 
 /**
@@ -61,7 +69,9 @@ const SettingsConnectionsContext = createContext<SettingsConnections | null>(nul
  * permission statuses (read on open and whenever the app comes back,
  * since the user may have just changed them in iOS Settings), Google
  * sign-in, the device connects, and the last error. Mounted once by the
- * Settings stack, so a pushed page and the page under it agree.
+ * Settings stack, so a pushed page and the page under it agree. The setup
+ * and a lesson mount their own: `otherConnects` keeps Settings under a
+ * lesson in step with what was connected there.
  */
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const mutations = useBackendMutations();
@@ -96,8 +106,19 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     return { calendar: calendarStatus, contacts: contactsStatus, reminders: remindersStatus };
   }, []);
 
+  const onOtherConnect = useCallback(
+    (provider: DeviceConnection, granted: boolean | undefined) => {
+      if (provider === 'contacts' && granted) {
+        setContactsConnectionFailed(false);
+      }
+      void refreshPermissions();
+    },
+    [refreshPermissions],
+  );
+
   useEffect(() => {
     void refreshPermissions();
+    otherConnects.add(onOtherConnect);
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         void refreshPermissions();
@@ -105,9 +126,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     });
     return () => {
       refreshVersion.current += 1;
+      otherConnects.delete(onOtherConnect);
       subscription.remove();
     };
-  }, [refreshPermissions]);
+  }, [onOtherConnect, refreshPermissions]);
 
   const connectDevice = useCallback(
     async (provider: DeviceConnection): Promise<boolean | undefined> => {
@@ -149,7 +171,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         for (
           let attempt = 0;
           granted !== undefined &&
-          statuses[provider] === 'notDetermined' &&
+          (statuses[provider] === 'notDetermined' ||
+            (granted && !GRANTED.includes(statuses[provider]))) &&
           attempt < STATUS_SETTLE_TRIES;
           attempt += 1
         ) {
@@ -168,10 +191,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         }
         busyRef.current = false;
         setConnecting(null);
+        for (const tell of otherConnects) {
+          if (tell !== onOtherConnect) {
+            tell(provider, granted);
+          }
+        }
       }
       return granted;
     },
-    [mutations, refreshPermissions],
+    [mutations, onOtherConnect, refreshPermissions],
   );
 
   const openSettings = useCallback(async () => {
