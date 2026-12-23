@@ -518,6 +518,62 @@ const watchNote = (holds: () => boolean, read: () => PageValue, key: string): bo
   return true;
 };
 
+/** The element `locate` measured last, and the press under way on it (`watchPress`). */
+type AimingWindow = typeof window & {
+  __aim?: Element;
+  __press?: { landed?: boolean; readonly unwatch: () => void };
+};
+
+/**
+ * `clickOn`'s watch, set up in the page: judges the next press as it
+ * lands. One that is not on the element `locate` measured (`avoid` as
+ * there) reaches nothing on the page, down to its click. The app's own
+ * capture listeners on the window still hear it: they were there first.
+ */
+const watchPress = (_: PageKit, avoid: string | null): void => {
+  const page = window as AimingWindow;
+  const lands = ({ clientX, clientY }: MouseEvent): boolean => {
+    const aim = page.__aim;
+    const hit = document.elementFromPoint(clientX, clientY);
+    if (!aim || !hit) {
+      return false;
+    }
+    const box = aim.getBoundingClientRect();
+    const inside =
+      clientX >= box.left && clientX < box.right && clientY >= box.top && clientY < box.bottom;
+    const blocked = avoid ? hit.closest(avoid) : null;
+    return (
+      (aim.contains(hit) || (inside && hit.contains(aim))) &&
+      !(blocked && blocked !== aim && aim.contains(blocked))
+    );
+  };
+  const judge = (event: MouseEvent) => {
+    const press = page.__press;
+    if (press && event.type === 'pointerdown') {
+      press.landed = lands(event);
+    }
+    if (press?.landed === false) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  };
+  const steps = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'] as const;
+  page.__press = {
+    unwatch: () => {
+      steps.forEach((step) => window.removeEventListener(step, judge, true));
+      delete page.__press;
+    },
+  };
+  steps.forEach((step) => window.addEventListener(step, judge, true));
+};
+
+/** Ends `watchPress`: false when the press missed. One the page never saw is the next wait's to report. */
+const pressLanded = (): boolean => {
+  const press = (window as AimingWindow).__press;
+  press?.unwatch();
+  return press?.landed !== false;
+};
+
 /** The settings window's panes (renderer/settingsPanes.ts). */
 export type SettingsPane =
   | 'accounts'
@@ -864,6 +920,7 @@ export class Cdp {
           if (blocked && blocked !== el && el.contains(blocked)) {
             continue;
           }
+          (window as AimingWindow).__aim = el;
           return { x, y };
         }
         return null;
@@ -876,14 +933,36 @@ export class Cdp {
   }
 
   /**
+   * Clicks what `locate` finds on the grid. The grid can move between the
+   * measuring and the press: an editor closes a moment after the grid
+   * shows its write, the columns widen, and the press landed on the empty
+   * slot now at that point and opened a new event's form. The page judges
+   * each press (`watchPress`): one that misses reaches nothing on the page,
+   * and the element is measured again.
+   */
+  private async clickOn(selector: string, options: { avoid?: string } = {}): Promise<void> {
+    const deadline = Date.now() + 15_000;
+    for (;;) {
+      const point = await this.locate(selector, options);
+      await this.evaluate(watchPress, options.avoid ?? null);
+      await this.click(point.x, point.y);
+      if (await this.evaluate(pressLanded)) {
+        return;
+      }
+      if (Date.now() > deadline) {
+        throw new Error(`the page moved ${selector} from under every press`);
+      }
+    }
+  }
+
+  /**
    * Clicks a task chip's body to open its editor: on the chip wherever its
    * column is, never on its leading checkbox (a click there completes the
    * task). A fixed offset from the chip's centre fell under the week grid's
    * scrollbar when the chip sat in the last column — every Sunday.
    */
   async clickTaskChip(selector: string): Promise<void> {
-    const body = await this.locate(selector, { avoid: 'button' });
-    await this.click(body.x, body.y);
+    await this.clickOn(selector, { avoid: 'button' });
   }
 
   async mouse(
@@ -1118,8 +1197,7 @@ export class Cdp {
 
   /** Clicks an event on the grid and waits for its inspector in the side panel. */
   async openInspector(selector: string): Promise<void> {
-    const block = await this.locate(selector);
-    await this.click(block.x, block.y);
+    await this.clickOn(selector);
     await this.waitUntil(($) => $.has('[data-testid="inspector"]'));
   }
 
