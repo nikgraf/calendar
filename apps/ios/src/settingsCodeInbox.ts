@@ -1,4 +1,4 @@
-import { useIsFocused } from 'expo-router';
+import { unstable_useIsNavigating as useIsNavigating, useIsFocused } from 'expo-router';
 import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
 
 /**
@@ -121,10 +121,13 @@ export const offerSettingsCode = (take: (code: string) => boolean): void => {
  * as a reader nor take a code. `onCode` answers whether it took the code:
  * one that comes while the reader is `busy` waits here for its turn. If
  * another screen is in front by then, it waits on: for the way back, or
- * for the setup to close (`setSetupPhase`).
+ * for the setup to close (`setSetupPhase`). A push leaves this screen
+ * focused until the router's queue drains, so a code waits that out too:
+ * read then, it would speak from under the new screen.
  */
 export const useSettingsCodeReader = (onCode: (code: string) => boolean, busy: boolean): void => {
   const focused = useIsFocused();
+  const navigating = useIsNavigating();
   const code = useSyncExternalStore(subscribe, () => pending);
   const take = useEffectEvent((value: string) => onCode(value));
   useEffect(() => {
@@ -138,8 +141,8 @@ export const useSettingsCodeReader = (onCode: (code: string) => boolean, busy: b
   }, [focused]);
   useEffect(() => {
     // Still waiting: two readers that rendered the same code take it once.
-    if (focused && !busy && code !== null) {
+    if (focused && !navigating && !busy && code !== null) {
       offerSettingsCode((waiting) => waiting === code && take(waiting));
     }
-  }, [busy, code, focused]);
+  }, [busy, code, focused, navigating]);
 };

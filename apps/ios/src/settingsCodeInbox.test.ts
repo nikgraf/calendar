@@ -5,7 +5,10 @@ import {
   settingsCodeWaiting,
 } from './settingsCodeInbox.ts';
 
-vi.mock('expo-router', () => ({ useIsFocused: () => true }));
+vi.mock('expo-router', () => ({
+  unstable_useIsNavigating: () => false,
+  useIsFocused: () => true,
+}));
 
 const router = { push: () => undefined };
 

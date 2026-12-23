@@ -100,6 +100,23 @@ tags:
           visible: 'Import settings?'
           timeout: 10000
       - assertVisible: '.*Nothing differs from this device.*'
+      # Asked for once more while the alert is up: it waits, and is not
+      # read under the "Copied" screen the import opens.
+      - openLink: 'solunivo-dev://capture-fixture?text=SOLUNIVO%3A1%3ABXEUCCUAEAIALUF37S2QI3K5OWHWQIJWZGIDTYEMCKEHPL7VDMEDCSRLU3YPWAB5QEZTYLT6VVK5UVDSFPOGKMKSQPB43ZP4HGE2ITEYQ5B2PKRMAV7J2HY'
+      - extendedWaitUntil:
+          visible: 'Open'
+          timeout: 15000
+          optional: true
+      - runFlow:
+          when:
+            visible: 'Open'
+          commands:
+            - tapOn: 'Open'
+            - extendedWaitUntil:
+                notVisible: 'Open'
+                timeout: 5000
+      - waitForAnimationToEnd:
+          timeout: 3000
       - tapOn: 'Import'
       - extendedWaitUntil:
           visible:
@@ -107,8 +124,20 @@ tags:
           timeout: 10000
       - waitForAnimationToEnd:
           timeout: 3000
+      - assertNotVisible: 'Import settings?'
       - tapOn:
           id: 'setup-finish'
+      # The setup is closed: the code that waited opens Settings › Read Code.
+      - extendedWaitUntil:
+          visible: 'Import settings?'
+          timeout: 15000
+      - assertVisible:
+          id: 'settings-page-read-code'
+      - tapOn: 'Cancel'
+      - extendedWaitUntil:
+          notVisible: 'Import settings?'
+          timeout: 5000
+      - runFlow: ../common/close-settings.yaml
       # The "Set up your Mac" lesson: the code waits behind Show Code, and
       # the reveal ticks the lesson.
       - extendedWaitUntil:
