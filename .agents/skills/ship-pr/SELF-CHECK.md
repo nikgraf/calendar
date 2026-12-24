@@ -243,6 +243,9 @@ The class found in the most PRs (54), almost all by Opus.
   what a step did to it? And where does it travel once saved (a Google
   event's notes reach its guests)? The card, the row and `PRIVACY.md`
   each took a finding (#415).
+- iOS: something drawn at the bottom of a screen: did you look at it with
+  the keyboard up? Search opens with its field active, and a toast behind
+  the keyboard still counts as `visible` to Maestro.
 - What happens on a second press mid-slide, Escape mid-drag, Cancel
   mid-fade, a lost pointer capture, or a gesture that starts at its end
   state?

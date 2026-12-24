@@ -27,6 +27,7 @@ import { type ReactElement, useEffect, useEffectEvent, useMemo, useRef, useState
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
+import { useKeyboardInset } from './assistant/useKeyboardInset.ts';
 import { useEditorHost } from './EditorHost.tsx';
 import { SearchFilterChips } from './SearchFilterChips.tsx';
 import { SearchFiltersSheet } from './SearchFiltersSheet.tsx';
@@ -211,7 +212,6 @@ function SearchResultsList({
 }) {
   const styles = useStyles(makeStyles);
   const host = useEditorHost();
-  const insets = useSafeAreaInsets();
   const today = useToday(timeZone);
   const calendars = useCalendars();
   const taskLists = useTaskLists();
@@ -385,16 +385,36 @@ function SearchResultsList({
         stickySectionHeadersEnabled={false}
         testID="search-list"
       />
-      {/* A failed or rejected change is told here, above the tab bar:
-          the screen runs under the bar, and its bottom inset already holds
-          the bar (83 pt on an iPhone 17 Pro, iOS 26.5), so the area ends at
-          the bar's top edge. */}
-      <View
-        pointerEvents="box-none"
-        style={[StyleSheet.absoluteFill, styles.toastArea, { bottom: insets.bottom }]}
-      >
-        <NoticeStack />
-      </View>
+      <SearchNotices />
+    </View>
+  );
+}
+
+/** The system search field over the keyboard, with the space around it. */
+const FIELD_ROOM = 62;
+
+/**
+ * A failed or rejected change is told here, above the tab bar: the screen
+ * runs under the bar, and its bottom inset already holds the bar (83 pt on
+ * an iPhone 17 Pro, iOS 26.5), so the area ends at the bar's top edge. The
+ * tab opens with its field active, though: then the area ends above the
+ * field, which stands on the keyboard. A component of its own, so the
+ * keyboard's moves don't draw the results again.
+ */
+function SearchNotices() {
+  const styles = useStyles(makeStyles);
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardInset();
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[
+        StyleSheet.absoluteFill,
+        styles.toastArea,
+        { bottom: keyboard > 0 ? keyboard + FIELD_ROOM : insets.bottom },
+      ]}
+    >
+      <NoticeStack />
     </View>
   );
 }
