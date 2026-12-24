@@ -1,0 +1,16 @@
+// The website on Cloudflare: static files only, no Worker script. Cloudflare
+// builds and deploys it from GitHub; docs/distribution.md → Website has the
+// settings that live in its dashboard.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
+  "compatibility_date": "2026-12-17",
+  // The Worker in the dashboard must have the same name.
+  "name": "maytide-web",
+  // Every branch gets its own preview on workers.dev, which search engines skip.
+  "preview_urls": true,
+  "previews": {},
+  "routes": [{ "custom_domain": true, "pattern": "maytide.app" }],
+  // Production answers at maytide.app only.
+  "workers_dev": false,
+}

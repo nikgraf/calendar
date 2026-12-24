@@ -28,7 +28,7 @@ const platform = () => {
 
 (() => {
   const root = document.documentElement;
-  const KEY = 'solunivo-theme';
+  const KEY = 'maytide-theme';
   const dark = matchMedia('(prefers-color-scheme: dark)');
 
   /** 'light' | 'dark' | 'auto' — the stored choice, if storage can be read. */

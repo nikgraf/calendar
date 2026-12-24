@@ -1,115 +1,115 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="322.6896" height="72" viewBox="0 0 322.6896 72" fill="none" role="img" aria-label="Solunivo approved horizontal logo for dark backgrounds — 115% icon height"><title>Solunivo approved horizontal logo for dark backgrounds — 115% icon height</title><svg xmlns="http://www.w3.org/2000/svg" width="63.0489" height="63.0489" viewBox="0 0 1024 1024" fill="none" role="img" aria-labelledby="solunivo-number-24-title solunivo-number-24-description" x="4" y="4.4819">
-  <title id="solunivo-number-24-title">Solunivo — 24 / Inter Bold</title>
-  <desc id="solunivo-number-24-description">Solunivo compact-curl icon with a soft ivory face, mint fold, continuous blush backing, and 24 set in Inter Bold 700, version 4.1, converted to vector outlines. 24 hours in a day: a clear connection to time, with room for work and life.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="306.1137" height="72" viewBox="0 0 306.1137 72" fill="none" role="img" aria-label="Maytide horizontal logo for dark backgrounds — 115% icon height"><title>Maytide horizontal logo for dark backgrounds — 115% icon height</title><svg xmlns="http://www.w3.org/2000/svg" width="63.0489" height="63.0489" viewBox="0 0 1024 1024" fill="none" role="img" aria-labelledby="maytide-number-24-title maytide-number-24-description" x="4" y="4.4819">
+  <title id="maytide-number-24-title">Maytide — 24 / Inter Bold</title>
+  <desc id="maytide-number-24-description">Maytide compact-curl icon with a soft ivory face, mint fold, continuous blush backing, and 24 set in Inter Bold 700, version 4.1, converted to vector outlines. 24 hours in a day: a clear connection to time, with room for work and life.</desc>
   <defs>
-    <linearGradient id="solunivo-number-24-base-color" x1="160" y1="0" x2="890" y2="0" gradientUnits="userSpaceOnUse">
+    <linearGradient id="maytide-number-24-base-color" x1="160" y1="0" x2="890" y2="0" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#F3D0C5" />
       <stop offset="1" stop-color="#F3D0C5" />
     </linearGradient>
-    <path id="solunivo-number-24-body" d="M260 84H755C868 84 927 139 927 253V743C927 859 875 916 760 919H257C139 919 76 865 76 749V253C76 139 133 84 260 84Z" />
-    <path id="solunivo-number-24-peach-face" d="M260 84H755C868 84 927 139 927 253V736C927 851 875 903 760 906H257C139 906 76 852 76 736V253C76 139 133 84 260 84Z" />
-    <path id="solunivo-number-24-mint-sheet" d="M927 483C927 611 920 717 894 785C860 867 762 907 550 907C650 907 716 850 789 761C858 682 927 570 927 483Z" />
-    <path id="solunivo-number-24-cream-face" d="M260 84H755C868 84 927 139 927 253V483C927 537 896 598 840 618C778 638 742 643 718 687C696 726 699 780 676 831C652 881 611 907 550 907H258C143 907 76 858 76 743V253C76 139 133 84 260 84Z" />
-    <path id="solunivo-number-24-curl-flap" d="M927 483C927 537 896 598 840 618C778 638 742 643 718 687C696 726 699 780 676 831C652 881 611 907 550 907C650 907 716 850 789 761C858 682 927 570 927 483Z" />
-    <path id="solunivo-number-24-crease" d="M927 483C927 537 896 598 840 618C778 638 742 643 718 687C696 726 699 780 676 831C652 881 611 907 550 907" />
-    <path id="solunivo-number-24-free-edge" d="M927 483C927 570 858 682 789 761C716 850 650 907 550 907" />
-    <clipPath id="solunivo-number-24-body-clip">
-      <use href="#solunivo-number-24-body" />
+    <path id="maytide-number-24-body" d="M260 84H755C868 84 927 139 927 253V743C927 859 875 916 760 919H257C139 919 76 865 76 749V253C76 139 133 84 260 84Z" />
+    <path id="maytide-number-24-peach-face" d="M260 84H755C868 84 927 139 927 253V736C927 851 875 903 760 906H257C139 906 76 852 76 736V253C76 139 133 84 260 84Z" />
+    <path id="maytide-number-24-mint-sheet" d="M927 483C927 611 920 717 894 785C860 867 762 907 550 907C650 907 716 850 789 761C858 682 927 570 927 483Z" />
+    <path id="maytide-number-24-cream-face" d="M260 84H755C868 84 927 139 927 253V483C927 537 896 598 840 618C778 638 742 643 718 687C696 726 699 780 676 831C652 881 611 907 550 907H258C143 907 76 858 76 743V253C76 139 133 84 260 84Z" />
+    <path id="maytide-number-24-curl-flap" d="M927 483C927 537 896 598 840 618C778 638 742 643 718 687C696 726 699 780 676 831C652 881 611 907 550 907C650 907 716 850 789 761C858 682 927 570 927 483Z" />
+    <path id="maytide-number-24-crease" d="M927 483C927 537 896 598 840 618C778 638 742 643 718 687C696 726 699 780 676 831C652 881 611 907 550 907" />
+    <path id="maytide-number-24-free-edge" d="M927 483C927 570 858 682 789 761C716 850 650 907 550 907" />
+    <clipPath id="maytide-number-24-body-clip">
+      <use href="#maytide-number-24-body" />
     </clipPath>
-    <clipPath id="solunivo-number-24-peach-clip">
-      <use href="#solunivo-number-24-peach-face" />
+    <clipPath id="maytide-number-24-peach-clip">
+      <use href="#maytide-number-24-peach-face" />
     </clipPath>
-    <clipPath id="solunivo-number-24-mint-clip">
-      <use href="#solunivo-number-24-mint-sheet" />
+    <clipPath id="maytide-number-24-mint-clip">
+      <use href="#maytide-number-24-mint-sheet" />
     </clipPath>
-    <clipPath id="solunivo-number-24-cream-clip">
-      <use href="#solunivo-number-24-cream-face" />
+    <clipPath id="maytide-number-24-cream-clip">
+      <use href="#maytide-number-24-cream-face" />
     </clipPath>
-    <clipPath id="solunivo-number-24-flap-clip">
-      <use href="#solunivo-number-24-curl-flap" />
+    <clipPath id="maytide-number-24-flap-clip">
+      <use href="#maytide-number-24-curl-flap" />
     </clipPath>
-    <linearGradient id="solunivo-number-24-mint" x1="785" y1="746" x2="875" y2="863" gradientUnits="userSpaceOnUse">
+    <linearGradient id="maytide-number-24-mint" x1="785" y1="746" x2="875" y2="863" gradientUnits="userSpaceOnUse">
       <stop stop-color="#83AAA2" />
       <stop offset=".5" stop-color="#BDD5CE" />
       <stop offset="1" stop-color="#D1E3DB" />
     </linearGradient>
-    <linearGradient id="solunivo-number-24-mint-fold" x1="711" y1="676" x2="813" y2="773" gradientUnits="userSpaceOnUse">
+    <linearGradient id="maytide-number-24-mint-fold" x1="711" y1="676" x2="813" y2="773" gradientUnits="userSpaceOnUse">
       <stop stop-color="#E2F0E7" />
       <stop offset=".2" stop-color="#C4DCD3" />
       <stop offset=".54" stop-color="#ADCAC0" />
       <stop offset=".83" stop-color="#84A79F" />
       <stop offset="1" stop-color="#73968C" />
     </linearGradient>
-    <linearGradient id="solunivo-number-24-cream" x1="223" y1="122" x2="727" y2="886" gradientUnits="userSpaceOnUse">
+    <linearGradient id="maytide-number-24-cream" x1="223" y1="122" x2="727" y2="886" gradientUnits="userSpaceOnUse">
       <stop stop-color="#FFFDF5" />
       <stop offset=".43" stop-color="#FFFAEC" />
       <stop offset=".8" stop-color="#FFF8E6" />
       <stop offset="1" stop-color="#F7EDDA" />
     </linearGradient>
-    <radialGradient id="solunivo-number-24-cream-glow" cx="0" cy="0" r="1" gradientTransform="translate(386 288) rotate(41) scale(644 572)" gradientUnits="userSpaceOnUse">
+    <radialGradient id="maytide-number-24-cream-glow" cx="0" cy="0" r="1" gradientTransform="translate(386 288) rotate(41) scale(644 572)" gradientUnits="userSpaceOnUse">
       <stop stop-color="#FFFFFF" stop-opacity=".23" />
       <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
     </radialGradient>
-    <linearGradient id="solunivo-number-24-date-ink" x1="340.334" y1="351.56399" x2="590.78801" y2="654.80399" gradientUnits="userSpaceOnUse">
+    <linearGradient id="maytide-number-24-date-ink" x1="340.334" y1="351.56399" x2="590.78801" y2="654.80399" gradientUnits="userSpaceOnUse">
       <stop stop-color="#79647D" />
       <stop offset="1" stop-color="#66516E" />
     </linearGradient>
-    <linearGradient id="solunivo-number-24-rim" x1="246" y1="93" x2="660" y2="895" gradientUnits="userSpaceOnUse">
+    <linearGradient id="maytide-number-24-rim" x1="246" y1="93" x2="660" y2="895" gradientUnits="userSpaceOnUse">
       <stop stop-color="#FFFFFF" stop-opacity=".95" />
       <stop offset=".45" stop-color="#FFFFFF" stop-opacity=".42" />
       <stop offset="1" stop-color="#FAF0DE" stop-opacity=".72" />
     </linearGradient>
-    <linearGradient id="solunivo-number-24-lip" x1="713" y1="675" x2="799" y2="775" gradientUnits="userSpaceOnUse">
+    <linearGradient id="maytide-number-24-lip" x1="713" y1="675" x2="799" y2="775" gradientUnits="userSpaceOnUse">
       <stop stop-color="#F8FFF5" stop-opacity=".95" />
       <stop offset="1" stop-color="#D1E0C8" stop-opacity=".55" />
     </linearGradient>
-    <filter id="solunivo-number-24-shadow" x="-10%" y="-10%" width="120%" height="130%" color-interpolation-filters="sRGB">
+    <filter id="maytide-number-24-shadow" x="-10%" y="-10%" width="120%" height="130%" color-interpolation-filters="sRGB">
       <feGaussianBlur stdDeviation="11" />
     </filter>
-    <filter id="solunivo-number-24-sheet-shadow" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+    <filter id="maytide-number-24-sheet-shadow" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
       <feGaussianBlur stdDeviation="6" />
     </filter>
-    <filter id="solunivo-number-24-soft-edge" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+    <filter id="maytide-number-24-soft-edge" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
       <feGaussianBlur stdDeviation="2.5" />
     </filter>
   </defs>
-  <g id="solunivo-number-24-artwork" transform="scale(1.02073)">
-    <use href="#solunivo-number-24-body" transform="translate(0 12)" fill="#372A36" opacity=".2" filter="url(#solunivo-number-24-shadow)" />
-    <g id="solunivo-number-24-bottom-page">
-      <use href="#solunivo-number-24-body" fill="url(#solunivo-number-24-base-color)" />
-      <use href="#solunivo-number-24-body" fill="#715246" opacity=".14" />
-      <use href="#solunivo-number-24-peach-face" fill="url(#solunivo-number-24-base-color)" />
-      <use href="#solunivo-number-24-peach-face" stroke="#FFF0E9" stroke-opacity=".6" stroke-width="3" clip-path="url(#solunivo-number-24-body-clip)" />
-      <g clip-path="url(#solunivo-number-24-peach-clip)">
-        <use href="#solunivo-number-24-mint-sheet" transform="translate(1 10)" fill="#715246" opacity=".24" filter="url(#solunivo-number-24-sheet-shadow)" />
+  <g id="maytide-number-24-artwork" transform="scale(1.02073)">
+    <use href="#maytide-number-24-body" transform="translate(0 12)" fill="#372A36" opacity=".2" filter="url(#maytide-number-24-shadow)" />
+    <g id="maytide-number-24-bottom-page">
+      <use href="#maytide-number-24-body" fill="url(#maytide-number-24-base-color)" />
+      <use href="#maytide-number-24-body" fill="#715246" opacity=".14" />
+      <use href="#maytide-number-24-peach-face" fill="url(#maytide-number-24-base-color)" />
+      <use href="#maytide-number-24-peach-face" stroke="#FFF0E9" stroke-opacity=".6" stroke-width="3" clip-path="url(#maytide-number-24-body-clip)" />
+      <g clip-path="url(#maytide-number-24-peach-clip)">
+        <use href="#maytide-number-24-mint-sheet" transform="translate(1 10)" fill="#715246" opacity=".24" filter="url(#maytide-number-24-sheet-shadow)" />
       </g>
     </g>
-    <g id="solunivo-number-24-revealed-mint-page">
-      <use href="#solunivo-number-24-mint-sheet" fill="url(#solunivo-number-24-mint)" />
-      <path d="M927 483C927 611 920 717 894 785C860 867 762 907 550 907" stroke="#E4F1E8" stroke-opacity=".58" stroke-width="2.5" clip-path="url(#solunivo-number-24-mint-clip)" />
-      <g clip-path="url(#solunivo-number-24-mint-clip)">
-        <use href="#solunivo-number-24-free-edge" transform="translate(7 9)" stroke="#305C55" stroke-opacity=".52" stroke-width="22" filter="url(#solunivo-number-24-sheet-shadow)" />
-        <use href="#solunivo-number-24-free-edge" transform="translate(3 4)" stroke="#345D56" stroke-opacity=".28" stroke-width="8" filter="url(#solunivo-number-24-soft-edge)" />
+    <g id="maytide-number-24-revealed-mint-page">
+      <use href="#maytide-number-24-mint-sheet" fill="url(#maytide-number-24-mint)" />
+      <path d="M927 483C927 611 920 717 894 785C860 867 762 907 550 907" stroke="#E4F1E8" stroke-opacity=".58" stroke-width="2.5" clip-path="url(#maytide-number-24-mint-clip)" />
+      <g clip-path="url(#maytide-number-24-mint-clip)">
+        <use href="#maytide-number-24-free-edge" transform="translate(7 9)" stroke="#305C55" stroke-opacity=".52" stroke-width="22" filter="url(#maytide-number-24-sheet-shadow)" />
+        <use href="#maytide-number-24-free-edge" transform="translate(3 4)" stroke="#345D56" stroke-opacity=".28" stroke-width="8" filter="url(#maytide-number-24-soft-edge)" />
       </g>
     </g>
-    <g id="solunivo-number-24-calendar-face">
-      <use href="#solunivo-number-24-cream-face" fill="url(#solunivo-number-24-cream)" />
-      <use href="#solunivo-number-24-cream-face" fill="url(#solunivo-number-24-cream-glow)" />
-      <g clip-path="url(#solunivo-number-24-cream-clip)">
-        <use href="#solunivo-number-24-cream-face" stroke="#B7B0A3" stroke-opacity=".28" stroke-width="14" filter="url(#solunivo-number-24-soft-edge)" />
-        <use href="#solunivo-number-24-cream-face" stroke="url(#solunivo-number-24-rim)" stroke-width="6" />
+    <g id="maytide-number-24-calendar-face">
+      <use href="#maytide-number-24-cream-face" fill="url(#maytide-number-24-cream)" />
+      <use href="#maytide-number-24-cream-face" fill="url(#maytide-number-24-cream-glow)" />
+      <g clip-path="url(#maytide-number-24-cream-clip)">
+        <use href="#maytide-number-24-cream-face" stroke="#B7B0A3" stroke-opacity=".28" stroke-width="14" filter="url(#maytide-number-24-soft-edge)" />
+        <use href="#maytide-number-24-cream-face" stroke="url(#maytide-number-24-rim)" stroke-width="6" />
       </g>
     </g>
-    <g clip-path="url(#solunivo-number-24-cream-clip)">
-      <g id="solunivo-number-24-date-24" transform="translate(501.5 501.5) scale(1.18) translate(-501.5 -501.5)" fill="url(#solunivo-number-24-date-ink)">
-        <path id="solunivo-number-24-digit-1" d="M257.59396 654.1308L257.59396 609.6556L364.33444 509.5864C377.94628 496.24384 388.42544 484.61964 395.77032 474.7138C403.1152 464.80796 406.78804 453.79024 406.78804 441.66064C406.78804 428.18304 402.37448 417.56964 393.54656 409.82044C384.71864 402.07124 373.56668 398.19624 360.08908 398.19624C346.07292 398.19624 334.85304 402.37448 326.42944 410.73016C318.00584 419.08584 313.79444 430.60896 313.79444 445.29952L254.76372 445.29952C254.76372 425.75712 259.2452 408.74252 268.20736 394.25412C277.16952 379.76572 289.60236 368.5798 305.50588 360.69556C321.4094 352.81132 339.73804 348.8692 360.4934 348.8692C381.78732 348.8692 400.38604 352.67628 416.28956 360.29124C432.19308 367.9062 444.558 378.38456 453.38592 391.72712C462.21384 405.06968 466.6274 420.43384 466.6274 437.8196C466.6274 449.00552 464.4376 460.0572 460.0572 470.97384C455.6768 481.89048 447.86048 494.12116 436.60664 507.66588C425.3528 521.2106 409.41612 537.41736 388.7958 556.28536L343.3098 601.16488L343.3098 603.38864L470.6706 603.38864L470.6706 654.1308Z" />
-        <path id="solunivo-number-24-digit-2" d="M507.26156 600.5584L507.26156 551.83784L633.20724 352.9124L710.63452 352.9124L710.63452 550.82704L748.23628 550.82704L748.23628 600.5584L710.63452 600.5584L710.63452 654.1308L651.40164 654.1308L651.40164 600.5584ZM652.6146 550.82704L652.6146 420.83816L650.18868 420.83816L569.52684 548.40112L569.52684 550.82704Z" />
+    <g clip-path="url(#maytide-number-24-cream-clip)">
+      <g id="maytide-number-24-date-24" transform="translate(501.5 501.5) scale(1.18) translate(-501.5 -501.5)" fill="url(#maytide-number-24-date-ink)">
+        <path id="maytide-number-24-digit-1" d="M257.59396 654.1308L257.59396 609.6556L364.33444 509.5864C377.94628 496.24384 388.42544 484.61964 395.77032 474.7138C403.1152 464.80796 406.78804 453.79024 406.78804 441.66064C406.78804 428.18304 402.37448 417.56964 393.54656 409.82044C384.71864 402.07124 373.56668 398.19624 360.08908 398.19624C346.07292 398.19624 334.85304 402.37448 326.42944 410.73016C318.00584 419.08584 313.79444 430.60896 313.79444 445.29952L254.76372 445.29952C254.76372 425.75712 259.2452 408.74252 268.20736 394.25412C277.16952 379.76572 289.60236 368.5798 305.50588 360.69556C321.4094 352.81132 339.73804 348.8692 360.4934 348.8692C381.78732 348.8692 400.38604 352.67628 416.28956 360.29124C432.19308 367.9062 444.558 378.38456 453.38592 391.72712C462.21384 405.06968 466.6274 420.43384 466.6274 437.8196C466.6274 449.00552 464.4376 460.0572 460.0572 470.97384C455.6768 481.89048 447.86048 494.12116 436.60664 507.66588C425.3528 521.2106 409.41612 537.41736 388.7958 556.28536L343.3098 601.16488L343.3098 603.38864L470.6706 603.38864L470.6706 654.1308Z" />
+        <path id="maytide-number-24-digit-2" d="M507.26156 600.5584L507.26156 551.83784L633.20724 352.9124L710.63452 352.9124L710.63452 550.82704L748.23628 550.82704L748.23628 600.5584L710.63452 600.5584L710.63452 654.1308L651.40164 654.1308L651.40164 600.5584ZM652.6146 550.82704L652.6146 420.83816L650.18868 420.83816L569.52684 548.40112L569.52684 550.82704Z" />
       </g>
     </g>
-    <g id="solunivo-number-24-curled-underside">
-      <use href="#solunivo-number-24-curl-flap" fill="url(#solunivo-number-24-mint-fold)" />
-      <use href="#solunivo-number-24-crease" stroke="url(#solunivo-number-24-lip)" stroke-width="3.5" stroke-linecap="round" clip-path="url(#solunivo-number-24-flap-clip)" />
-      <use href="#solunivo-number-24-free-edge" stroke="#5A837B" stroke-opacity=".23" stroke-width="1.5" clip-path="url(#solunivo-number-24-flap-clip)" />
+    <g id="maytide-number-24-curled-underside">
+      <use href="#maytide-number-24-curl-flap" fill="url(#maytide-number-24-mint-fold)" />
+      <use href="#maytide-number-24-crease" stroke="url(#maytide-number-24-lip)" stroke-width="3.5" stroke-linecap="round" clip-path="url(#maytide-number-24-flap-clip)" />
+      <use href="#maytide-number-24-free-edge" stroke="#5A837B" stroke-opacity=".23" stroke-width="1.5" clip-path="url(#maytide-number-24-flap-clip)" />
     </g>
   </g>
-</svg><g transform="translate(76.1385 12.0036) scale(0.59)"><g fill="#FFFAEC"><path d="M30.223 79.344Q17.527 79.344 9.983 73.484Q2.439 67.625 2.000 56.834L14.842 56.834Q15.281 62.596 19.627 65.403Q23.973 68.211 30.125 68.211Q36.570 68.211 40.647 65.306Q44.725 62.400 44.725 57.713Q44.725 53.465 41.111 51.292Q37.498 49.119 31.590 47.605L23.338 45.457Q14.207 43.113 9.104 38.377Q4.002 33.641 4.002 25.926Q4.002 19.480 7.469 14.671Q10.936 9.861 16.941 7.176Q22.947 4.490 30.564 4.490Q38.328 4.490 44.163 7.176Q49.998 9.861 53.318 14.598Q56.639 19.334 56.785 25.389L44.139 25.389Q43.650 20.750 39.964 18.162Q36.277 15.574 30.369 15.574Q24.217 15.574 20.701 18.284Q17.186 20.994 17.186 25.145Q17.186 28.221 19.065 30.149Q20.945 32.078 23.802 33.250Q26.658 34.422 29.588 35.154L36.375 36.912Q41.746 38.230 46.653 40.696Q51.561 43.162 54.661 47.312Q57.762 51.463 57.762 57.811Q57.762 64.207 54.490 69.065Q51.219 73.924 45.066 76.634Q38.914 79.344 30.223 79.344Z"/><path d="M91.520 79.344Q83.561 79.344 77.702 75.804Q71.843 72.264 68.644 65.940Q65.446 59.617 65.446 51.219Q65.446 42.723 68.644 36.351Q71.843 29.979 77.702 26.463Q83.561 22.947 91.520 22.947Q99.479 22.947 105.339 26.463Q111.198 29.979 114.421 36.351Q117.643 42.723 117.643 51.219Q117.643 59.617 114.421 65.940Q111.198 72.264 105.339 75.804Q99.479 79.344 91.520 79.344ZM91.520 69.041Q95.964 69.041 98.893 66.648Q101.823 64.256 103.288 60.203Q104.753 56.150 104.753 51.170Q104.753 46.141 103.288 42.088Q101.823 38.035 98.893 35.643Q95.964 33.250 91.520 33.250Q87.126 33.250 84.196 35.643Q81.266 38.035 79.826 42.088Q78.386 46.141 78.386 51.170Q78.386 56.150 79.826 60.203Q81.266 64.256 84.196 66.648Q87.126 69.041 91.520 69.041Z"/><path d="M140.123 5.467L140.123 78.221L127.427 78.221L127.427 5.467Z"/><path d="M171.000 78.904Q162.553 78.904 157.426 73.533Q152.299 68.162 152.299 58.348L152.299 23.631L164.995 23.631L164.995 56.395Q164.995 61.863 167.851 64.988Q170.707 68.113 175.688 68.113Q180.766 68.113 184.037 64.842Q187.309 61.570 187.309 55.613L187.309 23.631L200.053 23.631L200.053 78.221L187.993 78.221L187.895 67.283Q183.012 78.904 171.000 78.904Z"/><path d="M224.925 46.238L224.925 78.221L212.230 78.221L212.230 23.631L224.241 23.631L224.388 34.520Q229.271 22.947 241.282 22.947Q249.730 22.947 254.832 28.318Q259.935 33.689 259.935 43.504L259.935 78.221L247.239 78.221L247.239 45.457Q247.239 39.988 244.407 36.863Q241.575 33.738 236.595 33.738Q231.517 33.738 228.221 37.010Q224.925 40.281 224.925 46.238Z"/><path d="M272.111 78.221L272.111 23.631L284.807 23.631L284.807 78.221ZM278.459 15.916Q275.432 15.916 273.259 13.890Q271.086 11.863 271.086 8.934Q271.086 6.053 273.259 4.026Q275.432 2.000 278.459 2.000Q281.535 2.000 283.708 4.026Q285.881 6.053 285.881 8.934Q285.881 11.863 283.708 13.890Q281.535 15.916 278.459 15.916Z"/><path d="M312.462 78.221L292.149 23.631L305.723 23.631L315.684 53.318Q316.905 56.932 317.857 60.594Q318.809 64.256 319.737 67.967Q320.616 64.256 321.544 60.594Q322.471 56.932 323.692 53.318L333.604 23.631L347.081 23.631L326.671 78.221Z"/><path d="M376.201 79.344Q368.242 79.344 362.382 75.804Q356.523 72.264 353.325 65.940Q350.127 59.617 350.127 51.219Q350.127 42.723 353.325 36.351Q356.523 29.979 362.382 26.463Q368.242 22.947 376.201 22.947Q384.160 22.947 390.019 26.463Q395.879 29.979 399.101 36.351Q402.324 42.723 402.324 51.219Q402.324 59.617 399.101 65.940Q395.879 72.264 390.019 75.804Q384.160 79.344 376.201 79.344ZM376.201 69.041Q380.644 69.041 383.574 66.648Q386.504 64.256 387.968 60.203Q389.433 56.150 389.433 51.170Q389.433 46.141 387.968 42.088Q386.504 38.035 383.574 35.643Q380.644 33.250 376.201 33.250Q371.806 33.250 368.877 35.643Q365.947 38.035 364.506 42.088Q363.066 46.141 363.066 51.170Q363.066 56.150 364.506 60.203Q365.947 64.256 368.877 66.648Q371.806 69.041 376.201 69.041Z"/></g></g></svg>
+</svg><g transform="translate(76.1385 12.0036) scale(0.59)"><g fill="#FFFAEC"><path d="M2.000 78.221L2.000 5.467L21.629 5.467L35.447 43.016Q36.180 45.164 37.132 48.606Q38.084 52.049 39.061 55.979Q40.037 59.910 40.867 63.523Q41.697 59.959 42.674 56.028Q43.650 52.098 44.603 48.655Q45.555 45.213 46.238 43.016L59.910 5.467L79.588 5.467L79.588 78.221L66.600 78.221L66.600 41.502Q66.600 38.768 66.673 34.739Q66.746 30.711 66.868 26.170Q66.990 21.629 67.039 17.283Q65.818 21.971 64.451 26.609Q63.084 31.248 61.863 35.154Q60.643 39.061 59.764 41.502L46.336 78.221L35.252 78.221L21.629 41.502Q20.750 39.158 19.554 35.350Q18.357 31.541 17.015 26.951Q15.672 22.361 14.305 17.674Q14.402 21.775 14.524 26.243Q14.646 30.711 14.720 34.715Q14.793 38.719 14.793 41.502L14.793 78.221Z"/><path d="M107.585 79.344Q102.409 79.344 98.259 77.464Q94.108 75.584 91.716 71.922Q89.323 68.260 89.323 62.889Q89.323 56.736 92.326 53.343Q95.329 49.949 100.090 48.411Q104.850 46.873 110.124 46.336Q117.253 45.555 120.427 44.896Q123.600 44.236 123.600 41.404L123.600 41.160Q123.600 37.156 121.159 34.935Q118.718 32.713 114.079 32.713Q109.294 32.713 106.462 34.812Q103.630 36.912 102.653 39.598L90.886 37.205Q93.278 29.979 99.553 26.463Q105.827 22.947 114.030 22.947Q117.888 22.947 121.818 23.851Q125.749 24.754 129.020 26.878Q132.292 29.002 134.294 32.640Q136.296 36.277 136.296 41.746L136.296 78.221L124.138 78.221L124.138 70.701L123.649 70.701Q121.843 74.217 117.888 76.780Q113.932 79.344 107.585 79.344ZM110.856 69.920Q116.716 69.920 120.207 66.551Q123.698 63.182 123.698 58.641L123.698 52.195Q122.819 52.879 120.573 53.392Q118.327 53.904 115.812 54.271Q113.298 54.637 111.638 54.881Q107.341 55.467 104.484 57.225Q101.628 58.982 101.628 62.742Q101.628 66.258 104.216 68.089Q106.804 69.920 110.856 69.920Z"/><path d="M146.275 97.703L149.254 87.791L150.767 88.182Q155.064 89.354 157.945 87.962Q160.826 86.570 161.802 81.883L162.584 78.416L141.978 23.631L155.552 23.631L165.513 53.318Q166.685 56.883 167.564 60.423Q168.443 63.963 169.224 67.527Q170.152 63.914 171.104 60.374Q172.056 56.834 173.277 53.318L183.580 23.631L197.007 23.631L173.570 85.252Q171.080 91.795 166.636 95.408Q162.193 99.021 154.771 99.021Q152.086 99.021 149.815 98.631Q147.545 98.240 146.275 97.703Z"/><path d="M231.254 23.631L231.254 33.592L220.707 33.592L220.707 62.840Q220.707 65.818 221.953 67.210Q223.198 68.602 226.127 68.602Q227.006 68.602 228.422 68.382Q229.838 68.162 230.766 67.967L232.768 77.781Q230.668 78.416 228.471 78.685Q226.274 78.953 224.272 78.953Q216.411 78.953 212.211 75.047Q208.012 71.141 208.012 63.914L208.012 33.592L200.248 33.592L200.248 23.631L208.012 23.631L208.012 10.643L220.707 10.643L220.707 23.631Z"/><path d="M240.013 78.221L240.013 23.631L252.708 23.631L252.708 78.221ZM246.361 15.916Q243.333 15.916 241.160 13.890Q238.988 11.863 238.988 8.934Q238.988 6.053 241.160 4.026Q243.333 2.000 246.361 2.000Q249.437 2.000 251.610 4.026Q253.782 6.053 253.782 8.934Q253.782 11.863 251.610 13.890Q249.437 15.916 246.361 15.916Z"/><path d="M285.002 79.197Q278.557 79.197 273.454 75.901Q268.352 72.605 265.422 66.307Q262.492 60.008 262.492 51.023Q262.492 41.941 265.471 35.667Q268.449 29.393 273.552 26.170Q278.654 22.947 284.953 22.947Q289.836 22.947 292.937 24.583Q296.037 26.219 297.844 28.489Q299.650 30.760 300.627 32.664L301.164 32.664L301.164 5.467L313.859 5.467L313.859 78.221L301.408 78.221L301.408 69.578L300.627 69.578Q299.602 71.531 297.746 73.777Q295.891 76.023 292.790 77.610Q289.689 79.197 285.002 79.197ZM288.469 68.748Q294.670 68.748 298.039 63.841Q301.408 58.934 301.408 50.975Q301.408 43.016 298.063 38.206Q294.719 33.396 288.469 33.396Q282.023 33.396 278.752 38.377Q275.480 43.357 275.480 50.975Q275.480 58.641 278.776 63.694Q282.072 68.748 288.469 68.748Z"/><path d="M350.108 79.344Q341.856 79.344 335.924 75.877Q329.991 72.410 326.793 66.111Q323.595 59.812 323.595 51.268Q323.595 42.869 326.744 36.497Q329.893 30.125 335.679 26.536Q341.466 22.947 349.278 22.947Q355.919 22.947 361.607 25.853Q367.296 28.758 370.762 34.837Q374.229 40.916 374.229 50.486L374.229 54.490L336.241 54.490Q336.485 61.766 340.318 65.574Q344.151 69.383 350.255 69.383Q354.454 69.383 357.457 67.576Q360.460 65.770 361.729 62.303L373.399 64.695Q371.446 71.287 365.318 75.315Q359.190 79.344 350.108 79.344ZM336.290 45.848L361.876 45.848Q361.290 39.988 358.140 36.448Q354.991 32.908 349.327 32.908Q343.516 32.908 340.123 36.644Q336.729 40.379 336.290 45.848Z"/></g></g></svg>

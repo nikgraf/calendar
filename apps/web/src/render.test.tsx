@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -10,16 +10,18 @@ import { DownloadActions } from './components/DownloadActions.tsx';
 describe('built website', () => {
   let dist: string;
   let home: string;
+  let notFound: string;
   let privacy: string;
 
   beforeAll(async () => {
-    dist = await mkdtemp(join(tmpdir(), 'solunivo-web-'));
+    dist = await mkdtemp(join(tmpdir(), 'maytide-web-'));
     await promisify(execFile)('pnpm', ['exec', 'astro', 'build', '--outDir', dist], {
       cwd: new URL('../', import.meta.url),
       env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
     });
-    [home, privacy] = await Promise.all([
+    [home, notFound, privacy] = await Promise.all([
       readFile(join(dist, 'index.html'), 'utf8'),
+      readFile(join(dist, '404.html'), 'utf8'),
       readFile(join(dist, 'privacy.html'), 'utf8'),
     ]);
   }, 60_000);
@@ -31,7 +33,7 @@ describe('built website', () => {
   });
 
   it('renders every route as a complete document with only the inline theme script', () => {
-    for (const html of [home, privacy]) {
+    for (const html of [home, notFound, privacy]) {
       expect(html).toMatch(/^<!doctype html><html lang="en">/i);
       expect(html).toMatch(/<link rel="stylesheet" href="\/assets\/[^"]+\.css">/);
       expect(html).toContain('name="viewport"');
@@ -39,7 +41,7 @@ describe('built website', () => {
       // no script loads from a URL.
       expect(html.match(/<script/g)).toHaveLength(1);
       expect(html).not.toMatch(/<script[^>]*\ssrc=/);
-      const script = html.indexOf('solunivo-theme');
+      const script = html.indexOf('maytide-theme');
       expect(script).toBeGreaterThan(-1);
       expect(script).toBeLessThan(html.indexOf('<body'));
       expect(html).toContain('<meta name="color-scheme" content="light dark">');
@@ -50,7 +52,7 @@ describe('built website', () => {
   });
 
   it('preloads the same subset font that the page actually uses', async () => {
-    for (const html of [home, privacy]) {
+    for (const html of [home, notFound, privacy]) {
       const font = html.match(/<link rel="preload" as="font"[^>]+href="([^"]+\.woff2)"/)?.[1];
       expect(font).toMatch(/^\/assets\/InterVariable-[\da-f]{8}\.woff2$/);
       expect(html).toContain(`url(${font})`);
@@ -67,7 +69,7 @@ describe('built website', () => {
     }
     expect(home).toContain('Download for macOS');
     expect(home).toContain('href="/privacy"');
-    expect(home).toContain('<link rel="canonical" href="https://solunivo.com/">');
+    expect(home).toContain('<link rel="canonical" href="https://maytide.app/">');
   });
 
   it('offers every platform its own download group', () => {
@@ -129,7 +131,7 @@ describe('built website', () => {
   });
 
   it('has a scheme switch in the footer on every page', () => {
-    for (const html of [home, privacy]) {
+    for (const html of [home, notFound, privacy]) {
       for (const choice of ['auto', 'light', 'dark']) {
         expect(html).toContain(`data-set-theme="${choice}"`);
       }
@@ -145,7 +147,7 @@ describe('built website', () => {
   });
 
   it('gives an app without a public link no button in the download band once the other has one', () => {
-    const mac = 'https://example.com/Solunivo.zip';
+    const mac = 'https://example.com/Maytide.zip';
     const band = renderToStaticMarkup(<DownloadActions releases={{ mac }} tone="inverted" />);
     expect(band).toContain(`href="${mac}"`);
     expect(band).not.toContain('href="/#download"');
@@ -165,8 +167,23 @@ describe('built website', () => {
     expect(hero).toContain('Get it for iPhone');
   });
 
+  it('leads from a page that does not exist back to the front page', () => {
+    expect(notFound).toContain('<title>Page not found — Maytide</title>');
+    const main = notFound.slice(notFound.indexOf('id="main"'), notFound.indexOf('</main>'));
+    expect(main).toContain('<a href="/">');
+  });
+
+  it('carries the old name nowhere', async () => {
+    const files = await readdir(dist, { recursive: true, withFileTypes: true });
+    for (const file of files.filter((entry) => entry.isFile())) {
+      expect(file.name).not.toMatch(/solunivo/i);
+      const text = await readFile(join(file.parentPath, file.name), 'latin1');
+      expect(/solunivo/i.test(text), file.name).toBe(false);
+    }
+  });
+
   it('renders the privacy policy from its Markdown', async () => {
-    expect(privacy).toContain('<title>Privacy Policy — Solunivo</title>');
+    expect(privacy).toContain('<title>Privacy Policy — Maytide</title>');
     expect(privacy).toContain('<h1 id="privacy-policy">Privacy Policy</h1>');
     const policy = await readFile(new URL('../../../PRIVACY.md', import.meta.url), 'utf8');
     const headings = [...policy.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
@@ -174,6 +191,6 @@ describe('built website', () => {
     expect([...privacy.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map((match) => match[1])).toEqual(
       headings,
     );
-    expect(privacy).toContain('<link rel="canonical" href="https://solunivo.com/privacy">');
+    expect(privacy).toContain('<link rel="canonical" href="https://maytide.app/privacy">');
   });
 });

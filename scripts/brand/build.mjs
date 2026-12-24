@@ -12,8 +12,8 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const brand = join(root, 'brand');
 const check = process.argv.includes('--check');
 const sizes = [16, 20, 24, 32, 48, 64, 128, 256, 512, 1024];
-const staging = await mkdtemp(join(tmpdir(), 'solunivo-brand-'));
-const kit = join(staging, 'solunivo-brand-kit');
+const staging = await mkdtemp(join(tmpdir(), 'maytide-brand-'));
+const kit = join(staging, 'maytide-brand-kit');
 
 async function write(path, content) {
   await mkdir(join(path, '..'), { recursive: true });
@@ -224,7 +224,7 @@ async function iconExports(appearance, filename) {
   for (const size of sizes) {
     await raster(source, size, join(directory, `icon-${size}.png`));
   }
-  const iconset = join(directory, 'Solunivo.iconset');
+  const iconset = join(directory, 'Maytide.iconset');
   await mkdir(iconset, { recursive: true });
   for (const size of [16, 32, 128, 256, 512]) {
     for (const scale of [1, 2]) {
@@ -239,7 +239,7 @@ async function iconExports(appearance, filename) {
     'icns',
     iconset,
     '--output',
-    join(directory, 'Solunivo.icns'),
+    join(directory, 'Maytide.icns'),
   ]);
 }
 
@@ -251,7 +251,7 @@ async function collect(directory, entries = {}) {
     if (item.isDirectory()) {
       await collect(path, entries);
     } else if (item.isFile() && item.name !== '.DS_Store') {
-      entries[`solunivo-brand-kit/${relative(kit, path).split('\\').join('/')}`] =
+      entries[`maytide-brand-kit/${relative(kit, path).split('\\').join('/')}`] =
         await readFile(path);
     }
   }
@@ -272,11 +272,11 @@ try {
   const contrast = contrastReport(tokens);
   await write(join(kit, 'tokens/contrast-report.json'), `${JSON.stringify(contrast, null, 2)}\n`);
 
-  await iconExports('default', 'solunivo.svg');
-  await iconExports('dark', 'solunivo-dark.svg');
-  // Solunivo Beta (the desktop app built from every push to main) runs
+  await iconExports('default', 'maytide.svg');
+  await iconExports('dark', 'maytide-dark.svg');
+  // The Mac's Beta (the desktop app built from every push to main) runs
   // beside the production app: the same page with an ultramarine fold.
-  await iconExports('beta', 'solunivo-beta.svg');
+  await iconExports('beta', 'maytide-beta.svg');
   for (const file of await readdir(join(brand, 'logos'))) {
     if (file.endsWith('.svg')) {
       const png = await sharp(join(brand, 'logos', file), { density: 288 })
@@ -285,7 +285,7 @@ try {
       await write(join(kit, 'exports/logos', file.replace('.svg', '.png')), png);
     }
   }
-  const mono = await readFile(join(brand, 'icons/solunivo-monochrome.svg'), 'utf8');
+  const mono = await readFile(join(brand, 'icons/maytide-monochrome.svg'), 'utf8');
   for (const [name, color] of [
     ['plum', '#6B5473'],
     ['black', '#000000'],
@@ -302,18 +302,18 @@ try {
     }
   }
 
-  const source = await readFile(join(brand, 'icons/solunivo.svg'), 'utf8');
-  const square = iosArtwork(source, 'solunivo-number-24');
+  const source = await readFile(join(brand, 'icons/maytide.svg'), 'utf8');
+  const square = iosArtwork(source, 'maytide-number-24');
   const ios = await sharp(Buffer.from(square), { density: 144 })
     .resize(1024, 1024)
     .flatten({ background: tokens.brand.blush })
     .removeAlpha()
     .png()
     .toBuffer();
-  // The dev variant (com.solunivo.app.dev) sits next to the production app
+  // The iOS dev variant sits next to the production app
   // on one home screen, so it wears the dark master: plum paper, ivory date.
-  const darkSource = await readFile(join(brand, 'icons/solunivo-dark.svg'), 'utf8');
-  const iosDev = await sharp(Buffer.from(iosArtwork(darkSource, 'solunivo-dark-24')), {
+  const darkSource = await readFile(join(brand, 'icons/maytide-dark.svg'), 'utf8');
+  const iosDev = await sharp(Buffer.from(iosArtwork(darkSource, 'maytide-dark-24')), {
     density: 144,
   })
     .resize(1024, 1024)
@@ -328,11 +328,11 @@ try {
   const generated = new Map([
     [
       'apps/desktop/assets/icon-beta.icns',
-      await readFile(join(kit, 'exports/icons/beta/Solunivo.icns')),
+      await readFile(join(kit, 'exports/icons/beta/Maytide.icns')),
     ],
     [
       'apps/desktop/assets/icon.icns',
-      await readFile(join(kit, 'exports/icons/default/Solunivo.icns')),
+      await readFile(join(kit, 'exports/icons/default/Maytide.icns')),
     ],
     ['apps/ios/assets/icon-dev.png', iosDev],
     ['apps/ios/assets/icon.png', ios],
@@ -360,10 +360,10 @@ try {
       level: 6,
       mtime: new Date('2026-01-01T00:00:00Z'),
     });
-    const published = join(output, 'solunivo-brand-kit');
+    const published = join(output, 'maytide-brand-kit');
     await rm(published, { force: true, recursive: true });
     await cp(kit, published, { recursive: true });
-    await write(join(output, 'solunivo-brand-kit.zip'), archive);
+    await write(join(output, 'maytide-brand-kit.zip'), archive);
   }
   process.stdout.write(
     `${check ? 'Verified' : 'Built'} app icons and brand tokens; ${contrast.length} contrast pairs pass.\n`,
