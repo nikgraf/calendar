@@ -1,5 +1,6 @@
 import {
   Account,
+  APPLE_REMINDERS_ACCOUNT_ID,
   CalendarInfo,
   EventRecord,
   TaskListInfo,
@@ -7,7 +8,14 @@ import {
   Temporal,
 } from '@calendar/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { type App, launchApp, readEvents, readPendingOps, readTasks } from './harness.ts';
+import {
+  type App,
+  launchApp,
+  readEvents,
+  readPendingOps,
+  readTasks,
+  type RemindersFixture,
+} from './harness.ts';
 
 // A press on an item that ends some other way than by its own release:
 // Escape, a page turned under the pointer, the item gone. It changes
@@ -59,8 +67,27 @@ const task = (id: string, title: string, dueDate: Temporal.PlainDate) =>
     updatedAt: 1,
   });
 
+// Only a reminder can have a time: Google's to-dos have days.
+const CALL = { dueDate: today.toString(), dueTime: '12:00', id: 'ek-call', title: 'Call the bank' };
+const remindersFixture: RemindersFixture = {
+  lists: [{ allowsModifications: true, colorHex: '#ff0000', id: 'ek-list', title: 'Reminders' }],
+  reminders: [
+    { ...CALL, alarms: [], completed: false, listId: 'ek-list', priority: 0, updatedAt: 1 },
+  ],
+};
+
 const seed = {
   accounts: [
+    Account.make({
+      contactsEnabled: false,
+      createdAt: 1,
+      displayName: 'Apple Reminders',
+      email: '',
+      id: APPLE_REMINDERS_ACCOUNT_ID,
+      provider: 'apple',
+      status: 'ok',
+      tasksEnabled: true,
+    }),
     Account.make({
       contactsEnabled: false,
       createdAt: 1,
@@ -78,6 +105,14 @@ const seed = {
   ],
   taskLists: [
     TaskListInfo.make({
+      accountId: APPLE_REMINDERS_ACCOUNT_ID,
+      colorHex: '#ff0000',
+      id: 'ek-list',
+      isVisible: true,
+      provider: 'apple',
+      title: 'Reminders',
+    }),
+    TaskListInfo.make({
       accountId: 'acc-e2e',
       id: 'list-e2e',
       isVisible: true,
@@ -86,6 +121,14 @@ const seed = {
     }),
   ],
   tasks: [
+    TaskRecord.make({
+      ...CALL,
+      accountId: APPLE_REMINDERS_ACCOUNT_ID,
+      listId: 'ek-list',
+      provider: 'apple',
+      status: 'needsAction',
+      updatedAt: 1,
+    }),
     task('task-water', 'Water plants', today),
     // Two late ones fold into one chip on today.
     task('task-late-1', 'Late 1', today.subtract({ days: 2 })),
@@ -99,7 +142,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 describe('A press on an item that is given up', () => {
   let app: App;
   beforeAll(async () => {
-    app = await launchApp(seed, { env: { TZ } });
+    app = await launchApp(seed, { env: { TZ }, reminders: { fixture: remindersFixture } });
   }, 60_000);
   afterAll(async () => {
     await app.stop();
@@ -159,6 +202,44 @@ describe('A press on an item that is given up', () => {
     expect(await editorOpen()).toBe(false);
   });
 
+  it('opens no new event when Escape comes before a slot was drawn', async () => {
+    const { cdp } = app;
+    // Just above the event: the free hour of its column.
+    const event = await cdp.locate(PLAN);
+    const at = { x: event.x, y: event.y - HOUR_HEIGHT / 2 };
+    await cdp.mouse('mousePressed', at.x, at.y);
+    await cdp.pressEscape();
+    await cdp.mouse('mouseReleased', at.x, at.y);
+    await pause(500);
+    expect(await editorOpen()).toBe(false);
+    // The next click there is a click again.
+    await cdp.click(at.x, at.y);
+    await cdp.waitUntil(($) => $.has('[data-testid="editor"]'));
+  });
+
+  it('opens the event a press landed on as a sideways swipe ended', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('view-day');
+    const from = await cdp.locate(PLAN);
+    const before = await cdp.evaluate(($) => $.text('h1'));
+    const width = await cdp.evaluate(
+      ($) => $.el('[data-testid="week-scroller"]')!.getBoundingClientRect().width,
+    );
+    await cdp.mouse('mousePressed', from.x, from.y);
+    // More than half a day over: once quiet, the grid turns to the next day.
+    await cdp.wheelBurst('[data-testid="week-scroller"]', {
+      count: 12,
+      deltaX: Math.round((width * 0.6) / 12),
+    });
+    await pause(500);
+    await cdp.mouse('mouseReleased', from.x, from.y);
+    await cdp.waitUntil(($) => $.text('[data-testid="inspector-title"]') === 'Plan the week');
+    // Let go, the swipe ends on its day.
+    await cdp.waitUntil(($, title: string) => $.text('h1') !== title, before);
+    await cdp.pressEscape();
+    await cdp.waitUntil(($) => !$.has('[data-testid="inspector"]'));
+  });
+
   it('changes nothing on a day the arrow key took off the screen', async () => {
     const { cdp } = app;
     await cdp.clickTestId('view-day');
@@ -173,6 +254,23 @@ describe('A press on an item that is given up', () => {
     expect(await startOf('evt-plan')).toBe(at(10));
     expect(await readPendingOps(app.userDataDir)).toEqual([]);
     expect(await editorOpen()).toBe(false);
+  });
+
+  it('changes no timed to-do on a day the arrow key took off the screen', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('view-day');
+    const from = await cdp.locate('[data-testid="timed-task-ek-call"]', { avoid: 'button' });
+    await cdp.mouse('mousePressed', from.x, from.y);
+    await cdp.mouse('mouseMoved', from.x, from.y + 20);
+    await cdp.mouse('mouseMoved', from.x, from.y + HOUR_HEIGHT);
+    await nextDay();
+    await cdp.mouse('mouseMoved', from.x, from.y + 2 * HOUR_HEIGHT);
+    await cdp.mouse('mouseReleased', from.x, from.y + 2 * HOUR_HEIGHT);
+    // The first EventKit write after launch waits for the bridge to come up.
+    await pause(2000);
+    expect((await readTasks(app.userDataDir)).find(({ id }) => id === 'ek-call')?.dueTime).toBe(
+      '12:00',
+    );
   });
 
   // No retry: after a failed attempt the second one passes without the fix.

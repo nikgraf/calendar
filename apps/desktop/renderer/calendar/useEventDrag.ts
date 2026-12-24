@@ -343,7 +343,7 @@ export const useEventDrag = ({
   // A block's drag counts days from the column it was pressed in: an arrow
   // key that pages mid-drag would leave the pointer over other days than
   // its drop. A lane chip or a panel row drops where the pointer is, and
-  // goes on.
+  // goes on for as long as it is drawn.
   const firstShown = strip[visible.first]?.toString();
   useEffect(
     () => () => {
