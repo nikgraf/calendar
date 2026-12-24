@@ -14,14 +14,14 @@ export function Nav() {
   return (
     <header className="border-b border-hairline">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-4 sm:px-8">
-        <a aria-label="Solunivo home" className="inline-flex items-center" href="/">
+        <a aria-label="Maytide home" className="inline-flex items-center" href="/">
           <ThemePicture
             alt=""
             className="block h-[30px] w-auto"
             dark={lockupDark}
             height={30}
             light={lockupLight}
-            width={134}
+            width={128}
           />
         </a>
         <nav

@@ -13,7 +13,7 @@ describe('built website', () => {
   let privacy: string;
 
   beforeAll(async () => {
-    dist = await mkdtemp(join(tmpdir(), 'solunivo-web-'));
+    dist = await mkdtemp(join(tmpdir(), 'maytide-web-'));
     await promisify(execFile)('pnpm', ['exec', 'astro', 'build', '--outDir', dist], {
       cwd: new URL('../', import.meta.url),
       env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
@@ -39,7 +39,7 @@ describe('built website', () => {
       // no script loads from a URL.
       expect(html.match(/<script/g)).toHaveLength(1);
       expect(html).not.toMatch(/<script[^>]*\ssrc=/);
-      const script = html.indexOf('solunivo-theme');
+      const script = html.indexOf('maytide-theme');
       expect(script).toBeGreaterThan(-1);
       expect(script).toBeLessThan(html.indexOf('<body'));
       expect(html).toContain('<meta name="color-scheme" content="light dark">');
@@ -67,7 +67,7 @@ describe('built website', () => {
     }
     expect(home).toContain('Download for macOS');
     expect(home).toContain('href="/privacy"');
-    expect(home).toContain('<link rel="canonical" href="https://solunivo.com/">');
+    expect(home).toContain('<link rel="canonical" href="https://maytide.app/">');
   });
 
   it('offers every platform its own download group', () => {
@@ -145,7 +145,7 @@ describe('built website', () => {
   });
 
   it('gives an app without a public link no button in the download band once the other has one', () => {
-    const mac = 'https://example.com/Solunivo.zip';
+    const mac = 'https://example.com/Maytide.zip';
     const band = renderToStaticMarkup(<DownloadActions releases={{ mac }} tone="inverted" />);
     expect(band).toContain(`href="${mac}"`);
     expect(band).not.toContain('href="/#download"');
@@ -166,7 +166,7 @@ describe('built website', () => {
   });
 
   it('renders the privacy policy from its Markdown', async () => {
-    expect(privacy).toContain('<title>Privacy Policy — Solunivo</title>');
+    expect(privacy).toContain('<title>Privacy Policy — Maytide</title>');
     expect(privacy).toContain('<h1 id="privacy-policy">Privacy Policy</h1>');
     const policy = await readFile(new URL('../../../PRIVACY.md', import.meta.url), 'utf8');
     const headings = [...policy.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
@@ -174,6 +174,6 @@ describe('built website', () => {
     expect([...privacy.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map((match) => match[1])).toEqual(
       headings,
     );
-    expect(privacy).toContain('<link rel="canonical" href="https://solunivo.com/privacy">');
+    expect(privacy).toContain('<link rel="canonical" href="https://maytide.app/privacy">');
   });
 });

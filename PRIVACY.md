@@ -2,25 +2,25 @@
 
 _Last updated: December 12, 2026_
 
-Solunivo has no server of its own. The app talks directly from your device to Google and Apple.
+Maytide has no server of its own. The app talks directly from your device to Google and Apple.
 We do not collect, sell, share or transfer your personal data. We do not use
 analytics, crash reporting or ads.
 
-## What Solunivo can access
+## What Maytide can access
 
-When you connect Google, Solunivo asks for access to:
+When you connect Google, Maytide asks for access to:
 
 - **Calendar:** list calendars, create calendars, view and edit events, move or delete them, and suggest guests.
 - **Tasks, if selected:** view and edit task lists and tasks.
-- **Contacts and other contacts:** read names, email addresses and birthdays for guest suggestions and birthday reminders. Solunivo cannot edit your contacts.
+- **Contacts and other contacts:** read names, email addresses and birthdays for guest suggestions and birthday reminders. Maytide cannot edit your contacts.
 - **Profile:** show your name, email address and picture so you can identify the account.
 
-With your permission, Solunivo also reads and edits Apple Calendar events and
+With your permission, Maytide also reads and edits Apple Calendar events and
 Reminders and reads your address book for guest suggestions and birthdays.
 
 ## Storage and sync
 
-Solunivo caches Google events, tasks and contacts and Apple reminders on your
+Maytide caches Google events, tasks and contacts and Apple reminders on your
 device. It reads Apple events from the system calendar and keeps address book
 contacts in memory. Sign-in tokens stay outside the database. iOS stores them
 in Keychain. The Mac app encrypts them with a key in Keychain.
@@ -31,7 +31,7 @@ such as Exchange or CalDAV. Moving an item between accounts copies its data
 to the destination.
 
 Place search and maps use Apple Maps. When you choose a place for a Google
-event, Solunivo saves its coordinates in private fields on that event. If you
+event, Maytide saves its coordinates in private fields on that event. If you
 open Google Maps for directions, it receives the address or coordinates,
 even for Apple events.
 
@@ -44,7 +44,7 @@ dictation and recognizes text on the device. If you download Parakeet, it also
 processes speech locally, using names and places from your contacts and calendar.
 Search uses a local index, not an AI model.
 
-**Check event notes before saving.** Solunivo adds text from a paste, share or
+**Check event notes before saving.** Maytide adds text from a paste, share or
 screenshot to the event notes. You can edit or remove it. Saved notes sync to
 the calendar, and guests on a Google event can read them.
 
@@ -79,7 +79,7 @@ The file may be included in device backups. You can export it or use
 
 ## Sharing you control
 
-- **Mirrors:** Settings → Mirrors copies items to a Google or Apple calendar you choose, even across providers. Anyone with access to that calendar can see the details you select, such as “Busy” or the title and place. A code on each copy lets Solunivo find it again without naming the source.
+- **Mirrors:** Settings → Mirrors copies items to a Google or Apple calendar you choose, even across providers. Anyone with access to that calendar can see the details you select, such as “Busy” or the title and place. A code on each copy lets Maytide find it again without naming the source.
 - **Agents on Mac:** Settings → Agents lets you grant another program access to specific calendars and lists. No agent has access by default. The agent and its provider control how they use the data they receive.
 - **Settings:** An exported file or settings code can include account email addresses and calendar names, but not passwords or sign-in tokens. The Mac can also keep a settings file in your home folder.
 
@@ -88,13 +88,13 @@ The file may be included in device backups. You can export it or use
 Download services see file requests and network information such as your IP
 address, not your calendar, contacts, audio, images or pasted text.
 
-- Solunivo asks before downloading the Assistant model from GitHub (about 800 MB) or Parakeet from Hugging Face (about 700 MB). On iPhone, both use Wi-Fi unless you allow mobile data. You can disable or delete Parakeet in Settings → Dictation.
+- Maytide asks before downloading the Assistant model from GitHub (about 800 MB) or Parakeet from Hugging Face (about 700 MB). On iPhone, both use Wi-Fi unless you allow mobile data. You can disable or delete Parakeet in Settings → Dictation.
 - The Mac app checks GitHub for updates about a minute after launch, then hourly and when the Mac wakes. Updates download in the background and install when you quit or restart the app.
 - The iOS app gets updates from Expo's update service.
 
 ## Google API data
 
-Solunivo's use and transfer of information received from Google APIs
+Maytide's use and transfer of information received from Google APIs
 adheres to the
 [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
 including the Limited Use requirements. Google data is used only to
