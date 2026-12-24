@@ -44,6 +44,7 @@ const prefersReducedMotion = (): boolean =>
 export const useWheelPan = ({
   enabled,
   firstDay,
+  jump,
   onCommitDays,
   onPan,
   onSlideEnd,
@@ -56,6 +57,8 @@ export const useWheelPan = ({
   enabled: boolean;
   /** First visible day — day shifts are detected by watching it change. */
   firstDay: Temporal.PlainDate;
+  /** Counts the times the view was sent to a day (Today, the arrows): each stops the pan, the first day changed or not. */
+  jump: number;
   onCommitDays: (dayCount: number) => void;
   /** An offset was drawn outside a render: read it with `offset()`. */
   onPan: () => void;
@@ -108,7 +111,7 @@ export const useWheelPan = ({
     let pointerHeld = false;
     let endPending = false;
     let endTimer: ReturnType<typeof setTimeout> | null = null;
-    let previous: { count: number; firstIso: string } | null = null;
+    let previous: { count: number; firstIso: string; jump: number } | null = null;
     // The offset `--pan-x` shows; inside `onDaysChanged` it is the render's to report.
     let drawn = 0;
     let inRender = false;
@@ -167,7 +170,9 @@ export const useWheelPan = ({
       }
       const startedAt = performance.now();
       const frame = (nowMs: number) => {
-        const t = Math.min((nowMs - startedAt) / durationMs, 1);
+        // A frame's timestamp can predate the start: held at 0, or the strip
+        // would first jump the wrong way.
+        const t = Math.min(Math.max((nowMs - startedAt) / durationMs, 0), 1);
         const value = from * (1 - easeOutCubic(t));
         pan.setOffset(value);
         setVar(value);
@@ -222,9 +227,9 @@ export const useWheelPan = ({
       }
     };
 
-    const daysChanged = (firstIso: string, count: number, slide: Slide) => {
+    const daysChanged = (firstIso: string, count: number, slide: Slide, jump: number) => {
       const prev = previous;
-      previous = { count, firstIso };
+      previous = { count, firstIso, jump };
       if (!prev) {
         return;
       }
@@ -237,6 +242,7 @@ export const useWheelPan = ({
         return;
       }
       if (
+        prev.jump !== jump ||
         prev.count !== count ||
         (shiftedDays !== 0 && !ownShift) ||
         (shiftedDays === 0 && (sliding || endPending) && !isSliding(slide))
@@ -302,11 +308,12 @@ export const useWheelPan = ({
         }
         // A pan grabbing a slide takes its offset as is (the settle frames
         // wrote it to the pan): its commits shift back over the slide's days
-        // and clear the slide; held down, the extra days wait for those.
+        // and clear the slide; held down, the extra days wait for those, or
+        // for the pointer to come up.
         const grabbedSlide = sliding;
         cancelSettle();
-        if (grabbedSlide && !pointerHeld) {
-          onSlideEndRef.current();
+        if (grabbedSlide) {
+          finishSlide();
         }
         setVar(result.offsetPx);
         if (result.commitDays !== 0) {
@@ -342,13 +349,13 @@ export const useWheelPan = ({
        * slide changes: re-anchors the offset for shifts this pan
        * committed; a picked day (`slide` set) slides in; any other
        * navigation (buttons, Today, view switch) resets the pan instead —
-       * also when it clears a slide under way without moving the first day.
+       * also when it leaves the first day where it is (Today, this week).
        * What it draws is the render's: `onPan` stays quiet.
        */
-      onDaysChanged: (firstIso: string, count: number, slide: Slide) => {
+      onDaysChanged: (firstIso: string, count: number, slide: Slide, jump: number) => {
         inRender = true;
         try {
-          daysChanged(firstIso, count, slide);
+          daysChanged(firstIso, count, slide, jump);
         } finally {
           inRender = false;
         }
@@ -358,8 +365,8 @@ export const useWheelPan = ({
 
   const firstDayIso = firstDay.toString();
   useLayoutEffect(() => {
-    controller.onDaysChanged(firstDayIso, visibleDayCount, slide);
-  }, [controller, firstDayIso, visibleDayCount, slide]);
+    controller.onDaysChanged(firstDayIso, visibleDayCount, slide, jump);
+  }, [controller, firstDayIso, visibleDayCount, slide, jump]);
 
   useEffect(() => {
     const element = rootRef.current;
