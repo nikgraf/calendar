@@ -2,6 +2,7 @@ import {
   bufferedRange,
   type MonthJumpKind,
   type CalendarViewKind,
+  isSliding,
   monthScrollRange,
   nextSlide,
   NO_SLIDE,
@@ -275,6 +276,11 @@ export const useCalendarNavigation = ({
       setFocused(date);
       const shift = windowStart.until(date).days;
       if (shift === 0) {
+        // Already in front, so no render tells the strip: a swipe under way
+        // would carry the days off it. A slide to it (a double click) goes on.
+        if (!isSliding(slide)) {
+          setJump((current) => ({ count: current.count + 1, kind: 'reveal' }));
+        }
         return;
       }
       if (view === 'week') {
@@ -282,7 +288,7 @@ export const useCalendarNavigation = ({
       }
       setSlide((current) => nextSlide(current, shift, dayCount));
     },
-    [view, windowStart, dayCount, goToDay],
+    [view, windowStart, dayCount, slide, goToDay],
   );
 
   /** The view finished sliding: the strip and the range drop the days it crossed. */
@@ -296,7 +302,7 @@ export const useCalendarNavigation = ({
     focused,
     goToDay,
     goToday,
-    /** The last time the view was sent to the focused day: the month list moves on each. */
+    /** The last time the view was sent to the focused day: the month list moves on each, and the Mac's strip ends a swipe. */
     jump,
     /** The month list says which weeks it has on screen. */
     onMonthWeeks,

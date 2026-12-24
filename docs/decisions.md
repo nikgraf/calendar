@@ -323,6 +323,12 @@ These choices still shape Solunivo. For how they work, see the
   list says its weeks itself. Rejected: no report at a glide's end, which
   leaves the title to a scroll event that may not come. Open: a real
   trackpad's momentum may not be cancelable (only simulated input was tried).
+- **Going somewhere ends a swipe on Mac** (2026-12-24, #530). Today, the arrows
+  or a picked day in the week, day and two-day views stop the days, momentum
+  included, until the trackpad has been quiet for 150 ms, as in the month view.
+  Today can leave the first day where it is, so the strip listens to the count
+  of jumps, not only to its first day. Rejected: only resetting the position,
+  which the next momentum event undoes. Open: only simulated swipes were tried.
 - **Screen sharing** (2026-11-13, #314, #317, #318). Hiding details is opt-in.
   A temporary pause ends on wake or restart so it can't silently carry into
   the next meeting.

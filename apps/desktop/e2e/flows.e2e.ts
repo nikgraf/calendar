@@ -497,6 +497,65 @@ describe('calendar desktop e2e', () => {
     }
   });
 
+  // The first day stays where it is, so only the jump itself says to stop.
+  it.each(['Today', 'its first day picked'])('stops a swipe on %s', async (how) => {
+    const { cdp } = app;
+    const first = weekStart(Temporal.PlainDate.from(todayLocalIso()));
+    const monday = weekTitle(first);
+    try {
+      await cdp.clickButtonWithText('Today');
+      await cdp.waitUntil(($, title: string) => $.text('h1') === title, monday);
+      // Most of a column, so no day is crossed yet and the first day stays:
+      // left alone, the swipe would settle on Tuesday. Both in one task, so
+      // the click always comes before the swipe lets go.
+      const pick = how === 'Today' ? null : `mini-day-${first.toString()}`;
+      const pan = await cdp.evaluate(async ($, pick: string | null) => {
+        const root = $.el('[data-testid="week-view"]')!;
+        const scroller = $.el('[data-testid="week-scroller"]')!;
+        const column = $.el('[data-testid="week-grid"]')!.children[0]!.getBoundingClientRect();
+        const swipe = (deltaY = 0) =>
+          scroller.dispatchEvent(
+            new WheelEvent('wheel', {
+              bubbles: true,
+              cancelable: true,
+              deltaX: column.width * 0.7,
+              deltaY,
+            }),
+          );
+        // Its own gesture, not the end of an earlier swipe's stream.
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        swipe();
+        const during = root.style.getPropertyValue('--pan-x');
+        (pick === null ? $.button('Today') : $.el(`[data-testid="${pick}"]`))!.click();
+        await Promise.resolve();
+        const after = root.style.getPropertyValue('--pan-x');
+        // A flick coasts on after the fingers left: its days are over, its
+        // hours still scroll.
+        const top = scroller.scrollTop;
+        for (let event = 0; event < 3; event += 1) {
+          swipe(top > 0 ? -20 : 20);
+        }
+        const coasted = root.style.getPropertyValue('--pan-x');
+        const scrolled = scroller.scrollTop !== top;
+        // The gesture gap and the settle, had they gone on.
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        const title = $.text('h1');
+        // A new swipe, after the gap, pans again.
+        swipe();
+        const again = root.style.getPropertyValue('--pan-x');
+        return { after, again, coasted, during, scrolled, title };
+      }, pick);
+      expect(Number.parseFloat(pan.during)).toBeLessThan(0);
+      expect(pan.after).toBe('0px');
+      expect(pan.coasted).toBe('0px');
+      expect(pan.scrolled).toBe(true);
+      expect(pan.title).toBe(monday);
+      expect(Number.parseFloat(pan.again)).toBeLessThan(0);
+    } finally {
+      await cdp.clickButtonWithText('Today');
+    }
+  });
+
   it('keeps the grid vertically stable and header-aligned while panning', async () => {
     const { cdp } = app;
     // The all-day lane always renders (empty row when no all-day events).
@@ -627,6 +686,8 @@ describe('calendar desktop e2e', () => {
       await expectHighlight(thursday);
       expect(near[0]).toBeGreaterThan(0);
       expect(near.length).toBeGreaterThan(2);
+      // Never away from the day first: a frame's timestamp can predate the slide.
+      expect(Math.max(...near)).toBe(near[0]);
 
       // A far day (next month's 15th) slides in forward too, from two weeks short.
       const shownMonth = Temporal.PlainYearMonth.from(thursday);
@@ -643,6 +704,7 @@ describe('calendar desktop e2e', () => {
       const backOffsets = await pick(back);
       await expectHighlight(back);
       expect(backOffsets[0]).toBeLessThan(0);
+      expect(Math.min(...backOffsets)).toBe(backOffsets[0]);
 
       // Header columns sit over the body's after a slide.
       const maxDrift = await cdp.evaluate(($) => {
@@ -735,6 +797,74 @@ describe('calendar desktop e2e', () => {
       await cdp.waitUntil(
         ($) => $.el('[data-testid="week-grid"]')!.style.gridTemplateColumns === 'repeat(11, 1fr)',
       );
+
+      // The same when a swipe takes the slide over under the press and
+      // crosses no day of its own: letting go still drops the extra days.
+      await cdp.mouse('mousePressed', gutter.x, gutter.y);
+      try {
+        const grabbed = await cdp.evaluate(
+          async ($, tuesdayIso: string) => {
+            const root = $.el('[data-testid="week-view"]')!;
+            const column = $.el('[data-testid="week-grid"]')!.children[0]!.getBoundingClientRect();
+            $.el(`[data-testid="mini-day-${tuesdayIso}"]`)!.click();
+            await Promise.resolve();
+            const from = Number.parseFloat(root.style.getPropertyValue('--pan-x'));
+            $.el('[data-testid="week-scroller"]')!.dispatchEvent(
+              new WheelEvent('wheel', {
+                bubbles: true,
+                cancelable: true,
+                deltaX: column.width * 0.7,
+              }),
+            );
+            return { from, to: Number.parseFloat(root.style.getPropertyValue('--pan-x')) };
+          },
+          monday.add({ days: 1 }).toString(),
+        );
+        expect(grabbed.from).toBeGreaterThan(0);
+        expect(grabbed.to).toBeGreaterThan(0);
+        expect(grabbed.to).toBeLessThan(grabbed.from / 2);
+        expect(await cdp.evaluate(columns)).not.toBe('repeat(11, 1fr)');
+      } finally {
+        await cdp.mouse('mouseReleased', gutter.x, gutter.y);
+      }
+      await cdp.waitUntil(
+        ($) =>
+          $.el('[data-testid="week-grid"]')!.style.gridTemplateColumns === 'repeat(11, 1fr)' &&
+          $.el('[data-testid="week-view"]')!.style.getPropertyValue('--pan-x') === '0px',
+      );
+      expect(await cdp.evaluate(h1)).toBe(weekTitle(monday.add({ days: 1 })));
+
+      // A flick still coasting when a day is picked does not take the slide over.
+      const coast = await cdp.evaluate(async ($, thursdayIso: string) => {
+        const root = $.el('[data-testid="week-view"]')!;
+        const column = $.el('[data-testid="week-grid"]')!.children[0]!.getBoundingClientRect();
+        const swipe = () =>
+          $.el('[data-testid="week-scroller"]')!.dispatchEvent(
+            new WheelEvent('wheel', {
+              bubbles: true,
+              cancelable: true,
+              deltaX: column.width * 0.3,
+            }),
+          );
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        swipe();
+        $.el(`[data-testid="mini-day-${thursdayIso}"]`)!.click();
+        await Promise.resolve();
+        const from = root.style.getPropertyValue('--pan-x');
+        swipe();
+        // Nor does the second click of a double click end the slide.
+        $.el(`[data-testid="mini-day-${thursdayIso}"]`)!.click();
+        await Promise.resolve();
+        return { from, to: root.style.getPropertyValue('--pan-x') };
+      }, thursday.toString());
+      expect(Number.parseFloat(coast.from)).toBeGreaterThan(0);
+      expect(coast.to).toBe(coast.from);
+      await cdp.waitUntil(
+        ($) =>
+          $.el('[data-testid="week-grid"]')!.style.gridTemplateColumns === 'repeat(11, 1fr)' &&
+          $.el('[data-testid="week-view"]')!.style.getPropertyValue('--pan-x') === '0px',
+      );
+      expect(await cdp.evaluate(h1)).toBe(weekTitle(thursday));
 
       // Reduced motion: the picked day leads at once, nothing slides.
       await cdp.reducedMotion('reduce');

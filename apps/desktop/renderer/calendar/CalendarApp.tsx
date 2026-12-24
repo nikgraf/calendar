@@ -986,6 +986,7 @@ function CalendarBody({
               gridRef={gridRef}
               isEventReadOnly={isEventReadOnly}
               isTaskReadOnly={isTaskReadOnly}
+              jump={jump.count}
               laneRef={laneRef}
               listColorOf={listColorOf}
               onAllDayDrag={(first, last) =>
