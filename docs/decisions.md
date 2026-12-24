@@ -564,7 +564,7 @@ These choices still shape Solunivo. For how they work, see the
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
   this repo. Use the root privacy notice so the published copy can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.
-- **maytide.app on Cloudflare** (2026-12-24, #533). The website takes the new
+- **maytide.app on Cloudflare** (2026-12-24, #533, #534). The website takes the new
   name before the apps do. GitHub Actions builds it and uploads static files,
   free at any traffic; Cloudflare gets no access to the repo, so PRs have no
   hosted preview. Its cookieless Web Analytics counts visits; the app has none.
