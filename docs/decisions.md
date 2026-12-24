@@ -292,6 +292,13 @@ These choices still shape Solunivo. For how they work, see the
 - **Month view** (2026-12-12, #457, #459). Scroll through weeks instead of
   paging between months. On iPhone, show titles and a count of hidden events.
   Tap a day to see its events instead of aiming at a tiny title.
+- **The Mac's month list reports from where it is** (2026-12-24, #526). Its
+  scroll event comes a frame after it moves, so a month or a pick read from
+  the last event could cut a 31st short or lose the picked day. A pick on
+  screen now stops a coasting trackpad like every other jump, and a rebuilt
+  list says its weeks itself. Rejected: no report at a glide's end, which
+  leaves the title to a scroll event that may not come. Open: a real
+  trackpad's momentum may not be cancelable (only simulated input was tried).
 - **Screen sharing** (2026-11-13, #314, #317, #318). Hiding details is opt-in.
   A temporary pause ends on wake or restart so it can't silently carry into
   the next meeting.
