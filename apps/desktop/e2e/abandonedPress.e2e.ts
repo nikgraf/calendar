@@ -236,27 +236,47 @@ describe('A press on an item that is given up', () => {
     await cdp.waitUntil(($) => $.has('[data-testid="editor"]'));
   });
 
-  it('opens the event a press landed on as a sideways swipe ended', async () => {
+  /** Swipes the day view sideways by `days`, and waits until the wheel has gone quiet. */
+  const swipe = async (days: number) => {
+    const width = await app.cdp.evaluate(
+      ($) => $.el('[data-testid="week-scroller"]')!.getBoundingClientRect().width,
+    );
+    await app.cdp.wheelBurst('[data-testid="week-scroller"]', {
+      count: 12,
+      deltaX: Math.round((width * days) / 12),
+    });
+    await pause(500);
+  };
+
+  // Past half a day the grid turns to the next one when the swipe ends,
+  // past a whole one while it is still going.
+  it.each([0.6, 1.2])('opens the pressed event after a swipe of %d days under it', async (days) => {
     const { cdp } = app;
     await cdp.clickTestId('view-day');
     const from = await cdp.locate(PLAN);
     const before = await cdp.evaluate(($) => $.text('h1'));
-    const width = await cdp.evaluate(
-      ($) => $.el('[data-testid="week-scroller"]')!.getBoundingClientRect().width,
-    );
     await cdp.mouse('mousePressed', from.x, from.y);
-    // More than half a day over: once quiet, the grid turns to the next day.
-    await cdp.wheelBurst('[data-testid="week-scroller"]', {
-      count: 12,
-      deltaX: Math.round((width * 0.6) / 12),
-    });
-    await pause(500);
+    await swipe(days);
     await cdp.mouse('mouseReleased', from.x, from.y);
     await cdp.waitUntil(($) => $.text('[data-testid="inspector-title"]') === 'Plan the week');
-    // Let go, the swipe ends on its day.
     await cdp.waitUntil(($, title: string) => $.text('h1') !== title, before);
     await cdp.pressEscape();
     await cdp.waitUntil(($) => !$.has('[data-testid="inspector"]'));
+  });
+
+  it('drags nothing once the page was turned under a still press', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('view-day');
+    const from = await cdp.locate(PLAN);
+    await cdp.mouse('mousePressed', from.x, from.y);
+    await nextDay();
+    await cdp.mouse('mouseMoved', from.x, from.y + 20);
+    await cdp.mouse('mouseMoved', from.x, from.y + 2 * HOUR_HEIGHT);
+    await cdp.mouse('mouseReleased', from.x, from.y + 2 * HOUR_HEIGHT);
+    await pause(800);
+    expect(await startOf('evt-plan')).toBe(at(10));
+    expect(await readPendingOps(app.userDataDir)).toEqual([]);
+    expect(await editorOpen()).toBe(false);
   });
 
   it('changes nothing on a day the arrow key took off the screen', async () => {

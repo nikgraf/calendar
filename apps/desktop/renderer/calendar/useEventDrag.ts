@@ -95,6 +95,8 @@ interface DragOrigin {
   lastClientX: number;
   lastClientY: number;
   readonly mode: DragMode;
+  /** Other days came on screen since the press: a block's can still click, but no longer drag. */
+  paged: boolean;
   readonly pointerId: number;
   readonly startClientX: number;
   readonly startClientY: number;
@@ -123,6 +125,7 @@ interface DragOrigin {
 // override. All-day chips stay fixed, and nothing in a calendar or list we
 // cannot write moves.
 const isDraggable = (origin: DragOrigin): boolean =>
+  !origin.paged &&
   !origin.target.readOnly &&
   (origin.target.kind !== 'event' ||
     (!origin.target.event.isAllDay && !origin.target.event.recurrence));
@@ -340,16 +343,22 @@ export const useEventDrag = ({
     };
   }, []);
 
-  // A block's drag counts days from the column it was pressed in: an arrow
-  // key that pages mid-drag would leave the pointer over other days than
-  // its drop. A lane chip or a panel row drops where the pointer is, and
-  // goes on for as long as it is drawn.
+  // A block's drag counts days from the column it was pressed in: a page
+  // turned mid-drag would leave the pointer over other days than its drop,
+  // so the drag ends, and a press that has not moved yet can only click.
+  // A lane chip or a panel row drops where the pointer is, and goes on for
+  // as long as it is drawn.
   const firstShown = strip[visible.first]?.toString();
   useEffect(
     () => () => {
-      const target = originRef.current?.target;
-      if (target && (target.kind !== 'task' || target.from === 'grid')) {
+      const origin = originRef.current;
+      if (!origin || (origin.target.kind === 'task' && origin.target.from !== 'grid')) {
+        return;
+      }
+      if (origin.active) {
         abandonPress();
+      } else {
+        origin.paged = true;
       }
     },
     [firstShown],
@@ -531,6 +540,7 @@ export const useEventDrag = ({
       lastClientX: domEvent.clientX,
       lastClientY: domEvent.clientY,
       mode,
+      paged: false,
       pointerId: domEvent.pointerId,
       startClientX: domEvent.clientX,
       startClientY: domEvent.clientY,
@@ -567,6 +577,7 @@ export const useEventDrag = ({
       lastClientX: domEvent.clientX,
       lastClientY: domEvent.clientY,
       mode,
+      paged: false,
       pointerId: domEvent.pointerId,
       startClientX: domEvent.clientX,
       startClientY: domEvent.clientY,
@@ -605,6 +616,7 @@ export const useEventDrag = ({
       lastClientX: domEvent.clientX,
       lastClientY: domEvent.clientY,
       mode: 'move',
+      paged: false,
       pointerId: domEvent.pointerId,
       startClientX: domEvent.clientX,
       startClientY: domEvent.clientY,
