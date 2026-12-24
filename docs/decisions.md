@@ -76,7 +76,6 @@ These choices still shape Solunivo. For how they work, see the
   so a broken condition or a cancelled run looked green. One job now compares
   every result with what the change needed. Listing every job in a branch rule
   was rejected: skips still pass there and each new job needs a settings change.
-  Still open: the rule on `main` requires no check yet.
 - **Provider tests** (2026-12-11, #450). Run the same Google scenarios against
   the fake and the live service. The fake gives fast feedback on PRs. Only a
   live run can tell us whether the fake still matches Google.
