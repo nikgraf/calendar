@@ -363,31 +363,47 @@ export interface ChangedFile {
 const QUOTED = /(['"])((?:(?!\1)[^\\\n]|\\.)*)\1/g;
 
 /**
- * A changed line without its sign and its wording. A quoted text with a
- * space in it is words for a person; one without may be a `kind` or a key.
+ * Code without its wording and line breaks. A quoted text with a space in
+ * it is words for a person; one without may be a `kind` or a key.
  */
-const shape = (line: string): string =>
-  line.slice(1).replaceAll(QUOTED, (quoted: string) => (/\s/.test(quoted) ? "' '" : quoted));
+const shape = (lines: ReadonlyArray<string>): string =>
+  lines
+    .map((line) => line.replaceAll(QUOTED, (quoted: string) => (/\s/.test(quoted) ? "''" : quoted)))
+    .join('')
+    .replaceAll(/\s/g, '');
 
-/**
- * Added and removed lines, comments aside: a guard taken out changes a
- * hook as much as one put in.
- */
-const changedCode = (patch: string): ReadonlyArray<string> =>
-  patch
-    .split('\n')
-    .filter((line) => /^[+-]\s*(?!\s|\/\/|\/\*|\*)/.test(line))
-    .map((line) => `${line.slice(0, 1)}${line.slice(1).trim()}`);
+/** Lines taken out and the lines put in right there. */
+interface Edit {
+  readonly added: Array<string>;
+  readonly removed: Array<string>;
+}
 
-/** The changed lines without those that only word a text anew ("setError('…')" with another sentence). */
-const beyondWords = (code: ReadonlyArray<string>): ReadonlyArray<string> =>
-  code.filter(
-    (line) =>
-      !code.some(
-        (other) =>
-          other[0] !== line[0] && other.slice(1) !== line.slice(1) && shape(other) === shape(line),
-      ),
-  );
+/** The patch's edits, comments aside. */
+const editsOf = (patch: string): ReadonlyArray<Edit> => {
+  const edits: Array<Edit> = [];
+  let last = ' ';
+  for (const line of patch.split('\n')) {
+    const sign = line.slice(0, 1);
+    if (sign === '-' || sign === '+') {
+      if (last === ' ' || (last === '+' && sign === '-')) {
+        edits.push({ added: [], removed: [] });
+      }
+      const code = line.slice(1).trim();
+      if (code !== '' && !/^(?:\/\/|\/\*|\*)/.test(code)) {
+        edits.at(-1)?.[sign === '+' ? 'added' : 'removed'].push(code);
+      }
+      last = sign;
+    } else {
+      last = ' ';
+    }
+  }
+  return edits.filter(({ added, removed }) => added.length + removed.length > 0);
+};
+
+/** An edit with state logic in it, a guard taken out as much as one put in, unless it only words a text anew. */
+const editsState = ({ added, removed }: Edit): boolean =>
+  shape(added) !== shape(removed) &&
+  [...added, ...removed].some((line) => STATE_LOGIC.some((pattern) => pattern.test(line)));
 
 /** The React files a PR changes: `stateful` ones must be checked, `other` ones checked or explained. */
 export interface HookFiles {
@@ -397,8 +413,8 @@ export interface HookFiles {
 
 /**
  * Sorts the changed React files. Comments don't count. A diff GitHub left
- * out counts as stateful. A file moved as it was has to be named: it may
- * have new callers.
+ * out counts as stateful. A file that moved has to be named whatever
+ * changed in it: it may have new callers.
  */
 export const hookFiles = (files: ReadonlyArray<ChangedFile>): HookFiles => {
   const other: Array<string> = [];
@@ -407,17 +423,10 @@ export const hookFiles = (files: ReadonlyArray<ChangedFile>): HookFiles => {
     if (!isReactCode(filename) || status === 'removed') {
       continue;
     }
-    if (changes === 0) {
-      other.push(filename);
-      continue;
-    }
-    const code = patch === undefined ? undefined : changedCode(patch);
-    if (
-      code === undefined ||
-      beyondWords(code).some((line) => STATE_LOGIC.some((pattern) => pattern.test(line)))
-    ) {
+    const edits = editsOf(patch ?? '');
+    if ((patch === undefined && changes > 0) || edits.some(editsState)) {
       stateful.push(filename);
-    } else if (code.length > 0) {
+    } else if (edits.length > 0 || status === 'renamed') {
       other.push(filename);
     }
   }

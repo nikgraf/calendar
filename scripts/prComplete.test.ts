@@ -864,14 +864,35 @@ describe('hookFiles', () => {
       stateful,
     );
     expect(sorted("+  setError('It failed.');")).toEqual(stateful);
+    // Wrapped onto lines of its own by the formatter.
+    expect(
+      sorted(
+        '-  <Button onPress={() => setOpen(true)} title="Open it" />\n+  <Button\n+    onPress={() => setOpen(true)}\n+    title="Open the calendar settings"\n+  />',
+      ),
+    ).toEqual(other);
+  });
+
+  it('sees state logic beside a text worded anew', () => {
+    const reworded = "-  setError('It failed.');\n+  setError('Try again later.');\n   close();\n";
+    for (const more of [
+      "+  if (offline) {\n+    setError('You are offline now.');\n+  }",
+      "-  if (offline) {\n-    setError('You are offline now.');\n-  }",
+    ]) {
+      expect(sorted(`${reworded}${more}`)).toEqual(stateful);
+    }
+    expect(
+      sorted("-  setError('It failed.');\n   await close();\n+  setError('Try again later.');"),
+    ).toEqual(stateful);
   });
 
   it('counts a diff GitHub left out and a file moved as it was, not one removed', () => {
     expect(hookFiles([{ changes: 4000, filename: hook, status: 'modified' }])).toEqual(stateful);
-    expect(hookFiles([{ changes: 0, filename: hook, status: 'renamed' }])).toEqual({
-      other: [hook],
-      stateful: [],
-    });
+    for (const moved of [
+      { changes: 0, filename: hook, status: 'renamed' },
+      { ...changed(hook, '-// Then.\n+// Now.'), status: 'renamed' },
+    ]) {
+      expect(hookFiles([moved])).toEqual({ other: [hook], stateful: [] });
+    }
     expect(hookFiles([{ ...changed(hook, '-  await save();'), status: 'removed' }])).toEqual({
       other: [],
       stateful: [],
