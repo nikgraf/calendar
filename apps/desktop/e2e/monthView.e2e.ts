@@ -281,6 +281,29 @@ describe('the month view', () => {
     expect(await newEventDay()).toBe(picked.toString());
   });
 
+  it('keeps a day picked before the list has said how far it scrolled', async ({
+    onTestFinished,
+  }) => {
+    // Today lands at once: a glide still running would undo the scroll below.
+    await app.cdp.reducedMotion('reduce');
+    onTestFinished(() => app.cdp.reducedMotion());
+    await showThisMonth();
+    // Three weeks down, next month is in view while that top week is
+    // still this month's.
+    const picked = Temporal.PlainDate.from(firstWeek(today)).add({ weeks: 3 });
+    // In one task, so the pick comes before the scroll event.
+    await app.cdp.evaluate(($, id: string) => {
+      const scroller = $.el('[data-testid="month-scroller"]');
+      const row = $.el('[data-testid="month-grid"] [data-week]');
+      if (scroller && row) {
+        scroller.scrollTop += 3 * row.getBoundingClientRect().height;
+      }
+      $.el(`[data-testid="${id}"]`)?.click();
+    }, `mini-day-${picked.toString()}`);
+    await resting(picked.toString(), monthTitle(today));
+    expect(await newEventDay()).toBe(picked.toString());
+  });
+
   it('brings this month back to the top on Today after a scroll within it', async () => {
     await showThisMonth();
     const box = await app.cdp.locate('[data-testid="month-scroller"]');
