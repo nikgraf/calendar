@@ -61,7 +61,7 @@ export const useInviteeField = ({
     .filter((contact) => !taken.has(emailKey(contact.email)))
     .slice(0, SHOWN);
   const stale = search.stale || query.trim() !== text.trim();
-  // The row Enter takes, and so the one tinted; -1 for none. A whole typed
+  // The row Enter takes, tinted on the Mac; -1 for none. A whole typed
   // address wins over the first row, never over a row pointed at.
   const highlight = shownHighlight({
     count: suggestions.length,

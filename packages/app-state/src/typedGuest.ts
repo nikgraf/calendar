@@ -6,12 +6,41 @@ export const typedGuest = (text: string): AttendeeInput | undefined => {
   return isValidEmail(email) ? { email } : undefined;
 };
 
+const holds = (attendees: ReadonlyArray<AttendeeInput>, guest: AttendeeInput): boolean =>
+  attendees.some((attendee) => emailKey(attendee.email) === emailKey(guest.email));
+
 /**
- * The field's text after a thread's change took the form over. A whole
- * address was read with the guests, so the list the thread gives back has
- * decided it; a name half typed while a phrase was read stays.
+ * The guests and the field's text once an answer or an Undo changed the
+ * draft under someone typing. The thread read a whole address in the
+ * field as a guest, but it may be the start of a longer one
+ * ("anna@example.co" on the way to ".com"): it stays text and makes no
+ * chip. One the list no longer has was undone, so its text goes.
  */
-export const unfinishedGuest = (text: string): string => (typedGuest(text) ? '' : text);
+export const keepTyping = ({
+  chips,
+  restored,
+  text,
+}: {
+  /** The guests the form showed as chips. */
+  readonly chips: ReadonlyArray<AttendeeInput>;
+  /** The guests the thread gives back. */
+  readonly restored: ReadonlyArray<AttendeeInput>;
+  readonly text: string;
+}): { readonly attendees: ReadonlyArray<AttendeeInput>; readonly text: string } => {
+  const typed = typedGuest(text);
+  if (typed === undefined) {
+    return { attendees: restored, text };
+  }
+  if (!holds(restored, typed)) {
+    return { attendees: restored, text: '' };
+  }
+  return {
+    attendees: holds(chips, typed)
+      ? restored
+      : restored.filter((attendee) => emailKey(attendee.email) !== emailKey(typed.email)),
+    text,
+  };
+};
 
 /**
  * The guest list with a whole address still in the field on it: what
@@ -24,8 +53,5 @@ export const withTypedGuest = (
   text: string,
 ): ReadonlyArray<AttendeeInput> => {
   const typed = typedGuest(text);
-  return typed === undefined ||
-    attendees.some((attendee) => emailKey(attendee.email) === emailKey(typed.email))
-    ? attendees
-    : [...attendees, typed];
+  return typed === undefined || holds(attendees, typed) ? attendees : [...attendees, typed];
 };

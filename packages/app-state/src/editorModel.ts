@@ -75,7 +75,7 @@ import {
 import { useLatest } from './latest.ts';
 import { useOneWrite } from './oneWrite.ts';
 import { useRepeatState } from './repeatState.ts';
-import { unfinishedGuest, withTypedGuest } from './typedGuest.ts';
+import { keepTyping, withTypedGuest } from './typedGuest.ts';
 import type { CreatedItem } from './createdItem.ts';
 
 /**
@@ -788,6 +788,7 @@ export const useEventEditorModel = ({
   // address still in it as a guest (`withTypedGuest`).
   const [guestText, setGuestText] = useState('');
   const guests = withTypedGuest(attendees, guestText);
+  const latestGuests = useLatest({ chips: attendees, text: guestText });
   // Reminders as the editor shows them. A Google event without the field
   // (Google sent none) defers to its calendar; an
   // Apple one never can. Like the guest list, they go out only when they
@@ -1021,7 +1022,8 @@ export const useEventEditorModel = ({
    * Another draft's extras take the form over (undefined: a draft the form
    * never held, which starts clean), so nothing typed for one draft shows
    * on the next — its calendar too, while it can still take events; a
-   * draft never given one keeps the form's.
+   * draft never given one keeps the form's. `typing`: the draft on show
+   * changed under someone who may be typing a guest (`keepTyping`).
    */
   const restoreExtras = (
     next:
@@ -1035,13 +1037,18 @@ export const useEventEditorModel = ({
           readonly url?: string | undefined;
         }
       | undefined,
+    typing = false,
   ) => {
     const restored = writableCalendarKey(calendars, next?.calendarKey, calendarKey);
     setCalendarKey(restored);
     // A stored event starts from what it holds, never from nothing: an
     // empty list there would be read as its guests taken off.
-    setAttendees(next?.attendees ?? (existing ? opened.attendees : []));
-    setGuestText(unfinishedGuest);
+    const list = next?.attendees ?? (existing ? opened.attendees : []);
+    const kept = typing
+      ? keepTyping({ ...latestGuests.current, restored: list })
+      : { attendees: list, text: '' };
+    setAttendees(kept.attendees);
+    setGuestText(kept.text);
     setDescription(next?.description ?? '');
     setGeo(next?.geo);
     setAsSaid(next?.locationAsSaid ?? '');

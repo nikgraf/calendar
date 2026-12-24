@@ -320,8 +320,8 @@ These choices still shape Solunivo. For how they work, see the
   address in it as a guest: Save, the discard question, a switch to a task.
   The iPhone's Save button takes no focus, so no blur turns it into a chip
   first. Rejected: blurring from Save, whose event arrives after the form was
-  read. Enter takes the tinted row and nothing else. A whole address tints
-  none until the arrows pick one, since a look-alike contact is another
+  read. On the Mac, Enter takes a row only when it is tinted. A whole address
+  tints none until the arrows pick one, since a look-alike contact is another
   person. Open: a contact sync can move rows under the highlight.
 - **Birthdays** (2026-10-04, #108). Match people by normalized name, month
   and day to avoid showing one birthday twice. Use the same key for personal

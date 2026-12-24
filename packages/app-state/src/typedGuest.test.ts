@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { typedGuest, unfinishedGuest, withTypedGuest } from './typedGuest.ts';
+import { keepTyping, typedGuest, withTypedGuest } from './typedGuest.ts';
 
 describe('typedGuest', () => {
   it('reads a whole address, spaces and a closing comma aside', () => {
@@ -15,10 +15,37 @@ describe('typedGuest', () => {
   });
 });
 
-describe('unfinishedGuest', () => {
-  it('keeps a name half typed and lets go of a whole address', () => {
-    expect(unfinishedGuest('Ann')).toBe('Ann');
-    expect(unfinishedGuest('anna@example.com')).toBe('');
+describe('keepTyping', () => {
+  const bob = { displayName: 'Bob', email: 'bob@example.com' };
+  const typed = { email: 'anna@example.co' };
+
+  it('leaves an address the thread read from the field as text, not a chip', () => {
+    const kept = keepTyping({ chips: [bob], restored: [bob, typed], text: 'anna@example.co' });
+    expect(kept).toEqual({ attendees: [bob], text: 'anna@example.co' });
+    // Saved now, it is still a guest; typed on, only the longer one is.
+    expect(withTypedGuest(kept.attendees, kept.text)).toEqual([bob, typed]);
+    expect(withTypedGuest(kept.attendees, `${kept.text}m`)).toEqual([
+      bob,
+      { email: 'anna@example.com' },
+    ]);
+  });
+
+  it('keeps a name half typed, and a chip the text starts to repeat', () => {
+    expect(keepTyping({ chips: [], restored: [bob], text: 'Ann' })).toEqual({
+      attendees: [bob],
+      text: 'Ann',
+    });
+    expect(keepTyping({ chips: [typed], restored: [typed], text: 'anna@example.co' })).toEqual({
+      attendees: [typed],
+      text: 'anna@example.co',
+    });
+  });
+
+  it('lets go of an address an Undo took off', () => {
+    expect(keepTyping({ chips: [bob], restored: [bob], text: 'anna@example.co' })).toEqual({
+      attendees: [bob],
+      text: '',
+    });
   });
 });
 

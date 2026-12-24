@@ -789,14 +789,14 @@ export const useThreadEditor = ({
       setOpenApplies((open) => open + 1);
       void Promise.resolve(taken)
         .then(() => {
-          eventModel.restoreExtras(draft.extras);
+          eventModel.restoreExtras(draft.extras, true);
           applyTodoFields(draft);
         })
         .finally(() => setOpenApplies((open) => open - 1));
     } else {
       // The form starts clean for a draft it never held: nothing typed
       // for another draft — guests, notes, notifications — follows it.
-      eventModel.restoreExtras(draft.extras);
+      eventModel.restoreExtras(draft.extras, true);
       applyTodoFields(draft);
     }
   };
@@ -812,7 +812,6 @@ export const useThreadEditor = ({
     const { extras, item } = draft;
     undated.current = null;
     eventModel.restoreExtras(extras);
-    eventModel.setGuestText('');
     taskModel.setListKey(draftListKey(draft, taskLists, taskModel.listKey));
     taskModel.restoreReminderFields(extras?.reminder, item.prefill);
     taskModel.setNotes(extras?.taskNotes ?? '');
@@ -878,7 +877,6 @@ export const useThreadEditor = ({
       setFormOf(undefined);
       eventModel.applyPrefill(blankPrefill(seed));
       eventModel.restoreExtras(undefined);
-      eventModel.setGuestText('');
       // The to-do form too, back to the blank it opened as.
       const blank = { date: seed.initialDate.toString(), title: '' };
       taskModel.applyPrefill(blank);
