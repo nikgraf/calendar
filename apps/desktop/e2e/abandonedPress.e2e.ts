@@ -217,6 +217,25 @@ describe('A press on an item that is given up', () => {
     await cdp.waitUntil(($) => $.has('[data-testid="editor"]'));
   });
 
+  it('takes the click after a slot press whose day left the page', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('view-day');
+    const event = await cdp.locate(PLAN);
+    const at = { x: event.x, y: event.y - HOUR_HEIGHT / 2 };
+    await cdp.mouse('mousePressed', at.x, at.y);
+    await cdp.pressEscape();
+    // Past the two days drawn off screen: the pressed column is gone, and
+    // its release clicks nothing.
+    for (let page = 0; page < 3; page += 1) {
+      await nextDay();
+    }
+    await cdp.mouse('mouseReleased', at.x, at.y);
+    await pause(300);
+    expect(await editorOpen()).toBe(false);
+    await cdp.click(at.x, at.y);
+    await cdp.waitUntil(($) => $.has('[data-testid="editor"]'));
+  });
+
   it('opens the event a press landed on as a sideways swipe ended', async () => {
     const { cdp } = app;
     await cdp.clickTestId('view-day');
