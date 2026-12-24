@@ -510,24 +510,44 @@ describe('calendar desktop e2e', () => {
         const root = $.el('[data-testid="week-view"]')!;
         const scroller = $.el('[data-testid="week-scroller"]')!;
         const column = $.el('[data-testid="week-grid"]')!.children[0]!.getBoundingClientRect();
-        scroller.dispatchEvent(
-          new WheelEvent('wheel', {
-            bubbles: true,
-            cancelable: true,
-            deltaX: column.width * 0.7,
-          }),
-        );
+        const swipe = (deltaY = 0) =>
+          scroller.dispatchEvent(
+            new WheelEvent('wheel', {
+              bubbles: true,
+              cancelable: true,
+              deltaX: column.width * 0.7,
+              deltaY,
+            }),
+          );
+        // Its own gesture, not the end of an earlier swipe's stream.
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        swipe();
         const during = root.style.getPropertyValue('--pan-x');
         $.button('Today')!.click();
         await Promise.resolve();
         const after = root.style.getPropertyValue('--pan-x');
+        // A flick coasts on after the fingers left: its days are over, its
+        // hours still scroll.
+        const top = scroller.scrollTop;
+        for (let event = 0; event < 3; event += 1) {
+          swipe(top > 0 ? -20 : 20);
+        }
+        const coasted = root.style.getPropertyValue('--pan-x');
+        const scrolled = scroller.scrollTop !== top;
         // The gesture gap and the settle, had they gone on.
         await new Promise((resolve) => setTimeout(resolve, 600));
-        return { after, during, title: $.text('h1') };
+        const title = $.text('h1');
+        // A new swipe, after the gap, pans again.
+        swipe();
+        const again = root.style.getPropertyValue('--pan-x');
+        return { after, again, coasted, during, scrolled, title };
       });
       expect(Number.parseFloat(pan.during)).toBeLessThan(0);
       expect(pan.after).toBe('0px');
+      expect(pan.coasted).toBe('0px');
+      expect(pan.scrolled).toBe(true);
       expect(pan.title).toBe(monday);
+      expect(Number.parseFloat(pan.again)).toBeLessThan(0);
     } finally {
       await cdp.clickButtonWithText('Today');
     }
@@ -810,6 +830,35 @@ describe('calendar desktop e2e', () => {
           $.el('[data-testid="week-view"]')!.style.getPropertyValue('--pan-x') === '0px',
       );
       expect(await cdp.evaluate(h1)).toBe(weekTitle(monday.add({ days: 1 })));
+
+      // A flick still coasting when a day is picked does not take the slide over.
+      const coast = await cdp.evaluate(async ($, thursdayIso: string) => {
+        const root = $.el('[data-testid="week-view"]')!;
+        const column = $.el('[data-testid="week-grid"]')!.children[0]!.getBoundingClientRect();
+        const swipe = () =>
+          $.el('[data-testid="week-scroller"]')!.dispatchEvent(
+            new WheelEvent('wheel', {
+              bubbles: true,
+              cancelable: true,
+              deltaX: column.width * 0.3,
+            }),
+          );
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        swipe();
+        $.el(`[data-testid="mini-day-${thursdayIso}"]`)!.click();
+        await Promise.resolve();
+        const from = root.style.getPropertyValue('--pan-x');
+        swipe();
+        return { from, to: root.style.getPropertyValue('--pan-x') };
+      }, thursday.toString());
+      expect(Number.parseFloat(coast.from)).toBeGreaterThan(0);
+      expect(coast.to).toBe(coast.from);
+      await cdp.waitUntil(
+        ($) =>
+          $.el('[data-testid="week-grid"]')!.style.gridTemplateColumns === 'repeat(11, 1fr)' &&
+          $.el('[data-testid="week-view"]')!.style.getPropertyValue('--pan-x') === '0px',
+      );
+      expect(await cdp.evaluate(h1)).toBe(weekTitle(thursday));
 
       // Reduced motion: the picked day leads at once, nothing slides.
       await cdp.reducedMotion('reduce');

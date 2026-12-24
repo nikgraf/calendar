@@ -31,7 +31,9 @@ const prefersReducedMotion = (): boolean =>
  * A picked first day (`slide` set) arrives with the days it slides from
  * drawn around it: the offset starts where they sit on screen — mid-way
  * through a previous slide included — and eases to 0, a scroll to the day.
- * A pan grabs a slide mid-way. The extra days stay drawn while a pointer
+ * A pan grabs a slide mid-way. Navigation ends the pan under way with its
+ * whole wheel stream: a flick still coasting would carry the days on from
+ * where the view was just sent. The extra days stay drawn while a pointer
  * is held: a press or a drag keeps the strip column it started in. For the
  * same reason a pan that went quiet snaps to its day only once it is up.
  *
@@ -101,6 +103,10 @@ export const useWheelPan = ({
     // with the day width of that moment. What the pointer's release opens
     // can narrow the days, and the swipe would count for more of them.
     let pendingWidth: number | null = null;
+    // The stream of a pan that navigation ended: its events move no days
+    // until it goes quiet.
+    let swallowing = false;
+    let lastWheelMs = Number.NEGATIVE_INFINITY;
     let settleFrame: number | null = null;
     // A release() committed days; the settle starts once they re-anchor.
     let awaitingSettle = false;
@@ -131,6 +137,12 @@ export const useWheelPan = ({
         clearTimeout(releaseTimer);
         releaseTimer = null;
       }
+    };
+    /** Navigation ends the pan: what its stream still sends is swallowed. */
+    const endStream = () => {
+      // Running while the last event of the pan is less than a gap old.
+      swallowing ||= releaseTimer !== null;
+      clearReleaseTimer();
     };
     const cancelSettle = () => {
       if (settleFrame !== null) {
@@ -192,7 +204,7 @@ export const useWheelPan = ({
         Math.max(shiftedDays * width + pan.offset(), -slide.trail * width),
         slide.lead * width,
       );
-      clearReleaseTimer();
+      endStream();
       cancelSettle();
       cancelPendingEnd();
       pan.reset();
@@ -227,6 +239,23 @@ export const useWheelPan = ({
       }
     };
 
+    /**
+     * preventDefault kills native scrolling for a wheel event, so its
+     * vertical component is applied by hand: diagonal pans scroll both
+     * dimensions.
+     */
+    const scrollHours = (event: WheelEvent) => {
+      const deltaY = wheelDeltaToPx(event.deltaY, event.deltaMode);
+      // A wheel event's target is an element: text nodes never get one.
+      const scroller =
+        (isElement(event.target)
+          ? event.target.closest<HTMLElement>('[data-wheel-scroll]')
+          : null) ?? scrollerRef.current;
+      if (deltaY !== 0 && scroller) {
+        scroller.scrollTop += deltaY;
+      }
+    };
+
     const daysChanged = (firstIso: string, count: number, slide: Slide, jump: number) => {
       const prev = previous;
       previous = { count, firstIso, jump };
@@ -247,6 +276,7 @@ export const useWheelPan = ({
         (shiftedDays !== 0 && !ownShift) ||
         (shiftedDays === 0 && (sliding || endPending) && !isSliding(slide))
       ) {
+        endStream();
         cancelSettle();
         cancelPendingEnd();
         pan.reset();
@@ -285,6 +315,13 @@ export const useWheelPan = ({
         if (!enabledRef.current) {
           return;
         }
+        swallowing &&= event.timeStamp - lastWheelMs < GESTURE_GAP_MS;
+        lastWheelMs = event.timeStamp;
+        if (swallowing) {
+          event.preventDefault();
+          scrollHours(event);
+          return;
+        }
         const result = pan.feed(
           wheelDeltaToPx(event.deltaX, event.deltaMode),
           wheelDeltaToPx(event.deltaY, event.deltaMode),
@@ -295,17 +332,7 @@ export const useWheelPan = ({
           return;
         }
         event.preventDefault();
-        // preventDefault kills native scrolling for this event, so apply its
-        // vertical component by hand — diagonal pans scroll both dimensions.
-        const deltaY = wheelDeltaToPx(event.deltaY, event.deltaMode);
-        // A wheel event's target is an element: text nodes never get one.
-        const scroller =
-          (isElement(event.target)
-            ? event.target.closest<HTMLElement>('[data-wheel-scroll]')
-            : null) ?? scrollerRef.current;
-        if (deltaY !== 0 && scroller) {
-          scroller.scrollTop += deltaY;
-        }
+        scrollHours(event);
         // A pan grabbing a slide takes its offset as is (the settle frames
         // wrote it to the pan): its commits shift back over the slide's days
         // and clear the slide; held down, the extra days wait for those, or
