@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
-import { formatSettingsDocument, type SettingsDocument } from '@calendar/core';
+import type { SettingsDocument } from '@calendar/core';
 import { encodeSettingsCode } from '@calendar/core/settingsCode';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp, readAccounts } from './harness.ts';
@@ -9,8 +9,9 @@ import { pageExpression, type PageKit } from './page.ts';
 /**
  * The setup dialog's copy door when things overlap: a sign-in that waits
  * in the browser while macOS is asked for something else, a file sheet
- * open over the code reader, an error from the try before. The plain walk
- * through it is `settingsCode.e2e.ts`.
+ * open over the code reader, an error from the try before. Which of a
+ * file and a code wins is `renderer/onboarding/copyStep.test.ts`; the plain
+ * walk through the door is `settingsCode.e2e.ts`.
  */
 
 const documentFor = (...emails: ReadonlyArray<string>): SettingsDocument => ({
@@ -21,7 +22,6 @@ const documentFor = (...emails: ReadonlyArray<string>): SettingsDocument => ({
   version: 1,
 });
 const CODE = encodeSettingsCode(documentFor('one@example.com', 'two@example.com'));
-const FILE = formatSettingsDocument(documentFor('file@example.com'));
 
 /**
  * Runs before the page's own scripts: the open panel is the test's. What
@@ -154,39 +154,6 @@ describe('the setup’s copy door, when things overlap', () => {
         $.has('[data-testid="code-paste"]'),
     );
     expect(await cdp.evaluate(hasPreview)).toBe(true);
-  });
-
-  it('keeps the chosen file when a code’s read ends just after it', async () => {
-    const { cdp } = app;
-    await cdp.clickTestId('setup-import-file');
-    // The file's path is read once its preview is answered, a moment before
-    // it shows: a code pasted right then is always answered after it.
-    await cdp.evaluate(
-      ($, code: string, text: string) => {
-        const data = new DataTransfer();
-        data.setData('text/plain', code);
-        const detail = {
-          get path() {
-            document.documentElement.dataset['pasted'] = 'yes';
-            $.el('[data-testid="code-paste"]')!.dispatchEvent(
-              new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }),
-            );
-            return '/tmp/settings.json';
-          },
-          text,
-        };
-        window.dispatchEvent(new CustomEvent('file-panel', { detail }));
-      },
-      CODE,
-      FILE,
-    );
-    await cdp.waitUntil(hasPreview);
-    expect(await cdp.evaluate(() => document.documentElement.dataset['pasted'])).toBe('yes');
-    // Nothing on screen says the late answer came: give it time to do harm.
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    expect(await cdp.evaluate(($) => $.text('[data-testid="setup-import-preview"]'))).toContain(
-      'file@example.com',
-    );
   });
 
   it('keeps the preview when the import fails, so it can be tried again', async () => {

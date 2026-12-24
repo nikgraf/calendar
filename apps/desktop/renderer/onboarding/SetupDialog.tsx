@@ -17,12 +17,13 @@ import {
   isSignInCancelled,
   type SetupOutcome,
 } from '@calendar/core';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useReducer, useRef, useState } from 'react';
 import { Dialog } from '../Dialog.tsx';
 import { ReadCodePanel } from '../settingsCode/ReadCodePanel.tsx';
 import { type PendingImport, pickSettingsFile } from '../settingsTransfer.ts';
 import { Button } from '../ui/Button.tsx';
 import { CalendarIcon, ChevronRightIcon, CloudUpIcon } from '../ui/icons.tsx';
+import { COPY_STEP_START, copyStepReducer } from './copyStep.ts';
 import { useOnboardingEnabled } from './enabled.ts';
 import { onSetupRequested } from './setupRequests.ts';
 
@@ -679,48 +680,27 @@ function CopyStep({
   onSkip: () => void;
 }) {
   const mutations = useBackendMutations();
-  // The preview, with the code behind it (null for a file).
-  const [preview, setPreview] = useState<{
-    readonly code: string | null;
-    readonly pending: PendingImport;
-  } | null>(null);
+  const [{ busy, declined, notice, preview }, dispatch] = useReducer(
+    copyStepReducer,
+    COPY_STEP_START,
+  );
   const pending = preview?.pending;
-  // The last code Cancel turned down: the reader comes back with the
-  // iPhone still showing it, and must not reopen the same preview from
-  // the camera.
-  const [declined, setDeclined] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const pick = async () => {
-    setBusy(true);
-    setNotice(null);
+    dispatch({ type: 'started' });
     try {
-      const picked = await pickSettingsFile(mutations);
-      // Cancelled in the open sheet: a code the camera read behind it stays.
-      if (picked) {
-        setPreview({ code: null, pending: picked });
-      }
+      dispatch({ pending: await pickSettingsFile(mutations), type: 'picked' });
     } catch (error) {
-      setNotice(errorMessage(error));
-    } finally {
-      setBusy(false);
+      dispatch({ message: errorMessage(error), type: 'failed' });
     }
   };
-  const confirm = async () => {
-    const current = pending;
-    if (!current) {
-      return;
-    }
-    setBusy(true);
-    setNotice(null);
+  const confirm = async (current: PendingImport) => {
+    dispatch({ type: 'started' });
     try {
       const summary = await mutations.importSettings({ document: current.document });
+      // The next step replaces this one.
       onImported({ ...current, summary });
     } catch (error) {
-      // The preview stays, with why: "Copy these settings" tries again.
-      setNotice(errorMessage(error));
-    } finally {
-      setBusy(false);
+      dispatch({ message: errorMessage(error), type: 'failed' });
     }
   };
   return (
@@ -731,21 +711,14 @@ function CopyStep({
             <Button
               data-testid="setup-import-cancel"
               disabled={busy}
-              onClick={() => {
-                // A file's preview declines no code: the last one stays declined.
-                if (preview?.code) {
-                  setDeclined(preview.code);
-                }
-                setNotice(null);
-                setPreview(null);
-              }}
+              onClick={() => dispatch({ type: 'cancelled' })}
             >
               Cancel
             </Button>
             <Button
               data-testid="setup-import-confirm"
               disabled={busy}
-              onClick={() => void confirm()}
+              onClick={() => void confirm(pending)}
               variant="primary"
             >
               Copy these settings
@@ -781,11 +754,7 @@ function CopyStep({
           <ReadCodePanel
             camera
             declined={declined}
-            onRead={(next, code) => {
-              setNotice(null);
-              // A read that ends after a file was chosen does not replace it.
-              setPreview((shown) => shown ?? { code, pending: next });
-            }}
+            onRead={(next, code) => dispatch({ code, pending: next, type: 'codeRead' })}
           />
           <p className="text-xs text-ink-secondary">
             What comes over: accounts as a sign-in list, which calendars and lists are shown, time
