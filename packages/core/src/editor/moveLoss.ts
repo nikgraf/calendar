@@ -127,6 +127,19 @@ export const joinList = (items: ReadonlyArray<string>): string =>
 /** The mark as Google's own editor names it, in a list of what is lost. */
 export const PRIVATE_MARK = 'the “Private” mark';
 
+/**
+ * One sentence for the question a new event's Save asks, or null when its
+ * calendar keeps all of it. Only a copy has a mark to lose, and no control
+ * shows it: the sentence says where it came from.
+ */
+export const newEventLossSummary = (
+  event: { readonly visibility?: EventVisibility | undefined },
+  target: TaskProvider,
+): string | null =>
+  target === 'apple' && isMarkedPrivate(event)
+    ? `Saving this event in an Apple calendar drops ${PRIVATE_MARK} it was copied with.`
+    : null;
+
 /** One sentence for the move confirmation, or null when nothing is lost. */
 export const moveLossSummary = (loss: MoveLoss, sameAccount: boolean): string | null => {
   const items: Array<string> = [];

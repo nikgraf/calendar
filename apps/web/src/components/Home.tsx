@@ -142,9 +142,9 @@ export function HomePage() {
             <p className={eyebrow}>On-device AI</p>
             <h2 className={`${h2} text-balance`}>Say it once. It’s on the calendar.</h2>
             <p className={lead}>
-              Type or dictate a sentence and Solunivo turns it into an event with the time, the
-              place and the guests. Every word is read by a model on your device, so nothing you
-              type leaves it.
+              Type or dictate a sentence and Maytide turns it into an event with the time, the place
+              and the guests. Every word is read by a model on your device, so nothing you type
+              leaves it.
             </p>
             <ul className="m-0 flex list-none flex-col gap-4 p-0">
               {aiPoints.map((point) => (
@@ -192,8 +192,8 @@ export function HomePage() {
           <div className="flex max-w-[640px] flex-col gap-3">
             <h2 className={h2}>Your data goes to Google and Apple. Not to us.</h2>
             <p className={lead}>
-              Solunivo has no server. It signs in from your device, caches what it needs locally,
-              and writes your changes back to your own accounts.
+              Maytide has no server. It signs in from your device, caches what it needs locally, and
+              writes your changes back to your own accounts.
             </p>
           </div>
           <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-x-10 gap-y-8 p-0">
@@ -252,10 +252,10 @@ export function HomePage() {
               height={36}
               light={lockupDark}
               loading="lazy"
-              width={161}
+              width={153}
             />
             <h2 className="m-0 text-[clamp(26px,2.8vw,34px)] leading-[1.15] font-semibold tracking-[-0.02em]">
-              Get Solunivo for macOS and iPhone
+              Get Maytide for macOS and iPhone
             </h2>
             <p className="m-0 text-on-primary/70">
               On the iPhone the AI features need one with 8 GB of memory, for the Assistant’s model.
@@ -266,7 +266,7 @@ export function HomePage() {
             <DownloadActions tone="inverted" />
           ) : (
             <p className="m-0 max-w-[360px] rounded-control border border-on-primary/40 px-5 py-3 text-on-primary">
-              Solunivo is in private testing on macOS and iPhone. Public downloads will be here.
+              Maytide is in private testing on macOS and iPhone. Public downloads will be here.
             </p>
           )}
         </div>

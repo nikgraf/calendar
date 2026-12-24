@@ -22,6 +22,22 @@ These choices still shape Solunivo. For how they work, see the
   settings without pairing devices or running a server. Compressed base32 is
   compact in a QR code and survives pasting. Never transfer credentials or
   agent permissions.
+- **A settings code waits its turn** (2026-12-23, #523). On the iPhone a code
+  opened from outside while another code or file is being read stays in the
+  inbox until that screen is free; the newest one wins. It was dropped without
+  a word. Rejected: refusing it with a message, which makes the person scan
+  again. The wait covers a queued screen change through Expo Router's
+  experimental `unstable_useIsNavigating`. Open: a code that waited while the
+  setup went on to "Copied" is read on the way back or after Finish, and one
+  opened during an import on Settings File still opens Read Code over it.
+- **Copying settings on the Mac, when steps overlap** (2026-12-24, #528). The
+  code reader keeps reading behind the open file panel. A chosen file beats a
+  code, and a cancelled panel takes nothing away. A failed import keeps its
+  preview, so it can be tried again; it used to close it. On "Copied" a Google
+  sign-in and macOS's permission questions run side by side, and the sign-in
+  has a Cancel. Rejected: one action at a time, as on the iPhone, where the
+  sign-in covers the app. On the Mac a forgotten browser tab would block every
+  other button for five minutes. Open: one Google sign-in runs at a time.
 - **Startup failures** (2026-12-01, #374, #392, #505). Check each migration's
   ID and name. Append new migrations rather than renaming old ones. If a
   database has an unknown history, explain the failure instead of deleting
@@ -68,7 +84,11 @@ These choices still shape Solunivo. For how they work, see the
   so a broken condition or a cancelled run looked green. One job now compares
   every result with what the change needed. Listing every job in a branch rule
   was rejected: skips still pass there and each new job needs a settings change.
-  Still open: the rule on `main` requires no check yet.
+- **Green CI before a merge** (2026-12-24, #532). The rule on `main` requires
+  CI result, so a merge can't outrun its tests. Rejected: requiring each PR to
+  contain the latest `main`, since every merge would then cost the other open
+  PRs a full CI run. Open: two PRs that are green apart can still break `main`
+  together, as #516 and #520 did.
 - **Provider tests** (2026-12-11, #450). Run the same Google scenarios against
   the fake and the live service. The fake gives fast feedback on PRs. Only a
   live run can tell us whether the fake still matches Google.
@@ -97,6 +117,7 @@ These choices still shape Solunivo. For how they work, see the
   a label on every PR, which nobody acted on and which cost a CI job per PR.
 - **Supply chain and safety follow-ups** (2026-12-17, #480). Every action is
   pinned to a commit; Dependabot moves the pins in one PR after two days.
+  Its security alerts are on since 2026-12-24 (#532), without automatic fix PRs.
   Knip config hints fail the gate. A production publish stops when GitHub
   cannot say which release is latest. `reset:local` resets only dev unless
   builds are named. Rejected: removing the duplicate gate in `ios.yml` (about
@@ -196,6 +217,16 @@ These choices still shape Solunivo. For how they work, see the
   only its owner sees, or for "public". Rejected: asking only for shared Apple
   calendars, which EventKit does not tell apart. Open: an Apple event's own
   private mark can't be read, so a move to Google drops it unnamed.
+- **A private event the Assistant copies** (2026-12-23, #512).
+  "Another one like it" keeps the mark on its draft, whatever calendar is
+  picked. Saving it in an Apple calendar asks first, and so does a switch to any
+  to-do: its list can still become a shared Reminders list. "Public" is not
+  copied, as the form shows no mark. While Save asks, the form can be edited
+  (#520), but the Assistant's words wait: an answer landing as the yes is given
+  would be saved unseen. A switch of kind writes nothing, so what is being read
+  lands under it (#516). Rejected: letting the Apple calendar refuse the event;
+  no Save while a phrase is read, as a slow model server would block it. Open:
+  nothing in the form shows or removes the mark.
 - **Recurring events** (2026-11-23, #281, #374). Google keeps exceptions whose
   original dates and times still occur under the new rule. Preview the actual
   edit in a transaction and roll it back. That way the warning about lost
@@ -227,6 +258,14 @@ These choices still shape Solunivo. For how they work, see the
   locking the form under the question; taking what was stored as the new
   opening, since an occurrence keeps its own values through an edit of all
   events. Open: the time is still written before the move, so Cancel leaves it.
+- **A kind switch names what was typed, not only what was stored** (2026-12-24,
+  #529). A move or conversion copies the form and deletes the source, but Save's
+  question came from the stored item, so a priority typed on a reminder was lost
+  without a word when it became a Google task. Save adds the forms' own fields to
+  the backend's preview. A Google task shown as a reminder asks at the switch
+  back: that Save is a plain update. Rejected: sending the form to the backend,
+  which only knows the store's part better (subtasks, alerts at a place). Open: a
+  field cleared and not saved is still named.
 - **Closing an editor** (2026-12-07, #230, #232, #333, #417). Ask before
   discarding edits. On save, wait for the grid to catch up so the old event
   doesn't flash. A late save must never close a different editor.
@@ -255,6 +294,14 @@ These choices still shape Solunivo. For how they work, see the
   draw a multi-day event. On iOS a hold starts over other chips too. On Mac a
   chip keeps its press, so the lane leaves a strip free under the last one.
   Open: dragging a stored all-day event, a to-do draft or a draft out of focus.
+- **A press given up on Mac changes and opens nothing** (2026-12-24, #527).
+  Escape takes the click that follows, moved or not, on an event and on a free
+  slot. Turning the page ends a block's drag, since its drop counts days from
+  the column it started in; a press that has not moved keeps its click, so a
+  click during a swipe still opens the event. A swipe turns the page once the
+  button is up. Rejected: carrying the block over to the new days, which would
+  need another way to drop it. Open: a sync that moves an event during its drag
+  is overwritten by the drop, counted from the old time.
 - **A crowded day: rails, then overlap** (2026-12-11, #448, #449, replacing
   #400). In narrow columns, draw long events as lines with a horizontal title
   instead of rotating text. Pin the title while the event is in view. Overlap
@@ -274,6 +321,19 @@ These choices still shape Solunivo. For how they work, see the
 - **Month view** (2026-12-12, #457, #459). Scroll through weeks instead of
   paging between months. On iPhone, show titles and a count of hidden events.
   Tap a day to see its events instead of aiming at a tiny title.
+- **The Mac's month list reports from where it is** (2026-12-24, #526). Its
+  scroll event comes a frame after it moves, so a month or a pick read from
+  the last event could cut a 31st short or lose the picked day. A pick on
+  screen now stops a coasting trackpad like every other jump, and a rebuilt
+  list says its weeks itself. Rejected: no report at a glide's end, which
+  leaves the title to a scroll event that may not come. Open: a real
+  trackpad's momentum may not be cancelable (only simulated input was tried).
+- **Going somewhere ends a swipe on Mac** (2026-12-24, #530). Today, the arrows
+  or a picked day in the week, day and two-day views stop the days, momentum
+  included, until the trackpad has been quiet for 150 ms, as in the month view.
+  Today can leave the first day where it is, so the strip listens to the count
+  of jumps, not only to its first day. Rejected: only resetting the position,
+  which the next momentum event undoes. Open: only simulated swipes were tried.
 - **Screen sharing** (2026-11-13, #314, #317, #318). Hiding details is opt-in.
   A temporary pause ends on wake or restart so it can't silently carry into
   the next meeting.
@@ -321,6 +381,14 @@ These choices still shape Solunivo. For how they work, see the
 - **Guests** (2026-12-06, #401, #413). Rank contact suggestions, but let the
   user choose. Even a strong match can invite the wrong person. Notify guests
   of changes, including removals.
+- **An address still in the Invitees field** (2026-12-23, #524). The editor
+  model holds the field's text, and whatever reads the form counts a whole
+  address in it as a guest: Save, the discard question, a switch to a task.
+  The iPhone's Save button takes no focus, so no blur turns it into a chip
+  first. Rejected: blurring from Save, whose event arrives after the form was
+  read. On the Mac, Enter takes a row only when it is tinted. A whole address
+  tints none until the arrows pick one, since a look-alike contact is another
+  person. Open: a contact sync can move rows under the highlight.
 - **Birthdays** (2026-10-04, #108). Match people by normalized name, month
   and day to avoid showing one birthday twice. Use the same key for personal
   reminder settings so they survive a change of source. A rename resets them.
@@ -502,6 +570,15 @@ These choices still shape Solunivo. For how they work, see the
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
   this repo. Use the root privacy notice so the published copy can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.
+- **maytide.app on Cloudflare** (2026-12-24, #533). The website takes the new
+  name before the apps do. Cloudflare builds it from GitHub and serves static
+  files, free at any traffic, where the domain already is. Its cookieless Web
+  Analytics counts visits; the app keeps none. Rejected: Vercel (the free plan
+  excludes commercial use), Netlify (each deploy and gigabyte uses up credits),
+  GitHub Pages (no previews), and Maple on our own ClickHouse, a server to run
+  for one static site. Wrangler is a locked dev dependency, about 190 MB, so
+  the tool that holds the deploy token can't change unseen. Open: download
+  clicks are not counted, and the apps still say Solunivo.
 - **Buttons and fields on the Mac** (2026-12-16, #475). Every action is a
   button with a shape: a light `control` face with a half-pixel edge, one
   `primary` fill per surface, a red fill only for the answer that confirms a

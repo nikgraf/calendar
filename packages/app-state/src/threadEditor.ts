@@ -45,6 +45,7 @@ import {
   type DraftExtras,
   type FormSnapshot,
   type HandStep,
+  QUESTION_OPEN,
   stepRule,
   threadLine,
   updateDraft,
@@ -189,6 +190,7 @@ const EVENT_EDITS = [
   'setDescription',
   'setEndDate',
   'setEndTime',
+  'setGuestText',
   'setIsAllDay',
   'setLocation',
   'setReminderMinutes',
@@ -590,8 +592,16 @@ export const useThreadEditor = ({
   // A write's own question (a lossy move, a delete) is no write yet:
   // while it is asked, leaving would lose what the form holds (`writing`).
   const [asking, setAsking] = useState(0);
+  const dropForQuestion = useLatest(thread.dropForQuestion);
   const askFirst = useCallback(
     async (request: EditorConfirmRequest): Promise<EditorConfirmAnswer> => {
+      // A yes to a write's question writes the form as it is then: an answer
+      // of the Assistant's landing as it is given would be written unseen. A
+      // switch writes nothing, and asks again if it drops more by then
+      // (`agreeLoss`), so what is being read may land.
+      if (request.kind !== 'switch') {
+        dropForQuestion.current();
+      }
       setAsking((open) => open + 1);
       try {
         return await confirm(request);
@@ -599,7 +609,7 @@ export const useThreadEditor = ({
         setAsking((open) => open - 1);
       }
     },
-    [confirm],
+    [confirm, dropForQuestion],
   );
 
   const taskModel = useTaskEditorModel({
@@ -788,14 +798,14 @@ export const useThreadEditor = ({
       setOpenApplies((open) => open + 1);
       void Promise.resolve(taken)
         .then(() => {
-          eventModel.restoreExtras(draft.extras);
+          eventModel.restoreExtras(draft.extras, true);
           applyTodoFields(draft);
         })
         .finally(() => setOpenApplies((open) => open - 1));
     } else {
       // The form starts clean for a draft it never held: nothing typed
       // for another draft — guests, notes, notifications — follows it.
-      eventModel.restoreExtras(draft.extras);
+      eventModel.restoreExtras(draft.extras, true);
       applyTodoFields(draft);
     }
   };
@@ -1287,6 +1297,10 @@ export const useThreadEditor = ({
   const onPhrase = async (text: string, heard?: Heard): Promise<string | undefined> => {
     if (previewing) {
       return 'An earlier step is on show — use it or go forward first.';
+    }
+    // Their answer would come in under the question, or as it is answered.
+    if (asking > 0) {
+      return QUESTION_OPEN;
     }
     try {
       const item = currentItem();

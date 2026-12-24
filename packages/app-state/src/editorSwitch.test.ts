@@ -1,9 +1,12 @@
 import {
   BackendError,
+  type EventConvertSource,
+  eventToTaskLoss,
   type PreviewEventToTaskParams,
   type RecurringScope,
   type TaskConvertValues,
   TaskListInfo,
+  TaskRecord,
 } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import type { useEventEditorModel } from './editorModel.ts';
@@ -92,6 +95,38 @@ describe('switchEditorMode', () => {
     });
   });
 
+  it('names a private copy’s mark on the way to either to-do kind, and keeps the event on a no', async () => {
+    const form = {
+      ...eventModel,
+      values: () => ({ ...eventModel.values(), visibility: 'private' as const }),
+    };
+    for (const [next, listKey] of [
+      ['reminder', 'apple-reminders:reminders'],
+      // Its list can still become a shared Reminders list before Save.
+      ['task', 'google-a:inbox'],
+    ] as const) {
+      const asked: Array<string> = [];
+      const { model, picked } = taskModel(listKey);
+      const switched = await switchEditorMode({
+        confirm: ({ summary }) => {
+          asked.push(summary);
+          return Promise.resolve(false);
+        },
+        eventModel: form,
+        from: 'event',
+        latest: () => ({ eventModel: form, taskModel: model }),
+        next,
+        previewEventToTask: () => Promise.reject(new Error('unused')),
+        sourceKind: 'new',
+        taskModel: model,
+        timeZone: 'UTC',
+      });
+      expect(asked).toEqual([`Switching to a ${next} drops the “Private” mark.`]);
+      expect(switched).toBe(false);
+      expect(picked).toEqual([]);
+    }
+  });
+
   it('cannot switch to a kind without a list', async () => {
     const { model } = taskModel('google-a:inbox');
     const switched = await switchEditorMode({
@@ -166,6 +201,60 @@ describe('switchEditorMode while its question is open', () => {
     expect((await run([true, false])).switched).toBe(false);
   });
 
+  it('names a private copy’s mark with what a turn added meanwhile', async () => {
+    const { model } = taskModel('google-a:inbox');
+    const values = { ...eventModel.values(), visibility: 'private' as const };
+    const asked: Array<string> = [];
+    let now: ReturnType<typeof eventModel.values> = values;
+    const switched = await switchEditorMode({
+      confirm: ({ summary }) => {
+        asked.push(summary);
+        now = { ...values, location: 'Room 4' };
+        return Promise.resolve(true);
+      },
+      eventModel: { ...eventModel, values: () => values },
+      from: 'event',
+      latest: () => ({ eventModel: { values: () => now }, taskModel: model }),
+      next: 'task',
+      previewEventToTask: () => Promise.reject(new Error('unused')),
+      sourceKind: 'new',
+      taskModel: model,
+      timeZone: 'UTC',
+    });
+    expect(switched).toBe(true);
+    expect(asked).toEqual([
+      'Switching to a task drops the “Private” mark.',
+      'Switching to a task drops the location and the “Private” mark.',
+    ]);
+  });
+
+  it('asks again when a reminder a Google list cannot keep whole gained a time', async () => {
+    const { model, picked } = taskModel('apple-reminders:reminders');
+    const values: TaskConvertValues = { ...model.values(), priority: 'high' };
+    const asked: Array<string> = [];
+    let now = values;
+    const switched = await switchEditorMode({
+      confirm: ({ summary }) => {
+        asked.push(summary);
+        now = { ...values, dueTime: '15:00' };
+        return Promise.resolve(asked.length === 1);
+      },
+      eventModel,
+      from: 'todo',
+      latest: () => ({ eventModel, taskModel: { values: () => now } }),
+      next: 'task',
+      previewEventToTask: () => Promise.reject(new Error('unused')),
+      sourceKind: 'new',
+      taskModel: { ...model, values: () => values },
+      timeZone: 'UTC',
+    });
+    expect(asked).toHaveLength(2);
+    expect(asked[0]).not.toContain('time');
+    expect(asked[1]).toContain('time');
+    expect(switched).toBe(false);
+    expect(picked).toEqual([]);
+  });
+
   it('carries a to-do as it is once answered', async () => {
     const adopted: Array<string> = [];
     const { model } = taskModel('apple-reminders:reminders');
@@ -187,6 +276,125 @@ describe('switchEditorMode while its question is open', () => {
     });
     expect(switched).toBe(true);
     expect(adopted).toEqual(['2026-10-13']);
+  });
+});
+
+describe('switchEditorMode on a saved item with fields typed and not saved', () => {
+  const base = {
+    next: 'task',
+    previewEventToTask: () => Promise.reject(new Error('unused')),
+    timeZone: 'UTC',
+  } as const;
+
+  /** A saved Google task shown as a reminder, holding `values`, switched back to Task; the answer is no. */
+  const switchBack = async (
+    values: Partial<TaskConvertValues>,
+    from: 'event' | 'todo' = 'todo',
+  ) => {
+    const asked: Array<string> = [];
+    const { model, picked } = taskModel('apple-reminders:reminders');
+    const form = {
+      ...model,
+      existing: TaskRecord.make({
+        accountId: 'google-a',
+        id: 'task',
+        listId: 'inbox',
+        provider: 'google',
+        status: 'needsAction',
+        title: 'x',
+        updatedAt: 1,
+      }),
+      values: () => ({ ...model.values(), ...values }),
+    } as typeof model;
+    const switched = await switchEditorMode({
+      ...base,
+      confirm: ({ summary }) => {
+        asked.push(summary);
+        return Promise.resolve(false);
+      },
+      eventModel,
+      from,
+      latest: () => ({ eventModel, taskModel: form }),
+      sourceKind: 'task',
+      taskModel: form,
+    });
+    return { asked, picked, switched };
+  };
+
+  it('asks before a Google task shown as a reminder goes back to its own list', async () => {
+    expect(await switchBack({ priority: 'high', url: 'https://example.com' })).toEqual({
+      asked: ['Switching to a task drops the priority and the URL.'],
+      picked: [],
+      switched: false,
+    });
+    // The same by way of the event form.
+    expect(await switchBack({ priority: 'high' }, 'event')).toEqual({
+      asked: ['Switching to a task drops the priority.'],
+      picked: [],
+      switched: false,
+    });
+    expect(await switchBack({})).toEqual({ asked: [], picked: ['google-a:inbox'], switched: true });
+  });
+
+  it('hands the to-do form to the event a saved to-do becomes, for Save to ask', async () => {
+    const handed: Array<TaskConvertValues> = [];
+    const { model } = taskModel('apple-reminders:reminders');
+    const values: TaskConvertValues = { ...model.values(), priority: 'high' };
+    await switchEditorMode({
+      ...base,
+      confirm: () => Promise.reject(new Error('a saved to-do asks on Save')),
+      eventModel: {
+        ...eventModel,
+        setTaskForm: (next: TaskConvertValues) => handed.push(next),
+      } as Form,
+      from: 'todo',
+      latest: () => ({ eventModel, taskModel: { values: () => values } }),
+      next: 'event',
+      sourceKind: 'task',
+      taskModel: model,
+    });
+    expect(handed).toEqual([values]);
+  });
+
+  it('hands over the event form with only the guests the stored event lacks', async () => {
+    const handed: Array<EventConvertSource> = [];
+    const { model } = taskModel('google-a:inbox');
+    const form = {
+      ...eventModel,
+      existing: {
+        accountId: 'google-a',
+        attendees: [{ email: 'Me@example.com', isSelf: true }],
+        calendarId: 'cal',
+        id: 'event',
+        startUtc: 0,
+      },
+      scope: 'instance',
+      values: () => ({
+        ...eventModel.values(),
+        attendees: [{ email: 'me@example.com' }, { email: 'anna@example.com' }],
+        location: 'Room 4',
+      }),
+    } as unknown as Form;
+    await switchEditorMode({
+      ...base,
+      confirm: () => Promise.reject(new Error('a saved event asks on Save')),
+      eventModel: form,
+      from: 'event',
+      latest: () => ({ eventModel: form, taskModel: model }),
+      previewEventToTask: () =>
+        Promise.resolve({ loss: eventToTaskLoss({ isAllDay: true }, 'google', 0) }),
+      sourceKind: 'event',
+      taskModel: {
+        ...model,
+        setConvertScope: () => undefined,
+        setEventForm: (next: EventConvertSource) => handed.push(next),
+      } as typeof model,
+    });
+    expect(handed).toHaveLength(1);
+    expect(handed[0]).toMatchObject({
+      attendees: [{ email: 'anna@example.com' }],
+      location: 'Room 4',
+    });
   });
 });
 
@@ -256,6 +464,7 @@ describe('switchEditorMode on an occurrence of a series', () => {
         ...model,
         adopt: (next: TaskConvertValues) => adopted.push(next),
         setConvertScope: (next: RecurringScope) => scopes.push(next),
+        setEventForm: () => undefined,
       } as typeof model,
       timeZone: 'UTC',
     });

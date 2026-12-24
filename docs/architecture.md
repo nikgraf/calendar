@@ -114,6 +114,12 @@ A private event becomes a Google task without a question: nobody else sees a
 task without a time, and the app's Google tasks have only a day.
 A task conversion must account for children that deleting the parent removes.
 
+The Assistant's “another one like it” is a new event, not a move, but it
+keeps a private mark too (`askActCopy`, then `DraftExtras.visibility`). No
+control shows the mark, so “public” is not copied. Save asks before an Apple
+calendar drops the mark. Switching such a draft to a task or a reminder always
+names it, because the list can still change without a question before Save.
+
 When changing the queue, run the [seeded sequences](../packages/sync/src/queueSequence.test.ts)
 as well as unit tests. Cover lost replies, discard, moves, reordering, restarts
 and edits made while another request is in flight. Backfill existing operations
@@ -254,7 +260,7 @@ reminders and local notifications follow the device zone, not the grid.
 
 - **Day grid:** [dayGrid.ts](../packages/core/src/layout/dayGrid.ts) groups overlaps into columns. When space is tight, long events become narrow lines with title blocks before boxes overlap. Keep titles visible until events end. A block's place is the time since its day began; only a day the clocks change asks the zone. Size the all-day lane from visible days without shifting the time grid during a gesture.
 - **Month:** [monthScroll.ts](../packages/core/src/layout/monthScroll.ts) scrolls a virtual list of weeks. The Thursday of the third visible row sets the title. Scrolling updates focus without requesting another jump. Mac fits chips per cell. [iOS](../packages/core/src/layout/monthWeek.ts) shares title lanes across the week and reserves the last lane for overflow. Tapping a day opens it.
-- **Gestures:** use pointer capture on Mac and a single long-press pan per iOS block. Choose move or resize at the start. A gesture on a timed event never creates a new one. On Mac, the editor's focused draft drags like an event, to the visible days only, and its drop changes the open form ([useEventDrag.ts](../apps/desktop/renderer/calendar/useEventDrag.ts), `useRequestDraftShift`). A press on the all-day lane's free space draws a new event, over several days when dragged ([useLaneDrag.ts](../apps/desktop/renderer/calendar/useLaneDrag.ts)). On iOS, a hold on free space draws the new event and the drag stretches it: in the grid within its day, in the all-day lane over days, where it starts on event and fold chips too ([useLaneDraft.ts](../apps/ios/src/ui/useLaneDraft.ts)). A drag changes day only once the finger has left its press, so one beside a column's edge stays on its day. Include edge scrolling in the drop calculation so the saved time matches the preview.
+- **Gestures:** use pointer capture on Mac and a single long-press pan per iOS block. Choose move or resize at the start. A gesture on a timed event never creates a new one. On Mac, a press ends on any release, and turning the page ends a block's drag, because its drop counts days from the column it started in. A press that has not moved can still click. On Mac, the editor's focused draft drags like an event, to the visible days only, and its drop changes the open form ([useEventDrag.ts](../apps/desktop/renderer/calendar/useEventDrag.ts), `useRequestDraftShift`). A press on the all-day lane's free space draws a new event, over several days when dragged ([useLaneDrag.ts](../apps/desktop/renderer/calendar/useLaneDrag.ts)). On iOS, a hold on free space draws the new event and the drag stretches it: in the grid within its day, in the all-day lane over days, where it starts on event and fold chips too ([useLaneDraft.ts](../apps/ios/src/ui/useLaneDraft.ts)). A drag changes day only once the finger has left its press, so one beside a column's edge stays on its day. Include edge scrolling in the drop calculation so the saved time matches the preview.
 
 ## Settings and onboarding
 
@@ -266,7 +272,12 @@ accounts. Keep unmatched visibility settings until the next provider list arrive
 The Mac watches a variant-specific JSONC file under `~/.solunivo` and preserves
 comments when writing back. The [settings code](../packages/core/src/settingsCode.ts)
 compresses a portable subset for QR or text transfer. Validate size before and
-after decompression, then use the same parser as a file import.
+after decompression, then use the same parser as a file import. On the
+iPhone each screen that reads codes takes one code or file at a time: a code from
+outside waits in the [inbox](../apps/ios/src/settingsCodeInbox.ts) until that
+screen is free and in front, and a newer code replaces one that waits. A code
+that waited while the setup went on to "Copied" is read on the way back, or in
+Settings once the setup closes.
 
 Show first-run setup only when no account is connected and setup has not ended.
 Decide once per launch or window. Apply individual lesson changes under a lock

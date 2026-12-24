@@ -76,6 +76,7 @@ export function EventEditForm({
     endTime,
     error,
     existing,
+    guestText,
     isAllDay,
     isRecurring,
     joinUrl,
@@ -90,6 +91,7 @@ export function EventEditForm({
     setDescription,
     setEndDate,
     setEndTime,
+    setGuestText,
     setIsAllDay,
     setScope,
     setStartTime,
@@ -288,6 +290,8 @@ export function EventEditForm({
               attendeeStatus={attendeeStatus}
               onAdd={addAttendee}
               onRemove={removeAttendee}
+              setText={setGuestText}
+              text={guestText}
             />
           </FieldFlash>
         </Section>

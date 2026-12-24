@@ -132,13 +132,13 @@ describe('color scheme', () => {
     expect(page.root.style.colorScheme).toBe('light');
     expect(page.source.media).toBe('not all');
     expect(page.pressed()).toEqual(['light']);
-    expect(page.values.get('solunivo-theme')).toBe('light');
+    expect(page.values.get('maytide-theme')).toBe('light');
 
     page.click('dark');
     expect(page.source.media).toBe('all');
 
     page.click('auto');
-    expect(page.values.has('solunivo-theme')).toBe(false);
+    expect(page.values.has('maytide-theme')).toBe(false);
     expect(page.source.media).toBe('(prefers-color-scheme: dark)');
   });
 
@@ -151,8 +151,8 @@ describe('color scheme', () => {
 
   it('picks up a choice made in another tab', () => {
     const page = run();
-    page.values.set('solunivo-theme', 'dark');
-    page.listeners['storage']?.({ key: 'solunivo-theme' });
+    page.values.set('maytide-theme', 'dark');
+    page.listeners['storage']?.({ key: 'maytide-theme' });
     expect(page.root.dataset['theme']).toBe('dark');
     expect(page.pressed()).toEqual(['dark']);
   });

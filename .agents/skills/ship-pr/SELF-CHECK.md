@@ -252,6 +252,9 @@ The class found in the most PRs (54), almost all by Opus.
 - iOS: can this push, present or dismiss interleave with another sheet's
   dismissal, a pending push, or a URL routed to `/`? Does `EditorHost` own
   it?
+- iOS: does code after a `router.push` take the screen to be out of focus?
+  Expo Router queues the push, so `useIsFocused` stays true for another
+  render. `unstable_useIsNavigating` covers the gap.
 - A changed `overflow` on a container: what did the old value clip that
   the new one lets through, on each axis? `overflow-x: clip` leaves the
   other axis visible, and a block dragged past midnight then made the

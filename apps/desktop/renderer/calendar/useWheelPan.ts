@@ -1,7 +1,9 @@
 import {
   createWheelPan,
+  easeOutCubic,
   isOwnPanShift,
   isSliding,
+  settleProgress,
   type Slide,
   Temporal,
   wheelDeltaToPx,
@@ -11,8 +13,6 @@ import { isElement } from '../ui/domTargets.ts';
 
 const GESTURE_GAP_MS = 150;
 const SETTLE_MS = 200;
-
-const easeOutCubic = (t: number): number => 1 - (1 - t) ** 3;
 
 /** A slide to a picked day: quick for a column or two, longer the farther it travels. */
 const slideMs = (days: number): number => Math.min(240 + 12 * days, 400);
@@ -31,8 +31,11 @@ const prefersReducedMotion = (): boolean =>
  * A picked first day (`slide` set) arrives with the days it slides from
  * drawn around it: the offset starts where they sit on screen — mid-way
  * through a previous slide included — and eases to 0, a scroll to the day.
- * A pan grabs a slide mid-way. The extra days stay drawn while a pointer
- * is held: a press or a drag keeps the strip column it started in.
+ * A pan grabs a slide mid-way. Navigation ends the pan under way with its
+ * whole wheel stream: a flick still coasting would carry the days on from
+ * where the view was just sent. The extra days stay drawn while a pointer
+ * is held: a press or a drag keeps the strip column it started in. For the
+ * same reason a pan that went quiet snaps to its day only once it is up.
  *
  * Every offset drawn by a wheel event, a settle frame or a drag taking
  * over is reported to `onPan` once it is written (the all-day lane
@@ -43,6 +46,7 @@ const prefersReducedMotion = (): boolean =>
 export const useWheelPan = ({
   enabled,
   firstDay,
+  jump,
   onCommitDays,
   onPan,
   onSlideEnd,
@@ -55,6 +59,8 @@ export const useWheelPan = ({
   enabled: boolean;
   /** First visible day — day shifts are detected by watching it change. */
   firstDay: Temporal.PlainDate;
+  /** Counts the times the view was sent to a day (Today, the arrows, a pick of the first day): each stops the pan, the first day changed or not. */
+  jump: number;
   onCommitDays: (dayCount: number) => void;
   /** An offset was drawn outside a render: read it with `offset()`. */
   onPan: () => void;
@@ -93,6 +99,14 @@ export const useWheelPan = ({
   const [controller] = useState(() => {
     const pan = createWheelPan({ gestureGapMs: GESTURE_GAP_MS });
     let releaseTimer: ReturnType<typeof setTimeout> | null = null;
+    // The wheel went quiet while a pointer was held: the snap waits for it,
+    // with the day width of that moment. What the pointer's release opens
+    // can narrow the days, and the swipe would count for more of them.
+    let pendingWidth: number | null = null;
+    // The stream of a pan that navigation ended: its events move no days
+    // until it goes quiet.
+    let swallowing = false;
+    let lastWheelMs = Number.NEGATIVE_INFINITY;
     let settleFrame: number | null = null;
     // A release() committed days; the settle starts once they re-anchor.
     let awaitingSettle = false;
@@ -103,7 +117,7 @@ export const useWheelPan = ({
     let pointerHeld = false;
     let endPending = false;
     let endTimer: ReturnType<typeof setTimeout> | null = null;
-    let previous: { count: number; firstIso: string } | null = null;
+    let previous: { count: number; firstIso: string; jump: number } | null = null;
     // The offset `--pan-x` shows; inside `onDaysChanged` it is the render's to report.
     let drawn = 0;
     let inRender = false;
@@ -118,10 +132,17 @@ export const useWheelPan = ({
     const dayWidth = (): number =>
       (viewportRef.current?.clientWidth ?? 0) / visibleDayCountRef.current;
     const clearReleaseTimer = () => {
+      pendingWidth = null;
       if (releaseTimer !== null) {
         clearTimeout(releaseTimer);
         releaseTimer = null;
       }
+    };
+    /** Navigation ends the pan: what its stream still sends is swallowed. */
+    const endStream = () => {
+      // Running while the last event of the pan is less than a gap old.
+      swallowing ||= releaseTimer !== null;
+      clearReleaseTimer();
     };
     const cancelSettle = () => {
       if (settleFrame !== null) {
@@ -161,7 +182,7 @@ export const useWheelPan = ({
       }
       const startedAt = performance.now();
       const frame = (nowMs: number) => {
-        const t = Math.min((nowMs - startedAt) / durationMs, 1);
+        const t = settleProgress(nowMs, startedAt, durationMs);
         const value = from * (1 - easeOutCubic(t));
         pan.setOffset(value);
         setVar(value);
@@ -181,7 +202,7 @@ export const useWheelPan = ({
         Math.max(shiftedDays * width + pan.offset(), -slide.trail * width),
         slide.lead * width,
       );
-      clearReleaseTimer();
+      endStream();
       cancelSettle();
       cancelPendingEnd();
       pan.reset();
@@ -200,9 +221,13 @@ export const useWheelPan = ({
         sliding = true;
       }
     };
-    const release = () => {
+    const release = (width: number) => {
       releaseTimer = null;
-      const { commitDays } = pan.release(dayWidth());
+      if (pointerHeld) {
+        pendingWidth = width;
+        return;
+      }
+      const { commitDays } = pan.release(width);
       if (commitDays !== 0) {
         // The settle starts from onDaysChanged once the shift re-anchors.
         awaitingSettle = true;
@@ -212,9 +237,26 @@ export const useWheelPan = ({
       }
     };
 
-    const daysChanged = (firstIso: string, count: number, slide: Slide) => {
+    /**
+     * preventDefault kills native scrolling for a wheel event, so its
+     * vertical component is applied by hand: diagonal pans scroll both
+     * dimensions.
+     */
+    const scrollHours = (event: WheelEvent) => {
+      const deltaY = wheelDeltaToPx(event.deltaY, event.deltaMode);
+      // A wheel event's target is an element: text nodes never get one.
+      const scroller =
+        (isElement(event.target)
+          ? event.target.closest<HTMLElement>('[data-wheel-scroll]')
+          : null) ?? scrollerRef.current;
+      if (deltaY !== 0 && scroller) {
+        scroller.scrollTop += deltaY;
+      }
+    };
+
+    const daysChanged = (firstIso: string, count: number, slide: Slide, jump: number) => {
       const prev = previous;
-      previous = { count, firstIso };
+      previous = { count, firstIso, jump };
       if (!prev) {
         return;
       }
@@ -227,10 +269,12 @@ export const useWheelPan = ({
         return;
       }
       if (
+        prev.jump !== jump ||
         prev.count !== count ||
         (shiftedDays !== 0 && !ownShift) ||
         (shiftedDays === 0 && (sliding || endPending) && !isSliding(slide))
       ) {
+        endStream();
         cancelSettle();
         cancelPendingEnd();
         pan.reset();
@@ -269,6 +313,13 @@ export const useWheelPan = ({
         if (!enabledRef.current) {
           return;
         }
+        swallowing &&= event.timeStamp - lastWheelMs < GESTURE_GAP_MS;
+        lastWheelMs = event.timeStamp;
+        if (swallowing) {
+          event.preventDefault();
+          scrollHours(event);
+          return;
+        }
         const result = pan.feed(
           wheelDeltaToPx(event.deltaX, event.deltaMode),
           wheelDeltaToPx(event.deltaY, event.deltaMode),
@@ -279,37 +330,33 @@ export const useWheelPan = ({
           return;
         }
         event.preventDefault();
-        // preventDefault kills native scrolling for this event, so apply its
-        // vertical component by hand — diagonal pans scroll both dimensions.
-        const deltaY = wheelDeltaToPx(event.deltaY, event.deltaMode);
-        // A wheel event's target is an element: text nodes never get one.
-        const scroller =
-          (isElement(event.target)
-            ? event.target.closest<HTMLElement>('[data-wheel-scroll]')
-            : null) ?? scrollerRef.current;
-        if (deltaY !== 0 && scroller) {
-          scroller.scrollTop += deltaY;
-        }
+        scrollHours(event);
         // A pan grabbing a slide takes its offset as is (the settle frames
         // wrote it to the pan): its commits shift back over the slide's days
-        // and clear the slide; held down, the extra days wait for those.
+        // and clear the slide; held down, the extra days wait for those, or
+        // for the pointer to come up.
         const grabbedSlide = sliding;
         cancelSettle();
-        if (grabbedSlide && !pointerHeld) {
-          onSlideEndRef.current();
+        if (grabbedSlide) {
+          finishSlide();
         }
         setVar(result.offsetPx);
         if (result.commitDays !== 0) {
           onCommitDaysRef.current(result.commitDays);
         }
         clearReleaseTimer();
-        releaseTimer = setTimeout(release, GESTURE_GAP_MS);
+        releaseTimer = setTimeout(() => release(dayWidth()), GESTURE_GAP_MS);
       },
       pointerDown: () => {
         pointerHeld = true;
       },
       pointerUp: () => {
         pointerHeld = false;
+        if (pendingWidth !== null) {
+          // After this event's own handlers, as below.
+          releaseTimer = setTimeout(release, 0, pendingWidth);
+          pendingWidth = null;
+        }
         if (endPending) {
           endPending = false;
           // After this event's own handlers: a drop reads the strip it
@@ -327,13 +374,13 @@ export const useWheelPan = ({
        * slide changes: re-anchors the offset for shifts this pan
        * committed; a picked day (`slide` set) slides in; any other
        * navigation (buttons, Today, view switch) resets the pan instead —
-       * also when it clears a slide under way without moving the first day.
+       * also when it leaves the first day where it is (Today, this week).
        * What it draws is the render's: `onPan` stays quiet.
        */
-      onDaysChanged: (firstIso: string, count: number, slide: Slide) => {
+      onDaysChanged: (firstIso: string, count: number, slide: Slide, jump: number) => {
         inRender = true;
         try {
-          daysChanged(firstIso, count, slide);
+          daysChanged(firstIso, count, slide, jump);
         } finally {
           inRender = false;
         }
@@ -343,8 +390,8 @@ export const useWheelPan = ({
 
   const firstDayIso = firstDay.toString();
   useLayoutEffect(() => {
-    controller.onDaysChanged(firstDayIso, visibleDayCount, slide);
-  }, [controller, firstDayIso, visibleDayCount, slide]);
+    controller.onDaysChanged(firstDayIso, visibleDayCount, slide, jump);
+  }, [controller, firstDayIso, visibleDayCount, slide, jump]);
 
   useEffect(() => {
     const element = rootRef.current;

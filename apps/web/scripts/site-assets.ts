@@ -81,12 +81,12 @@ export function checkSiteAssets(): AstroIntegration {
                   }
                 }
               },
-              name: 'solunivo-public-assets',
+              name: 'maytide-public-assets',
             },
           ],
         });
       },
     },
-    name: 'solunivo-site-assets',
+    name: 'maytide-site-assets',
   };
 }

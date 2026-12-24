@@ -1,6 +1,7 @@
 import { isMappableLocation, type PlaceSuggestion } from '@calendar/core';
 import { useEffect, useState } from 'react';
 import { usePlacesSearch } from './hooks.ts';
+import { movedHighlight, shownHighlight } from './suggestionHighlight.ts';
 
 /** Keystroke → query debounce; one MapKit round trip per pause, not per character. */
 const DEBOUNCE_MS = 150;
@@ -36,7 +37,7 @@ export const useLocationField = ({
 }: LocationFieldOptions) => {
   const [typing, setTyping] = useState(searchesAtOnce);
   const [query, setQuery] = useState('');
-  const [highlight, setHighlight] = useState(0);
+  const [pointed, setPointed] = useState(0);
 
   const wanted =
     typing && isMappableLocation(location) && location.trim().length >= MIN_QUERY_LENGTH
@@ -50,19 +51,18 @@ export const useLocationField = ({
   const search = usePlacesSearch(wanted === '' ? '' : query);
   const suggestions = wanted === '' ? [] : search.places;
   const stale = search.stale || query.trim() !== wanted.trim();
-  const highlighted = stale
-    ? undefined
-    : suggestions[Math.min(highlight, Math.max(suggestions.length - 1, 0))];
+  const highlight = shownHighlight({ count: suggestions.length, pointed, stale });
+  const highlighted = suggestions[highlight];
 
   const setText = (next: string) => {
     setLocation(next);
     setTyping(true);
-    setHighlight(0);
+    setPointed(0);
   };
 
   const choose = (suggestion: PlaceSuggestion) => {
     setTyping(false);
-    setHighlight(0);
+    setPointed(0);
     onPick(suggestion);
   };
 
@@ -79,13 +79,20 @@ export const useLocationField = ({
     if (stale || suggestions.length === 0) {
       return;
     }
-    setHighlight((index) => (index + delta + suggestions.length) % suggestions.length);
+    setPointed(movedHighlight(highlight, delta, suggestions.length));
+  };
+
+  /** The mouse over a row; a dimmed one is not to be picked. */
+  const setHighlight = (index: number) => {
+    if (!stale) {
+      setPointed(index);
+    }
   };
 
   /** Escape / blur: hide the rows and keep the text as typed. */
   const dismiss = () => {
     setTyping(false);
-    setHighlight(0);
+    setPointed(0);
   };
 
   return {

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { Attendee, EventReminders, ReminderOverride } from '../types.ts';
-import { isLossy, isServerMove, moveLoss, moveLossSummary } from './moveLoss.ts';
+import {
+  isLossy,
+  isServerMove,
+  moveLoss,
+  moveLossSummary,
+  newEventLossSummary,
+} from './moveLoss.ts';
 
 const invited = {
   attendees: [
@@ -149,5 +155,17 @@ describe('moveLoss', () => {
       expect(isLossy(moveLoss(marked, route, 0, true))).toBe(false);
       expect(isLossy(moveLoss({ isAllDay: false }, route, 0, false))).toBe(false);
     }
+  });
+});
+
+describe('newEventLossSummary', () => {
+  it('names the mark a copy came with where the new event goes to an Apple calendar', () => {
+    for (const visibility of ['private', 'confidential'] as const) {
+      expect(newEventLossSummary({ visibility }, 'apple')).toBe(
+        'Saving this event in an Apple calendar drops the “Private” mark it was copied with.',
+      );
+      expect(newEventLossSummary({ visibility }, 'google')).toBeNull();
+    }
+    expect(newEventLossSummary({}, 'apple')).toBeNull();
   });
 });

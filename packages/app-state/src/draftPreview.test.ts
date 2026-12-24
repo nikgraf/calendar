@@ -161,6 +161,14 @@ describe('eventDraftFromPrefill', () => {
     expect(
       eventDraftFromPrefill(dinner, { accountId: 'acc', calendarId: 'cal', extras, timeZone: TZ }),
     ).not.toHaveProperty('attendees');
+    expect(
+      eventDraftFromPrefill(dinner, {
+        accountId: 'acc',
+        calendarId: 'cal',
+        extras: { ...extras, visibility: 'private' },
+        timeZone: TZ,
+      }),
+    ).toMatchObject({ visibility: 'private' });
     // A link carried in from a to-do: in a Google event's description, an Apple event's own.
     const linked = { ...extras, url: 'https://example.com/42' };
     const google = eventDraftFromPrefill(dinner, {

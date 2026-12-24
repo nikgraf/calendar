@@ -21,6 +21,7 @@ import {
   emailKey,
   geoMatches,
   meetingUrl,
+  newEventLossSummary,
   openInMapsUrl,
   placeSuggestionLabel,
   shiftEditorTimes,
@@ -40,6 +41,7 @@ import {
   type EventDraft,
   type EventRecord,
   EventReminders,
+  type EventVisibility,
   type FreeSlot,
   type GeoLocation,
   type ItemKind,
@@ -49,6 +51,7 @@ import {
   type RecurringScope,
   ReminderOverride,
   type RsvpResponse,
+  type TaskConvertValues,
   type TaskListInfo,
   type TaskRecord,
   type TaskRecurrence,
@@ -75,6 +78,8 @@ import {
 import { useLatest } from './latest.ts';
 import { useOneWrite } from './oneWrite.ts';
 import { useRepeatState } from './repeatState.ts';
+import { formEventLoss } from './taskFormLoss.ts';
+import { keepTyping, withTypedGuest } from './typedGuest.ts';
 import type { CreatedItem } from './createdItem.ts';
 
 /**
@@ -392,10 +397,11 @@ export const repeatScopeError = ({
  * `delete` keeps it — its `summary` is the whole question
  * (`deleteQuestion`, `deleteTaskQuestion`) — and `allEvents` (a save for
  * all events that drops occurrences changed on their own,
- * `seriesEditLossSummary`) goes back to the form.
+ * `seriesEditLossSummary`) goes back to the form, as `create` does (a new
+ * event whose calendar cannot hold all of it, `newEventLossSummary`).
  */
 export interface EditorConfirmRequest {
-  readonly kind: 'allEvents' | 'convert' | 'delete' | 'move' | 'switch';
+  readonly kind: 'allEvents' | 'convert' | 'create' | 'delete' | 'move' | 'switch';
   /**
    * A `delete` of a series' occurrence, for a platform that asks which
    * events go in the question itself (the Mac): the question without a
@@ -783,6 +789,11 @@ export const useEventEditorModel = ({
       .filter((attendee) => !attendee.isResource)
       .map((attendee) => ({ displayName: attendee.displayName, email: attendee.email })),
   );
+  // The invitee field's text. Whatever reads the form counts a whole
+  // address still in it as a guest (`withTypedGuest`).
+  const [guestText, setGuestText] = useState('');
+  const guests = withTypedGuest(attendees, guestText);
+  const latestGuests = useLatest({ chips: attendees, text: guestText });
   // Reminders as the editor shows them. A Google event without the field
   // (Google sent none) defers to its calendar; an
   // Apple one never can. Like the guest list, they go out only when they
@@ -908,6 +919,11 @@ export const useEventEditorModel = ({
   // The URL a task carried in: the form has no control for it, so it goes
   // out with the create draft as it came.
   const [carried, setCarried] = useState<{ readonly url?: string | undefined }>({});
+  // The private mark a copy came with (`askActCopy`): no control for it
+  // either. It stays while another calendar is picked, for a pick back.
+  const [visibility, setVisibility] = useState<EventVisibility | undefined>(undefined);
+  // The to-do form a conversion left: fields typed there the stored task lacks (`formEventLoss`).
+  const [taskForm, setTaskForm] = useState<TaskConvertValues | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const write = useOneWrite();
 
@@ -915,7 +931,7 @@ export const useEventEditorModel = ({
   const values = (): EventConvertValues => {
     const spec = repeatSpec();
     return {
-      attendees,
+      attendees: guests,
       date,
       defaultReminderMinutes: calendarDefaultReminders,
       description: description.trim() || undefined,
@@ -935,10 +951,11 @@ export const useEventEditorModel = ({
       timeChosen,
       title: title.trim(),
       url: carried.url,
+      visibility,
     };
   };
 
-  /** Takes a task's fields over (a create-mode flip or a conversion); guests and location stay. */
+  /** Takes a task's fields over (a create-mode flip or a conversion); guests, location and a copy's mark stay. */
   const adopt = (next: EventConvertValues) => {
     setTitle(next.title);
     setIsAllDay(next.isAllDay);
@@ -998,10 +1015,11 @@ export const useEventEditorModel = ({
 
   /**
    * What the form holds beyond the prefill — guests, notes, notifications
-   * (as edited, else undefined) — for a thread to keep with its draft.
+   * (as edited, else undefined), a copy's private mark — for a thread to
+   * keep with its draft.
    */
   const extras = () => ({
-    attendees,
+    attendees: guests,
     description,
     // The picked coordinates, while they still match the text (`geoMatches`).
     geo: geoMatches(geo, location.trim()) ? geo : undefined,
@@ -1010,13 +1028,15 @@ export const useEventEditorModel = ({
     // new one's are undefined until they leave the calendar's default.
     reminders: existing !== undefined || remindersTouched ? reminders : undefined,
     url: carried.url,
+    visibility,
   });
 
   /**
    * Another draft's extras take the form over (undefined: a draft the form
    * never held, which starts clean), so nothing typed for one draft shows
    * on the next — its calendar too, while it can still take events; a
-   * draft never given one keeps the form's.
+   * draft never given one keeps the form's. `typing`: the draft on show
+   * changed under someone who may be typing a guest (`keepTyping`).
    */
   const restoreExtras = (
     next:
@@ -1028,18 +1048,26 @@ export const useEventEditorModel = ({
           readonly locationAsSaid?: string | undefined;
           readonly reminders: EventReminders | undefined;
           readonly url?: string | undefined;
+          readonly visibility?: EventVisibility | undefined;
         }
       | undefined,
+    typing = false,
   ) => {
     const restored = writableCalendarKey(calendars, next?.calendarKey, calendarKey);
     setCalendarKey(restored);
     // A stored event starts from what it holds, never from nothing: an
     // empty list there would be read as its guests taken off.
-    setAttendees(next?.attendees ?? (existing ? opened.attendees : []));
+    const list = next?.attendees ?? (existing ? opened.attendees : []);
+    const kept = typing
+      ? keepTyping({ ...latestGuests.current, restored: list })
+      : { attendees: list, text: '' };
+    setAttendees(kept.attendees);
+    setGuestText(kept.text);
     setDescription(next?.description ?? '');
     setGeo(next?.geo);
     setAsSaid(next?.locationAsSaid ?? '');
     setCarried({ url: next?.url });
+    setVisibility(next?.visibility);
     if (next?.reminders) {
       updateReminders(next.reminders);
     } else {
@@ -1247,7 +1275,7 @@ export const useEventEditorModel = ({
 
   /** The form beyond its times and rule, as an update compares and sends it. */
   const shownValues = (): EventEditorValues => ({
-    attendees,
+    attendees: guests,
     description: description.trim(),
     geo,
     location: location.trim(),
@@ -1314,7 +1342,7 @@ export const useEventEditorModel = ({
     return {
       accountId,
       // Guests typed before switching to a calendar that cannot invite are not sent.
-      ...(attendees.length > 0 && capabilities.canInvite ? { attendees } : {}),
+      ...(guests.length > 0 && capabilities.canInvite ? { attendees: guests } : {}),
       calendarId,
       ...(draftDescription ? { description: draftDescription } : {}),
       // Only coordinates the user vouched for reach Google.
@@ -1331,6 +1359,8 @@ export const useEventEditorModel = ({
       title: title.trim(),
       ...built,
       ...(targetProvider === 'apple' && carried.url ? { url: carried.url } : {}),
+      // An Apple calendar has no such mark: Save asked before dropping it.
+      ...(targetProvider === 'google' && visibility ? { visibility } : {}),
     };
   };
 
@@ -1400,11 +1430,12 @@ export const useEventEditorModel = ({
         const task = seed.convertFromTask;
         if (task) {
           // The backend knows the task's subtasks, which its delete takes along.
-          const loss = await mutations.previewTaskToEvent({
+          const stored = await mutations.previewTaskToEvent({
             accountId: task.accountId,
             taskId: task.id,
             taskListId: task.listId,
           });
+          const loss = formEventLoss(stored, taskForm);
           const summary = taskToEventLossSummary(loss, 'Converting this task to an event');
           // Ask before writing anything, so "keep it a task" leaves no trace.
           if (
@@ -1421,6 +1452,14 @@ export const useEventEditorModel = ({
             taskListId: task.listId,
           });
         } else {
+          const lost = newEventLossSummary(
+            { visibility },
+            calendarOf(calendarKey)?.provider ?? 'google',
+          );
+          // Ask before writing anything: "keep editing" can pick another calendar.
+          if (lost && !(await ask({ kind: 'create', subject: 'event', summary: lost }))) {
+            return;
+          }
           await mutations.createEvent(draft);
           created = { event: draft, kind: 'event' };
         }
@@ -1525,8 +1564,9 @@ export const useEventEditorModel = ({
     endTime,
     error,
     existing,
-    /** Guests, notes and edited notifications, for a thread to keep with its draft. */
+    /** Guests, notes, edited notifications and a copy's private mark, for a thread to keep with its draft. */
     extras,
+    guestText,
     isAllDay,
     isRecurring,
     joinUrl,
@@ -1583,6 +1623,7 @@ export const useEventEditorModel = ({
       setTimeChosen(true);
       setAssumedTime(false);
     },
+    setGuestText,
     setIsAllDay: (allDay: boolean) => {
       setIsAllDay(allDay);
       setTimeChosen(true);
@@ -1596,6 +1637,8 @@ export const useEventEditorModel = ({
       setTimeChosen(true);
       setAssumedTime(false);
     },
+    /** The to-do form a conversion left, for Save to name what was typed there (`switchEditorMode`). */
+    setTaskForm,
     setTitle,
     setUseDefaultReminders,
     shiftTimes,

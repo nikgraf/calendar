@@ -56,6 +56,8 @@ export interface GoogleFixture {
         readonly email: string;
         /** The app's first sign-in fails as it does without a connection; the next goes through. */
         readonly failsFirst?: boolean | undefined;
+        /** On the Mac each sign-in waits, as for a browser tab nobody answers, until Cancel or the next one ends it. */
+        readonly waits?: boolean | undefined;
       }
     | undefined;
   readonly taskLists?: ReadonlyArray<GcalTaskList> | undefined;

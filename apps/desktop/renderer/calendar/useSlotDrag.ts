@@ -40,10 +40,8 @@ export const useSlotDrag = ({
   useEffect(() => {
     const onKeyDown = (keyEvent: KeyboardEvent) => {
       if (keyEvent.key === 'Escape' && originRef.current) {
-        if (originRef.current.active) {
-          // The abandoned release still clicks; keep it from opening the editor.
-          suppressClickRef.current = true;
-        }
+        // The abandoned release still clicks; keep it from opening the editor.
+        suppressClickRef.current = true;
         originRef.current = null;
         setSelection(null);
       }
@@ -89,6 +87,8 @@ export const useSlotDrag = ({
     if (domEvent.button !== 0) {
       return;
     }
+    // An abandoned press whose click never came must not eat this one's.
+    suppressClickRef.current = false;
     const column = domEvent.currentTarget;
     // No text selection while drawing; the click still fires on release.
     domEvent.preventDefault();

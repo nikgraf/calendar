@@ -45,6 +45,7 @@ export * from './geo/resemblance.ts';
 export * from './gestures/edgeScroll.ts';
 export * from './gestures/micHalo.ts';
 export * from './gestures/swipeSnap.ts';
+export * from './gestures/settle.ts';
 export * from './gestures/wheelPan.ts';
 export * from './invitations.ts';
 export * from './meeting.ts';

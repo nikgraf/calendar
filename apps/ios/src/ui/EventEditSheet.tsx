@@ -104,7 +104,7 @@ const KIND_LABELS: Record<ItemKind, string> = {
 };
 
 /**
- * The alert for a move, conversion or create-mode switch that drops
+ * The alert for a save, move, conversion or create-mode switch that drops
  * something (guests, a due time…), and for a delete, whose summary is the
  * whole question.
  */
@@ -124,6 +124,13 @@ const wording = (
         message: request.summary,
         no: 'Keep Editing',
         title: 'Change all events?',
+        yes: 'Save',
+      };
+    case 'create':
+      return {
+        message: request.summary,
+        no: 'Keep Editing',
+        title: `Save ${request.subject}?`,
         yes: 'Save',
       };
     case 'move':
@@ -151,7 +158,7 @@ const wording = (
       return { message: undefined, no: 'Cancel', title: request.summary, yes: 'Delete' };
   }
 };
-/** The native alert for an editor's lossy move, conversion, switch or delete. */
+/** The native alert for an editor's lossy save, move, conversion or switch, and for a delete. */
 export const confirmEditorRequest = (request: EditorConfirmRequest): Promise<boolean> =>
   new Promise((resolve) => {
     const { message, no, title, yes } = wording(request);

@@ -62,7 +62,7 @@ export interface EventConvertSource {
    * absent = chosen. Only a chosen time is carried or counted.
    */
   readonly timeChosen?: boolean | undefined;
-  /** A stored Google event's; the editor's own fields have none. */
+  /** A stored Google event's, or the one a new draft was copied with. */
   readonly visibility?: EventVisibility | undefined;
 }
 
@@ -109,11 +109,18 @@ export const eventToTaskLoss = (
       : 0,
 });
 
-export const isEventToTaskLossy = (loss: EventToTaskLoss): boolean =>
+/**
+ * A loss with what was typed on the to-do since the switch: an event has
+ * no priority, the reminder it was to become can.
+ */
+type EventToTaskFormLoss = EventToTaskLoss & { readonly priority?: boolean };
+
+export const isEventToTaskLossy = (loss: EventToTaskFormLoss): boolean =>
   loss.attendees > 0 ||
   loss.dueTime ||
   loss.location ||
   loss.modifiedOccurrences > 0 ||
+  loss.priority === true ||
   loss.privateMark ||
   loss.recurrence ||
   loss.reminders > 0;
@@ -123,7 +130,7 @@ export const isEventToTaskLossy = (loss: EventToTaskLoss): boolean =>
  * names the action ("Converting this event to a reminder", "Switching to
  * a task") so the create-mode flip and the Save-time conversion read right.
  */
-export const eventToTaskLossSummary = (loss: EventToTaskLoss, verb: string): string | null => {
+export const eventToTaskLossSummary = (loss: EventToTaskFormLoss, verb: string): string | null => {
   const items: Array<string> = [];
   if (loss.attendees > 0) {
     items.push(plural(loss.attendees, 'guest', 'guests'));
@@ -136,6 +143,9 @@ export const eventToTaskLossSummary = (loss: EventToTaskLoss, verb: string): str
   }
   if (loss.reminders > 0) {
     items.push(plural(loss.reminders, 'notification', 'notifications'));
+  }
+  if (loss.priority === true) {
+    items.push('the priority');
   }
   if (loss.privateMark) {
     items.push(PRIVATE_MARK);

@@ -1,6 +1,11 @@
 import { TaskListInfo, TaskRecord } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
-import { offeredTaskLists, taskEditorChanges, type TaskEditorValues } from './taskEditorChanges.ts';
+import {
+  offeredTaskLists,
+  openedTaskValues,
+  taskEditorChanges,
+  type TaskEditorValues,
+} from './taskEditorChanges.ts';
 
 const listInfo = (overrides: Partial<TaskListInfo>) =>
   TaskListInfo.make({
@@ -202,5 +207,31 @@ describe('taskEditorChanges', () => {
         { provider: 'google' },
       ),
     ).toEqual({ dueDate: '2030-03-11', notes: '' });
+  });
+});
+
+describe('openedTaskValues', () => {
+  it('reads stored text as the form does, so a stored space or newline is no change', () => {
+    const opened = openedTaskValues(
+      TaskRecord.make({
+        ...reminderIn('apple-rw'),
+        notes: 'two litres\n',
+        title: 'Buy milk ',
+        url: ' https://example.com',
+      }),
+    );
+    expect(opened).toMatchObject({
+      notes: 'two litres',
+      title: 'Buy milk',
+      url: 'https://example.com',
+    });
+    expect(
+      taskEditorChanges({
+        current: { ...opened, dueDate: '2030-03-11' },
+        initial: opened,
+        provider: 'apple',
+        recurrenceUnsupported: false,
+      }),
+    ).toEqual({ dueDate: '2030-03-11' });
   });
 });
