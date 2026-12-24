@@ -12,6 +12,7 @@ import {
   isTaskToEventLossy,
   type ItemKind,
   type PreviewEventToTaskParams,
+  type RecurringScope,
   type TaskConvertValues,
   taskListKeyOf,
   taskMoveLoss,
@@ -41,27 +42,37 @@ export type LastCarry = { readonly source: string } | null;
 
 /**
  * Holds the editor to the newest switch asked for, while a question or a
- * preview keeps one on its way. The same kind asked for again joins that
- * switch; any other choice, the kind on show included, takes its place, and
- * the older one finds that it no longer stands.
+ * preview keeps one on its way. The same kind asked for again at the same
+ * scope joins that switch; any other choice, the kind on show included,
+ * takes its place, and the older one finds that it no longer stands.
  */
 export const newestSwitch = () => {
-  let asked: { readonly next: ItemKind; result?: Promise<boolean> } | undefined;
+  let asked:
+    | { readonly next: ItemKind; result?: Promise<boolean>; readonly scope: RecurringScope }
+    | undefined;
   return {
-    /** `run` makes the switch to `next`; it lands only while `stands`. */
+    /** `run` makes the switch to `next` at `scope`; it lands only while `stands`. */
     ask: (
-      next: ItemKind,
-      shown: ItemKind,
+      {
+        next,
+        scope,
+        shown,
+      }: {
+        readonly next: ItemKind;
+        /** What a series converts at: another one is another switch. */
+        readonly scope: RecurringScope;
+        readonly shown: ItemKind;
+      },
       run: (stands: () => boolean) => Promise<boolean>,
     ): Promise<boolean> => {
-      if (asked?.next === next && asked.result) {
+      if (asked?.next === next && asked.scope === scope && asked.result) {
         return asked.result;
       }
       if (next === shown) {
         asked = undefined;
         return Promise.resolve(true);
       }
-      const mine: NonNullable<typeof asked> = { next };
+      const mine: NonNullable<typeof asked> = { next, scope };
       asked = mine;
       mine.result = run(() => asked === mine).finally(() => {
         if (asked === mine) {

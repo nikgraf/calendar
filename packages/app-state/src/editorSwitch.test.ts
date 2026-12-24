@@ -631,42 +631,60 @@ describe('newestSwitch', () => {
   it('joins a switch already on its way to the same kind', async () => {
     const { answer, run, started } = waiting();
     const switches = newestSwitch();
-    const first = switches.ask('task', 'event', run);
-    const second = switches.ask('task', 'event', run);
+    const first = switches.ask({ next: 'task', scope: 'series', shown: 'event' }, run);
+    const second = switches.ask({ next: 'task', scope: 'series', shown: 'event' }, run);
     expect(started()).toBe(1);
     answer(0);
     expect(await Promise.all([first, second])).toEqual([true, true]);
     // Settled: the next one is a switch of its own.
-    void switches.ask('task', 'event', run);
+    void switches.ask({ next: 'task', scope: 'series', shown: 'event' }, run);
     expect(started()).toBe(2);
   });
 
   it('gives way to another kind, to the kind on show, and to another draft', async () => {
     const { answer, run } = waiting();
     const switches = newestSwitch();
-    const older = switches.ask('task', 'event', run);
-    const newer = switches.ask('reminder', 'event', run);
+    const older = switches.ask({ next: 'task', scope: 'series', shown: 'event' }, run);
+    const newer = switches.ask({ next: 'reminder', scope: 'series', shown: 'event' }, run);
     answer(0);
     expect(await older).toBe(false);
     answer(1);
     expect(await newer).toBe(true);
 
-    const left = switches.ask('task', 'event', run);
-    expect(await switches.ask('event', 'event', run)).toBe(true);
+    const left = switches.ask({ next: 'task', scope: 'series', shown: 'event' }, run);
+    expect(await switches.ask({ next: 'event', scope: 'series', shown: 'event' }, run)).toBe(true);
     answer(2);
     expect(await left).toBe(false);
 
-    const dropped = switches.ask('task', 'event', run);
+    const dropped = switches.ask({ next: 'task', scope: 'series', shown: 'event' }, run);
     switches.drop();
     answer(3);
     expect(await dropped).toBe(false);
   });
 
+  it('makes a switch of its own at another scope: the older one would convert the whole series', async () => {
+    const { answer, run, started } = waiting();
+    const switches = newestSwitch();
+    const series = switches.ask({ next: 'reminder', scope: 'series', shown: 'event' }, run);
+    const instance = switches.ask({ next: 'reminder', scope: 'instance', shown: 'event' }, run);
+    expect(started()).toBe(2);
+    answer(1);
+    expect(await instance).toBe(true);
+    answer(0);
+    expect(await series).toBe(false);
+  });
+
   it('asks anew after a switch that failed', async () => {
     const switches = newestSwitch();
     await expect(
-      switches.ask('task', 'event', () => Promise.reject(new Error('lost'))),
+      switches.ask({ next: 'task', scope: 'series', shown: 'event' }, () =>
+        Promise.reject(new Error('lost')),
+      ),
     ).rejects.toThrow('lost');
-    expect(await switches.ask('task', 'event', () => Promise.resolve(true))).toBe(true);
+    expect(
+      await switches.ask({ next: 'task', scope: 'series', shown: 'event' }, () =>
+        Promise.resolve(true),
+      ),
+    ).toBe(true);
   });
 });

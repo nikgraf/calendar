@@ -112,7 +112,7 @@ export const useEditorKinds = ({
   const [switches] = useState(newestSwitch);
   const switchTo = useCallback(
     (next: ItemKind): Promise<boolean> =>
-      switches.ask(next, kind, async (stands) => {
+      switches.ask({ next, scope: eventModel.scope, shown: kind }, async (stands) => {
         const switched = await switchEditorMode({
           carry,
           confirm,
