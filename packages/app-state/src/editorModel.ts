@@ -51,6 +51,7 @@ import {
   type RecurringScope,
   ReminderOverride,
   type RsvpResponse,
+  type TaskConvertValues,
   type TaskListInfo,
   type TaskRecord,
   type TaskRecurrence,
@@ -77,6 +78,7 @@ import {
 import { useLatest } from './latest.ts';
 import { useOneWrite } from './oneWrite.ts';
 import { useRepeatState } from './repeatState.ts';
+import { formEventLoss } from './taskFormLoss.ts';
 import { keepTyping, withTypedGuest } from './typedGuest.ts';
 import type { CreatedItem } from './createdItem.ts';
 
@@ -920,6 +922,8 @@ export const useEventEditorModel = ({
   // The private mark a copy came with (`askActCopy`): no control for it
   // either. It stays while another calendar is picked, for a pick back.
   const [visibility, setVisibility] = useState<EventVisibility | undefined>(undefined);
+  // The to-do form a conversion left: fields typed there the stored task lacks (`formEventLoss`).
+  const [taskForm, setTaskForm] = useState<TaskConvertValues | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const write = useOneWrite();
 
@@ -1426,11 +1430,12 @@ export const useEventEditorModel = ({
         const task = seed.convertFromTask;
         if (task) {
           // The backend knows the task's subtasks, which its delete takes along.
-          const loss = await mutations.previewTaskToEvent({
+          const stored = await mutations.previewTaskToEvent({
             accountId: task.accountId,
             taskId: task.id,
             taskListId: task.listId,
           });
+          const loss = formEventLoss(stored, taskForm);
           const summary = taskToEventLossSummary(loss, 'Converting this task to an event');
           // Ask before writing anything, so "keep it a task" leaves no trace.
           if (
@@ -1632,6 +1637,8 @@ export const useEventEditorModel = ({
       setTimeChosen(true);
       setAssumedTime(false);
     },
+    /** The to-do form a conversion left, for Save to name what was typed there (`switchEditorMode`). */
+    setTaskForm,
     setTitle,
     setUseDefaultReminders,
     shiftTimes,
