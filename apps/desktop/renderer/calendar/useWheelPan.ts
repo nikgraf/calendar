@@ -32,7 +32,8 @@ const prefersReducedMotion = (): boolean =>
  * drawn around it: the offset starts where they sit on screen — mid-way
  * through a previous slide included — and eases to 0, a scroll to the day.
  * A pan grabs a slide mid-way. The extra days stay drawn while a pointer
- * is held: a press or a drag keeps the strip column it started in.
+ * is held: a press or a drag keeps the strip column it started in. For the
+ * same reason a pan that went quiet snaps to its day only once it is up.
  *
  * Every offset drawn by a wheel event, a settle frame or a drag taking
  * over is reported to `onPan` once it is written (the all-day lane
@@ -93,6 +94,10 @@ export const useWheelPan = ({
   const [controller] = useState(() => {
     const pan = createWheelPan({ gestureGapMs: GESTURE_GAP_MS });
     let releaseTimer: ReturnType<typeof setTimeout> | null = null;
+    // The wheel went quiet while a pointer was held: the snap waits for it,
+    // with the day width of that moment. What the pointer's release opens
+    // can narrow the days, and the swipe would count for more of them.
+    let pendingWidth: number | null = null;
     let settleFrame: number | null = null;
     // A release() committed days; the settle starts once they re-anchor.
     let awaitingSettle = false;
@@ -118,6 +123,7 @@ export const useWheelPan = ({
     const dayWidth = (): number =>
       (viewportRef.current?.clientWidth ?? 0) / visibleDayCountRef.current;
     const clearReleaseTimer = () => {
+      pendingWidth = null;
       if (releaseTimer !== null) {
         clearTimeout(releaseTimer);
         releaseTimer = null;
@@ -200,9 +206,13 @@ export const useWheelPan = ({
         sliding = true;
       }
     };
-    const release = () => {
+    const release = (width: number) => {
       releaseTimer = null;
-      const { commitDays } = pan.release(dayWidth());
+      if (pointerHeld) {
+        pendingWidth = width;
+        return;
+      }
+      const { commitDays } = pan.release(width);
       if (commitDays !== 0) {
         // The settle starts from onDaysChanged once the shift re-anchors.
         awaitingSettle = true;
@@ -303,13 +313,18 @@ export const useWheelPan = ({
           onCommitDaysRef.current(result.commitDays);
         }
         clearReleaseTimer();
-        releaseTimer = setTimeout(release, GESTURE_GAP_MS);
+        releaseTimer = setTimeout(() => release(dayWidth()), GESTURE_GAP_MS);
       },
       pointerDown: () => {
         pointerHeld = true;
       },
       pointerUp: () => {
         pointerHeld = false;
+        if (pendingWidth !== null) {
+          // After this event's own handlers, as below.
+          releaseTimer = setTimeout(release, 0, pendingWidth);
+          pendingWidth = null;
+        }
         if (endPending) {
           endPending = false;
           // After this event's own handlers: a drop reads the strip it

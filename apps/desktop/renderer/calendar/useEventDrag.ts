@@ -95,6 +95,8 @@ interface DragOrigin {
   lastClientX: number;
   lastClientY: number;
   readonly mode: DragMode;
+  /** Other days came on screen since the press: a block's can still click, but no longer drag. */
+  paged: boolean;
   readonly pointerId: number;
   readonly startClientX: number;
   readonly startClientY: number;
@@ -123,6 +125,7 @@ interface DragOrigin {
 // override. All-day chips stay fixed, and nothing in a calendar or list we
 // cannot write moves.
 const isDraggable = (origin: DragOrigin): boolean =>
+  !origin.paged &&
   !origin.target.readOnly &&
   (origin.target.kind !== 'event' ||
     (!origin.target.event.isAllDay && !origin.target.event.recurrence));
@@ -256,8 +259,9 @@ export const useEventDrag = ({
   /** Ends a press without changing anything: Escape, a cancelled pointer, a lost capture. */
   const abandonPress = () => {
     // The abandoned release still emits a click — keep it from falling
-    // through to the day column's slot-click.
-    if (originRef.current?.active) {
+    // through to the day column's slot-click. A press that never moved, or
+    // cannot (a read-only event), clicks too.
+    if (originRef.current) {
       suppressClickRef.current = true;
     }
     originRef.current = null;
@@ -304,6 +308,16 @@ export const useEventDrag = ({
         abandonPress();
       }
     };
+    // A release no item handled: the pressed one left the page before the
+    // mouse moved at all (deleted, its list closed, its day paged away), and
+    // a capture that never came into force is not reported lost. The items'
+    // own handlers run first; anything still here is stale, and would keep
+    // Enter and Space from every field.
+    const onStrayRelease = (pointerEvent: PointerEvent) => {
+      if (originRef.current?.pointerId === pointerEvent.pointerId) {
+        abandonPress();
+      }
+    };
     // A suppressed click belongs to the gesture that set it. A cancelled
     // pointer usually never delivers its click, so a new press clears the
     // flag instead of letting it swallow the user's next, unrelated click.
@@ -315,6 +329,7 @@ export const useEventDrag = ({
     window.addEventListener('keydown', onActivationKey, true);
     window.addEventListener('lostpointercapture', onLostCapture, true);
     window.addEventListener('pointerdown', onPressStart, true);
+    window.addEventListener('pointerup', onStrayRelease);
     return () => {
       if (edgeFrameRef.current !== null) {
         cancelAnimationFrame(edgeFrameRef.current);
@@ -324,8 +339,30 @@ export const useEventDrag = ({
       window.removeEventListener('keydown', onActivationKey, true);
       window.removeEventListener('lostpointercapture', onLostCapture, true);
       window.removeEventListener('pointerdown', onPressStart, true);
+      window.removeEventListener('pointerup', onStrayRelease);
     };
   }, []);
+
+  // A block's drag counts days from the column it was pressed in: a page
+  // turned mid-drag would leave the pointer over other days than its drop,
+  // so the drag ends, and a press that has not moved yet can only click.
+  // A lane chip or a panel row drops where the pointer is, and goes on for
+  // as long as it is drawn.
+  const firstShown = strip[visible.first]?.toString();
+  useEffect(
+    () => () => {
+      const origin = originRef.current;
+      if (!origin || (origin.target.kind === 'task' && origin.target.from !== 'grid')) {
+        return;
+      }
+      if (origin.active) {
+        abandonPress();
+      } else {
+        origin.paged = true;
+      }
+    },
+    [firstShown],
+  );
 
   /** The lane or grid slot under the pointer, in viewport coordinates. */
   const targetAt = (clientX: number, clientY: number): DropTarget | null => {
@@ -503,6 +540,7 @@ export const useEventDrag = ({
       lastClientX: domEvent.clientX,
       lastClientY: domEvent.clientY,
       mode,
+      paged: false,
       pointerId: domEvent.pointerId,
       startClientX: domEvent.clientX,
       startClientY: domEvent.clientY,
@@ -539,6 +577,7 @@ export const useEventDrag = ({
       lastClientX: domEvent.clientX,
       lastClientY: domEvent.clientY,
       mode,
+      paged: false,
       pointerId: domEvent.pointerId,
       startClientX: domEvent.clientX,
       startClientY: domEvent.clientY,
@@ -577,6 +616,7 @@ export const useEventDrag = ({
       lastClientX: domEvent.clientX,
       lastClientY: domEvent.clientY,
       mode: 'move',
+      paged: false,
       pointerId: domEvent.pointerId,
       startClientX: domEvent.clientX,
       startClientY: domEvent.clientY,

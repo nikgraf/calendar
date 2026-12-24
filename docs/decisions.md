@@ -273,6 +273,14 @@ These choices still shape Solunivo. For how they work, see the
   draw a multi-day event. On iOS a hold starts over other chips too. On Mac a
   chip keeps its press, so the lane leaves a strip free under the last one.
   Open: dragging a stored all-day event, a to-do draft or a draft out of focus.
+- **A press given up on Mac changes and opens nothing** (2026-12-24, #527).
+  Escape takes the click that follows, moved or not, on an event and on a free
+  slot. Turning the page ends a block's drag, since its drop counts days from
+  the column it started in; a press that has not moved keeps its click, so a
+  click during a swipe still opens the event. A swipe turns the page once the
+  button is up. Rejected: carrying the block over to the new days, which would
+  need another way to drop it. Open: a sync that moves an event during its drag
+  is overwritten by the drop, counted from the old time.
 - **A crowded day: rails, then overlap** (2026-12-11, #448, #449, replacing
   #400). In narrow columns, draw long events as lines with a horizontal title
   instead of rotating text. Pin the title while the event is in view. Overlap
