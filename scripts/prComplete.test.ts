@@ -850,14 +850,32 @@ describe('hookFiles', () => {
     }
   });
 
-  it('counts a diff GitHub left out, not a file removed or moved as it was', () => {
+  it('takes a text worded anew for words, not a changed kind or a moved line', () => {
+    const other = { other: [hook], stateful: [] };
+    expect(sorted("-  setError('It failed.');\n+  setError('It didn\u2019t work.');")).toEqual(
+      other,
+    );
+    expect(sorted('-  setError("It failed.");\n+  setError(\'Try again later.\');')).toEqual(other);
+    expect(sorted("-  dispatch({ kind: 'drop' });\n+  dispatch({ kind: 'undo' });")).toEqual(
+      stateful,
+    );
+    expect(sorted("-  setError('It failed.');\n+  setNote('It failed again.');")).toEqual(stateful);
+    expect(sorted("-  setError('It failed.');\n   close();\n+  setError('It failed.');")).toEqual(
+      stateful,
+    );
+    expect(sorted("+  setError('It failed.');")).toEqual(stateful);
+  });
+
+  it('counts a diff GitHub left out and a file moved as it was, not one removed', () => {
     expect(hookFiles([{ changes: 4000, filename: hook, status: 'modified' }])).toEqual(stateful);
-    for (const file of [
-      { changes: 0, filename: hook, status: 'renamed' },
-      { ...changed(hook, '-  await save();'), status: 'removed' },
-    ]) {
-      expect(hookFiles([file])).toEqual({ other: [], stateful: [] });
-    }
+    expect(hookFiles([{ changes: 0, filename: hook, status: 'renamed' }])).toEqual({
+      other: [hook],
+      stateful: [],
+    });
+    expect(hookFiles([{ ...changed(hook, '-  await save();'), status: 'removed' }])).toEqual({
+      other: [],
+      stateful: [],
+    });
   });
 });
 

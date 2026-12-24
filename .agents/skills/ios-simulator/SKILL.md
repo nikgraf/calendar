@@ -53,7 +53,7 @@ SCRATCH=<your scratch directory>   # logs, set-aside databases, probe files
   `security show-keychain-info ~/Library/Keychains/login.keychain-db`
   says "User interaction is not allowed"): run the command from a
   Terminal window with `open -a Terminal <script>` (ship-pr `SKILL.md`,
-  step 8, has the script). A global eas-cli prints its "now available" notice into
+  step 9, has the script). A global eas-cli prints its "now available" notice into
   `--json` output and `jq` fails with "Invalid numeric literal" (filter
   with `sed -n '/^[\[{]/,$p'`).
 

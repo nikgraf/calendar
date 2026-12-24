@@ -116,8 +116,9 @@ before the first review round, so the rounds read code that has passed it.
   are reasons. "A small change" is not: a changed condition, a reducer
   case or a call on an animation owes the check though the script cannot
   see it (#514 and #518 fixed bugs in lines like that).
-- Code moved as it was is still checked: moving is where a guard gets
-  lost.
+- Code moved between files is still checked: moving is where a guard gets
+  lost. A whole file moved as it was is named, and checked when it gains
+  callers.
 - One mechanical edit across many files (#493 reworded errors in 24) has
   nothing to model. The label `skip-hook-check` waives the check for such
   a PR. Only Nik sets it: ask him, with the reason.

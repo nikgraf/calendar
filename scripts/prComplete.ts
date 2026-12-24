@@ -352,7 +352,7 @@ const STATE_LOGIC: ReadonlyArray<RegExp> = [
 
 /** A file of the PR as GitHub lists it. */
 export interface ChangedFile {
-  /** How many lines changed: a file moved as it was has none. */
+  /** How many lines changed: none in a file moved as it was. */
   readonly changes: number;
   readonly filename: string;
   /** Missing when nothing changed, and when the diff is too large for GitHub to show. */
@@ -360,13 +360,34 @@ export interface ChangedFile {
   readonly status: string;
 }
 
-/** Added and removed lines, comments aside: a guard taken out changes a hook as much as one put in. */
+const QUOTED = /(['"])((?:(?!\1)[^\\\n]|\\.)*)\1/g;
+
+/**
+ * A changed line without its sign and its wording. A quoted text with a
+ * space in it is words for a person; one without may be a `kind` or a key.
+ */
+const shape = (line: string): string =>
+  line.slice(1).replaceAll(QUOTED, (quoted: string) => (/\s/.test(quoted) ? "' '" : quoted));
+
+/**
+ * Added and removed lines, comments aside: a guard taken out changes a
+ * hook as much as one put in.
+ */
 const changedCode = (patch: string): ReadonlyArray<string> =>
   patch
     .split('\n')
-    .filter((line) => /^[+-]/.test(line))
-    .map((line) => line.slice(1).trim())
-    .filter((line) => !/^(?:\/\/|\/\*|\*)/.test(line));
+    .filter((line) => /^[+-]\s*(?!\s|\/\/|\/\*|\*)/.test(line))
+    .map((line) => `${line.slice(0, 1)}${line.slice(1).trim()}`);
+
+/** The changed lines without those that only word a text anew ("setError('…')" with another sentence). */
+const beyondWords = (code: ReadonlyArray<string>): ReadonlyArray<string> =>
+  code.filter(
+    (line) =>
+      !code.some(
+        (other) =>
+          other[0] !== line[0] && other.slice(1) !== line.slice(1) && shape(other) === shape(line),
+      ),
+  );
 
 /** The React files a PR changes: `stateful` ones must be checked, `other` ones checked or explained. */
 export interface HookFiles {
@@ -374,18 +395,26 @@ export interface HookFiles {
   readonly stateful: ReadonlyArray<string>;
 }
 
-/** Sorts the changed React files; comments don't count, a diff GitHub left out counts as stateful. */
+/**
+ * Sorts the changed React files. Comments don't count. A diff GitHub left
+ * out counts as stateful. A file moved as it was has to be named: it may
+ * have new callers.
+ */
 export const hookFiles = (files: ReadonlyArray<ChangedFile>): HookFiles => {
   const other: Array<string> = [];
   const stateful: Array<string> = [];
   for (const { changes, filename, patch, status } of files) {
-    if (!isReactCode(filename) || status === 'removed' || changes === 0) {
+    if (!isReactCode(filename) || status === 'removed') {
+      continue;
+    }
+    if (changes === 0) {
+      other.push(filename);
       continue;
     }
     const code = patch === undefined ? undefined : changedCode(patch);
     if (
       code === undefined ||
-      code.some((line) => STATE_LOGIC.some((pattern) => pattern.test(line)))
+      beyondWords(code).some((line) => STATE_LOGIC.some((pattern) => pattern.test(line)))
     ) {
       stateful.push(filename);
     } else if (code.length > 0) {

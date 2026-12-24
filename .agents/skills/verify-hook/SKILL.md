@@ -50,9 +50,11 @@ folder of the hook's own:
 REPO=$(git rev-parse --show-toplevel)
 V=$REPO/../react-tla-verify/<hook>; mkdir -p "$V" && cd "$V"
 echo '{"name":"react-tla-verify","private":true,"type":"module"}' > package.json
-echo 'packages: []' > pnpm-workspace.yaml
+# The repo's install guards, which a folder outside it does not inherit.
+{ echo 'packages: []'; grep -E '^(minimumReleaseAge|trustPolicy|blockExoticSubdeps):' \
+  "$REPO/pnpm-workspace.yaml"; } > pnpm-workspace.yaml
 pnpm add -D --save-exact --ignore-scripts @0no-co/react-tla@0.0.1 \
-  react@19.3.1 react-dom@19.3.1 esbuild@0.28.2 typescript@6
+  react@19.3.1 react-dom@19.3.1 esbuild@0.28.2 typescript@6.0.3
 cp "$REPO"/.agents/skills/verify-hook/example/* .
 ```
 
