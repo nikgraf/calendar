@@ -37,7 +37,13 @@ import {
   repeatNumberError,
   useRepeatState,
 } from './repeatState.ts';
-import { offeredTaskLists, taskEditorChanges, type TaskEditorValues } from './taskEditorChanges.ts';
+import {
+  offeredTaskLists,
+  openedTaskValues,
+  taskEditorChanges,
+  type TaskEditorValues,
+} from './taskEditorChanges.ts';
+import { formConvertLoss, formMoveLoss, type ReminderOnlyValues } from './taskFormLoss.ts';
 
 export interface TaskEditorSeed {
   /**
@@ -223,26 +229,22 @@ export const useTaskEditorModel = ({
   // What the form opened with: Save sends only the fields that differ from
   // it (see taskEditorChanges) — captured once, not re-read from the row.
   const [initial] = useState<TaskEditorValues | undefined>(() =>
-    existing
-      ? {
-          alarms: initialAlarms,
-          dueDate: existing.dueDate,
-          dueTime: existing.dueTime,
-          listId: existing.listId,
-          notes: existing.notes ?? '',
-          priority: existing.priority,
-          recurrence: existing.recurrence,
-          title: existing.title,
-          url: existing.url ?? '',
-        }
-      : undefined,
+    existing ? openedTaskValues(existing) : undefined,
   );
   const [error, setError] = useState<string | null>(null);
   // How much of a series the fields carried from `convertFromEvent` stand
   // for: the event form's scope at the flip that carried them
   // (`switchEditorMode`), not as it is when Save runs.
   const [convertScope, setConvertScope] = useState<RecurringScope | undefined>(undefined);
+  // The Reminders-only fields that came from the event, not from the person (`formConvertLoss`).
+  const [carried, setCarried] = useState<ReminderOnlyValues | undefined>(undefined);
   const write = useOneWrite();
+  /** One write at a time, the last one's reason gone as the next begins. */
+  const begin = (next: () => Promise<void>) =>
+    write.run(() => {
+      setError(null);
+      return next();
+    });
 
   const offeredLists = offeredTaskLists(taskLists, existing);
   const selectedList = taskLists.find((list) => listKeyOf(list.accountId, list.id) === listKey);
@@ -293,6 +295,15 @@ export const useTaskEditorModel = ({
     return notes === undefined ? base : { ...base, notes };
   };
 
+  /** The Reminders-only fields a write to a Google list would leave behind. */
+  const reminderOnly = (): ReminderOnlyValues => ({
+    alarms: alarms(),
+    dueTime: timed && dueTime ? dueTime : undefined,
+    priority,
+    recurrence: repeatSpec(),
+    url: url.trim(),
+  });
+
   /** The form as a conversion source (see core `convert.ts`). */
   const values = (): TaskConvertValues => ({
     alarms: alarms(),
@@ -313,6 +324,7 @@ export const useTaskEditorModel = ({
    * rest of the state, so a later flip to a Reminders list finds them.
    */
   const adopt = (next: TaskConvertValues) => {
+    setCarried(next);
     setTitle(next.title);
     setNotes(next.notes);
     setDueDate(next.dueDate);
@@ -490,16 +502,17 @@ export const useTaskEditorModel = ({
           return;
         }
         const target = { accountId, taskListId };
-        // The stored event decides what is lost; ask before writing anything.
+        // The stored event and what was typed since decide what is lost; ask before writing anything.
         const preview = await mutations.previewEventToTask({ ...source, target });
+        const loss = formConvertLoss(preview.loss, reminderOnly(), carried, provider);
         const summary = eventToTaskLossSummary(
-          preview.loss,
+          loss,
           provider === 'apple'
             ? 'Converting this event to a reminder'
             : 'Converting this event to a task',
         );
         if (
-          isEventToTaskLossy(preview.loss) &&
+          isEventToTaskLossy(loss) &&
           summary &&
           !(await ask({ kind: 'convert', subject: 'event', summary }))
         ) {
@@ -513,11 +526,16 @@ export const useTaskEditorModel = ({
           return;
         }
         // The backend knows the task's subtasks, which move with it.
-        const loss = await mutations.previewMoveTask({
+        const stored = await mutations.previewMoveTask({
           accountId: existing.accountId,
           target: { accountId, taskListId },
           taskId: existing.id,
           taskListId: existing.listId,
+        });
+        const loss = formMoveLoss(stored, reminderOnly(), {
+          sameAccount: existing.accountId === accountId,
+          source: existing.provider,
+          target: provider,
         });
         const summary = taskMoveLossSummary(loss);
         // Ask before writing anything, so "keep it here" leaves no trace.
@@ -650,11 +668,11 @@ export const useTaskEditorModel = ({
     recurrenceUnsupported,
     /** The Reminders-only fields, for a thread to keep with its draft. */
     reminderFields,
-    remove: () => write.run(remove),
+    remove: () => begin(remove),
     ...repeatState,
     restoreAlarms,
     restoreReminderFields,
-    save: () => write.run(() => runAskedSave({ confirm, latest: () => saved.current })),
+    save: () => begin(() => runAskedSave({ confirm, latest: () => saved.current })),
     setAlarm,
     /** The scope the fields a conversion carried in stand for (`switchEditorMode`). */
     setConvertScope,
@@ -674,7 +692,7 @@ export const useTaskEditorModel = ({
     toggleCompletion:
       existing && !readOnly && listKey === listKeyOf(existing.accountId, existing.listId)
         ? (confirmDiscard?: () => Promise<boolean>) =>
-            write.run(() => toggleCompletion(existing, confirmDiscard))
+            begin(() => toggleCompletion(existing, confirmDiscard))
         : undefined,
     toPrefill,
     url,

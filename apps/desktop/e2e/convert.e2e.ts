@@ -81,6 +81,21 @@ const seed = {
       title: 'Plain event',
       updatedAt: 1,
     }),
+    // All day, so only what is typed on the reminder it was to become can be lost.
+    EventRecord.make({
+      accountId: 'acc-e2e',
+      calendarId: 'cal-e2e',
+      endUtc: Date.parse(`${localIsoDaysAgo(-1)}T00:00:00Z`),
+      etag: '"e2e-allday"',
+      id: 'evt-allday',
+      isAllDay: true,
+      startUtc: Date.parse(`${isoToday}T00:00:00Z`),
+      status: 'confirmed',
+      syncedAt: 1,
+      syncStatus: 'synced',
+      title: 'Spring clean',
+      updatedAt: 1,
+    }),
     // A daily series around today, in UTC so its slots are whole days
     // apart whatever DST does in between: the week always shows several.
     EventRecord.make({
@@ -134,6 +149,16 @@ const seed = {
       title: 'Call mom',
       updatedAt: 1,
     }),
+    TaskRecord.make({
+      accountId: APPLE_REMINDERS_ACCOUNT_ID,
+      dueDate: isoToday,
+      id: 'ek-rem-2',
+      listId: 'ek-list-1',
+      provider: 'apple',
+      status: 'needsAction',
+      title: 'Buy milk',
+      updatedAt: 1,
+    }),
   ],
 };
 
@@ -149,6 +174,16 @@ const remindersFixture: RemindersFixture = {
       listId: 'ek-list-1',
       priority: 1,
       title: 'Call mom',
+      updatedAt: 1,
+    },
+    {
+      alarms: [],
+      completed: false,
+      dueDate: isoToday,
+      id: 'ek-rem-2',
+      listId: 'ek-list-1',
+      priority: 0,
+      title: 'Buy milk',
       updatedAt: 1,
     },
   ],
@@ -371,5 +406,58 @@ describe('Converting between events and tasks', () => {
       before - 1,
     );
     await cdp.locate('[data-testid*="task-"][title^="Daily review"]');
+  });
+
+  it('asks about fields typed on a saved reminder before it moves to a Google list', async () => {
+    const { cdp } = app;
+    await cdp.clickTaskChip('[data-testid="all-day-task-ek-rem-2"]');
+    await cdp.waitUntil(heading, 'Edit reminder');
+    // None of this is saved: the stored reminder has nothing to lose.
+    await cdp.clickButtonWithText('High');
+    await clickTestId('task-due-time');
+    await clickTestId('mode-task');
+    await cdp.waitUntil(heading, 'Move to task');
+    await cdp.evaluate(($, title: string) => $.setValue(title, ''), TITLE);
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(heading, 'A title and task list are required.');
+    await cdp.evaluate(($, title: string) => $.setValue(title, 'Buy oat milk'), TITLE);
+    await cdp.clickButtonWithText('Save');
+    const summary = await cdp.waitForValue(($) => $.text('[data-testid="move-confirm"]'));
+    expect(summary).toContain(
+      'Moving this task to Google Tasks drops the due time and the priority.',
+    );
+    // The refusal before belongs to a Save that is over.
+    expect(await cdp.evaluate(heading, 'A title and task list are required.')).toBe(false);
+    await cdp.clickButtonWithText('Keep here');
+    expect((await readTasks(app.userDataDir)).some((task) => task.id === 'ek-rem-2')).toBe(true);
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => $.has('[data-testid="move-confirm"]'));
+    await cdp.clickButtonWithText('Move anyway');
+    await expect
+      .poll(async () => {
+        const tasks = await readTasks(app.userDataDir);
+        return {
+          provider: tasks.find((task) => task.title === 'Buy oat milk')?.provider,
+          reminderGone: !tasks.some((task) => task.id === 'ek-rem-2'),
+        };
+      })
+      .toEqual({ provider: 'google', reminderGone: true });
+  });
+
+  it('asks about a priority typed on the reminder an event was to become', async () => {
+    const { cdp } = app;
+    await cdp.openEditor('[title^="Spring clean"]');
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'Convert to reminder');
+    await cdp.clickButtonWithText('High');
+    await clickTestId('mode-task');
+    await cdp.waitUntil(heading, 'Convert to task');
+    await cdp.clickButtonWithText('Save');
+    const summary = await cdp.waitForValue(($) => $.text('[data-testid="move-confirm"]'));
+    expect(summary).toContain('Converting this event to a task drops the priority.');
+    await cdp.clickButtonWithText('Keep as event');
+    expect((await readEvents(app.userDataDir)).some((event) => event.id === 'evt-allday')).toBe(
+      true,
+    );
   });
 });

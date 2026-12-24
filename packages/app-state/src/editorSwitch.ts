@@ -63,7 +63,8 @@ const agreeLoss = async (
  * side (Save would otherwise drop it silently; both models stay mounted,
  * so flipping back finds the old state). For an existing item nothing is
  * asked here: Save previews the stored record against the list or
- * calendar picked by then. A series' event carries what its scope takes:
+ * calendar picked by then, and a save as a to-do adds what its form holds
+ * beyond it (`taskFormLoss.ts`). A series' event carries what its scope takes:
  * the rule with "All events", none with "This event" — one occurrence
  * becomes one to-do. The task model is told that scope with the fields
  * (`setConvertScope`), so Save converts what the form shows even if the
