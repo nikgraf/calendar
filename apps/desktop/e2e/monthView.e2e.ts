@@ -206,6 +206,81 @@ describe('the month view', () => {
     await app.cdp.discardEditor();
   });
 
+  /** The day "+ New" starts on: the focused one, which the title only names the month of. */
+  const newEventDay = async () => {
+    await app.cdp.clickTestId('new-event');
+    await app.cdp.showEditorView('form');
+    const day = await app.cdp.evaluate(($) => $.value('input[aria-label="Date"]'));
+    await app.cdp.discardEditor();
+    return day;
+  };
+
+  it('keeps a picked 31st when the glide to it gets no frames', async ({ onTestFinished }) => {
+    await app.cdp.reducedMotion('no-preference');
+    onTestFinished(() => app.cdp.reducedMotion());
+    await showThisMonth();
+    // From a month without a 31st to the next one, which has it.
+    let from = today.with({ day: 1 });
+    while (from.daysInMonth === 31 || from.add({ months: 1 }).daysInMonth !== 31) {
+      from = from.add({ months: 1 });
+      await app.cdp.clickTestId('nav-next');
+    }
+    await resting(firstWeek(from), monthTitle(from));
+    const picked = from.add({ months: 1 }).with({ day: 31 });
+    await app.cdp.evaluate(($) =>
+      $.el('[data-testid="sidebar"] button[aria-label="Next month"]')?.click(),
+    );
+    await app.cdp.waitUntil(
+      ($, id: string) => $.has(`[data-testid="${id}"]`),
+      `mini-day-${picked.toString()}`,
+    );
+    // No frame until the glide's time is up, as when the app is hidden
+    // right after the pick: its one step then ends it, before the scroll
+    // event of where it lands.
+    await app.cdp.evaluate(($, id: string) => {
+      const real = window.requestAnimationFrame;
+      const held: Array<FrameRequestCallback> = [];
+      window.requestAnimationFrame = (callback) => held.push(callback);
+      $.el(`[data-testid="${id}"]`)?.click();
+      return new Promise<void>((resolve) => {
+        setTimeout(() => {
+          window.requestAnimationFrame = real;
+          for (const callback of held) {
+            real(callback);
+          }
+          resolve();
+        }, 500);
+      });
+    }, `mini-day-${picked.toString()}`);
+    await resting(firstWeek(picked), monthTitle(picked));
+    expect(await newEventDay()).toBe(picked.toString());
+  });
+
+  it('stops a coasting trackpad for a picked day on screen', async () => {
+    await showThisMonth();
+    const picked = Temporal.PlainDate.from(firstWeek(today)).add({ days: 8 });
+    // In one task, so the stream has no gap that would end it. Events a
+    // script sends scroll nothing: what counts is whether the page
+    // refuses the one after the pick.
+    const refused = await app.cdp.evaluate(($, id: string) => {
+      const scroller = $.el('[data-testid="month-scroller"]');
+      const wheel = () => {
+        const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 40 });
+        scroller?.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const before = wheel();
+      $.el(`[data-testid="${id}"]`)?.click();
+      return new Promise<ReadonlyArray<boolean>>((resolve) => {
+        // Once React has drawn the pick.
+        setTimeout(() => resolve([before, wheel()]), 0);
+      });
+    }, `mini-day-${picked.toString()}`);
+    expect(refused).toEqual([false, true]);
+    await resting(firstWeek(today), monthTitle(picked));
+    expect(await newEventDay()).toBe(picked.toString());
+  });
+
   it('brings this month back to the top on Today after a scroll within it', async () => {
     await showThisMonth();
     const box = await app.cdp.locate('[data-testid="month-scroller"]');

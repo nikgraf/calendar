@@ -105,7 +105,11 @@ export const useMonthScroll = ({
     let glideToRows = 0;
     // The scroll bar's thumb is held: the list does not settle under it.
     let held = false;
-    const report = () => {
+    // Where the list is now: its scroll event comes a frame after it moves,
+    // so `position` still holds the place before the last move.
+    const rowsNow = (scroller: HTMLElement) => scroller.scrollTop / latest.current.rowHeight;
+    const report = (scroller: HTMLElement) => {
+      position.current = rowsNow(scroller);
       const month = monthAtScroll(latest.current.base, position.current);
       if (month.toString() !== inView.current) {
         inView.current = month.toString();
@@ -136,7 +140,7 @@ export const useMonthScroll = ({
           return;
         }
         frame = null;
-        report();
+        report(scroller);
       };
       frame = requestAnimationFrame(step);
     };
@@ -145,7 +149,7 @@ export const useMonthScroll = ({
       if (frame !== null) {
         return;
       }
-      report();
+      report(scroller);
       if (settleTimer !== null) {
         clearTimeout(settleTimer);
         settleTimer = null;
@@ -176,14 +180,14 @@ export const useMonthScroll = ({
         scrolled(scroller);
       },
       /**
-       * The list moves for a jump: a trackpad stream still coasting is
+       * The view was sent to a day: a trackpad stream still coasting is
        * swallowed until it ends, or its momentum would carry the list on.
        */
       jumped: () => {
         swallowing = performance.now() - lastWheelMs < WHEEL_GAP_MS;
       },
       /** Where the list will rest, in rows: a glide's end while one runs. */
-      restingRows: () => (frame !== null ? glideToRows : position.current),
+      restingRows: (scroller: HTMLElement) => (frame !== null ? glideToRows : rowsNow(scroller)),
       /** The rows change height: a running glide lands where it was going. */
       resized: () => {
         if (frame !== null) {
@@ -227,18 +231,16 @@ export const useMonthScroll = ({
     const rowsInView = measured
       ? Math.max(1, Math.floor(scroller.clientHeight / rowHeight))
       : MONTH_ROWS_IN_VIEW;
-    const target = monthScrollJump(
-      base,
-      focused,
-      jump.kind,
-      measured ? motion.restingRows() : position.current,
-      rowsInView,
-    );
+    const resting = measured ? motion.restingRows(scroller) : position.current;
+    const target = monthScrollJump(base, focused, jump.kind, resting, rowsInView);
     if (target.kind === 'stay') {
       // The day is on screen (where a glide ends, while one runs): the
       // list stays, and the day keeps the focus, its month the title,
       // until a scroll brings another month into view (a picked Jan 1 in
-      // December's last row stays Jan 1, for a new event too).
+      // December's last row stays Jan 1, for a new event too). A stream
+      // still coasting would carry it off: it ends here.
+      inView.current = monthAtScroll(base, resting).toString();
+      motion.jumped();
       return;
     }
     inView.current = monthAtScroll(
@@ -252,6 +254,11 @@ export const useMonthScroll = ({
       setTopRow(target.row);
       if (target.kind === 'rebuild') {
         setBase(target.base);
+        // The new list may rest at the old one's offset: no scroll event says so.
+        onWeeks({
+          first: monthScrollWeek(target.base, target.row),
+          last: monthScrollWeek(target.base, target.row + rowsInView - 1).add({ days: 6 }),
+        });
       }
       return;
     }

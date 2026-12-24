@@ -228,6 +228,30 @@ describe('the calendar after creating an item', () => {
     expect(await app.cdp.evaluate(($) => $.value('input[aria-label="Date"]'))).toBe(day.toString());
   });
 
+  it('goes to a new event in the far month it had just left', async () => {
+    // Past the ten years the month list reaches: each way rebuilds it.
+    const far = today.add({ years: 12 }).with({ day: 15 });
+    const farTitle = titleFor('month', far, far, 'long');
+    const farTop = far.with({ day: 1 });
+    const farWeek = farTop.subtract({ days: farTop.dayOfWeek - 1 }).toString();
+    await app.cdp.clickTestId('view-month');
+    await setEvent('Far away', far);
+    await save();
+    await expect.poll(toolbarTitle).toBe(farTitle);
+    // There and back, so the list has scrolled to the far month's weeks.
+    await app.cdp.clickTestId('nav-next');
+    await expect.poll(monthTop).not.toBe(farWeek);
+    await app.cdp.clickTestId('nav-prev');
+    await expect.poll(monthTop).toBe(farWeek);
+    await app.cdp.clickTestId('today');
+    await expect.poll(toolbarTitle).toBe(titleFor('month', today, today, 'long'));
+    await app.cdp.clickTestId('new-event');
+    await app.cdp.showEditorView('form');
+    await setEvent('Far away again', far);
+    await save();
+    await expect.poll(toolbarTitle).toBe(farTitle);
+  });
+
   it.each(['leading', 'trailing', 'repeat'])(
     'keeps the month when an occurrence is in its %s outer row',
     async (padding) => {
