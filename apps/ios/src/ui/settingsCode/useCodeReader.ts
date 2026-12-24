@@ -10,7 +10,9 @@ import { useSettingsTransfer } from '../settings/useSettingsTransfer.ts';
  * import as a settings file. The camera reports a code many times a
  * second, so a camera code is read once — a declined preview must not
  * come straight back — until a fresh scan starts (`reset`). A paste or a
- * code from outside is the person asking, and is read every time.
+ * code from outside is the person asking, and is read every time. One thing
+ * at a time: a settings file being imported counts as a read, and a code
+ * from outside waits in the inbox until the read before it is over.
  *
  * `read` answers whether it ran (a camera repeat, or anything while a read
  * is under way, does not): the scanner goes back to its button after one
@@ -43,11 +45,29 @@ export const useCodeReader = (
     return true;
   };
 
-  useSettingsCodeReader((code) => void read(code, 'paste'));
+  const importSettings = async (): Promise<SettingsImportSummary | null> => {
+    if (reading.current) {
+      return null;
+    }
+    reading.current = true;
+    try {
+      return await transfer.importSettings();
+    } finally {
+      reading.current = false;
+    }
+  };
+
+  useSettingsCodeReader((code) => {
+    if (reading.current) {
+      return false;
+    }
+    void read(code, 'paste');
+    return true;
+  }, transfer.busy);
 
   return {
     busy: transfer.busy,
-    importSettings: transfer.importSettings,
+    importSettings,
     notice: transfer.notice,
     paste: (code: string) => void read(code, 'paste'),
     reset: () => {

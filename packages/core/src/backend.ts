@@ -88,8 +88,9 @@ export const EventDraft = Schema.Struct({
    */
   url: Schema.optional(Schema.String),
   /**
-   * Google calendars only: set by the copy of a Google event (a move);
-   * absent = the calendar's default. An Apple calendar refuses a private one.
+   * Google calendars only: set by the copy of a Google event (a move, or
+   * the Assistant's "another one like it"); absent = the calendar's
+   * default. An Apple calendar refuses a private one.
    */
   visibility: Schema.optional(EventVisibility),
 });

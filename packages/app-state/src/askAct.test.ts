@@ -185,6 +185,18 @@ describe('askActCopy', () => {
     });
   });
 
+  it('keeps a private event private, and does not make a copy public', () => {
+    for (const [visibility, copied] of [
+      ['private', 'private'],
+      ['confidential', 'confidential'],
+      // The form shows no mark, so nobody would know that the new event is public.
+      ['public', undefined],
+      ['default', undefined],
+    ] as const) {
+      expect(askActCopy(eventRow({ visibility }), context).extras.visibility).toBe(copied);
+    }
+  });
+
   it('copies a to-do into its list: its time with a due day, no day without one', () => {
     expect(askActCopy(taskRow({ dueDate: '2026-11-20', dueTime: '08:00' }), context)).toEqual({
       day: '2026-11-20',

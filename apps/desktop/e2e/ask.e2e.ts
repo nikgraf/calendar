@@ -1,4 +1,12 @@
-import { Account, Attendee, CalendarInfo, EventRecord, searchDateLabel } from '@calendar/core';
+import {
+  Account,
+  APPLE_CALENDAR_ACCOUNT_ID,
+  Attendee,
+  CalendarInfo,
+  EventRecord,
+  searchDateLabel,
+  TaskListInfo,
+} from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, DICTATION_LOOP_MS, launchApp, readEvents } from './harness.ts';
 import type { PageKit } from './page.ts';
@@ -48,6 +56,16 @@ const seed = {
       id: 'acc-e2e',
       provider: 'google',
       status: 'ok',
+      tasksEnabled: true,
+    }),
+    Account.make({
+      contactsEnabled: false,
+      createdAt: 1,
+      displayName: 'Apple Calendar',
+      email: '',
+      id: APPLE_CALENDAR_ACCOUNT_ID,
+      provider: 'apple',
+      status: 'ok',
       tasksEnabled: false,
     }),
   ],
@@ -61,6 +79,18 @@ const seed = {
       isVisible: true,
       provider: 'google',
       summary: 'Work',
+      timeZone: 'UTC',
+    }),
+    CalendarInfo.make({
+      accessRole: 'owner',
+      accountId: APPLE_CALENDAR_ACCOUNT_ID,
+      colorHex: '#34c759',
+      id: 'ek-home',
+      isPrimary: true,
+      isVisible: true,
+      provider: 'apple',
+      sourceTitle: 'iCloud',
+      summary: 'Home',
       timeZone: 'UTC',
     }),
   ],
@@ -77,6 +107,16 @@ const seed = {
       ],
     }),
     event('evt-lunch-pier', 'Lunch at the pier', dayAt(5, 12)),
+    event('evt-clinic', 'Clinic visit', dayAt(-6, 16), { visibility: 'private' }),
+  ],
+  taskLists: [
+    TaskListInfo.make({
+      accountId: 'acc-e2e',
+      id: 'list-errands',
+      isVisible: true,
+      provider: 'google',
+      title: 'Errands',
+    }),
   ],
 };
 
@@ -116,6 +156,23 @@ describe('Ask your calendar', () => {
   let app: App;
   beforeAll(async () => {
     app = await launchApp(seed, {
+      // In memory: the Mac's own calendars are never read.
+      appleCalendar: {
+        fixture: {
+          calendars: [
+            {
+              allowsModifications: true,
+              colorHex: '#34c759',
+              id: 'ek-home',
+              isDefault: true,
+              sourceTitle: 'iCloud',
+              sourceType: 'calDAV',
+              title: 'Home',
+              type: 'calDAV',
+            },
+          ],
+        },
+      },
       env: { TZ: 'UTC' },
       // The fixture microphone asks this when dictation is on: once more for a retry, which finds the first one used up.
       microphone: { phrases: ['change: | +1', 'change: | +1'], readMs: READ_MS },
@@ -330,6 +387,19 @@ describe('Ask your calendar', () => {
   /** ⌘F, then the question on ⌘↩: a new thread with its answer in. */
   const askAfresh = async (question: string) => {
     const { cdp } = app;
+    // A test that stopped in an editor is tried again from here.
+    await expect
+      .poll(
+        async () => {
+          const open = await cdp.evaluate(($) => $.has('[data-testid="editor"]'));
+          if (open) {
+            await cdp.escapeOrDiscard();
+          }
+          return open;
+        },
+        { interval: 300 },
+      )
+      .toBe(false);
     await cdp.evaluate(() =>
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', metaKey: true })),
     );
@@ -454,6 +524,92 @@ describe('Ask your calendar', () => {
       await cdp.evaluate(($) => $.all('[data-testid="ask-failed"]').at(-1)?.textContent ?? ''),
     ).toBe('Several were found. Ask for the last or the next one, then say what to do with it.');
     expect(await cdp.evaluate(panelKind)).toBe('search');
+    // The search again, for the next test.
+    await cdp.evaluate(() =>
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', metaKey: true })),
+    );
+    await cdp.waitUntil(($) => $.has('[data-testid="search-panel"]'));
+  });
+
+  it('keeps the copy of a private event private, and asks before an Apple calendar drops the mark', async () => {
+    const { cdp } = app;
+    /** The clinic visits stored: the seeded one and what its copies wrote on Google. */
+    const visits = async () =>
+      (await readEvents(app.userDataDir)).filter((row) => row.title === 'Clinic visit');
+    const question = ($: PageKit) => $.text('[data-testid="move-confirm"] p');
+    /** The visits on a day of the grid that only the Apple calendar has: its events are never stored. */
+    const onlyOnApple = ($: PageKit, day: string, stored: ReadonlyArray<string>) =>
+      $.all(`[data-day="${day}"] [data-testid^="timed-event-"][title^="Clinic visit"]`).filter(
+        (block) => !stored.includes((block.dataset.testid ?? '').replace('timed-event-', '')),
+      ).length;
+    const pickCalendar = (key: string) =>
+      cdp.evaluate(($, wanted: string) => $.setValue('select[aria-label="Calendar"]', wanted), key);
+    const calendarLocked = ($: PageKit) =>
+      $.el('select[aria-label="Calendar"]')?.matches(':disabled') ?? false;
+    /** Another visit `days` from now as a draft, sent to the Apple calendar by hand, Save pressed. */
+    const planOnApple = async (days: number) => {
+      const before = await visits();
+      await cdp.type(ASK_INPUT, `new: | +${String(days)}`);
+      await cdp.pressEnter();
+      await cdp.waitUntil(stepIs, '2 of 2');
+      await cdp.showEditorView('form');
+      await pickCalendar(`${APPLE_CALENDAR_ACCOUNT_ID}:ek-home`);
+      await cdp.clickButtonWithText('Save');
+      expect(await cdp.waitForValue(question)).toBe(
+        'Saving this event in an Apple calendar drops the “Private” mark it was copied with.',
+      );
+      expect(await visits()).toEqual(before);
+      return before.map((row) => row.id);
+    };
+
+    await askAfresh('clinic | | latest');
+    const seeded = await planOnApple(7);
+    // Words said meanwhile stay in the field: their answer could land as the question is answered.
+    await cdp.showEditorView('assistant');
+    const position = await cdp.evaluate(($) => $.text('[data-testid="step-position"]'));
+    await cdp.type('[data-testid="quick-add-input"]', '| +9');
+    await cdp.pressEnter();
+    await cdp.waitUntil(
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') ===
+        'Answer the question first, then send it again.',
+    );
+    expect(await cdp.evaluate(($) => $.text('[data-testid="step-position"]'))).toBe(position);
+    // Back in the form, a Google calendar still has the mark to keep.
+    await cdp.showEditorView('form');
+    await cdp.clickButtonWithText('Keep editing');
+    await cdp.waitUntil(($) => !$.has('[data-testid="move-confirm"]'));
+    // A to-do holds no mark either: the switch names it before it is gone.
+    await cdp.clickTestId('mode-task');
+    expect(await cdp.waitForValue(question)).toBe(
+      'Switching to a task drops the time and the “Private” mark.',
+    );
+    expect(await cdp.evaluate(calendarLocked)).toBe(true);
+    await cdp.clickTestId('move-confirm-no');
+    await cdp.waitUntil(($) => !$.has('[data-testid="move-confirm"]'));
+    // The calendar picked under Save's question is the one saved to, mark and all.
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitForValue(question);
+    expect(await cdp.evaluate(calendarLocked)).toBe(false);
+    await pickCalendar('acc-e2e:cal-work');
+    await cdp.clickButtonWithText('Save anyway');
+    await expect
+      .poll(async () => (await visits()).filter((row) => !seeded.includes(row.id)))
+      .toMatchObject([{ calendarId: 'cal-work', startUtc: dayAt(7, 16), visibility: 'private' }]);
+    await cdp.waitUntil(($) => $.has('[data-testid="ask-panel"]'));
+    // Asked before anything was written: that day shows the Google copy, and none of Apple's.
+    const google = (await visits()).map((row) => row.id);
+    const [copied = ''] = google.filter((id) => !seeded.includes(id));
+    await cdp.waitUntil(($, id: string) => $.has(`[data-testid="timed-event-${id}"]`), copied);
+    expect(await cdp.evaluate(onlyOnApple, utcDay(7), google)).toBe(0);
+
+    // Saved anyway, the next one is the Apple calendar's: on the grid, and not stored for Google.
+    const stored = await planOnApple(8);
+    const already = await cdp.evaluate(onlyOnApple, utcDay(8), stored);
+    await cdp.clickButtonWithText('Save anyway');
+    await cdp.waitUntil(($) => $.has('[data-testid="ask-panel"]'));
+    await expect.poll(() => cdp.evaluate(onlyOnApple, utcDay(8), stored)).toBe(already + 1);
+    expect((await visits()).map((row) => row.id)).toEqual(stored);
     // The search again, for the next test.
     await cdp.evaluate(() =>
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', metaKey: true })),

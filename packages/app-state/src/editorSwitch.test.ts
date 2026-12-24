@@ -92,6 +92,38 @@ describe('switchEditorMode', () => {
     });
   });
 
+  it('names a private copy’s mark on the way to either to-do kind, and keeps the event on a no', async () => {
+    const form = {
+      ...eventModel,
+      values: () => ({ ...eventModel.values(), visibility: 'private' as const }),
+    };
+    for (const [next, listKey] of [
+      ['reminder', 'apple-reminders:reminders'],
+      // Its list can still become a shared Reminders list before Save.
+      ['task', 'google-a:inbox'],
+    ] as const) {
+      const asked: Array<string> = [];
+      const { model, picked } = taskModel(listKey);
+      const switched = await switchEditorMode({
+        confirm: ({ summary }) => {
+          asked.push(summary);
+          return Promise.resolve(false);
+        },
+        eventModel: form,
+        from: 'event',
+        latest: () => ({ eventModel: form, taskModel: model }),
+        next,
+        previewEventToTask: () => Promise.reject(new Error('unused')),
+        sourceKind: 'new',
+        taskModel: model,
+        timeZone: 'UTC',
+      });
+      expect(asked).toEqual([`Switching to a ${next} drops the “Private” mark.`]);
+      expect(switched).toBe(false);
+      expect(picked).toEqual([]);
+    }
+  });
+
   it('cannot switch to a kind without a list', async () => {
     const { model } = taskModel('google-a:inbox');
     const switched = await switchEditorMode({
@@ -164,6 +196,60 @@ describe('switchEditorMode while its question is open', () => {
     expect(agreed.asked[0]).not.toContain('guest');
     expect(agreed.asked[1]).toContain('1 guest');
     expect((await run([true, false])).switched).toBe(false);
+  });
+
+  it('names a private copy’s mark with what a turn added meanwhile', async () => {
+    const { model } = taskModel('google-a:inbox');
+    const values = { ...eventModel.values(), visibility: 'private' as const };
+    const asked: Array<string> = [];
+    let now: ReturnType<typeof eventModel.values> = values;
+    const switched = await switchEditorMode({
+      confirm: ({ summary }) => {
+        asked.push(summary);
+        now = { ...values, location: 'Room 4' };
+        return Promise.resolve(true);
+      },
+      eventModel: { ...eventModel, values: () => values },
+      from: 'event',
+      latest: () => ({ eventModel: { values: () => now }, taskModel: model }),
+      next: 'task',
+      previewEventToTask: () => Promise.reject(new Error('unused')),
+      sourceKind: 'new',
+      taskModel: model,
+      timeZone: 'UTC',
+    });
+    expect(switched).toBe(true);
+    expect(asked).toEqual([
+      'Switching to a task drops the “Private” mark.',
+      'Switching to a task drops the location and the “Private” mark.',
+    ]);
+  });
+
+  it('asks again when a reminder a Google list cannot keep whole gained a time', async () => {
+    const { model, picked } = taskModel('apple-reminders:reminders');
+    const values: TaskConvertValues = { ...model.values(), priority: 'high' };
+    const asked: Array<string> = [];
+    let now = values;
+    const switched = await switchEditorMode({
+      confirm: ({ summary }) => {
+        asked.push(summary);
+        now = { ...values, dueTime: '15:00' };
+        return Promise.resolve(asked.length === 1);
+      },
+      eventModel,
+      from: 'todo',
+      latest: () => ({ eventModel, taskModel: { values: () => now } }),
+      next: 'task',
+      previewEventToTask: () => Promise.reject(new Error('unused')),
+      sourceKind: 'new',
+      taskModel: { ...model, values: () => values },
+      timeZone: 'UTC',
+    });
+    expect(asked).toHaveLength(2);
+    expect(asked[0]).not.toContain('time');
+    expect(asked[1]).toContain('time');
+    expect(switched).toBe(false);
+    expect(picked).toEqual([]);
   });
 
   it('carries a to-do as it is once answered', async () => {

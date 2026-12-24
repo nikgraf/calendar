@@ -12,6 +12,7 @@ const labels = (
 ): { readonly no: string; readonly yes: string } => {
   switch (kind) {
     case 'allEvents':
+    case 'create':
       return { no: 'Keep editing', yes: 'Save anyway' };
     case 'move':
       return { no: 'Keep here', yes: 'Move anyway' };
@@ -23,11 +24,11 @@ const labels = (
 };
 
 /**
- * The inline question the editor shows before a lossy move, conversion
- * or create-mode switch. The panel renders it as a footer below the
- * scrolling form, so it is on screen wherever the form is scrolled to;
- * the footer never grows past a few lines of text. A delete asks in a
- * popover of its own, where it was asked for (`DeleteConfirm`).
+ * The inline question the editor shows before a lossy save, move,
+ * conversion or create-mode switch. The panel renders it as a footer
+ * below the scrolling form, so it is on screen wherever the form is
+ * scrolled to; the footer never grows past a few lines of text. A delete
+ * asks in a popover of its own, where it was asked for (`DeleteConfirm`).
  */
 export function MoveConfirm({
   moveConfirmation,
