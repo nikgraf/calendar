@@ -33,7 +33,7 @@ import { useEditorHost } from '../../src/ui/EditorHost.tsx';
 import { TaskCheck } from '../../src/ui/TaskCheck.tsx';
 import { taskListChips, taskListKey } from '../../src/ui/taskListChips.ts';
 import { type ThemeColors, useStyles } from '../../src/ui/theme.ts';
-import { MutationNoticeToast } from '../../src/ui/Toast.tsx';
+import { NoticeStack } from '../../src/ui/Toast.tsx';
 
 /**
  * Inside a swipeable row React Native's own Pressable never sees the tap
@@ -266,9 +266,9 @@ function TasksBody({ timeZone }: { timeZone: string }) {
             </Text>
           ) : null}
         </ScrollView>
-        {/* A failed write (a list that lost its access) is told here, not only
-            on the calendar. */}
-        <MutationNoticeToast />
+        {/* A failed write (a list that lost its access) or a change Google
+            rejected is told here, not only on the calendar. */}
+        <NoticeStack />
       </View>
       {/* A new undated to-do in the list being looked at. */}
       <AddButton onPress={addNew} />

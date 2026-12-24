@@ -15,9 +15,11 @@ import {
 } from '@calendar/core';
 import { useMemo } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TaskCheck } from './TaskCheck.tsx';
 import { SheetButton } from './SheetButton.tsx';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles } from './theme.ts';
+import { NOTICE_GAP, NoticeStack } from './Toast.tsx';
 
 /**
  * The list behind a fold chip in the all-day lane: today's overdue or
@@ -42,6 +44,7 @@ export function TaskFoldSheet({
   timeZone: string;
 }) {
   const styles = useStyles(makeStyles);
+  const insets = useSafeAreaInsets();
   const inbox = useTaskInbox(timeZone);
   const today = useToday(timeZone);
   const listColorOf = useListColorLookup();
@@ -132,6 +135,8 @@ export function TaskFoldSheet({
             );
           })}
         </ScrollView>
+        {/* The sheet hides the calendar's own notices. */}
+        <NoticeStack offset={insets.bottom + NOTICE_GAP} />
       </View>
     </Modal>
   );

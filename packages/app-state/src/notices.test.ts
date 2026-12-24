@@ -1,10 +1,11 @@
 import { EventRecord, type ParkedOpSummary } from '@calendar/core';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 /**
- * Just enough of React's hook runtime to run `useConflictAnnouncement`
- * render after render: slots by call order, an effect that runs when its
- * dependencies change, an effect event that is the function itself.
+ * Just enough of React's hook runtime to run the notice hooks render after
+ * render: slots by call order, an effect that runs when its dependencies
+ * change (its last cleanup first), an effect event that is the function
+ * itself, state that the next render reads.
  */
 const react = vi.hoisted(() => {
   let slots: Array<unknown> = [];
@@ -17,12 +18,14 @@ const react = vi.hoisted(() => {
     reset: () => {
       slots = [];
     },
-    useEffect: (effect: () => void, deps: ReadonlyArray<unknown>) => {
+    useEffect: (effect: () => (() => void) | void, deps: ReadonlyArray<unknown>) => {
       const slot = index++;
-      const previous = slots[slot] as ReadonlyArray<unknown> | undefined;
-      if (!previous || deps.some((dep, at) => dep !== previous[at])) {
-        slots[slot] = deps;
-        effect();
+      const previous = slots[slot] as
+        | { cleanup: (() => void) | void; deps: ReadonlyArray<unknown> }
+        | undefined;
+      if (!previous || deps.some((dep, at) => dep !== previous.deps[at])) {
+        previous?.cleanup?.();
+        slots[slot] = { cleanup: effect(), deps };
       }
     },
     useEffectEvent: <F>(callback: F): F => callback,
@@ -33,7 +36,17 @@ const react = vi.hoisted(() => {
       }
       return slots[slot] as { current: T };
     },
-    useState: <T>(initial: T) => [initial, () => {}] as const,
+    useState: <T>(initial: T) => {
+      const slot = index++;
+      const own = slots;
+      if (!(slot in own)) {
+        own[slot] = initial;
+      }
+      const set = (next: T | ((now: T) => T)) => {
+        own[slot] = typeof next === 'function' ? (next as (now: T) => T)(own[slot] as T) : next;
+      };
+      return [own[slot] as T, set] as const;
+    },
   };
 });
 vi.mock('react', async (importOriginal) => ({
@@ -50,8 +63,12 @@ const {
   firstToTell,
   freshConflicts,
   mutationNoticeText,
+  NOTICE_MS,
+  useBroadcastNotice,
   useConflictAnnouncement,
+  useMutationNotice,
 } = await import('./notices.ts');
+const { publishMutationNotice } = await import('./mutationGuard.ts');
 
 const TZ = 'Europe/Vienna';
 
@@ -146,6 +163,67 @@ describe('useConflictAnnouncement', () => {
     // The same event parking again later is a new conflict.
     render([parked('op-3', 'Budget')]);
     expect(heard).toHaveLength(3);
+  });
+});
+
+describe('a transient notice', () => {
+  const KEY = 'notice:dropped';
+  let broadcast: ((keys: ReadonlyArray<unknown>) => void) | undefined;
+  const subscribe = (listener: (keys: ReadonlyArray<unknown>) => void) => {
+    broadcast = listener;
+    return () => {};
+  };
+  const kinds = [
+    {
+      name: 'a change Google rejected',
+      raise: () => broadcast?.([KEY]),
+      use: () => useBroadcastNotice(subscribe, KEY),
+    },
+    {
+      name: 'a failed write',
+      raise: () => publishMutationNotice({ action: 'reschedule the event', detail: '' }),
+      use: () => useMutationNotice(),
+    },
+  ];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    react.reset();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each(kinds)('$name: a second one starts the clock again', ({ raise, use }) => {
+    const render = () => react.render<unknown>(use);
+    render();
+    raise();
+    const first = render();
+    expect(first).not.toBeNull();
+    vi.advanceTimersByTime(NOTICE_MS - 1000);
+    raise();
+    const second = render();
+    expect(second).not.toEqual(first);
+    vi.advanceTimersByTime(NOTICE_MS - 1);
+    expect(render()).toEqual(second);
+    vi.advanceTimersByTime(1);
+    expect(render()).toBeNull();
+  });
+
+  // The timer fires between the second notice and the render that would
+  // have cleared it.
+  it.each(kinds)('$name: the first one’s timer leaves a second one up', ({ raise, use }) => {
+    const render = () => react.render<unknown>(use);
+    render();
+    raise();
+    const first = render();
+    raise();
+    vi.advanceTimersByTime(NOTICE_MS);
+    const second = render();
+    expect(second).not.toBeNull();
+    expect(second).not.toEqual(first);
+    vi.advanceTimersByTime(NOTICE_MS);
+    expect(render()).toBeNull();
   });
 });
 

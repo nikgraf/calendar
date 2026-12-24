@@ -38,6 +38,7 @@ import { handToSearch } from './searchHandoff.ts';
 import { LessonBanner } from './lesson/LessonBanner.tsx';
 import { EventRow, TaskRow } from './SearchRows.tsx';
 import { actionText, type ThemeColors, useStyles, useTheme } from './theme.ts';
+import { NoticeStack } from './Toast.tsx';
 
 const NO_MOTION = {};
 
@@ -305,6 +306,8 @@ export function AskScreen() {
           </View>
         )}
       </ScrollView>
+      {/* Search's notices lie under this screen: its own stand above the question bar. */}
+      <NoticeStack />
       <ServerStandInNote assistant={assistant} style={styles.standIn} />
       {assistant.status === null || ready ? (
         <AssistantBar

@@ -35,7 +35,7 @@ export const useMutationNotice = (): ShownNotice<MutationNotice> | null => {
     if (!shown) {
       return;
     }
-    const timer = setTimeout(() => setShown(null), NOTICE_MS);
+    const timer = setTimeout(() => setShown((now) => (now === shown ? null : now)), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [shown]);
   return shown;
@@ -82,7 +82,7 @@ export const useBroadcastNotice = (
     if (shown === null) {
       return;
     }
-    const timer = setTimeout(() => setShown(null), NOTICE_MS);
+    const timer = setTimeout(() => setShown((now) => (now === shown ? null : now)), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [shown]);
   return shown;

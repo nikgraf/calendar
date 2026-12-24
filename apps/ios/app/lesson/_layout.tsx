@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NotificationSettingsProvider } from '../../src/ui/settings/NotificationSettings.tsx';
 import { SettingsProvider } from '../../src/ui/settings/SettingsContext.tsx';
 import { groupedGround, useTheme } from '../../src/ui/theme.ts';
-import { MutationNoticeToast, NOTICE_GAP, NoticeStack } from '../../src/ui/Toast.tsx';
+import { NOTICE_GAP, NoticeStack } from '../../src/ui/Toast.tsx';
 
 /**
  * A Getting started lesson that is a page of its own: a modal over the
@@ -37,9 +37,7 @@ export default function LessonLayout() {
             <Stack.Screen name="other-device" />
           </Stack>
         </NotificationSettingsProvider>
-        <NoticeStack offset={insets.bottom + NOTICE_GAP}>
-          <MutationNoticeToast />
-        </NoticeStack>
+        <NoticeStack offset={insets.bottom + NOTICE_GAP} />
       </SettingsProvider>
     </GestureHandlerRootView>
   );

@@ -33,7 +33,7 @@ import { SearchFiltersSheet } from './SearchFiltersSheet.tsx';
 import { useSearchHandoff } from './searchHandoff.ts';
 import { EventRow, makeRowStyles, TaskRow } from './SearchRows.tsx';
 import { actionText, type ThemeColors, useStyles, useTheme } from './theme.ts';
-import { MutationNoticeToast } from './Toast.tsx';
+import { NoticeStack } from './Toast.tsx';
 
 /** What a search cannot find: the window Apple Calendar is read over. */
 const WINDOW_NOTE = `Events of any date; Apple Calendar events from ${SEARCH_WINDOW_YEARS} years back to ${SEARCH_WINDOW_YEARS} years ahead.`;
@@ -385,7 +385,7 @@ function SearchResultsList({
         stickySectionHeadersEnabled={false}
         testID="search-list"
       />
-      {/* A failed write from a result's sheet is told here, above the tab bar:
+      {/* A failed or rejected change is told here, above the tab bar:
           the screen runs under the bar, and its bottom inset already holds
           the bar (83 pt on an iPhone 17 Pro, iOS 26.5), so the area ends at
           the bar's top edge. */}
@@ -393,7 +393,7 @@ function SearchResultsList({
         pointerEvents="box-none"
         style={[StyleSheet.absoluteFill, styles.toastArea, { bottom: insets.bottom }]}
       >
-        <MutationNoticeToast />
+        <NoticeStack />
       </View>
     </View>
   );
