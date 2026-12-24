@@ -1,5 +1,5 @@
 import { EventRecord, type NotificationTarget } from '@calendar/core';
-import { expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import type { EditorHost } from './EditorHost.tsx';
 
 const state = vi.hoisted(() => ({
@@ -20,6 +20,7 @@ const hooks = vi.hoisted(() => {
       slots[index] ??= { value: initial() };
       return slots[index] as { value: T };
     },
+    slots,
   };
   return kept;
 });
@@ -101,45 +102,76 @@ const render = (): EditorHost => {
   return value;
 };
 
-// `navigate('/')` from a route over the tabs (the editor, Settings) pushes a
-// second calendar onto it. `dismissTo` goes back to the one underneath and
-// takes the sheet's route along, so a `back()` of the host's own would have
-// nothing left to pop.
-it('takes a tapped invitation to the calendar under the open sheet, in one move', async () => {
-  const event = EventRecord.make({
-    accountId: 'fixture',
-    calendarId: 'primary',
-    endUtc: 2,
-    etag: null,
-    id: 'review',
-    isAllDay: false,
-    startUtc: 1,
-    status: 'confirmed',
-    syncedAt: 0,
-    syncStatus: 'synced',
-    title: 'Design review',
-    updatedAt: 1,
-  });
-  state.event = event;
+const event = EventRecord.make({
+  accountId: 'fixture',
+  calendarId: 'primary',
+  endUtc: 2,
+  etag: null,
+  id: 'review',
+  isAllDay: false,
+  startUtc: 1,
+  status: 'confirmed',
+  syncedAt: 0,
+  syncStatus: 'synced',
+  title: 'Design review',
+  updatedAt: 1,
+});
+const reminder: NotificationTarget = {
+  accountId: 'fixture',
+  calendarId: 'primary',
+  eventId: 'review',
+  kind: 'event',
+  startUtc: 1,
+};
+
+/** An event's sheet is up, and an invitation's notification is tapped over it. */
+const tapInvitationOverSheet = async () => {
   render().openEvent(event);
   // The first render shows the sheet's content, the second has it settled.
   render();
   render().onEditorShown();
   expect(state.router.push).toHaveBeenCalledExactlyOnceWith('/editor');
-
-  state.tap!({
-    accountId: 'fixture',
-    answerEventId: 'review',
-    calendarId: 'primary',
-    eventId: 'review',
-    kind: 'event',
-    startUtc: 1,
-  });
+  state.tap!({ ...reminder, answerEventId: 'review' });
   await vi.waitFor(() =>
     expect(state.requestInvitation).toHaveBeenCalledWith({ answerEventId: 'review', event }),
   );
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  hooks.slots.length = 0;
+  state.event = event;
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+// `navigate('/')` from a route over the tabs (the editor, Settings) pushes a
+// second calendar onto it. `dismissTo` goes back to the one underneath and
+// takes the sheet's route along, so a `back()` of the host's own would have
+// nothing left to pop.
+it('takes a tapped invitation to the calendar under the open sheet, in one move', async () => {
+  await tapInvitationOverSheet();
   render();
   expect(state.router.dismissTo).toHaveBeenCalledExactlyOnceWith('/');
   expect(state.router.navigate).not.toHaveBeenCalled();
+  expect(state.router.back).not.toHaveBeenCalled();
+});
+
+it('opens a reminder tapped right after an invitation once the old sheet has gone', async () => {
+  await tapInvitationOverSheet();
+  state.tap!(reminder);
+  await vi.advanceTimersByTimeAsync(0);
+  render();
+  const host = render();
+  expect(state.router.push).toHaveBeenCalledOnce();
+  host.onEditorDismissed();
+  render();
+  expect(state.router.push).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(500);
+  render();
+  render();
+  expect(state.router.push).toHaveBeenCalledTimes(2);
   expect(state.router.back).not.toHaveBeenCalled();
 });
