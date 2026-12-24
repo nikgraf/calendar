@@ -38,7 +38,6 @@ const KNOWN: ReadonlyArray<string> = [
   'apps/desktop/renderer/agents/AgentsSection.tsx › AgentsSection',
   'apps/desktop/renderer/calendar/panel/LessonPanel.tsx › ExportCard',
   'apps/desktop/renderer/onboarding/SetupDialog.tsx › GoogleStep',
-  'apps/desktop/renderer/onboarding/SetupDialog.tsx › CopyStep',
   'apps/desktop/renderer/onboarding/SetupDialog.tsx › CopiedStep',
   'apps/desktop/renderer/settingsCode/ReadCodePanel.tsx › ReadCodePanel',
   'apps/ios/src/ui/settings/SettingsContext.tsx › SettingsProvider',

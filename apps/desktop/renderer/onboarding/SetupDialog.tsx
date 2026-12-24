@@ -17,12 +17,13 @@ import {
   isSignInCancelled,
   type SetupOutcome,
 } from '@calendar/core';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useReducer, useRef, useState } from 'react';
 import { Dialog } from '../Dialog.tsx';
 import { ReadCodePanel } from '../settingsCode/ReadCodePanel.tsx';
 import { type PendingImport, pickSettingsFile } from '../settingsTransfer.ts';
 import { Button } from '../ui/Button.tsx';
 import { CalendarIcon, ChevronRightIcon, CloudUpIcon } from '../ui/icons.tsx';
+import { COPY_STEP_START, copyStepReducer } from './copyStep.ts';
 import { useOnboardingEnabled } from './enabled.ts';
 import { onSetupRequested } from './setupRequests.ts';
 
@@ -679,41 +680,27 @@ function CopyStep({
   onSkip: () => void;
 }) {
   const mutations = useBackendMutations();
-  const [pending, setPending] = useState<PendingImport | null>(null);
-  // The code behind the preview, and the last one Cancel turned down: the
-  // reader comes back with the iPhone still showing it, and must not
-  // reopen the same preview from the camera.
-  const [pendingCode, setPendingCode] = useState<string | null>(null);
-  const [declined, setDeclined] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [{ busy, declined, notice, preview }, dispatch] = useReducer(
+    copyStepReducer,
+    COPY_STEP_START,
+  );
+  const pending = preview?.pending;
   const pick = async () => {
-    setBusy(true);
-    setNotice(null);
+    dispatch({ type: 'started' });
     try {
-      const picked = await pickSettingsFile(mutations);
-      setPendingCode(null);
-      setPending(picked);
+      dispatch({ pending: await pickSettingsFile(mutations), type: 'picked' });
     } catch (error) {
-      setNotice(errorMessage(error));
-    } finally {
-      setBusy(false);
+      dispatch({ message: errorMessage(error), type: 'failed' });
     }
   };
-  const confirm = async () => {
-    const current = pending;
-    if (!current) {
-      return;
-    }
-    setBusy(true);
+  const confirm = async (current: PendingImport) => {
+    dispatch({ type: 'started' });
     try {
       const summary = await mutations.importSettings({ document: current.document });
+      // The next step replaces this one.
       onImported({ ...current, summary });
     } catch (error) {
-      setNotice(errorMessage(error));
-      setPending(null);
-    } finally {
-      setBusy(false);
+      dispatch({ message: errorMessage(error), type: 'failed' });
     }
   };
   return (
@@ -724,20 +711,14 @@ function CopyStep({
             <Button
               data-testid="setup-import-cancel"
               disabled={busy}
-              onClick={() => {
-                // A file's preview declines no code: the last one stays declined.
-                if (pendingCode !== null) {
-                  setDeclined(pendingCode);
-                }
-                setPending(null);
-              }}
+              onClick={() => dispatch({ type: 'cancelled' })}
             >
               Cancel
             </Button>
             <Button
               data-testid="setup-import-confirm"
               disabled={busy}
-              onClick={() => void confirm()}
+              onClick={() => void confirm(pending)}
               variant="primary"
             >
               Copy these settings
@@ -773,10 +754,7 @@ function CopyStep({
           <ReadCodePanel
             camera
             declined={declined}
-            onRead={(next, code) => {
-              setPendingCode(code);
-              setPending(next);
-            }}
+            onRead={(next, code) => dispatch({ code, pending: next, type: 'codeRead' })}
           />
           <p className="text-xs text-ink-secondary">
             What comes over: accounts as a sign-in list, which calendars and lists are shown, time
@@ -809,7 +787,9 @@ function CopiedStep({
 }) {
   const accounts = useAccounts();
   const mutations = useBackendMutations();
-  const [busy, setBusy] = useState<string | null>(null);
+  // What is under way, each on its own: a sign-in waits in the browser
+  // while macOS asks about something else.
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   // A status that could not be read keeps its row, which says so: Allow
   // asks, then reads it again.
@@ -823,7 +803,7 @@ function CopiedStep({
   const pendingApple = (kind: 'apple-calendar' | 'apple-reminders') =>
     imported?.summary.appleAccountsPending.some((entry) => entry.kind === kind) === true;
   const run = async (what: string, action: () => Promise<unknown>) => {
-    setBusy(what);
+    setBusy((running) => new Set([...running, what]));
     setError(null);
     try {
       await action();
@@ -832,7 +812,7 @@ function CopiedStep({
         setError(errorMessage(error));
       }
     } finally {
-      setBusy(null);
+      setBusy((running) => new Set([...running].filter((other) => other !== what)));
     }
   };
   const allow = (what: string, connect: () => Promise<unknown>, reload: () => Promise<void>) =>
@@ -847,7 +827,7 @@ function CopiedStep({
   if (pendingApple('apple-calendar') && !accounts.some(isAppleCalendarAccount)) {
     allowRows.push(
       <AllowRow
-        busy={busy === 'calendar'}
+        busy={busy.has('calendar')}
         key="calendar"
         onAllow={() =>
           allow('calendar', () => mutations.connectAppleCalendar(undefined), calendarLoad.reload)
@@ -866,7 +846,7 @@ function CopiedStep({
   if (pendingApple('apple-reminders') && !accounts.some(isAppleRemindersAccount)) {
     allowRows.push(
       <AllowRow
-        busy={busy === 'reminders'}
+        busy={busy.has('reminders')}
         key="reminders"
         onAllow={() =>
           allow('reminders', () => mutations.connectReminders(undefined), remindersLoad.reload)
@@ -890,7 +870,7 @@ function CopiedStep({
   if (contactsLine !== null) {
     allowRows.push(
       <AllowRow
-        busy={busy === 'contacts'}
+        busy={busy.has('contacts')}
         key="contacts"
         onAllow={() =>
           allow('contacts', () => mutations.connectContacts(undefined), contactsLoad.reload)
@@ -926,19 +906,33 @@ function CopiedStep({
                 {pending ? (
                   <Button
                     data-testid={`setup-copied-sign-in-${account.id}`}
-                    disabled={busy !== null}
+                    disabled={busy.has('google')}
                     onClick={() =>
                       void run('google', () => mutations.addAccount({ loginHint: account.email }))
                     }
                     size="sm"
                     variant="primary"
                   >
-                    {busy === 'google' ? 'Waiting…' : 'Sign in'}
+                    {busy.has('google') ? 'Waiting…' : 'Sign in'}
                   </Button>
                 ) : null}
               </div>
             );
           })}
+          {busy.has('google') ? (
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <span className="text-sm text-ink-secondary">
+                Waiting for Google in your browser…
+              </span>
+              <Button
+                data-testid="setup-copied-cancel-google"
+                onClick={() => void window.calendarBridge.authCancel()}
+                size="sm"
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : null}
       {allowRows.length > 0 ? (
@@ -947,7 +941,10 @@ function CopiedStep({
         </div>
       ) : null}
       {error ? (
-        <p className="rounded-control bg-fill p-3 text-sm whitespace-pre-wrap text-danger select-text">
+        <p
+          className="rounded-control bg-fill p-3 text-sm whitespace-pre-wrap text-danger select-text"
+          data-testid="setup-copied-error"
+        >
           {error}
         </p>
       ) : null}
