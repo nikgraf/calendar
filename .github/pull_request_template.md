@@ -69,6 +69,22 @@ section when every real finding was fixed.
 
 </details>
 
+## Hook check
+
+- **Checked** `useName` (`file.ts`): what always holds, in words. Bounds: how many of what; how many runs of the real hook matched. What it found.
+- **Not checked** `other.tsx`: why nothing in it depends on the order of events.
+
+Not covered: what the model leaves out.
+
+**Against the reviews:** what the review rounds found in this code that the check missed, or nothing.
+
+<!--
+Owed when the PR touches the apps' React code
+(.agents/skills/ship-pr/SKILL.md, step 5): one Checked line per file whose
+state logic changed, and every other changed React file checked or
+explained. A PR without React code drops the section.
+-->
+
 ## After review (Claude Opus 5.5, xhigh)
 
 **Round 1** found …

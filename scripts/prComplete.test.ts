@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   addedRecords,
+  type ChangedFile,
   completeStatus,
+  hookFiles,
   missingParts,
   PLACEHOLDERS,
   type PullRequest,
@@ -57,6 +59,7 @@ const complete: PullRequest = {
   branch: 'todo/discard-confirm',
   decisionsAdded: [['- **Closing an edited editor asks first** (#333): …']],
   files: ['packages/core/src/editor.ts'],
+  hooks: { other: [], stateful: [] },
   number: 333,
 };
 
@@ -773,5 +776,170 @@ describe('verdictInputsChanged', () => {
       verdictInputsChanged(read, { ...read, labels: [...read.labels, { name: 'skip-pr-check' }] }),
     ).toBe(true);
     expect(verdictInputsChanged(read, { ...read, labels: [{ name: 'ios' }] })).toBe(true);
+  });
+});
+
+/** A changed file with this diff. */
+const changed = (filename: string, patch: string): ChangedFile => ({
+  changes: patch.split('\n').length,
+  filename,
+  patch,
+  status: 'modified',
+});
+
+describe('hookFiles', () => {
+  const hook = 'packages/app-state/src/askThread.ts';
+  const stateful = { other: [], stateful: [hook] };
+  const sorted = (patch: string, filename = hook) => hookFiles([changed(filename, patch)]);
+
+  it.each([
+    '+export const useAskThread = () => {',
+    '+export function useAskThread() {',
+    '+  const request = useRef<number | undefined>(undefined);',
+    '+  useEffect(() => {',
+    '+  const [current, save] = useSettingsEditor(stored, write);',
+    '+  if (searching.current === request.current) {',
+    '+    setFailed(false);',
+    '+    const answer = await ask(words);',
+    '+    void read().then(land);',
+    '+    timer = setTimeout(close, 6000);',
+    "-    dispatch({ kind: 'drop' });",
+  ])('finds state logic in "%s"', (line) => {
+    expect(sorted(`@@ -1 +1 @@\n${line}`)).toEqual(stateful);
+  });
+
+  it('leaves other code to be explained, and passes over comments and unchanged lines', () => {
+    const unchanged = '@@ -1 +1 @@ export const useAskThread = () => {\n   const a = await ask();';
+    expect(sorted(`${unchanged}\n+  // await the answer\n+   * \`useEffect(\` runs once.`)).toEqual(
+      {
+        other: [],
+        stateful: [],
+      },
+    );
+    for (const line of [
+      '+  <p className="font-bold">Ask your calendar</p>',
+      '-        animation.reverse();',
+      '+  const [open] = useState(false);',
+      "+import { useRef } from 'react';",
+    ]) {
+      expect(sorted(`${unchanged}\n${line}`)).toEqual({ other: [hook], stateful: [] });
+    }
+  });
+
+  it('reads the React code of both apps and the shared hooks, tests aside', () => {
+    const patch = '+  await save();';
+    const files = [
+      hook,
+      'apps/desktop/renderer/App.tsx',
+      'apps/ios/app/index.tsx',
+      'apps/ios/src/backend.ts',
+    ];
+    expect(hookFiles(files.map((file) => changed(file, patch)))).toEqual({
+      other: [],
+      stateful: files,
+    });
+    for (const file of [
+      'packages/app-state/src/askThread.test.ts',
+      'packages/sync/src/engine.ts',
+      'apps/desktop/main.ts',
+      'apps/desktop/e2e/ask.e2e.ts',
+      'apps/ios/src/bridge.d.ts',
+      'apps/ios/app/notes.md',
+    ]) {
+      expect(sorted(patch, file)).toEqual({ other: [], stateful: [] });
+    }
+  });
+
+  it('counts a diff GitHub left out, not a file removed or moved as it was', () => {
+    expect(hookFiles([{ changes: 4000, filename: hook, status: 'modified' }])).toEqual(stateful);
+    for (const file of [
+      { changes: 0, filename: hook, status: 'renamed' },
+      { ...changed(hook, '-  await save();'), status: 'removed' },
+    ]) {
+      expect(hookFiles([file])).toEqual({ other: [], stateful: [] });
+    }
+  });
+});
+
+/** What the check says of a body with this hook check, for a PR that changed these React files. */
+const missing = (section: string, hooks: Partial<PullRequest['hooks']>) =>
+  missingParts({
+    ...complete,
+    body: complete.body.replace('## After review (Claude', `${section}\n\n## After review (Claude`),
+    hooks: { other: [], stateful: [], ...hooks },
+  });
+
+/** What it says of changed state logic that no Checked line names. */
+const unchecked = (...files: ReadonlyArray<string>) => [
+  `State logic changed: "## Hook check" needs a **Checked** line naming ${files.join(', ')} (.agents/skills/verify-hook/SKILL.md).`,
+];
+
+/** What it says of other React files the section passes over. */
+const silent = (...files: ReadonlyArray<string>) => [
+  `React code changed: "## Hook check" needs a **Checked** line, or "**Not checked** \`file\`: <why>", naming ${files.join(', ')}.`,
+];
+
+describe('the hook check', () => {
+  const file = 'packages/app-state/src/askThread.ts';
+  const screen = 'apps/ios/src/ui/AskScreen.tsx';
+  const against = '**Against the reviews:** they found nothing more in this hook.';
+  const checkedLine = '- **Checked** `useAskThread` (`askThread.ts`): holds at bounds.';
+
+  it('wants each file with changed state logic on a Checked line', () => {
+    const both = { stateful: [file, screen] };
+    expect(missing('', both)).toEqual(unchecked(file, screen));
+    expect(missing(`## Hook check\n\n${checkedLine}\n\n${against}`, both)).toEqual(
+      unchecked(screen),
+    );
+    expect(
+      missing(
+        `## Hook check\n\n- **Checked** \`askThread.ts\`, \`AskScreen.tsx\`: both.\n\n${against}`,
+        both,
+      ),
+    ).toEqual([]);
+  });
+
+  it('takes no reason instead of a check where state logic changed', () => {
+    expect(
+      missing('## Hook check\n\n- **Not checked** `askThread.ts`: a small change.', {
+        stateful: [file],
+      }),
+    ).toEqual(unchecked(file));
+  });
+
+  it('wants every other React file checked or explained', () => {
+    const other = { other: [screen] };
+    expect(missing('', other)).toEqual(silent(screen));
+    expect(missing('## Hook check\n\n- **Not checked** `AskScreen.tsx`:', other)).toEqual(
+      silent(screen),
+    );
+    expect(missing('## Hook check\n\nThe rest is copy.', other)).toEqual(silent(screen));
+    expect(
+      missing('## Hook check\n\n- **Not checked** `AskScreen.tsx`: only its words change.', other),
+    ).toEqual([]);
+    expect(
+      missing(`## Hook check\n\n- **Checked** \`AskScreen.tsx\`: holds.\n\n${against}`, other),
+    ).toEqual([]);
+  });
+
+  it('wants the path where two files share a name', () => {
+    const mac = 'apps/desktop/renderer/calendar/panel/useViewSwitch.ts';
+    const phone = 'apps/ios/src/ui/assistant/useViewSwitch.ts';
+    const both = { stateful: [mac, phone] };
+    expect(
+      missing(`## Hook check\n\n- **Checked** \`useViewSwitch.ts\`: holds.\n\n${against}`, both),
+    ).toEqual(unchecked(mac, phone));
+    expect(
+      missing(
+        `## Hook check\n\n- **Checked** \`${mac}\`: holds.\n- **Checked** \`${phone}\`: holds.\n\n${against}`,
+        both,
+      ),
+    ).toEqual([]);
+  });
+
+  it('wants the check held against the reviews', () => {
+    expect(missing(`## Hook check\n\n${checkedLine}`, { stateful: [file] })).toEqual([
+      '"## Hook check" ends with "**Against the reviews:**": what the rounds found in checked code that the check missed, or nothing.',
+    ]);
   });
 });

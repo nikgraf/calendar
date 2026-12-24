@@ -16,6 +16,8 @@ export interface PullRequest {
   readonly decisionsAdded: ReadonlyArray<ReadonlyArray<string>>;
   /** Every path the PR touches. */
   readonly files: ReadonlyArray<string>;
+  /** The changed React files (`hookFiles`), which the hook check answers for. */
+  readonly hooks: HookFiles;
   readonly number: number;
 }
 
@@ -90,6 +92,10 @@ export const PLACEHOLDERS = [
   'what went wrong and for whom. What the fix does.',
   'what goes wrong. It is listed under "Not fixed, your call".',
   'what the reviewer said, and why it does not hold',
+  'what always holds, in words',
+  'why nothing in it depends on the order of events',
+  'what the model leaves out',
+  'what the review rounds found in this code that the check missed, or nothing',
 ] as const;
 
 /** A review section's heading: one per reviewer ("After review (Codex, …)"), or one for both ("After review", "Reviews"). */
@@ -317,6 +323,128 @@ const testsGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> =>
       ]
     : [];
 
+const HOOK_SECTION = 'Hook check';
+const HOOK_HEADING = /^Hook check\b/i;
+
+/** Where the apps' React code lives. */
+const REACT_CODE = /^(?:packages\/app-state\/src|apps\/desktop\/renderer|apps\/ios\/(?:app|src))\//;
+const NOT_REACT_CODE = /\.(?:test|e2e)\.tsx?$|\/(?:e2e|testing)\/|\.d\.ts$/;
+
+const isReactCode = (file: string): boolean =>
+  /\.tsx?$/.test(file) && REACT_CODE.test(file) && !NOT_REACT_CODE.test(file);
+
+/**
+ * What makes the order of events matter: a hook, a setter, a ref, a
+ * promise or a timer. A changed condition or reducer case looks like any
+ * other line (#514 and #518 were bugs of that kind), so a file without
+ * one of these still owes a line on why it was not checked.
+ */
+const STATE_LOGIC: ReadonlyArray<RegExp> = [
+  // A hook defined or called, bar those that hold no order of their own.
+  /\buse(?!(?:Callback|Context|Id|Memo|State)\b)[A-Z]\w*\s*(?:=|[<(])/,
+  /\bset[A-Z]\w*\(/,
+  /\.current\b/,
+  /\bawait\b/,
+  /\.(?:then|catch|finally)\(/,
+  /\b(?:clearInterval|clearTimeout|cancelAnimationFrame|queueMicrotask|requestAnimationFrame)\(/,
+  /\bdispatch\(/,
+];
+
+/** A file of the PR as GitHub lists it. */
+export interface ChangedFile {
+  /** How many lines changed: a file moved as it was has none. */
+  readonly changes: number;
+  readonly filename: string;
+  /** Missing when nothing changed, and when the diff is too large for GitHub to show. */
+  readonly patch?: string;
+  readonly status: string;
+}
+
+/** Added and removed lines, comments aside: a guard taken out changes a hook as much as one put in. */
+const changedCode = (patch: string): ReadonlyArray<string> =>
+  patch
+    .split('\n')
+    .filter((line) => /^[+-]/.test(line))
+    .map((line) => line.slice(1).trim())
+    .filter((line) => !/^(?:\/\/|\/\*|\*)/.test(line));
+
+/** The React files a PR changes: `stateful` ones must be checked, `other` ones checked or explained. */
+export interface HookFiles {
+  readonly other: ReadonlyArray<string>;
+  readonly stateful: ReadonlyArray<string>;
+}
+
+/** Sorts the changed React files; comments don't count, a diff GitHub left out counts as stateful. */
+export const hookFiles = (files: ReadonlyArray<ChangedFile>): HookFiles => {
+  const other: Array<string> = [];
+  const stateful: Array<string> = [];
+  for (const { changes, filename, patch, status } of files) {
+    if (!isReactCode(filename) || status === 'removed' || changes === 0) {
+      continue;
+    }
+    const code = patch === undefined ? undefined : changedCode(patch);
+    if (
+      code === undefined ||
+      code.some((line) => STATE_LOGIC.some((pattern) => pattern.test(line)))
+    ) {
+      stateful.push(filename);
+    } else if (code.length > 0) {
+      other.push(filename);
+    }
+  }
+  return { other, stateful };
+};
+
+const baseName = (file: string): string => file.slice(file.lastIndexOf('/') + 1);
+
+/** The hook check: every changed React file named, one with changed state logic as checked. */
+const hookGaps = (
+  { other, stateful }: HookFiles,
+  parts: ReadonlyArray<Section>,
+): ReadonlyArray<string> => {
+  const files = [...stateful, ...other];
+  if (files.length === 0) {
+    return [];
+  }
+  const text = parts.find(({ heading }) => HOOK_HEADING.test(heading))?.text ?? '';
+  const lines = text.split('\n');
+  const checked = lines.filter((line) => /^\s*[-*+]\s+\*\*Checked:?\*\*/i.test(line));
+  // The reason follows the files: "- **Not checked** `a.tsx`: only its words change."
+  const explained = lines.filter((line) =>
+    /^\s*[-*+]\s+\*\*Not checked:?\*\*.*`[^`]+`[^`]*:\s*\S/i.test(line),
+  );
+  const names = files.map(baseName);
+  // Both apps have a `useViewSwitch.ts`: a name two files share takes the path.
+  const named = (within: ReadonlyArray<string>) => (file: string) => {
+    const name = baseName(file);
+    const shared = names.filter((each) => each === name).length > 1;
+    return within.some(
+      (line) => line.includes(`\`${file}\``) || (!shared && line.includes(`\`${name}\``)),
+    );
+  };
+  const isChecked = named(checked);
+  const isExplained = named(explained);
+  const unchecked = stateful.filter((file) => !isChecked(file));
+  const silent = other.filter((file) => !isChecked(file) && !isExplained(file));
+  return [
+    ...(unchecked.length === 0
+      ? []
+      : [
+          `State logic changed: "## ${HOOK_SECTION}" needs a **Checked** line naming ${unchecked.join(', ')} (.agents/skills/verify-hook/SKILL.md).`,
+        ]),
+    ...(silent.length === 0
+      ? []
+      : [
+          `React code changed: "## ${HOOK_SECTION}" needs a **Checked** line, or "**Not checked** \`file\`: <why>", naming ${silent.join(', ')}.`,
+        ]),
+    ...(checked.length > 0 && !/^\*\*Against the reviews:?\*\*:?\s*\S/im.test(text)
+      ? [
+          `"## ${HOOK_SECTION}" ends with "**Against the reviews:**": what the rounds found in checked code that the check missed, or nothing.`,
+        ]
+      : []),
+  ];
+};
+
 /** A line that starts a numbered entry at the left edge: an entry of the unfixed findings' section. */
 const NUMBERED = /^\d+[.)]\s/;
 /** A list item under any marker, at any indent: its text. */
@@ -404,6 +532,7 @@ export const missingParts = (pr: PullRequest): ReadonlyArray<string> => {
     ...userSectionGaps(parts),
     ...tryItGaps(parts),
     ...testsGaps(parts),
+    ...hookGaps(pr.hooks, parts),
     ...(reviewedBy('Claude')
       ? []
       : [

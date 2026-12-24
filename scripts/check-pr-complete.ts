@@ -2,14 +2,15 @@
 /**
  * The `PR complete` check (.github/workflows/pr-complete.yml): reads a PR's
  * body and files from GitHub and fails when something is still owed —
- * the short opening, the user section, the steps to try it, a review
- * stage, a listed finding without its outcome or left unfixed without
+ * the short opening, the user section, the steps to try it, the hook
+ * check of changed React code, a review stage, a listed finding without its outcome or left unfixed without
  * its entry after the decisions, a platform's screenshots or the
  * decisions record (scripts/prComplete.ts says what counts).
  *
  *   GITHUB_TOKEN=$(gh auth token) node scripts/check-pr-complete.ts <number> [--ready] [--status]
  *
- * A draft, a bot's PR and one labelled `skip-pr-check` pass unchecked;
+ * A draft, a bot's PR and one labelled `skip-pr-check` pass unchecked, and
+ * `skip-hook-check` waives the hook check alone;
  * `--ready` checks a draft as if it were ready (before asking Nik to mark
  * it so). `--status` (the workflow's) posts the verdict as the `PR
  * complete` commit status on the PR's head and exits 0 either way: a later
@@ -19,8 +20,10 @@
 import { appendFileSync } from 'node:fs';
 import { isRecord } from './isRecord.ts';
 import {
+  type ChangedFile,
   type CompleteStatus,
   completeStatus,
+  hookFiles,
   missingParts,
   verdictInputsChanged,
 } from './prComplete.ts';
@@ -33,12 +36,9 @@ interface PullResponse {
   readonly user: { readonly type: string };
 }
 
-interface FileResponse {
-  readonly filename: string;
-  readonly patch?: string;
-}
-
 const SKIP_LABEL = 'skip-pr-check';
+/** Nik's waiver of the hook check alone, for one mechanical edit across many files. */
+const SKIP_HOOKS_LABEL = 'skip-hook-check';
 /** The commit status's name, which the workflow's job is not: its own check always passes. */
 const STATUS_CONTEXT = 'PR complete';
 
@@ -118,8 +118,8 @@ const readPull = async (): Promise<PullResponse> => {
 };
 
 /** Every file of the PR; GitHub pages them 100 at a time, up to 3000. */
-const allFiles = async (): Promise<ReadonlyArray<FileResponse>> => {
-  const files: Array<FileResponse> = [];
+const allFiles = async (): Promise<ReadonlyArray<ChangedFile>> => {
+  const files: Array<ChangedFile> = [];
   for (let page = 1; page <= 30; page++) {
     const path = `/pulls/${String(number)}/files?per_page=100&page=${String(page)}`;
     const batch = await api(path);
@@ -127,10 +127,16 @@ const allFiles = async (): Promise<ReadonlyArray<FileResponse>> => {
       throw new Error(`GET ${path}: not a list of files`);
     }
     for (const file of batch) {
-      if (isRecord(file) && typeof file.filename === 'string') {
-        const { filename, patch } = file;
-        files.push(typeof patch === 'string' ? { filename, patch } : { filename });
+      if (
+        !isRecord(file) ||
+        typeof file.changes !== 'number' ||
+        typeof file.filename !== 'string' ||
+        typeof file.status !== 'string'
+      ) {
+        throw new Error(`GET ${path}: not a list of files`);
       }
+      const { changes, filename, patch, status } = file;
+      files.push({ changes, filename, status, ...(typeof patch === 'string' ? { patch } : {}) });
     }
     if (batch.length < 100) {
       break;
@@ -168,6 +174,7 @@ const evaluate = async (pull: PullResponse): Promise<Verdict> => {
     return { skipped: skip };
   }
   const files = await allFiles();
+  const waived = pull.labels.some(({ name }) => name === SKIP_HOOKS_LABEL);
   const decisionsAdded = addedRuns(
     files.find(({ filename }) => filename === 'docs/decisions.md')?.patch ?? '',
   );
@@ -177,6 +184,7 @@ const evaluate = async (pull: PullResponse): Promise<Verdict> => {
       branch: pull.head.ref,
       decisionsAdded,
       files: files.map(({ filename }) => filename),
+      hooks: hookFiles(waived ? [] : files),
       number,
     }),
   };
