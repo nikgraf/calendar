@@ -245,6 +245,14 @@ These choices still shape Solunivo. For how they work, see the
   locking the form under the question; taking what was stored as the new
   opening, since an occurrence keeps its own values through an edit of all
   events. Open: the time is still written before the move, so Cancel leaves it.
+- **A kind switch names what was typed, not only what was stored** (2026-12-24,
+  #529). A move or conversion copies the form and deletes the source, but Save's
+  question came from the stored item, so a priority typed on a reminder was lost
+  without a word when it became a Google task. Save adds the forms' own fields to
+  the backend's preview. A Google task shown as a reminder asks at the switch
+  back: that Save is a plain update. Rejected: sending the form to the backend,
+  which only knows the store's part better (subtasks, alerts at a place). Open: a
+  field cleared and not saved is still named.
 - **Closing an editor** (2026-12-07, #230, #232, #333, #417). Ask before
   discarding edits. On save, wait for the grid to catch up so the old event
   doesn't flash. A late save must never close a different editor.
