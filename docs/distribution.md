@@ -170,8 +170,9 @@ skips publishing. An Apple `403 PLA Update available` needs the account holder
 to accept the agreement before you retry.
 
 `EXPO_TOKEN` is stored twice: under Actions secrets and under Dependabot
-secrets, the only ones its PRs can read. Renew both together. With an old one,
-the iOS tests of Dependabot's PRs fail and `main` won't take those PRs.
+secrets, the only ones its PRs can read. Renew both together. With an expired
+copy, Dependabot's PRs pass until one changes the native fingerprint and has to
+fetch a build from EAS. Its iOS tests then fail, and `main` won't take the PR.
 
 ### Local Xcode build
 
