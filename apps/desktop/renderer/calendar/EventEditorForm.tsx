@@ -48,6 +48,7 @@ export function EventEditorForm({ model }: { model: ReturnType<typeof useEventEd
     endTime,
     error,
     existing,
+    guestText,
     isAllDay,
     isRecurring,
     readOnly,
@@ -60,6 +61,7 @@ export function EventEditorForm({ model }: { model: ReturnType<typeof useEventEd
     setDescription,
     setEndDate,
     setEndTime,
+    setGuestText,
     setIsAllDay,
     setScope,
     setStartTime,
@@ -252,6 +254,8 @@ export function EventEditorForm({ model }: { model: ReturnType<typeof useEventEd
             attendeeStatus={attendeeStatus}
             onAdd={addAttendee}
             onRemove={removeAttendee}
+            setText={setGuestText}
+            text={guestText}
           />
         </FormSection>
       ) : readOnly && !hasGuests ? null : (

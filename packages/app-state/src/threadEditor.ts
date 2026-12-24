@@ -190,6 +190,7 @@ const EVENT_EDITS = [
   'setDescription',
   'setEndDate',
   'setEndTime',
+  'setGuestText',
   'setIsAllDay',
   'setLocation',
   'setReminderMinutes',
@@ -797,14 +798,14 @@ export const useThreadEditor = ({
       setOpenApplies((open) => open + 1);
       void Promise.resolve(taken)
         .then(() => {
-          eventModel.restoreExtras(draft.extras);
+          eventModel.restoreExtras(draft.extras, true);
           applyTodoFields(draft);
         })
         .finally(() => setOpenApplies((open) => open - 1));
     } else {
       // The form starts clean for a draft it never held: nothing typed
       // for another draft — guests, notes, notifications — follows it.
-      eventModel.restoreExtras(draft.extras);
+      eventModel.restoreExtras(draft.extras, true);
       applyTodoFields(draft);
     }
   };

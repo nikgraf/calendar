@@ -44,11 +44,15 @@ export function InviteeCombobox({
   attendeeStatus,
   onAdd,
   onRemove,
+  setText: setGuestText,
+  text: guestText,
 }: {
   attendees: ReadonlyArray<AttendeeInput>;
   attendeeStatus: (email: string) => Attendee | undefined;
   onAdd: (input: AttendeeInput) => boolean;
   onRemove: (email: string) => void;
+  setText: (text: string) => void;
+  text: string;
 }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -79,6 +83,8 @@ export function InviteeCombobox({
     isProtected: (email) => attendeeStatus(email)?.isOrganizer === true,
     onAdd,
     onRemove,
+    setText: setGuestText,
+    text: guestText,
   });
 
   useEffect(() => {

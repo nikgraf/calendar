@@ -77,6 +77,7 @@ import {
 import { useLatest } from './latest.ts';
 import { useOneWrite } from './oneWrite.ts';
 import { useRepeatState } from './repeatState.ts';
+import { keepTyping, withTypedGuest } from './typedGuest.ts';
 import type { CreatedItem } from './createdItem.ts';
 
 /**
@@ -786,6 +787,11 @@ export const useEventEditorModel = ({
       .filter((attendee) => !attendee.isResource)
       .map((attendee) => ({ displayName: attendee.displayName, email: attendee.email })),
   );
+  // The invitee field's text. Whatever reads the form counts a whole
+  // address still in it as a guest (`withTypedGuest`).
+  const [guestText, setGuestText] = useState('');
+  const guests = withTypedGuest(attendees, guestText);
+  const latestGuests = useLatest({ chips: attendees, text: guestText });
   // Reminders as the editor shows them. A Google event without the field
   // (Google sent none) defers to its calendar; an
   // Apple one never can. Like the guest list, they go out only when they
@@ -921,7 +927,7 @@ export const useEventEditorModel = ({
   const values = (): EventConvertValues => {
     const spec = repeatSpec();
     return {
-      attendees,
+      attendees: guests,
       date,
       defaultReminderMinutes: calendarDefaultReminders,
       description: description.trim() || undefined,
@@ -1009,7 +1015,7 @@ export const useEventEditorModel = ({
    * keep with its draft.
    */
   const extras = () => ({
-    attendees,
+    attendees: guests,
     description,
     // The picked coordinates, while they still match the text (`geoMatches`).
     geo: geoMatches(geo, location.trim()) ? geo : undefined,
@@ -1025,7 +1031,8 @@ export const useEventEditorModel = ({
    * Another draft's extras take the form over (undefined: a draft the form
    * never held, which starts clean), so nothing typed for one draft shows
    * on the next — its calendar too, while it can still take events; a
-   * draft never given one keeps the form's.
+   * draft never given one keeps the form's. `typing`: the draft on show
+   * changed under someone who may be typing a guest (`keepTyping`).
    */
   const restoreExtras = (
     next:
@@ -1040,12 +1047,18 @@ export const useEventEditorModel = ({
           readonly visibility?: EventVisibility | undefined;
         }
       | undefined,
+    typing = false,
   ) => {
     const restored = writableCalendarKey(calendars, next?.calendarKey, calendarKey);
     setCalendarKey(restored);
     // A stored event starts from what it holds, never from nothing: an
     // empty list there would be read as its guests taken off.
-    setAttendees(next?.attendees ?? (existing ? opened.attendees : []));
+    const list = next?.attendees ?? (existing ? opened.attendees : []);
+    const kept = typing
+      ? keepTyping({ ...latestGuests.current, restored: list })
+      : { attendees: list, text: '' };
+    setAttendees(kept.attendees);
+    setGuestText(kept.text);
     setDescription(next?.description ?? '');
     setGeo(next?.geo);
     setAsSaid(next?.locationAsSaid ?? '');
@@ -1258,7 +1271,7 @@ export const useEventEditorModel = ({
 
   /** The form beyond its times and rule, as an update compares and sends it. */
   const shownValues = (): EventEditorValues => ({
-    attendees,
+    attendees: guests,
     description: description.trim(),
     geo,
     location: location.trim(),
@@ -1325,7 +1338,7 @@ export const useEventEditorModel = ({
     return {
       accountId,
       // Guests typed before switching to a calendar that cannot invite are not sent.
-      ...(attendees.length > 0 && capabilities.canInvite ? { attendees } : {}),
+      ...(guests.length > 0 && capabilities.canInvite ? { attendees: guests } : {}),
       calendarId,
       ...(draftDescription ? { description: draftDescription } : {}),
       // Only coordinates the user vouched for reach Google.
@@ -1548,6 +1561,7 @@ export const useEventEditorModel = ({
     existing,
     /** Guests, notes, edited notifications and a copy's private mark, for a thread to keep with its draft. */
     extras,
+    guestText,
     isAllDay,
     isRecurring,
     joinUrl,
@@ -1604,6 +1618,7 @@ export const useEventEditorModel = ({
       setTimeChosen(true);
       setAssumedTime(false);
     },
+    setGuestText,
     setIsAllDay: (allDay: boolean) => {
       setIsAllDay(allDay);
       setTimeChosen(true);
