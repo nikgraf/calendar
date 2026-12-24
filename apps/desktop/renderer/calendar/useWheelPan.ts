@@ -1,7 +1,9 @@
 import {
   createWheelPan,
+  easeOutCubic,
   isOwnPanShift,
   isSliding,
+  settleProgress,
   type Slide,
   Temporal,
   wheelDeltaToPx,
@@ -11,8 +13,6 @@ import { isElement } from '../ui/domTargets.ts';
 
 const GESTURE_GAP_MS = 150;
 const SETTLE_MS = 200;
-
-const easeOutCubic = (t: number): number => 1 - (1 - t) ** 3;
 
 /** A slide to a picked day: quick for a column or two, longer the farther it travels. */
 const slideMs = (days: number): number => Math.min(240 + 12 * days, 400);
@@ -59,7 +59,7 @@ export const useWheelPan = ({
   enabled: boolean;
   /** First visible day — day shifts are detected by watching it change. */
   firstDay: Temporal.PlainDate;
-  /** Counts the times the view was sent to a day (Today, the arrows): each stops the pan, the first day changed or not. */
+  /** Counts the times the view was sent to a day (Today, the arrows, a pick of the first day): each stops the pan, the first day changed or not. */
   jump: number;
   onCommitDays: (dayCount: number) => void;
   /** An offset was drawn outside a render: read it with `offset()`. */
@@ -182,9 +182,7 @@ export const useWheelPan = ({
       }
       const startedAt = performance.now();
       const frame = (nowMs: number) => {
-        // A frame's timestamp can predate the start: held at 0, or the strip
-        // would first jump the wrong way.
-        const t = Math.min(Math.max((nowMs - startedAt) / durationMs, 0), 1);
+        const t = settleProgress(nowMs, startedAt, durationMs);
         const value = from * (1 - easeOutCubic(t));
         pan.setOffset(value);
         setVar(value);

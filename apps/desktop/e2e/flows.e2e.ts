@@ -497,16 +497,19 @@ describe('calendar desktop e2e', () => {
     }
   });
 
-  it('stops a swipe on Today, though the week already starts on its Monday', async () => {
+  // The first day stays where it is, so only the jump itself says to stop.
+  it.each(['Today', 'its first day picked'])('stops a swipe on %s', async (how) => {
     const { cdp } = app;
-    const monday = weekTitle(weekStart(Temporal.PlainDate.from(todayLocalIso())));
+    const first = weekStart(Temporal.PlainDate.from(todayLocalIso()));
+    const monday = weekTitle(first);
     try {
       await cdp.clickButtonWithText('Today');
       await cdp.waitUntil(($, title: string) => $.text('h1') === title, monday);
       // Most of a column, so no day is crossed yet and the first day stays:
       // left alone, the swipe would settle on Tuesday. Both in one task, so
-      // Today always comes before the swipe lets go.
-      const pan = await cdp.evaluate(async ($) => {
+      // the click always comes before the swipe lets go.
+      const pick = how === 'Today' ? null : `mini-day-${first.toString()}`;
+      const pan = await cdp.evaluate(async ($, pick: string | null) => {
         const root = $.el('[data-testid="week-view"]')!;
         const scroller = $.el('[data-testid="week-scroller"]')!;
         const column = $.el('[data-testid="week-grid"]')!.children[0]!.getBoundingClientRect();
@@ -523,7 +526,7 @@ describe('calendar desktop e2e', () => {
         await new Promise((resolve) => setTimeout(resolve, 200));
         swipe();
         const during = root.style.getPropertyValue('--pan-x');
-        $.button('Today')!.click();
+        (pick === null ? $.button('Today') : $.el(`[data-testid="${pick}"]`))!.click();
         await Promise.resolve();
         const after = root.style.getPropertyValue('--pan-x');
         // A flick coasts on after the fingers left: its days are over, its
@@ -541,7 +544,7 @@ describe('calendar desktop e2e', () => {
         swipe();
         const again = root.style.getPropertyValue('--pan-x');
         return { after, again, coasted, during, scrolled, title };
-      });
+      }, pick);
       expect(Number.parseFloat(pan.during)).toBeLessThan(0);
       expect(pan.after).toBe('0px');
       expect(pan.coasted).toBe('0px');
@@ -849,6 +852,9 @@ describe('calendar desktop e2e', () => {
         await Promise.resolve();
         const from = root.style.getPropertyValue('--pan-x');
         swipe();
+        // Nor does the second click of a double click end the slide.
+        $.el(`[data-testid="mini-day-${thursdayIso}"]`)!.click();
+        await Promise.resolve();
         return { from, to: root.style.getPropertyValue('--pan-x') };
       }, thursday.toString());
       expect(Number.parseFloat(coast.from)).toBeGreaterThan(0);
