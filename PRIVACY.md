@@ -1,10 +1,11 @@
 # Privacy Policy
 
-_Last updated: December 12, 2026_
+_Last updated: December 24, 2026_
 
 Maytide has no server of its own. The app talks directly from your device to Google and Apple.
-We do not collect, sell, share or transfer your personal data. We do not use
-analytics, crash reporting or ads.
+We do not collect, sell, share or transfer your personal data. The app has no
+analytics, crash reporting or ads. The website counts visits without cookies, as
+described under [The website](#the-website).
 
 ## What Maytide can access
 
@@ -91,6 +92,20 @@ address, not your calendar, contacts, audio, images or pasted text.
 - Maytide asks before downloading the Assistant model from GitHub (about 800 MB) or Parakeet from Hugging Face (about 700 MB). On iPhone, both use Wi-Fi unless you allow mobile data. You can disable or delete Parakeet in Settings → Dictation.
 - The Mac app checks GitHub for updates about a minute after launch, then hourly and when the Mac wakes. Updates download in the background and install when you quit or restart the app.
 - The iOS app gets updates from Expo's update service.
+
+## The website
+
+Cloudflare hosts maytide.app and sees the network information that comes with
+every request, such as your IP address.
+
+We use Cloudflare Web Analytics to count visits. It reports the page, the site
+that linked to it, your country, browser, operating system and device type, and
+how fast the page loaded. It sets no cookies, stores nothing in your browser and
+does not fingerprint you. We see totals, not individual visitors, and nothing
+connects a visit to the app.
+
+If you pick a color scheme in the footer, your browser remembers it. That
+choice is not sent to us.
 
 ## Google API data
 

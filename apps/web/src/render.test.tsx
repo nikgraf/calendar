@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -10,6 +10,7 @@ import { DownloadActions } from './components/DownloadActions.tsx';
 describe('built website', () => {
   let dist: string;
   let home: string;
+  let notFound: string;
   let privacy: string;
 
   beforeAll(async () => {
@@ -18,8 +19,9 @@ describe('built website', () => {
       cwd: new URL('../', import.meta.url),
       env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
     });
-    [home, privacy] = await Promise.all([
+    [home, notFound, privacy] = await Promise.all([
       readFile(join(dist, 'index.html'), 'utf8'),
+      readFile(join(dist, '404.html'), 'utf8'),
       readFile(join(dist, 'privacy.html'), 'utf8'),
     ]);
   }, 60_000);
@@ -31,7 +33,7 @@ describe('built website', () => {
   });
 
   it('renders every route as a complete document with only the inline theme script', () => {
-    for (const html of [home, privacy]) {
+    for (const html of [home, notFound, privacy]) {
       expect(html).toMatch(/^<!doctype html><html lang="en">/i);
       expect(html).toMatch(/<link rel="stylesheet" href="\/assets\/[^"]+\.css">/);
       expect(html).toContain('name="viewport"');
@@ -50,7 +52,7 @@ describe('built website', () => {
   });
 
   it('preloads the same subset font that the page actually uses', async () => {
-    for (const html of [home, privacy]) {
+    for (const html of [home, notFound, privacy]) {
       const font = html.match(/<link rel="preload" as="font"[^>]+href="([^"]+\.woff2)"/)?.[1];
       expect(font).toMatch(/^\/assets\/InterVariable-[\da-f]{8}\.woff2$/);
       expect(html).toContain(`url(${font})`);
@@ -129,7 +131,7 @@ describe('built website', () => {
   });
 
   it('has a scheme switch in the footer on every page', () => {
-    for (const html of [home, privacy]) {
+    for (const html of [home, notFound, privacy]) {
       for (const choice of ['auto', 'light', 'dark']) {
         expect(html).toContain(`data-set-theme="${choice}"`);
       }
@@ -163,6 +165,21 @@ describe('built website', () => {
     const hero = renderToStaticMarkup(<DownloadActions releases={{ mac }} />);
     expect(hero).toContain('href="/#download"');
     expect(hero).toContain('Get it for iPhone');
+  });
+
+  it('leads from a page that does not exist back to the front page', () => {
+    expect(notFound).toContain('<title>Page not found — Maytide</title>');
+    const main = notFound.slice(notFound.indexOf('id="main"'), notFound.indexOf('</main>'));
+    expect(main).toContain('<a href="/">');
+  });
+
+  it('carries the old name nowhere', async () => {
+    const files = await readdir(dist, { recursive: true, withFileTypes: true });
+    for (const file of files.filter((entry) => entry.isFile())) {
+      expect(file.name).not.toMatch(/solunivo/i);
+      const text = await readFile(join(file.parentPath, file.name), 'latin1');
+      expect(/solunivo/i.test(text), file.name).toBe(false);
+    }
   });
 
   it('renders the privacy policy from its Markdown', async () => {

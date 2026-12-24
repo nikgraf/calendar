@@ -60,6 +60,10 @@ allowBuilds:
   # release. The iOS pod compiles the sources the package ships instead
   # (apps/ios/plugins/withLlamaFromSource.cjs).
   llama.rn: false
+  # Pulled in by wrangler (the website's deploys). Their postinstalls only
+  # check and speed up the platform binary, which comes as its own package.
+  esbuild: false
+  workerd: false
 peerDependencyRules:
   allowAny:
     - vite
