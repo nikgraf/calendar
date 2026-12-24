@@ -1,6 +1,7 @@
 import {
   convertSourceOf,
   defaultTodoList,
+  emailKey,
   type EventToTaskPreview,
   eventToTaskLoss,
   eventToTaskLossSummary,
@@ -63,12 +64,14 @@ const agreeLoss = async (
  * side (Save would otherwise drop it silently; both models stay mounted,
  * so flipping back finds the old state). For an existing item nothing is
  * asked here: Save previews the stored record against the list or
- * calendar picked by then, and a save as a to-do adds what its form holds
- * beyond it (`taskFormLoss.ts`). A series' event carries what its scope takes:
- * the rule with "All events", none with "This event" — one occurrence
- * becomes one to-do. The task model is told that scope with the fields
- * (`setConvertScope`), so Save converts what the form shows even if the
- * event form's scope changed while the preview was on its way; each flip
+ * calendar picked by then, and adds what the forms held beyond it
+ * (`taskFormLoss.ts`). A Google task shown as a reminder and switched back
+ * is the exception: that is no move, so the switch asks. A series'
+ * event carries what its scope takes: the rule with "All events", none
+ * with "This event" — one occurrence becomes one to-do. The task model
+ * is told that scope with the fields (`setConvertScope`), so Save
+ * converts what the form shows even if the event form's scope changed
+ * while the preview was on its way; each flip
  * from the event form carries again. A preview the backend refuses leaves
  * the event form up with the reason on it. Flipping back to the kind the
  * item already is only changes the mode, so the original form is
@@ -129,9 +132,11 @@ export const switchEditorMode = async ({
         return false;
       }
     }
-    eventModel.adopt(
-      taskValuesToEventValues(latest().taskModel.values(), eventModel.targetProvider),
-    );
+    const values = latest().taskModel.values();
+    if (sourceKind === 'task') {
+      eventModel.setTaskForm(values);
+    }
+    eventModel.adopt(taskValuesToEventValues(values, eventModel.targetProvider));
     return true;
   }
 
@@ -165,9 +170,16 @@ export const switchEditorMode = async ({
   if (from === 'todo') {
     // Task ↔ Reminder: the same form values on a list of the other
     // provider. A new reminder's time, alerts, priority and rule have no
-    // home on a Google list (its URL folds into the notes); an existing
-    // one moves on Save, which asks then.
-    if (sourceKind === 'new' && next === 'task' && taskModel.provider === 'apple') {
+    // home on a Google list (its URL folds into the notes). Neither have
+    // those typed on a Google task shown as a reminder: back in its own
+    // list Save is a plain update, which leaves them out (the URL too). An
+    // existing reminder moves on Save, which asks then.
+    const backToGoogle = existingTask?.provider === 'google';
+    if (
+      (sourceKind === 'new' || backToGoogle) &&
+      next === 'task' &&
+      taskModel.provider === 'apple'
+    ) {
       const agreed = await agreeLoss(confirm, () => {
         const values = latest().taskModel.values();
         const loss = taskMoveLoss(
@@ -176,6 +188,7 @@ export const switchEditorMode = async ({
             dueTime: values.dueTime,
             priority: values.priority,
             recurrence: values.recurrence,
+            ...(backToGoogle ? { url: values.url } : {}),
           },
           { sameAccount: false, source: 'apple', target: 'google' },
         );
@@ -253,13 +266,21 @@ export const switchEditorMode = async ({
     return false;
   }
   eventModel.showError(null);
-  const carried = eventValuesToTaskValues(latest().eventModel.values(), timeZone);
+  const values = latest().eventModel.values();
+  const carried = eventValuesToTaskValues(values, timeZone);
   taskModel.adopt({
     ...carried,
     recurrence: preview.carriedRecurrence,
     url: carried.url ?? preview.carriedUrl,
   });
   taskModel.setConvertScope(scope);
+  // The preview counts the stored guests, without the organizer and the
+  // person's own entry, which the form's list no longer tells apart.
+  const known = new Set((event.attendees ?? []).map((attendee) => emailKey(attendee.email)));
+  taskModel.setEventForm({
+    ...values,
+    attendees: values.attendees.filter((attendee) => !known.has(emailKey(attendee.email))),
+  });
   taskModel.setListKey(targetKey);
   return true;
 };

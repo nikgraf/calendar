@@ -1,11 +1,15 @@
-import type {
-  EventToTaskLoss,
-  MoveRoute,
-  TaskConvertValues,
-  TaskMoveLoss,
-  TaskProvider,
+import {
+  type EventConvertSource,
+  eventToTaskLoss,
+  type EventToTaskLoss,
+  type MoveRoute,
+  type TaskConvertValues,
+  taskMoveLoss,
+  type TaskMoveLoss,
+  type TaskProvider,
+  taskToEventLoss,
+  type TaskToEventLoss,
 } from '@calendar/core';
-import { taskMoveLoss } from '@calendar/core';
 
 /** The to-do form's fields only a Reminders list can hold. */
 export type ReminderOnlyValues = Pick<
@@ -35,28 +39,56 @@ export const formMoveLoss = (
 };
 
 /**
- * What a conversion of an event drops, the fields typed on the reminder it
- * was to become included. `carried` is what the switch took over from the
- * event: that part is the stored preview's to name, which leaves out the
- * calendar's default notifications though they arrive as alerts. The link
- * is no loss, it goes into the notes.
+ * What a conversion of an event drops, the fields typed since it was opened
+ * included: on the event form before the switch (`eventForm`, its guests
+ * only those the stored event lacks) and on the reminder it was to become
+ * (`form`, against `carried`, what the switch took over). The calendar's
+ * default notifications arrive as alerts and are no loss of the event's.
+ * The link is none either, it goes into the notes.
  */
 export const formConvertLoss = (
   stored: EventToTaskLoss,
-  form: ReminderOnlyValues,
-  carried: ReminderOnlyValues | undefined,
-  target: TaskProvider,
+  {
+    carried,
+    eventForm,
+    form,
+    target,
+  }: {
+    readonly carried: ReminderOnlyValues | undefined;
+    readonly eventForm: EventConvertSource | undefined;
+    readonly form: ReminderOnlyValues;
+    readonly target: TaskProvider;
+  },
 ): EventToTaskLoss & { readonly priority: boolean } => {
-  if (target !== 'google') {
-    return { ...stored, priority: false };
-  }
-  const typedAlarm = form.alarms.some((alarm) => !carried?.alarms.includes(alarm));
+  const edited = eventToTaskLoss(eventForm ?? { isAllDay: true }, target, 0);
+  const toGoogle = target === 'google';
+  const typedAlarm =
+    toGoogle && form.alarms.some((alarm) => carried?.alarms.includes(alarm) !== true);
   return {
     ...stored,
-    dueTime: stored.dueTime || (form.dueTime !== undefined && carried?.dueTime === undefined),
-    priority: form.priority !== undefined,
+    attendees: stored.attendees + edited.attendees,
+    dueTime:
+      stored.dueTime ||
+      edited.dueTime ||
+      (toGoogle && form.dueTime !== undefined && carried?.dueTime === undefined),
+    location: stored.location || edited.location,
+    priority: toGoogle && form.priority !== undefined,
     recurrence:
-      stored.recurrence || (form.recurrence !== undefined && carried?.recurrence === undefined),
-    reminders: typedAlarm ? Math.max(stored.reminders, form.alarms.length) : stored.reminders,
+      stored.recurrence ||
+      (toGoogle && form.recurrence !== undefined && carried?.recurrence === undefined),
+    reminders: Math.max(stored.reminders, edited.reminders, typedAlarm ? form.alarms.length : 0),
+  };
+};
+
+/** What a to-do's conversion to an event drops, with what its form held at the switch (`form`). */
+export const formEventLoss = (
+  stored: TaskToEventLoss,
+  form: Pick<TaskConvertValues, 'alarms' | 'priority'> | undefined,
+): TaskToEventLoss => {
+  const typed = taskToEventLoss({ alarms: form?.alarms, priority: form?.priority });
+  return {
+    ...stored,
+    alarmsAfterDue: Math.max(stored.alarmsAfterDue, typed.alarmsAfterDue),
+    priority: stored.priority || typed.priority,
   };
 };

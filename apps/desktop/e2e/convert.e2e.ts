@@ -459,5 +459,41 @@ describe('Converting between events and tasks', () => {
     expect((await readEvents(app.userDataDir)).some((event) => event.id === 'evt-allday')).toBe(
       true,
     );
+    await cdp.clickButtonWithText('Cancel');
+    await cdp.answerDiscard(true);
+    await cdp.waitUntil(
+      (_: PageKit, text: string) => !document.body.textContent.includes(text),
+      'Convert to task',
+    );
+  });
+
+  it('asks about a place typed on a saved event before it becomes a to-do', async () => {
+    const { cdp } = app;
+    await cdp.openEditor('[title^="Spring clean"]');
+    await cdp.evaluate(($) => $.setValue('input[aria-label="Location"]', 'Room 4B'));
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'Convert to reminder');
+    await cdp.clickButtonWithText('Save');
+    const summary = await cdp.waitForValue(($) => $.text('[data-testid="move-confirm"]'));
+    expect(summary).toContain('Converting this event to a reminder drops the location.');
+    await cdp.clickButtonWithText('Convert anyway');
+    await expect
+      .poll(async () =>
+        (await readTasks(app.userDataDir)).some((task) => task.title === 'Spring clean'),
+      )
+      .toBe(true);
+  });
+
+  it('asks about a priority typed on a saved to-do before it becomes an event', async () => {
+    const { cdp } = app;
+    await cdp.clickTaskChip('[data-testid^="timed-task-"][title^="Plain event"]');
+    await cdp.waitUntil(heading, 'Edit reminder');
+    await cdp.clickButtonWithText('High');
+    await clickTestId('mode-event');
+    await cdp.waitUntil(heading, 'Convert to event');
+    await cdp.clickButtonWithText('Save');
+    const summary = await cdp.waitForValue(($) => $.text('[data-testid="move-confirm"]'));
+    expect(summary).toContain('Converting this task to an event drops the priority.');
+    await cdp.clickButtonWithText('Keep as task');
   });
 });

@@ -1,12 +1,21 @@
 import {
+  EventReminders,
   eventToTaskLoss,
   eventToTaskLossSummary,
   isEventToTaskLossy,
+  ReminderOverride,
   taskMoveLoss,
   taskMoveLossSummary,
+  taskToEventLoss,
+  taskToEventLossSummary,
 } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
-import { formConvertLoss, formMoveLoss, type ReminderOnlyValues } from './taskFormLoss.ts';
+import {
+  formConvertLoss,
+  formEventLoss,
+  formMoveLoss,
+  type ReminderOnlyValues,
+} from './taskFormLoss.ts';
 
 const empty: ReminderOnlyValues = { alarms: [] };
 const typed: ReminderOnlyValues = {
@@ -49,30 +58,80 @@ describe('formMoveLoss', () => {
 describe('formConvertLoss', () => {
   const verb = 'Converting this event to a task';
   const allDay = eventToTaskLoss({ isAllDay: true }, 'google', 0);
+  const untouched = { carried: empty, eventForm: { isAllDay: true }, form: empty } as const;
 
   it('names the fields typed on the reminder an event was to become', () => {
-    const loss = formConvertLoss(allDay, typed, empty, 'google');
+    const loss = formConvertLoss(allDay, { ...untouched, form: typed, target: 'google' });
     expect(eventToTaskLossSummary(loss, verb)).toBe(
       `${verb} drops the time, 1 notification, the priority and the repeat rule.`,
     );
-    const priority = formConvertLoss(allDay, { ...empty, priority: 'low' }, empty, 'google');
+    const priority = formConvertLoss(allDay, {
+      ...untouched,
+      form: { ...empty, priority: 'low' },
+      target: 'google',
+    });
     expect(isEventToTaskLossy(priority)).toBe(true);
     expect(eventToTaskLossSummary(priority, verb)).toBe(`${verb} drops the priority.`);
   });
 
-  it('leaves what the event brought along to the stored preview', () => {
-    // The calendar's default notifications arrive as alerts and are no loss of the event's.
-    const { priority: _, ...carried } = typed;
-    const loss = formConvertLoss(allDay, carried, carried, 'google');
-    expect(isEventToTaskLossy(loss)).toBe(false);
-    // One changed on the reminder is the person's own.
-    expect(formConvertLoss(allDay, { ...carried, alarms: [-5] }, carried, 'google').reminders).toBe(
-      1,
+  it('names the fields typed on the event form before the switch', () => {
+    const eventForm = {
+      attendees: [{ email: 'anna@example.com' }],
+      isAllDay: false,
+      location: 'Room 4',
+      reminders: EventReminders.make({
+        overrides: [ReminderOverride.make({ method: 'popup', minutes: 10 })],
+        useDefault: false,
+      }),
+    };
+    const carried = { alarms: [-10], dueTime: '10:00' };
+    const stored = eventToTaskLoss(
+      { attendees: [{ email: 'ben@example.com' }], isAllDay: true },
+      'google',
+      0,
     );
+    const loss = formConvertLoss(stored, { carried, eventForm, form: carried, target: 'google' });
+    expect(eventToTaskLossSummary(loss, verb)).toBe(
+      `${verb} drops 2 guests, the time, the location and 1 notification.`,
+    );
+    // A reminder keeps the time and the alert.
+    const reminder = formConvertLoss(eventToTaskLoss({ isAllDay: true }, 'apple', 0), {
+      carried,
+      eventForm,
+      form: carried,
+      target: 'apple',
+    });
+    expect(eventToTaskLossSummary(reminder, verb)).toBe(`${verb} drops 1 guest and the location.`);
   });
 
-  it('loses nothing typed when it ends in a Reminders list', () => {
+  it('does not count the calendar’s default notifications, which arrive as alerts', () => {
+    const eventForm = {
+      isAllDay: true,
+      reminders: EventReminders.make({ overrides: [], useDefault: true }),
+    };
+    const carried = { alarms: [-30] };
+    const lossOf = (alarms: ReadonlyArray<number>) =>
+      formConvertLoss(allDay, { carried, eventForm, form: { alarms }, target: 'google' });
+    expect(isEventToTaskLossy(lossOf([-30]))).toBe(false);
+    // One changed on the reminder is the person's own.
+    expect(lossOf([-5]).reminders).toBe(1);
+  });
+
+  it('loses nothing typed on the reminder when it ends in a Reminders list', () => {
     const toApple = eventToTaskLoss({ isAllDay: true }, 'apple', 0);
-    expect(isEventToTaskLossy(formConvertLoss(toApple, typed, empty, 'apple'))).toBe(false);
+    const loss = formConvertLoss(toApple, { ...untouched, form: typed, target: 'apple' });
+    expect(isEventToTaskLossy(loss)).toBe(false);
+  });
+});
+
+describe('formEventLoss', () => {
+  it('names a priority and a late alert typed on the to-do before the switch', () => {
+    const verb = 'Converting this task to an event';
+    const stored = taskToEventLoss({}, 1);
+    expect(formEventLoss(stored, undefined)).toEqual(stored);
+    const loss = formEventLoss(stored, { alarms: [-15, 30], priority: 'high' });
+    expect(taskToEventLossSummary(loss, verb)).toBe(
+      `${verb} deletes its subtask and drops the priority and 1 alert after the due time.`,
+    );
   });
 });

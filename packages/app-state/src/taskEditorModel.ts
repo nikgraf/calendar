@@ -4,6 +4,7 @@ import {
   convertSourceOf,
   defaultTodoList,
   repeatUntilError,
+  type EventConvertSource,
   type EventRecord,
   eventToTaskLossSummary,
   isEventToTaskLossy,
@@ -238,6 +239,8 @@ export const useTaskEditorModel = ({
   const [convertScope, setConvertScope] = useState<RecurringScope | undefined>(undefined);
   // The Reminders-only fields that came from the event, not from the person (`formConvertLoss`).
   const [carried, setCarried] = useState<ReminderOnlyValues | undefined>(undefined);
+  // The event form at that flip, whose unsaved edits the stored event lacks.
+  const [eventForm, setEventForm] = useState<EventConvertSource | undefined>(undefined);
   const write = useOneWrite();
   /** One write at a time, the last one's reason gone as the next begins. */
   const begin = (next: () => Promise<void>) =>
@@ -504,7 +507,12 @@ export const useTaskEditorModel = ({
         const target = { accountId, taskListId };
         // The stored event and what was typed since decide what is lost; ask before writing anything.
         const preview = await mutations.previewEventToTask({ ...source, target });
-        const loss = formConvertLoss(preview.loss, reminderOnly(), carried, provider);
+        const loss = formConvertLoss(preview.loss, {
+          carried,
+          eventForm,
+          form: reminderOnly(),
+          target: provider,
+        });
         const summary = eventToTaskLossSummary(
           loss,
           provider === 'apple'
@@ -678,6 +686,8 @@ export const useTaskEditorModel = ({
     setConvertScope,
     setDueDate,
     setDueTime,
+    /** The event form a conversion left, for Save to name what was typed there. */
+    setEventForm,
     setListKey,
     setNotes,
     setPriority,
