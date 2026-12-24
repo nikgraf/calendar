@@ -1,5 +1,6 @@
 import { EventRecord, type NotificationTarget } from '@calendar/core';
 import { expect, it, vi } from 'vite-plus/test';
+import type { EditorHost } from './EditorHost.tsx';
 
 const state = vi.hoisted(() => ({
   event: undefined as unknown,
@@ -7,22 +8,56 @@ const state = vi.hoisted(() => ({
   router: { back: vi.fn(), dismissTo: vi.fn(), navigate: vi.fn(), push: vi.fn() },
   tap: undefined as ((target: NotificationTarget) => void) | undefined,
 }));
+/** The host's hooks between renders: state, refs and effects survive as in React. */
+const hooks = vi.hoisted(() => {
+  const slots: Array<unknown> = [];
+  const kept = {
+    effects: [] as Array<() => void>,
+    index: 0,
+    slot: <T,>(initial: () => T): { value: T } => {
+      const index = kept.index;
+      kept.index += 1;
+      slots[index] ??= { value: initial() };
+      return slots[index] as { value: T };
+    },
+  };
+  return kept;
+});
+const keepEffect = (effect: () => (() => void) | undefined, deps: ReadonlyArray<unknown>) => {
+  const last = hooks.slot(() => ({
+    cleanup: undefined as (() => void) | undefined,
+    deps: undefined as ReadonlyArray<unknown> | undefined,
+  }));
+  if (last.value.deps?.every((dep, index) => Object.is(dep, deps[index]))) {
+    return;
+  }
+  hooks.effects.push(() => {
+    last.value.cleanup?.();
+    last.value = { cleanup: effect(), deps };
+  });
+};
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
   useCallback: <T,>(callback: T) => callback,
-  useEffect: (effect: () => void) => {
-    effect();
-  },
+  useEffect: keepEffect,
   useEffectEvent: <T,>(callback: T) => callback,
-  useLayoutEffect: () => {},
-  useRef: <T,>(current: T) => ({ current }),
-  useState: <T,>(value: T) => [value, () => {}],
+  useLayoutEffect: keepEffect,
+  useRef: <T,>(current: T) => hooks.slot(() => ({ current })).value,
+  useState: <T,>(initial: T) => {
+    const kept = hooks.slot(() => initial);
+    return [
+      kept.value,
+      (next: T | ((current: T) => T)) => {
+        kept.value = typeof next === 'function' ? (next as (current: T) => T)(kept.value) : next;
+      },
+    ];
+  },
 }));
 vi.mock('react-native', () => ({
   AppState: { addEventListener: () => ({ remove: () => {} }) },
   Linking: { addEventListener: () => ({ remove: () => {} }) },
 }));
-vi.mock('expo-router', () => ({ router: state.router, usePathname: () => '/editor' }));
+vi.mock('expo-router', () => ({ router: state.router, usePathname: () => '/' }));
 vi.mock('@calendar/app-state', () => ({
   findNotificationEvent: () => Promise.resolve(state.event),
   useCalendars: () => [],
@@ -56,10 +91,21 @@ vi.mock('./TaskFoldSheet.tsx', () => ({ TaskFoldSheet: 'TaskFoldSheet' }));
 
 const { EditorHostProvider } = await import('./EditorHost.tsx');
 
+/** Renders the host as React would after a change, and returns what it offers the screens. */
+const render = (): EditorHost => {
+  hooks.index = 0;
+  const { value } = EditorHostProvider({ children: null }).props as { value: EditorHost };
+  for (const effect of hooks.effects.splice(0)) {
+    effect();
+  }
+  return value;
+};
+
 // `navigate('/')` from a route over the tabs (the editor, Settings) pushes a
-// second calendar onto it, and the host's `back()` then takes that one
-// instead of the sheet. `dismissTo` goes back to the one underneath.
-it('takes a tapped invitation to the calendar already there, never a second one', async () => {
+// second calendar onto it. `dismissTo` goes back to the one underneath and
+// takes the sheet's route along, so a `back()` of the host's own would have
+// nothing left to pop.
+it('takes a tapped invitation to the calendar under the open sheet, in one move', async () => {
   const event = EventRecord.make({
     accountId: 'fixture',
     calendarId: 'primary',
@@ -75,7 +121,12 @@ it('takes a tapped invitation to the calendar already there, never a second one'
     updatedAt: 1,
   });
   state.event = event;
-  EditorHostProvider({ children: null });
+  render().openEvent(event);
+  // The first render shows the sheet's content, the second has it settled.
+  render();
+  render().onEditorShown();
+  expect(state.router.push).toHaveBeenCalledExactlyOnceWith('/editor');
+
   state.tap!({
     accountId: 'fixture',
     answerEventId: 'review',
@@ -87,6 +138,8 @@ it('takes a tapped invitation to the calendar already there, never a second one'
   await vi.waitFor(() =>
     expect(state.requestInvitation).toHaveBeenCalledWith({ answerEventId: 'review', event }),
   );
+  render();
   expect(state.router.dismissTo).toHaveBeenCalledExactlyOnceWith('/');
   expect(state.router.navigate).not.toHaveBeenCalled();
+  expect(state.router.back).not.toHaveBeenCalled();
 });
