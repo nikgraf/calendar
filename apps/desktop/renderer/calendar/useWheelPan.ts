@@ -94,8 +94,10 @@ export const useWheelPan = ({
   const [controller] = useState(() => {
     const pan = createWheelPan({ gestureGapMs: GESTURE_GAP_MS });
     let releaseTimer: ReturnType<typeof setTimeout> | null = null;
-    // The wheel went quiet while a pointer was held: the snap waits for it.
-    let releasePending = false;
+    // The wheel went quiet while a pointer was held: the snap waits for it,
+    // with the day width of that moment. What the pointer's release opens
+    // can narrow the days, and the swipe would count for more of them.
+    let pendingWidth: number | null = null;
     let settleFrame: number | null = null;
     // A release() committed days; the settle starts once they re-anchor.
     let awaitingSettle = false;
@@ -121,7 +123,7 @@ export const useWheelPan = ({
     const dayWidth = (): number =>
       (viewportRef.current?.clientWidth ?? 0) / visibleDayCountRef.current;
     const clearReleaseTimer = () => {
-      releasePending = false;
+      pendingWidth = null;
       if (releaseTimer !== null) {
         clearTimeout(releaseTimer);
         releaseTimer = null;
@@ -204,13 +206,13 @@ export const useWheelPan = ({
         sliding = true;
       }
     };
-    const release = () => {
+    const release = (width: number) => {
       releaseTimer = null;
       if (pointerHeld) {
-        releasePending = true;
+        pendingWidth = width;
         return;
       }
-      const { commitDays } = pan.release(dayWidth());
+      const { commitDays } = pan.release(width);
       if (commitDays !== 0) {
         // The settle starts from onDaysChanged once the shift re-anchors.
         awaitingSettle = true;
@@ -311,17 +313,17 @@ export const useWheelPan = ({
           onCommitDaysRef.current(result.commitDays);
         }
         clearReleaseTimer();
-        releaseTimer = setTimeout(release, GESTURE_GAP_MS);
+        releaseTimer = setTimeout(() => release(dayWidth()), GESTURE_GAP_MS);
       },
       pointerDown: () => {
         pointerHeld = true;
       },
       pointerUp: () => {
         pointerHeld = false;
-        if (releasePending) {
-          releasePending = false;
+        if (pendingWidth !== null) {
           // After this event's own handlers, as below.
-          releaseTimer = setTimeout(release, 0);
+          releaseTimer = setTimeout(release, 0, pendingWidth);
+          pendingWidth = null;
         }
         if (endPending) {
           endPending = false;

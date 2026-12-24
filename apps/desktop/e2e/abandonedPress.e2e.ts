@@ -264,6 +264,36 @@ describe('A press on an item that is given up', () => {
     await cdp.waitUntil(($) => !$.has('[data-testid="inspector"]'));
   });
 
+  it('goes back to its day after a short swipe, though the opened event narrows the days', async () => {
+    const { cdp } = app;
+    // So narrow that the panel opens for the event, and at once: the days
+    // are half as wide by the time the swipe ends.
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      deviceScaleFactor: 0,
+      height: 768,
+      mobile: false,
+      width: 1024,
+    });
+    await cdp.reducedMotion('reduce');
+    try {
+      await cdp.clickTestId('view-day');
+      await cdp.waitUntil(($) => !$.has('[data-testid="panel"]'));
+      const from = await cdp.locate(PLAN);
+      const before = await cdp.evaluate(($) => $.text('h1'));
+      await cdp.mouse('mousePressed', from.x, from.y);
+      await swipe(0.4);
+      await cdp.mouse('mouseReleased', from.x, from.y);
+      await cdp.waitUntil(($) => $.text('[data-testid="inspector-title"]') === 'Plan the week');
+      await pause(500);
+      expect(await cdp.evaluate(($) => $.text('h1'))).toBe(before);
+      await cdp.pressEscape();
+      await cdp.waitUntil(($) => !$.has('[data-testid="inspector"]'));
+    } finally {
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
+      await cdp.reducedMotion();
+    }
+  });
+
   it('drags nothing once the page was turned under a still press', async () => {
     const { cdp } = app;
     await cdp.clickTestId('view-day');
