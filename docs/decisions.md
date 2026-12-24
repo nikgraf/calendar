@@ -89,6 +89,11 @@ These choices still shape Solunivo. For how they work, see the
   contain the latest `main`, since every merge would then cost the other open
   PRs a full CI run. Open: two PRs that are green apart can still break `main`
   together, as #516 and #520 did.
+- **The website's workflow runs no app tests** (2026-12-24, #535). CI treats
+  `website.yml` like the website's own files, since it only builds and deploys
+  the site. Rejected: ignoring every workflow, because `ci.yml` and `gate.yml`
+  define the app jobs and a new workflow should count as code until someone
+  decides otherwise.
 - **Provider tests** (2026-12-11, #450). Run the same Google scenarios against
   the fake and the live service. The fake gives fast feedback on PRs. Only a
   live run can tell us whether the fake still matches Google.
