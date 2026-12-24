@@ -169,6 +169,10 @@ credentials in EAS and the `EXPO_TOKEN` repository secret. A missing token
 skips publishing. An Apple `403 PLA Update available` needs the account holder
 to accept the agreement before you retry.
 
+`EXPO_TOKEN` is stored twice: under Actions secrets and under Dependabot
+secrets, the only ones its PRs can read. Renew both together. With an old one,
+the iOS tests of Dependabot's PRs fail and `main` won't take those PRs.
+
 ### Local Xcode build
 
 From the repo root:
