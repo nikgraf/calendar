@@ -30,6 +30,14 @@ These choices still shape Solunivo. For how they work, see the
   experimental `unstable_useIsNavigating`. Open: a code that waited while the
   setup went on to "Copied" is read on the way back or after Finish, and one
   opened during an import on Settings File still opens Read Code over it.
+- **Copying settings on the Mac, when steps overlap** (2026-12-24, #528). The
+  code reader keeps reading behind the open file panel. A chosen file beats a
+  code, and a cancelled panel takes nothing away. A failed import keeps its
+  preview, so it can be tried again; it used to close it. On "Copied" a Google
+  sign-in and macOS's permission questions run side by side, and the sign-in
+  has a Cancel. Rejected: one action at a time, as on the iPhone, where the
+  sign-in covers the app. On the Mac a forgotten browser tab would block every
+  other button for five minutes. Open: one Google sign-in runs at a time.
 - **Startup failures** (2026-12-01, #374, #392, #505). Check each migration's
   ID and name. Append new migrations rather than renaming old ones. If a
   database has an unknown history, explain the failure instead of deleting
