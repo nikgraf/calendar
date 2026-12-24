@@ -287,7 +287,10 @@ describe('switchEditorMode on a saved item with fields typed and not saved', () 
   } as const;
 
   /** A saved Google task shown as a reminder, holding `values`, switched back to Task; the answer is no. */
-  const switchBack = async (values: Partial<TaskConvertValues>) => {
+  const switchBack = async (
+    values: Partial<TaskConvertValues>,
+    from: 'event' | 'todo' = 'todo',
+  ) => {
     const asked: Array<string> = [];
     const { model, picked } = taskModel('apple-reminders:reminders');
     const form = {
@@ -310,7 +313,7 @@ describe('switchEditorMode on a saved item with fields typed and not saved', () 
         return Promise.resolve(false);
       },
       eventModel,
-      from: 'todo',
+      from,
       latest: () => ({ eventModel, taskModel: form }),
       sourceKind: 'task',
       taskModel: form,
@@ -321,6 +324,12 @@ describe('switchEditorMode on a saved item with fields typed and not saved', () 
   it('asks before a Google task shown as a reminder goes back to its own list', async () => {
     expect(await switchBack({ priority: 'high', url: 'https://example.com' })).toEqual({
       asked: ['Switching to a task drops the priority and the URL.'],
+      picked: [],
+      switched: false,
+    });
+    // The same by way of the event form.
+    expect(await switchBack({ priority: 'high' }, 'event')).toEqual({
+      asked: ['Switching to a task drops the priority.'],
       picked: [],
       switched: false,
     });

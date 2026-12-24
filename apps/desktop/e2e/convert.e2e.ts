@@ -159,6 +159,17 @@ const seed = {
       title: 'Buy milk',
       updatedAt: 1,
     }),
+    TaskRecord.make({
+      accountId: APPLE_REMINDERS_ACCOUNT_ID,
+      dueDate: isoToday,
+      dueTime: '17:30',
+      id: 'ek-rem-3',
+      listId: 'ek-list-1',
+      provider: 'apple',
+      status: 'needsAction',
+      title: 'Book tickets',
+      updatedAt: 1,
+    }),
   ],
 };
 
@@ -184,6 +195,17 @@ const remindersFixture: RemindersFixture = {
       listId: 'ek-list-1',
       priority: 0,
       title: 'Buy milk',
+      updatedAt: 1,
+    },
+    {
+      alarms: [],
+      completed: false,
+      dueDate: isoToday,
+      dueTime: '17:30',
+      id: 'ek-rem-3',
+      listId: 'ek-list-1',
+      priority: 0,
+      title: 'Book tickets',
       updatedAt: 1,
     },
   ],
@@ -308,7 +330,7 @@ describe('Converting between events and tasks', () => {
     expect(await cdp.evaluate(($) => $.has('[data-testid="move-confirm"]'))).toBe(false);
     const ops = await readPendingOps(app.userDataDir);
     expect(ops.some((op) => op.kind === 'delete' && op.eventId === 'evt-plain')).toBe(true);
-    await cdp.locate('[data-testid^="timed-task-"][title^="Plain event"]');
+    await cdp.locate('[data-testid="timed-task-ek-rem-3"]');
   });
 
   it('converts a reminder into an event after confirming what it drops', async () => {
@@ -486,7 +508,7 @@ describe('Converting between events and tasks', () => {
 
   it('asks about a priority typed on a saved to-do before it becomes an event', async () => {
     const { cdp } = app;
-    await cdp.clickTaskChip('[data-testid^="timed-task-"][title^="Plain event"]');
+    await cdp.clickTaskChip('[data-testid="timed-task-ek-rem-3"]');
     await cdp.waitUntil(heading, 'Edit reminder');
     await cdp.clickButtonWithText('High');
     await clickTestId('mode-event');

@@ -66,7 +66,7 @@ const agreeLoss = async (
  * asked here: Save previews the stored record against the list or
  * calendar picked by then, and adds what the forms held beyond it
  * (`taskFormLoss.ts`). A Google task shown as a reminder and switched back
- * is the exception: that is no move, so the switch asks. A series'
+ * to a task is the exception: that is no move, so the switch asks. A series'
  * event carries what its scope takes: the rule with "All events", none
  * with "This event" — one occurrence becomes one to-do. The task model
  * is told that scope with the fields (`setConvertScope`), so Save
@@ -167,43 +167,44 @@ export const switchEditorMode = async ({
     return false;
   }
 
+  // A reminder shown as a task: its time, alerts, priority and rule have no
+  // home on a Google list. A new one's URL folds into the notes. A Google
+  // task shown as a reminder goes back to its own list, by way of the event
+  // form or not: Save is a plain update there, which leaves them out, the
+  // URL too. An existing reminder moves on Save, which asks then.
+  const agreeReminderLoss = (): Promise<boolean> => {
+    const backToGoogle = existingTask?.provider === 'google';
+    if (next !== 'task' || taskModel.provider !== 'apple' || (existingTask && !backToGoogle)) {
+      return Promise.resolve(true);
+    }
+    return agreeLoss(confirm, () => {
+      const values = latest().taskModel.values();
+      const loss = taskMoveLoss(
+        {
+          alarms: values.alarms,
+          dueTime: values.dueTime,
+          priority: values.priority,
+          recurrence: values.recurrence,
+          ...(backToGoogle ? { url: values.url } : {}),
+        },
+        { sameAccount: false, source: 'apple', target: 'google' },
+      );
+      return isTaskMoveLossy(loss)
+        ? {
+            kind: 'switch',
+            subject: from === 'event' ? 'event' : 'reminder',
+            summary: taskMoveLossSummary(loss, 'Switching to a task'),
+            target: 'task',
+          }
+        : undefined;
+    });
+  };
+
   if (from === 'todo') {
     // Task ↔ Reminder: the same form values on a list of the other
-    // provider. A new reminder's time, alerts, priority and rule have no
-    // home on a Google list (its URL folds into the notes). Neither have
-    // those typed on a Google task shown as a reminder: back in its own
-    // list Save is a plain update, which leaves them out (the URL too). An
-    // existing reminder moves on Save, which asks then.
-    const backToGoogle = existingTask?.provider === 'google';
-    if (
-      (sourceKind === 'new' || backToGoogle) &&
-      next === 'task' &&
-      taskModel.provider === 'apple'
-    ) {
-      const agreed = await agreeLoss(confirm, () => {
-        const values = latest().taskModel.values();
-        const loss = taskMoveLoss(
-          {
-            alarms: values.alarms,
-            dueTime: values.dueTime,
-            priority: values.priority,
-            recurrence: values.recurrence,
-            ...(backToGoogle ? { url: values.url } : {}),
-          },
-          { sameAccount: false, source: 'apple', target: 'google' },
-        );
-        return isTaskMoveLossy(loss)
-          ? {
-              kind: 'switch',
-              subject: 'reminder',
-              summary: taskMoveLossSummary(loss, 'Switching to a task'),
-              target: 'task',
-            }
-          : undefined;
-      });
-      if (!agreed) {
-        return false;
-      }
+    // provider. An event being converted asks on Save.
+    if (sourceKind !== 'event' && !(await agreeReminderLoss())) {
+      return false;
     }
     taskModel.setListKey(targetKey);
     return true;
@@ -212,6 +213,9 @@ export const switchEditorMode = async ({
   if (sourceKind === 'task') {
     // Back from the event form to a to-do: the task form was never
     // touched; the other provider's list makes it a move on Save.
+    if (!(await agreeReminderLoss())) {
+      return false;
+    }
     taskModel.setListKey(targetKey);
     return true;
   }
