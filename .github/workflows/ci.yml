@@ -32,10 +32,11 @@ jobs:
   # affect the desktop jobs, and one only under apps/desktop/ or
   # packages/agent/ (desktop-only, see AGENTS.md) cannot affect iOS — a
   # desktop-only PR ran the ~40-minute iOS e2e anyway. Everything else
-  # (the shared packages, root config, the lockfile, workflows, brand/)
+  # (the shared packages, root config, the lockfile, other workflows, brand/)
   # runs both. apps/ios/assets/ holds brand exports that packaging smoke
   # checks (brand:check), so it counts for the desktop jobs as well.
-  # apps/web/ (the website) is neither app's code: only the gate runs.
+  # The website is neither app's code, so only the gate runs for apps/web/
+  # and for website.yml, which builds and deploys nothing but the site.
   changes:
     name: Classify changed paths
     runs-on: ubuntu-latest
@@ -69,10 +70,10 @@ jobs:
             exit 0
           fi
           echo "$files"
-          # Docs-only: every path is Markdown or lives under docs/. grep
-          # finds no line then and exits 1, which `bash -e` (how Actions
-          # runs this step) would treat as a failure.
-          code=$(echo "$files" | grep -vE '^(docs/.*|([^/]+/)*[^/]+\.md)$' || true)
+          # Neither app's code: Markdown, docs/ and the website's workflow.
+          # When nothing else changed, grep finds no line and exits 1, which
+          # `bash -e` (how Actions runs this step) would treat as a failure.
+          code=$(echo "$files" | grep -vE '^(docs/.*|([^/]+/)*[^/]+\.md|\.github/workflows/website\.yml)$' || true)
           desktop=false
           ios=false
           if [ -n "$code" ]; then

@@ -266,8 +266,8 @@ closed, or if the PR is still labelled and has a newer push.
 ## CI
 
 [ci.yml](../.github/workflows/ci.yml) runs the shared gate and selects Mac and
-iOS jobs by path. Markdown-only changes skip macOS jobs. CI repacks a matching
-EAS simulator build with fixture JavaScript, without Metro.
+iOS jobs by path. Changes to only Markdown or the website skip macOS jobs. CI
+repacks a matching EAS simulator build with fixture JavaScript, without Metro.
 
 **CI result** is the one check that covers the whole run. It fails when a job
 failed, or was skipped although the change needed it. Its log names the job:
