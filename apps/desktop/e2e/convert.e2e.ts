@@ -278,6 +278,45 @@ describe('Converting between events and tasks', () => {
     );
   });
 
+  it('leaves a to-do without a due date so through a look at the event, until that repeats', async () => {
+    const { cdp } = app;
+    const REPEAT = 'select[aria-label="Repeat"]';
+    const undated = ($: PageKit) => $.has('[data-testid="task-no-due-date"]');
+    const button = await cdp.locate('[aria-label="New event"]');
+    await cdp.click(button.x, button.y);
+    await cdp.waitUntil(heading, 'New event');
+    await cdp.showEditorView('form');
+    await cdp.evaluate(($, title: string) => $.setValue(title, 'Someday'), TITLE);
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'New reminder');
+    await clickTestId('task-due-none');
+    await cdp.waitUntil(undated);
+    await clickTestId('mode-event');
+    await cdp.waitUntil(heading, 'New event');
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'New reminder');
+    expect(await cdp.evaluate(undated)).toBe(true);
+    // Only a dated reminder repeats: the rule brings the event's day with it.
+    await clickTestId('mode-event');
+    await cdp.waitUntil(heading, 'New event');
+    await cdp.evaluate(($, repeat: string) => {
+      const select = $.el<HTMLSelectElement>(repeat)!;
+      select.value = 'weekly';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }, REPEAT);
+    await cdp.waitUntil(($, repeat: string) => $.value(repeat) === 'weekly', REPEAT);
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'New reminder');
+    expect(await cdp.evaluate(undated)).toBe(false);
+    expect(await cdp.evaluate(($, repeat: string) => $.value(repeat), REPEAT)).toBe('weekly');
+    await cdp.clickButtonWithText('Cancel');
+    await cdp.answerDiscard(true);
+    await cdp.waitUntil(
+      (_: PageKit, text: string) => !document.body.textContent.includes(text),
+      'New reminder',
+    );
+  });
+
   it('keeps what was typed on a converted event through a look at the event', async () => {
     const { cdp } = app;
     const NOTES = 'textarea[placeholder="Add notes"]';

@@ -535,6 +535,14 @@ describe('switchEditorMode there and back', () => {
     expect(took).toEqual(['event', 'to-do, its due day kept', 'event, its times kept', 'to-do']);
   });
 
+  it('gives a to-do without a due day the event’s day once the event repeats', async () => {
+    const { flip, now, took } = editor('new');
+    await flip('event');
+    now.event = { ...plain, recurrence: ['RRULE:FREQ=WEEKLY'] };
+    await flip('reminder');
+    expect(took).toEqual(['event', 'to-do']);
+  });
+
   it('carries whole again once another draft took the forms', async () => {
     const { carry, flip, took } = editor('new');
     await flip('event');

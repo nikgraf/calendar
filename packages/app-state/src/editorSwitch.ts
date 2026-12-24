@@ -181,7 +181,7 @@ const fillEvent = async ({
  * untouched, and flipping to the other kind again finds what was typed
  * there, unless the original form was edited since. A new item keeps what
  * the other side cannot hold (an event's end, a to-do without a due day)
- * while its day and time stay. Only the newest switch lands (`stands`).
+ * while its day and time stay; a rule given to the event dates the to-do. Only the newest switch lands (`stands`).
  * Resolves whether the mode changed.
  */
 export const switchEditorMode = async ({
@@ -331,8 +331,13 @@ export const switchEditorMode = async ({
   const event = eventModel.existing;
   if (event === undefined) {
     const values = latest().eventModel.values();
-    taskModel.adopt(eventValuesToTaskValues(values, timeZone), {
-      keepDue: carry.current !== null && sameTimes(values, latest().taskModel.values(), timeZone),
+    const carried = eventValuesToTaskValues(values, timeZone);
+    taskModel.adopt(carried, {
+      keepDue:
+        carry.current !== null &&
+        // Only a to-do with a due day repeats: a rule brings its day.
+        carried.recurrence === undefined &&
+        sameTimes(values, latest().taskModel.values(), timeZone),
     });
     carry.current = { source: JSON.stringify(values) };
     taskModel.setListKey(targetKey);
