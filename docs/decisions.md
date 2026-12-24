@@ -53,6 +53,15 @@ These choices still shape Solunivo. For how they work, see the
   per user so new worktrees get diagnostics without separate approvals.
   Keep the checks in the checkouts so installed copies cannot drift.
   Restrict both launchers to that repository’s registered worktrees.
+- **Hooks are checked in every PR** (2026-12-24, #525). A changed hook or
+  component is modelled with react-tla and the real code replayed against the
+  model, before the reviews: 18 of the first 20 checked had a bug. `PR
+  complete` wants every changed React file named, and state logic checked.
+  Models and the library stay out of the repo, since a model goes stale with
+  the code; regression tests stay. Rejected: a CI job over kept models, and
+  a check the author decides on alone, as #514 and #518 fixed bugs in lines no
+  pattern spots. Nik waives a mechanical edit with `skip-hook-check`. Open:
+  after about five PRs, whether it finds what the reviews miss.
 - **Guards as lint rules** (2026-12-20, #491, #493, #497). A guard a built-in
   Oxlint rule can state lives in `vite.config.ts` with its reason: the array
   methods Hermes lacks, Effect's migration runner, and failure text through
