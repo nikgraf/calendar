@@ -1,6 +1,7 @@
 import {
   convertSourceOf,
   defaultTodoList,
+  type EventConvertValues,
   type EventToTaskPreview,
   eventToTaskLoss,
   eventToTaskLossSummary,
@@ -11,6 +12,7 @@ import {
   isTaskToEventLossy,
   type ItemKind,
   type PreviewEventToTaskParams,
+  type TaskConvertValues,
   taskListKeyOf,
   taskMoveLoss,
   taskMoveLossSummary,
@@ -31,12 +33,68 @@ export type EditorSourceKind = 'birthday' | 'event' | 'new' | 'task';
 export type EditorMode = 'event' | 'todo';
 
 /**
+ * The last carry between the two forms: the reading of the form it was
+ * made from. Null before the first, and once another draft took the forms
+ * (`useEditorKinds` `show`): what the hidden form holds is not this item's.
+ */
+export type LastCarry = { readonly source: string } | null;
+
+/**
+ * Holds the editor to the newest switch asked for, while a question or a
+ * preview keeps one on its way. The same kind asked for again joins that
+ * switch; any other choice, the kind on show included, takes its place, and
+ * the older one finds that it no longer stands.
+ */
+export const newestSwitch = () => {
+  let asked: { readonly next: ItemKind; result?: Promise<boolean> } | undefined;
+  return {
+    /** `run` makes the switch to `next`; it lands only while `stands`. */
+    ask: (
+      next: ItemKind,
+      shown: ItemKind,
+      run: (stands: () => boolean) => Promise<boolean>,
+    ): Promise<boolean> => {
+      if (asked?.next === next && asked.result) {
+        return asked.result;
+      }
+      if (next === shown) {
+        asked = undefined;
+        return Promise.resolve(true);
+      }
+      const mine: NonNullable<typeof asked> = { next };
+      asked = mine;
+      mine.result = run(() => asked === mine).finally(() => {
+        if (asked === mine) {
+          asked = undefined;
+        }
+      });
+      return mine.result;
+    },
+    /** The switch on its way no longer lands. */
+    drop: (): void => {
+      asked = undefined;
+    },
+  };
+};
+
+/** Whether both forms stand at one day and time, as the switch would carry it. */
+const sameTimes = (
+  event: EventConvertValues,
+  todo: Pick<TaskConvertValues, 'dueDate' | 'dueTime'>,
+  timeZone: string,
+): boolean => {
+  const { dueDate, dueTime } = eventValuesToTaskValues(event, timeZone);
+  return dueDate === todo.dueDate && dueTime === todo.dueTime;
+};
+
+/**
  * Asks about what a switch drops, and again while an answer finds it drops
  * something else: a phrase read meanwhile may have added a guest or a
- * place. Resolves whether the person agreed, at once when nothing is lost.
+ * place. Resolves whether the person agreed, at once when nothing is lost;
+ * an answer that comes after a newer switch was asked for is a no.
  */
 const agreeLoss = async (
-  confirm: EditorConfirm,
+  { confirm, stands }: { readonly confirm: EditorConfirm; readonly stands: () => boolean },
   lossNow: () =>
     | (Omit<EditorConfirmRequest, 'summary'> & { readonly summary: string | null })
     | undefined,
@@ -47,11 +105,60 @@ const agreeLoss = async (
     if (!request?.summary || request.summary === agreed) {
       return true;
     }
-    if (!(await confirm({ ...request, summary: request.summary }))) {
+    if (!(await confirm({ ...request, summary: request.summary })) || !stands()) {
       return false;
     }
     agreed = request.summary;
   }
+};
+
+/** The switch from a to-do to the event form, for a new item or a stored to-do. */
+const fillEvent = async ({
+  carry,
+  confirm,
+  eventModel,
+  latest,
+  sourceKind,
+  stands,
+  taskModel,
+  timeZone,
+}: Omit<
+  Parameters<typeof switchEditorMode>[0],
+  'from' | 'next' | 'previewEventToTask'
+>): Promise<boolean> => {
+  if (sourceKind === 'new') {
+    const agreed = await agreeLoss({ confirm, stands }, () => {
+      const source = latest().taskModel.values();
+      const loss = taskToEventLoss({
+        ...source,
+        status: source.completed ? 'completed' : 'needsAction',
+      });
+      return isTaskToEventLossy(loss)
+        ? {
+            kind: 'switch',
+            subject: todoKindOf(taskModel.provider),
+            summary: taskToEventLossSummary(loss, 'Switching to an event'),
+            target: 'event',
+          }
+        : undefined;
+    });
+    if (!agreed) {
+      return false;
+    }
+  }
+  const values = latest().taskModel.values();
+  const source = JSON.stringify(values);
+  if (sourceKind === 'task' && carry.current?.source === source) {
+    return true;
+  }
+  eventModel.adopt(taskValuesToEventValues(values, eventModel.targetProvider), {
+    keepTimes:
+      sourceKind === 'new' &&
+      carry.current !== null &&
+      sameTimes(latest().eventModel.values(), values, timeZone),
+  });
+  carry.current = { source };
+  return true;
 };
 
 /**
@@ -71,9 +178,14 @@ const agreeLoss = async (
  * from the event form carries again. A preview the backend refuses leaves
  * the event form up with the reason on it. Flipping back to the kind the
  * item already is only changes the mode, so the original form is
- * untouched. Resolves whether the mode changed.
+ * untouched, and flipping to the other kind again finds what was typed
+ * there, unless the original form was edited since. A new item keeps what
+ * the other side cannot hold (an event's end, a to-do without a due day)
+ * while its day and time stay. Only the newest switch lands (`stands`).
+ * Resolves whether the mode changed.
  */
 export const switchEditorMode = async ({
+  carry,
   confirm,
   eventModel,
   from,
@@ -81,9 +193,12 @@ export const switchEditorMode = async ({
   next,
   previewEventToTask,
   sourceKind,
+  stands,
   taskModel,
   timeZone,
 }: {
+  /** The last carry; each one made here is kept in it. */
+  readonly carry: { current: LastCarry };
   readonly confirm: EditorConfirm;
   readonly eventModel: ReturnType<typeof useEventEditorModel>;
   /** The mode the editor shows now. */
@@ -97,6 +212,8 @@ export const switchEditorMode = async ({
   /** The backend preview: it carries a series' rule and an Apple event's URL, which the record lacks. */
   readonly previewEventToTask: (params: PreviewEventToTaskParams) => Promise<EventToTaskPreview>;
   readonly sourceKind: EditorSourceKind;
+  /** Whether this is still the newest switch asked for. */
+  readonly stands: () => boolean;
   readonly taskModel: ReturnType<typeof useTaskEditorModel>;
   readonly timeZone: string;
 }): Promise<boolean> => {
@@ -108,30 +225,16 @@ export const switchEditorMode = async ({
       // Back to what it is: the event form was never touched.
       return true;
     }
-    if (sourceKind === 'new') {
-      const agreed = await agreeLoss(confirm, () => {
-        const source = latest().taskModel.values();
-        const loss = taskToEventLoss({
-          ...source,
-          status: source.completed ? 'completed' : 'needsAction',
-        });
-        return isTaskToEventLossy(loss)
-          ? {
-              kind: 'switch',
-              subject: todoKindOf(taskModel.provider),
-              summary: taskToEventLossSummary(loss, 'Switching to an event'),
-              target: 'event',
-            }
-          : undefined;
-      });
-      if (!agreed) {
-        return false;
-      }
-    }
-    eventModel.adopt(
-      taskValuesToEventValues(latest().taskModel.values(), eventModel.targetProvider),
-    );
-    return true;
+    return fillEvent({
+      carry,
+      confirm,
+      eventModel,
+      latest,
+      sourceKind,
+      stands,
+      taskModel,
+      timeZone,
+    });
   }
 
   // A task or a reminder: the list decides the provider. A list already
@@ -167,7 +270,7 @@ export const switchEditorMode = async ({
     // home on a Google list (its URL folds into the notes); an existing
     // one moves on Save, which asks then.
     if (sourceKind === 'new' && next === 'task' && taskModel.provider === 'apple') {
-      const agreed = await agreeLoss(confirm, () => {
+      const agreed = await agreeLoss({ confirm, stands }, () => {
         const values = latest().taskModel.values();
         const loss = taskMoveLoss(
           {
@@ -203,7 +306,7 @@ export const switchEditorMode = async ({
   }
   const provider = target?.provider ?? taskModel.provider;
   if (sourceKind === 'new') {
-    const agreed = await agreeLoss(confirm, () => {
+    const agreed = await agreeLoss({ confirm, stands }, () => {
       const values = latest().eventModel.values();
       // A copy's private mark is named whatever the list: before Save the
       // to-do can still go to a shared Reminders list, by hand or in words,
@@ -227,7 +330,11 @@ export const switchEditorMode = async ({
   }
   const event = eventModel.existing;
   if (event === undefined) {
-    taskModel.adopt(eventValuesToTaskValues(latest().eventModel.values(), timeZone));
+    const values = latest().eventModel.values();
+    taskModel.adopt(eventValuesToTaskValues(values, timeZone), {
+      keepDue: carry.current !== null && sameTimes(values, latest().taskModel.values(), timeZone),
+    });
+    carry.current = { source: JSON.stringify(values) };
     taskModel.setListKey(targetKey);
     return true;
   }
@@ -237,6 +344,12 @@ export const switchEditorMode = async ({
   const named = convertSourceOf(event, scope);
   if (named === undefined) {
     return false;
+  }
+  const reading = () => JSON.stringify([latest().eventModel.values(), scope]);
+  if (carry.current?.source === reading()) {
+    // Carried before and not edited since: the to-do form is as it was left.
+    taskModel.setListKey(targetKey);
+    return true;
   }
   // The stored event holds what the form never shows: a series' rule
   // (an occurrence row has no lines) and an Apple event's plain URL. One
@@ -248,7 +361,12 @@ export const switchEditorMode = async ({
   } catch (error) {
     // The stored event refused (it is gone, or an occurrence nothing can
     // address by its slot): the event form stays, and says why.
-    eventModel.showError(errorMessage(error));
+    if (stands()) {
+      eventModel.showError(errorMessage(error));
+    }
+    return false;
+  }
+  if (!stands()) {
     return false;
   }
   eventModel.showError(null);
@@ -259,6 +377,7 @@ export const switchEditorMode = async ({
     url: carried.url ?? preview.carriedUrl,
   });
   taskModel.setConvertScope(scope);
+  carry.current = { source: reading() };
   taskModel.setListKey(targetKey);
   return true;
 };

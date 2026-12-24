@@ -14,7 +14,13 @@ import {
 } from '@calendar/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EditorConfirm, useEventEditorModel } from './editorModel.ts';
-import { type EditorMode, type EditorSourceKind, switchEditorMode } from './editorSwitch.ts';
+import {
+  type EditorMode,
+  type EditorSourceKind,
+  type LastCarry,
+  newestSwitch,
+  switchEditorMode,
+} from './editorSwitch.ts';
 import { useLatest } from './latest.ts';
 import { convertQuickAddItem, type QuickAddItem } from './quickAddItem.ts';
 import { getLastUsedTaskListKey, type useTaskEditorModel } from './taskEditorModel.ts';
@@ -102,28 +108,41 @@ export const useEditorKinds = ({
   const available = ITEM_KINDS.filter((option) => option === kind || offered.includes(option));
 
   const latest = useLatest({ eventModel, taskModel });
+  const carry = useRef<LastCarry>(null);
+  const [switches] = useState(newestSwitch);
   const switchTo = useCallback(
-    async (next: ItemKind): Promise<boolean> => {
-      if (next === kind) {
-        return true;
-      }
-      const switched = await switchEditorMode({
-        confirm,
-        eventModel,
-        from: mode,
-        latest: () => latest.current,
-        next,
-        previewEventToTask,
-        sourceKind,
-        taskModel,
-        timeZone,
-      });
-      if (switched) {
-        setMode(next === 'event' ? 'event' : 'todo');
-      }
-      return switched;
-    },
-    [confirm, eventModel, kind, latest, mode, previewEventToTask, sourceKind, taskModel, timeZone],
+    (next: ItemKind): Promise<boolean> =>
+      switches.ask(next, kind, async (stands) => {
+        const switched = await switchEditorMode({
+          carry,
+          confirm,
+          eventModel,
+          from: mode,
+          latest: () => latest.current,
+          next,
+          previewEventToTask,
+          sourceKind,
+          stands,
+          taskModel,
+          timeZone,
+        });
+        if (switched) {
+          setMode(next === 'event' ? 'event' : 'todo');
+        }
+        return switched;
+      }),
+    [
+      confirm,
+      eventModel,
+      kind,
+      latest,
+      mode,
+      previewEventToTask,
+      sourceKind,
+      switches,
+      taskModel,
+      timeZone,
+    ],
   );
 
   // A series converts as a whole or one occurrence at a time
@@ -168,6 +187,10 @@ export const useEditorKinds = ({
     const fill = (into: ItemKind): QuickAddItem => {
       const read = convertQuickAddItem(item, into === 'event' ? 'event' : 'task');
       if (read.kind === 'event') {
+        if (sourceKind === 'new') {
+          // The phrase's day is one said, whatever the to-do form held.
+          carry.current = null;
+        }
         eventModel.applyPrefill(read.prefill);
       } else {
         taskModel.applyPrefill(read.prefill);
@@ -183,15 +206,17 @@ export const useEditorKinds = ({
    * Another of a thread's drafts takes the form: it shows as the kind it
    * is — a to-do as the kind of the list the task model has, which the
    * caller has set to the draft's — and nothing is carried over from the
-   * draft that left, nor asked: no switch happens, each draft keeps its
-   * own fields. A kind nothing here can hold is read as one something
-   * can. Returns the item as the form took it.
+   * draft that left, nor asked: no switch happens, one still on its way
+   * does not land, and each draft keeps its own fields. A kind nothing
+   * here can hold is read as one something can. Returns the item as the form took it.
    */
   const show = (item: QuickAddItem): QuickAddItem => {
     const canEvent = offered.includes('event');
     const canTodo = offered.some((option) => option !== 'event');
     const asEvent = item.kind === 'event' ? canEvent || !canTodo : !canTodo && canEvent;
     const read = convertQuickAddItem(item, asEvent ? 'event' : 'task');
+    carry.current = null;
+    switches.drop();
     setMode(read.kind === 'event' ? 'event' : 'todo');
     if (read.kind === 'event') {
       eventModel.applyPrefill(read.prefill);
