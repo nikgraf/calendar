@@ -330,7 +330,7 @@ describe('Converting between events and tasks', () => {
     expect(await cdp.evaluate(($) => $.has('[data-testid="move-confirm"]'))).toBe(false);
     const ops = await readPendingOps(app.userDataDir);
     expect(ops.some((op) => op.kind === 'delete' && op.eventId === 'evt-plain')).toBe(true);
-    await cdp.locate('[data-testid="timed-task-ek-rem-3"]');
+    await cdp.locate('[data-testid^="timed-task-"][title^="Plain event"]');
   });
 
   it('converts a reminder into an event after confirming what it drops', async () => {

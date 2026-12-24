@@ -62,8 +62,11 @@ export const formConvertLoss = (
 ): EventToTaskLoss & { readonly priority: boolean } => {
   const edited = eventToTaskLoss(eventForm ?? { isAllDay: true }, target, 0);
   const toGoogle = target === 'google';
-  const typedAlarm =
-    toGoogle && form.alarms.some((alarm) => carried?.alarms.includes(alarm) !== true);
+  const brought = carried?.alarms ?? [];
+  const typed = toGoogle ? form.alarms.filter((alarm) => !brought.includes(alarm)).length : 0;
+  const gone = brought.filter((alarm) => !form.alarms.includes(alarm)).length;
+  // The event's own notifications; an alert typed in place of one is not a second loss.
+  const own = Math.max(stored.reminders, edited.reminders);
   return {
     ...stored,
     attendees: stored.attendees + edited.attendees,
@@ -76,7 +79,7 @@ export const formConvertLoss = (
     recurrence:
       stored.recurrence ||
       (toGoogle && form.recurrence !== undefined && carried?.recurrence === undefined),
-    reminders: Math.max(stored.reminders, edited.reminders, typedAlarm ? form.alarms.length : 0),
+    reminders: typed === 0 ? own : Math.max(typed, own + typed - gone),
   };
 };
 

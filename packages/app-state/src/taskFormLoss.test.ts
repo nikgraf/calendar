@@ -115,6 +115,26 @@ describe('formConvertLoss', () => {
     expect(isEventToTaskLossy(lossOf([-30]))).toBe(false);
     // One changed on the reminder is the person's own.
     expect(lossOf([-5]).reminders).toBe(1);
+    // Only that one: the default beside it is still the calendar's.
+    expect(lossOf([-5, -30]).reminders).toBe(1);
+  });
+
+  it('counts an alert typed beside the event’s own, and one in its place once', () => {
+    const own = EventReminders.make({
+      overrides: [ReminderOverride.make({ method: 'popup', minutes: 10 })],
+      useDefault: false,
+    });
+    const eventForm = { isAllDay: true, reminders: own };
+    const lossOf = (alarms: ReadonlyArray<number>) =>
+      formConvertLoss(eventToTaskLoss(eventForm, 'google', 0), {
+        carried: { alarms: [-10] },
+        eventForm,
+        form: { alarms },
+        target: 'google',
+      }).reminders;
+    expect(lossOf([-10])).toBe(1);
+    expect(lossOf([-5])).toBe(1);
+    expect(lossOf([-5, -10])).toBe(2);
   });
 
   it('loses nothing typed on the reminder when it ends in a Reminders list', () => {
