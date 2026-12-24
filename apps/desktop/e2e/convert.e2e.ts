@@ -282,6 +282,14 @@ describe('Converting between events and tasks', () => {
     const { cdp } = app;
     const REPEAT = 'select[aria-label="Repeat"]';
     const undated = ($: PageKit) => $.has('[data-testid="task-no-due-date"]');
+    const repeatWeekly = async () => {
+      await cdp.evaluate(($, repeat: string) => {
+        const select = $.el<HTMLSelectElement>(repeat)!;
+        select.value = 'weekly';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }, REPEAT);
+      await cdp.waitUntil(($, repeat: string) => $.value(repeat) === 'weekly', REPEAT);
+    };
     const button = await cdp.locate('[aria-label="New event"]');
     await cdp.click(button.x, button.y);
     await cdp.waitUntil(heading, 'New event');
@@ -289,22 +297,20 @@ describe('Converting between events and tasks', () => {
     await cdp.evaluate(($, title: string) => $.setValue(title, 'Someday'), TITLE);
     await clickTestId('mode-reminder');
     await cdp.waitUntil(heading, 'New reminder');
+    // A repeat goes with the due date, and does not come back on the event.
+    await repeatWeekly();
     await clickTestId('task-due-none');
     await cdp.waitUntil(undated);
     await clickTestId('mode-event');
     await cdp.waitUntil(heading, 'New event');
+    expect(await cdp.evaluate(($, repeat: string) => $.value(repeat), REPEAT)).toBe('none');
     await clickTestId('mode-reminder');
     await cdp.waitUntil(heading, 'New reminder');
     expect(await cdp.evaluate(undated)).toBe(true);
     // Only a dated reminder repeats: the rule brings the event's day with it.
     await clickTestId('mode-event');
     await cdp.waitUntil(heading, 'New event');
-    await cdp.evaluate(($, repeat: string) => {
-      const select = $.el<HTMLSelectElement>(repeat)!;
-      select.value = 'weekly';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    }, REPEAT);
-    await cdp.waitUntil(($, repeat: string) => $.value(repeat) === 'weekly', REPEAT);
+    await repeatWeekly();
     await clickTestId('mode-reminder');
     await cdp.waitUntil(heading, 'New reminder');
     expect(await cdp.evaluate(undated)).toBe(false);

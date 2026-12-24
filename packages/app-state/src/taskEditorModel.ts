@@ -301,7 +301,8 @@ export const useTaskEditorModel = ({
     ...(timed ? { dueTime } : {}),
     notes: notes.trim(),
     priority,
-    recurrence: repeatSpec(),
+    // An undated reminder does not repeat: its hidden rule goes nowhere.
+    recurrence: dated ? repeatSpec() : undefined,
     recurrenceUnsupported,
     title: title.trim(),
     ...(url.trim() ? { url: url.trim() } : {}),

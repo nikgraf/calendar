@@ -455,6 +455,8 @@ describe('switchEditorMode there and back', () => {
     const took: Array<string> = [];
     const carry: { current: LastCarry } = { current: null };
     let previews = 0;
+    let refused: Error | undefined;
+    const shown: Array<string | null> = [];
     const eventForm = {
       ...eventModel,
       adopt: (_: unknown, options?: { readonly keepTimes?: boolean }) => {
@@ -465,6 +467,9 @@ describe('switchEditorMode there and back', () => {
           ? { accountId: 'google-a', calendarId: 'cal', id: 'evt' }
           : undefined,
       scope: 'series',
+      showError: (message: string | null) => {
+        shown.push(message);
+      },
       values: () => now.event,
     } as unknown as Form;
     const todoForm = {
@@ -485,6 +490,9 @@ describe('switchEditorMode there and back', () => {
         next,
         previewEventToTask: () => {
           previews += 1;
+          if (refused) {
+            return Promise.reject(refused);
+          }
           return Promise.resolve({
             loss: {
               attendees: 0,
@@ -502,7 +510,10 @@ describe('switchEditorMode there and back', () => {
         taskModel: todoForm,
         timeZone: 'UTC',
       });
-    return { carry, flip, now, previews: () => previews, took };
+    const refuse = (error: Error | undefined) => {
+      refused = error;
+    };
+    return { carry, flip, now, previews: () => previews, refuse, shown, took };
   };
 
   it('keeps a new event’s times while the to-do’s day and time stay', async () => {
@@ -564,6 +575,18 @@ describe('switchEditorMode there and back', () => {
     await flip('reminder');
     expect(took).toEqual(['to-do', 'to-do']);
     expect(previews()).toBe(2);
+  });
+
+  it('takes a refusal off the event form once its edit is undone', async () => {
+    const { flip, now, refuse, shown } = editor('event');
+    await flip('reminder');
+    await flip('event');
+    now.event = { ...plain, title: 'Late dinner' };
+    refuse(new Error('This event can no longer be found.'));
+    expect(await flip('reminder')).toBe(false);
+    now.event = plain;
+    expect(await flip('reminder')).toBe(true);
+    expect(shown).toEqual([null, 'This event can no longer be found.', null]);
   });
 
   it('finds what was typed on a stored to-do’s event, and carries an edit since', async () => {

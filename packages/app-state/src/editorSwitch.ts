@@ -174,14 +174,15 @@ const fillEvent = async ({
  * the rule with "All events", none with "This event" — one occurrence
  * becomes one to-do. The task model is told that scope with the fields
  * (`setConvertScope`), so Save converts what the form shows even if the
- * event form's scope changed while the preview was on its way; each flip
- * from the event form carries again. A preview the backend refuses leaves
- * the event form up with the reason on it. Flipping back to the kind the
- * item already is only changes the mode, so the original form is
- * untouched, and flipping to the other kind again finds what was typed
- * there, unless the original form was edited since. A new item keeps what
- * the other side cannot hold (an event's end, a to-do without a due day)
- * while its day and time stay; a rule given to the event dates the to-do. Only the newest switch lands (`stands`).
+ * event form's scope changed while the preview was on its way. A preview
+ * the backend refuses leaves the event form up with the reason on it.
+ * Flipping back to the kind the item already is only changes the mode, so
+ * the original form is untouched, and flipping to the other kind again
+ * finds what was typed there: it carries again only once the original form
+ * or its scope has changed. A new item keeps what the other side cannot
+ * hold (an event's end, a to-do without a due day) while its day and time
+ * stay; a rule given to the event dates the to-do. Only the newest switch
+ * lands (`stands`).
  * Resolves whether the mode changed.
  */
 export const switchEditorMode = async ({
@@ -352,7 +353,9 @@ export const switchEditorMode = async ({
   }
   const reading = () => JSON.stringify([latest().eventModel.values(), scope]);
   if (carry.current?.source === reading()) {
-    // Carried before and not edited since: the to-do form is as it was left.
+    // Carried before and not edited since: the to-do form is as it was left,
+    // and a refusal of what the event form held in between is answered.
+    eventModel.showError(null);
     taskModel.setListKey(targetKey);
     return true;
   }
