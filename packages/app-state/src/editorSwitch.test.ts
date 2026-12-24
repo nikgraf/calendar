@@ -1,9 +1,12 @@
 import {
   BackendError,
+  type EventConvertSource,
+  eventToTaskLoss,
   type PreviewEventToTaskParams,
   type RecurringScope,
   type TaskConvertValues,
   TaskListInfo,
+  TaskRecord,
 } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import type { useEventEditorModel } from './editorModel.ts';
@@ -292,6 +295,139 @@ describe('switchEditorMode while its question is open', () => {
   });
 });
 
+describe('switchEditorMode on a saved item with fields typed and not saved', () => {
+  const base = {
+    next: 'task',
+    previewEventToTask: () => Promise.reject(new Error('unused')),
+    stands: () => true,
+    timeZone: 'UTC',
+  } as const;
+
+  /** A saved Google task shown as a reminder, holding `values`, switched back to Task; the answer is no, or a yes a newer switch overtook. */
+  const switchBack = async (
+    values: Partial<TaskConvertValues>,
+    from: 'event' | 'todo' = 'todo',
+    overtaken = false,
+  ) => {
+    const asked: Array<string> = [];
+    const { model, picked } = taskModel('apple-reminders:reminders');
+    const form = {
+      ...model,
+      existing: TaskRecord.make({
+        accountId: 'google-a',
+        id: 'task',
+        listId: 'inbox',
+        provider: 'google',
+        status: 'needsAction',
+        title: 'x',
+        updatedAt: 1,
+      }),
+      values: () => ({ ...model.values(), ...values }),
+    } as typeof model;
+    const switched = await switchEditorMode({
+      ...base,
+      carry: { current: null },
+      confirm: ({ summary }) => {
+        asked.push(summary);
+        return Promise.resolve(overtaken);
+      },
+      eventModel,
+      from,
+      latest: () => ({ eventModel, taskModel: form }),
+      sourceKind: 'task',
+      stands: () => !overtaken,
+      taskModel: form,
+    });
+    return { asked, picked, switched };
+  };
+
+  it('asks before a Google task shown as a reminder goes back to its own list', async () => {
+    expect(await switchBack({ priority: 'high', url: 'https://example.com' })).toEqual({
+      asked: ['Switching to a task drops the priority and the URL.'],
+      picked: [],
+      switched: false,
+    });
+    // The same by way of the event form.
+    expect(await switchBack({ priority: 'high' }, 'event')).toEqual({
+      asked: ['Switching to a task drops the priority.'],
+      picked: [],
+      switched: false,
+    });
+    expect(await switchBack({})).toEqual({ asked: [], picked: ['google-a:inbox'], switched: true });
+  });
+
+  it('a yes to that question no longer counts once another kind was tapped', async () => {
+    expect(await switchBack({ priority: 'high' }, 'event', true)).toEqual({
+      asked: ['Switching to a task drops the priority.'],
+      picked: [],
+      switched: false,
+    });
+  });
+
+  it('hands the to-do form to the event a saved to-do becomes, for Save to ask', async () => {
+    const handed: Array<TaskConvertValues> = [];
+    const { model } = taskModel('apple-reminders:reminders');
+    const values: TaskConvertValues = { ...model.values(), priority: 'high' };
+    await switchEditorMode({
+      ...base,
+      carry: { current: null },
+      confirm: () => Promise.reject(new Error('a saved to-do asks on Save')),
+      eventModel: {
+        ...eventModel,
+        setTaskForm: (next: TaskConvertValues) => handed.push(next),
+      } as Form,
+      from: 'todo',
+      latest: () => ({ eventModel, taskModel: { values: () => values } }),
+      next: 'event',
+      sourceKind: 'task',
+      taskModel: model,
+    });
+    expect(handed).toEqual([values]);
+  });
+
+  it('hands over the event form with only the guests the stored event lacks', async () => {
+    const handed: Array<EventConvertSource> = [];
+    const { model } = taskModel('google-a:inbox');
+    const form = {
+      ...eventModel,
+      existing: {
+        accountId: 'google-a',
+        attendees: [{ email: 'Me@example.com', isSelf: true }],
+        calendarId: 'cal',
+        id: 'event',
+        startUtc: 0,
+      },
+      scope: 'instance',
+      values: () => ({
+        ...eventModel.values(),
+        attendees: [{ email: 'me@example.com' }, { email: 'anna@example.com' }],
+        location: 'Room 4',
+      }),
+    } as unknown as Form;
+    await switchEditorMode({
+      ...base,
+      carry: { current: null },
+      confirm: () => Promise.reject(new Error('a saved event asks on Save')),
+      eventModel: form,
+      from: 'event',
+      latest: () => ({ eventModel: form, taskModel: model }),
+      previewEventToTask: () =>
+        Promise.resolve({ loss: eventToTaskLoss({ isAllDay: true }, 'google', 0) }),
+      sourceKind: 'event',
+      taskModel: {
+        ...model,
+        setConvertScope: () => undefined,
+        setEventForm: (next: EventConvertSource) => handed.push(next),
+      } as typeof model,
+    });
+    expect(handed).toHaveLength(1);
+    expect(handed[0]).toMatchObject({
+      attendees: [{ email: 'anna@example.com' }],
+      location: 'Room 4',
+    });
+  });
+});
+
 describe('switchEditorMode on an occurrence of a series', () => {
   const rule = { freq: 'weekly', interval: 1 } as const;
   /** The third occurrence of `series`, as the grid hands it to the editor. */
@@ -360,6 +496,7 @@ describe('switchEditorMode on an occurrence of a series', () => {
         ...model,
         adopt: (next: TaskConvertValues) => adopted.push(next),
         setConvertScope: (next: RecurringScope) => scopes.push(next),
+        setEventForm: () => undefined,
       } as typeof model,
       timeZone: 'UTC',
     });
@@ -467,6 +604,7 @@ describe('switchEditorMode there and back', () => {
           ? { accountId: 'google-a', calendarId: 'cal', id: 'evt' }
           : undefined,
       scope: 'series',
+      setTaskForm: () => undefined,
       showError: (message: string | null) => {
         shown.push(message);
       },
@@ -478,6 +616,7 @@ describe('switchEditorMode there and back', () => {
         took.push(options?.keepDue ? 'to-do, its due day kept' : 'to-do');
       },
       setConvertScope: () => undefined,
+      setEventForm: () => undefined,
       values: () => now.todo,
     } as unknown as ReturnType<typeof useTaskEditorModel>;
     const flip = (next: 'event' | 'reminder', stands: () => boolean = () => true) =>

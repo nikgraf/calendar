@@ -9,7 +9,6 @@ import {
   type TokenStore,
 } from '@calendar/google';
 import {
-  type FixtureSignIn,
   googleFixtureLayer,
   makeFixtureSignIn,
   seedFixtureAccounts,
@@ -21,6 +20,7 @@ import {
 } from '@calendar/sync/testing/liveGoogle';
 import { Effect, Layer, Schema } from 'effect';
 import { FetchHttpClient, type HttpClient } from 'effect/http';
+import { unansweredSignIn } from './auth/loopbackFlow.ts';
 import { safeStorageTokenStore } from './tokens/safeStorageStore.ts';
 
 /** The fixture file's shape: `GoogleFixture`. */
@@ -42,6 +42,7 @@ const GoogleFixtureFile = Schema.Struct({
       displayName: Schema.optional(Schema.String),
       email: Schema.String,
       failsFirst: Schema.optional(Schema.Boolean),
+      waits: Schema.optional(Schema.Boolean),
     }),
   ),
   taskLists: Schema.optional(Schema.Array(GcalTaskList)),
@@ -111,8 +112,11 @@ export const seedDesktopGoogleAccounts = googleFixture
 /**
  * Under `CALENDAR_GOOGLE=fixture`, what "Add Google Account" signs in
  * instead of opening the browser (the setup e2e spec); undefined
- * otherwise, and the real loopback flow runs.
+ * otherwise, and the real loopback flow runs. With the fixture's `waits`
+ * each one stays open, as in a browser tab nobody answers.
  */
-export const desktopFixtureSignIn: FixtureSignIn | undefined = googleFixture
-  ? makeFixtureSignIn(googleFixture)
+export const desktopFixtureSignIn = googleFixture
+  ? googleFixture.signIn?.waits === true
+    ? () => unansweredSignIn
+    : makeFixtureSignIn(googleFixture)
   : undefined;

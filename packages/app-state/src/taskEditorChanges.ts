@@ -44,6 +44,23 @@ export interface TaskEditorValues {
   readonly url: string;
 }
 
+/**
+ * The stored task as the form reads it, trimmed like the form's own values:
+ * a title stored with a space at its end is no edit, and sending it could
+ * overwrite one made elsewhere meanwhile.
+ */
+export const openedTaskValues = (task: TaskRecord): TaskEditorValues => ({
+  alarms: task.alarms ?? [],
+  dueDate: task.dueDate,
+  dueTime: task.dueTime,
+  listId: task.listId,
+  notes: (task.notes ?? '').trim(),
+  priority: task.priority,
+  recurrence: task.recurrence,
+  title: task.title.trim(),
+  url: (task.url ?? '').trim(),
+});
+
 /** What `updateTask` accepts — mirrors the rpc payload in @calendar/core. */
 export interface TaskEditorChanges {
   readonly alarms?: ReadonlyArray<number> | null;

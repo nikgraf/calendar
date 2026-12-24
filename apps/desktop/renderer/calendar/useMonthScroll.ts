@@ -1,11 +1,13 @@
 import { type MonthJump, type MonthWeeks, useLatest } from '@calendar/app-state';
 import {
+  easeOutCubic,
   MONTH_SCROLL_ROWS,
   monthAtScroll,
   monthScrollBase,
   monthScrollJump,
   monthScrollRow,
   monthScrollWeek,
+  settleProgress,
   Temporal,
 } from '@calendar/core';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
@@ -27,8 +29,6 @@ const SCROLL_REST_MS = 150;
 const WHEEL_GAP_MS = 150;
 /** The settle onto the nearest week. */
 const SETTLE_MS = 200;
-
-const easeOutCubic = (t: number): number => 1 - (1 - t) ** 3;
 
 const prefersReducedMotion = (): boolean =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -132,8 +132,7 @@ export const useMonthScroll = ({
       const from = scroller.scrollTop;
       const startedAt = performance.now();
       const step = (nowMs: number) => {
-        // A frame's time can come before the glide began.
-        const t = Math.min(Math.max((nowMs - startedAt) / durationMs, 0), 1);
+        const t = settleProgress(nowMs, startedAt, durationMs);
         scroller.scrollTop = from + (to - from) * easeOutCubic(t);
         if (t < 1) {
           frame = requestAnimationFrame(step);

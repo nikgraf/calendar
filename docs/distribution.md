@@ -169,6 +169,11 @@ credentials in EAS and the `EXPO_TOKEN` repository secret. A missing token
 skips publishing. An Apple `403 PLA Update available` needs the account holder
 to accept the agreement before you retry.
 
+`EXPO_TOKEN` is stored twice: under Actions secrets and under Dependabot
+secrets, the only ones its PRs can read. Renew both together. With an expired
+copy, Dependabot's PRs pass until one changes the native fingerprint and has to
+fetch a build from EAS. Its iOS tests then fail, and `main` won't take the PR.
+
 ### Local Xcode build
 
 From the repo root:
@@ -194,9 +199,43 @@ pnpm --filter @calendar/web build
 pnpm --filter @calendar/web preview
 ```
 
-Development runs on port 5174. Preview serves `apps/web/dist/` on 4174.
+Development runs on port 5174. Preview serves the built `apps/web/dist/` on 4174
+as Cloudflare does, with its redirects and the 404 page.
 The build checks CSS classes, variables and asset collisions. The website
 render tests build the site as part of `pnpm test`.
+
+### Deploying the website
+
+Cloudflare builds maytide.app from GitHub (Workers Builds) and serves the files
+from the Worker `maytide-web`: every push to `main` that touches the site goes
+live, and other branches get a preview linked on their PR.
+[wrangler.jsonc](../apps/web/wrangler.jsonc) holds the domain, the 404 page and
+the preview setting. These settings live only in Cloudflare, under the Worker's
+**Settings → Build**:
+
+| Setting           | Value                                                             |
+| ----------------- | ----------------------------------------------------------------- |
+| Production branch | `main`                                                            |
+| Root directory    | `apps/web`                                                        |
+| Build command     | `pnpm build`                                                      |
+| Deploy command    | `npx wrangler deploy`                                             |
+| Preview command   | `npx wrangler preview`                                            |
+| Build watch paths | `apps/web/*`, `brand/*`, `PRIVACY.md`, `apps/ios/assets/icon.png` |
+
+To go back to an earlier version, open **Deployments** and roll back.
+
+Web Analytics is switched on for the domain in Cloudflare, not in the code.
+Cloudflare documents that automatic setup for sites behind its proxy, not for
+files a Worker serves, so check that the live page loads
+`static.cloudflareinsights.com`. If it doesn't, choose **Enable with JS Snippet
+installation** there and add the snippet to
+[Site.astro](../apps/web/src/layouts/Site.astro); its token is public. If Web
+Analytics is ever switched off or replaced, change [PRIVACY.md](../PRIVACY.md)
+too.
+
+Leave browser caching at Cloudflare's default. A long-lived `Cache-Control` for
+`/assets/*` in a `_headers` file also covers files missing there, so a browser
+could keep a 404 for a year.
 
 ### Adding a help article
 

@@ -1,4 +1,4 @@
-# Solunivo brand assets
+# Maytide brand assets
 
 Edit the [icon SVGs](icons/), [logos](logos/) and [theme tokens](tokens/tokens.json).
 Do not edit the generated app icons, `tokens/tokens.css` or
@@ -19,15 +19,15 @@ fresh exports with the tracked files and checks contrast in both themes. It
 does not change the working tree. Commit generated files with their sources.
 App builds use the committed files.
 
-| App      | Source in `icons/`  | Output in the app's `assets/` |
-| -------- | ------------------- | ----------------------------- |
-| Mac      | `solunivo.svg`      | `icon.icns`                   |
-| Mac Beta | `solunivo-beta.svg` | `icon-beta.icns`              |
-| iOS      | `solunivo.svg`      | `icon.png`                    |
-| iOS Dev  | `solunivo-dark.svg` | `icon-dev.png`                |
+| App      | Source in `icons/` | Output in the app's `assets/` |
+| -------- | ------------------ | ----------------------------- |
+| Mac      | `maytide.svg`      | `icon.icns`                   |
+| Mac Beta | `maytide-beta.svg` | `icon-beta.icns`              |
+| iOS      | `maytide.svg`      | `icon.png`                    |
+| iOS Dev  | `maytide-dark.svg` | `icon-dev.png`                |
 
 To preview the kit, run `python3 -m http.server 8765 --bind 127.0.0.1 --directory output/branding`
-and open `http://127.0.0.1:8765/solunivo-brand-kit/preview/`.
+and open `http://127.0.0.1:8765/maytide-brand-kit/preview/`.
 
 ## Icons and logos
 
@@ -35,7 +35,7 @@ and open `http://127.0.0.1:8765/solunivo-brand-kit/preview/`.
 - Apply geometry changes to Beta's blue fold and the dark Dev icon too. Keep the strip between cutouts in the monochrome mark.
 - Mac icons keep transparency. The iOS exporter uses named SVG shapes to fill an opaque square. Check the crop after edits. Let iOS mask the corners. An icon change needs a native build.
 - Choose a horizontal or stacked lockup by **background** (`light` or `dark`). Scale uniformly. Do not add strokes or rearrange the parts.
-- The horizontal icon is 1.15 times the visible wordmark height. The gap is 0.33 times that height. Align visible centers, ignoring shadows and padding. Use Inter SemiBold with −0.013 em tracking.
+- The horizontal icon is 1.15 times the visible wordmark height. The gap is 0.33 times that height. Measure that height, and every center, from the top of the letters to the line they stand on: the “y” hangs below it and counts for neither. Align visible centers, ignoring shadows and padding. Use Inter SemiBold with its own kerning and −0.013 em tracking.
 - Leave a quarter of the icon height clear around a lockup, or half the capital height around a wordmark. Start at 200 px wide for horizontal, 100 px for stacked, 90 px for a wordmark and 32 px for the icon. Check smaller sizes at actual scale.
 
 ## Interface

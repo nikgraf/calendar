@@ -276,6 +276,12 @@ the other checks alone can look green when nothing ran. When you add a job to
 `ci.yml`, add it to the `result` job's `needs` and give it a rule in
 [ciResult.ts](../scripts/ciResult.ts).
 
+The "Protect main" rule requires this check, with no exceptions: no PR can be
+merged, and nothing pushed to `main`, before it passes. The rule goes by the
+check's name, so renaming the job means changing the rule too. If GitHub Actions
+is down, Nik can switch the rule off under Settings › Rules › Rulesets. A PR may
+be behind `main` when it is merged, so trial-merge related PRs first.
+
 ### Reading a red macOS job
 
 1. Download artifacts with `gh run download <run>`. Compare the failure screenshot, command log and simulator log. In `e2e-app-state/calendar.db`, a row updated at the action points to stale UI. A missing or much later row suggests a lost or delayed write.

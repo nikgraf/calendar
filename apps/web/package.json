@@ -6,7 +6,7 @@
   "scripts": {
     "build": "astro build",
     "dev": "astro dev --host 127.0.0.1 --port 5174",
-    "preview": "astro preview --host 127.0.0.1 --port 4174"
+    "preview": "wrangler dev --ip 127.0.0.1 --port 4174"
   },
   "dependencies": {
     "react": "catalog:",
@@ -22,6 +22,7 @@
     "subset-font": "^2.10.0",
     "tailwindcss": "^4.3.5",
     "typescript": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "wrangler": "^4.177.0"
   }
 }

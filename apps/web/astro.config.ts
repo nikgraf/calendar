@@ -6,6 +6,6 @@ import { checkSiteAssets } from './scripts/site-assets.ts';
 export default defineConfig({
   build: { assets: 'assets', format: 'file', inlineStylesheets: 'never' },
   integrations: [react(), checkSiteAssets()],
-  site: 'https://solunivo.com',
+  site: 'https://maytide.app',
   vite: { plugins: [tailwindcss()] },
 });

@@ -150,6 +150,7 @@ export function WeekView({
   gridRef,
   isEventReadOnly,
   isTaskReadOnly,
+  jump,
   laneRef,
   listColorOf,
   onAllDayDrag,
@@ -186,6 +187,8 @@ export function WeekView({
   gridRef: RefObject<HTMLDivElement | null>;
   isEventReadOnly: (event: EventRecord) => boolean;
   isTaskReadOnly: (task: TaskRecord) => boolean;
+  /** Counts the times the view was sent to a day: each stops a pan. */
+  jump: number;
   laneRef: RefObject<HTMLDivElement | null>;
   listColorOf: (task: TaskRecord) => string | undefined;
   /** Days drawn on the all-day lane's empty space: one for a click, more for a drag. */
@@ -274,6 +277,7 @@ export function WeekView({
     // Mid-drag day jumps would corrupt the drop target (or the drawn slot's day).
     enabled: drag.preview === null && slot.selection === null && laneDrag.selection === null,
     firstDay: days[0],
+    jump,
     onCommitDays: onNavigate,
     onPan: pinnedLane.follow,
     onSlideEnd,

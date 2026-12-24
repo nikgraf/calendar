@@ -11,7 +11,7 @@ export function Footer() {
     <footer className="border-t border-hairline">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-7 text-sm text-ink-secondary sm:px-8">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <span>© 2026 Solunivo</span>
+          <span>© 2026 Maytide</span>
           <a className="no-underline hover:text-ink" href={links.privacy}>
             Privacy policy
           </a>

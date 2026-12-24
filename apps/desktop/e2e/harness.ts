@@ -1007,6 +1007,9 @@ export class Cdp {
    * matching the selector — a trackpad gesture as the app's non-passive
    * wheel listener sees it. Untrusted events skip native scrolling, which is
    * exactly what makes them hang-proof (no input-pipeline ACKs involved).
+   * Each burst is a gesture of its own: it waits out the 150 ms gap first,
+   * or the week view takes one sent right after Today for the flick Today
+   * ended, and ignores it.
    */
   async wheelBurst(
     selector: string,
@@ -1018,6 +1021,7 @@ export class Cdp {
         if (!target) {
           throw new Error('wheelBurst: no element for selector');
         }
+        await new Promise((resolve) => setTimeout(resolve, 200));
         const rect = target.getBoundingClientRect();
         for (let index = 0; index < count; index += 1) {
           target.dispatchEvent(

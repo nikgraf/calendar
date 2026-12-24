@@ -60,6 +60,25 @@ export const cancelGoogleSignIn = (): void => {
 };
 
 /**
+ * A sign-in whose browser tab is never answered, for the Google fixture's
+ * `waits`: like the real flow it ends on Cancel or when the next one
+ * starts, and in no other way.
+ */
+export const unansweredSignIn: Effect.Effect<never, SignInCancelledError> = Effect.gen(
+  function* () {
+    cancelGoogleSignIn();
+    const pending = yield* Deferred.make<never, SignInCancelledError>();
+    cancelCurrent = () => {
+      Deferred.doneUnsafe(
+        pending,
+        Effect.fail(SignInCancelledError.make({ message: 'sign-in cancelled' })),
+      );
+    };
+    return yield* Deferred.await(pending);
+  },
+);
+
+/**
  * RFC 8252 loopback flow: one-shot HTTP server on 127.0.0.1:<random port>,
  * system browser via shell.openExternal (Google blocks embedded webviews),
  * PKCE + state validation, then code→token exchange via the TokenManager.

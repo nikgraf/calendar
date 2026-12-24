@@ -30,6 +30,14 @@ These choices still shape Solunivo. For how they work, see the
   experimental `unstable_useIsNavigating`. Open: a code that waited while the
   setup went on to "Copied" is read on the way back or after Finish, and one
   opened during an import on Settings File still opens Read Code over it.
+- **Copying settings on the Mac, when steps overlap** (2026-12-24, #528). The
+  code reader keeps reading behind the open file panel. A chosen file beats a
+  code, and a cancelled panel takes nothing away. A failed import keeps its
+  preview, so it can be tried again; it used to close it. On "Copied" a Google
+  sign-in and macOS's permission questions run side by side, and the sign-in
+  has a Cancel. Rejected: one action at a time, as on the iPhone, where the
+  sign-in covers the app. On the Mac a forgotten browser tab would block every
+  other button for five minutes. Open: one Google sign-in runs at a time.
 - **Startup failures** (2026-12-01, #374, #392, #505). Check each migration's
   ID and name. Append new migrations rather than renaming old ones. If a
   database has an unknown history, explain the failure instead of deleting
@@ -76,7 +84,11 @@ These choices still shape Solunivo. For how they work, see the
   so a broken condition or a cancelled run looked green. One job now compares
   every result with what the change needed. Listing every job in a branch rule
   was rejected: skips still pass there and each new job needs a settings change.
-  Still open: the rule on `main` requires no check yet.
+- **Green CI before a merge** (2026-12-24, #532). The rule on `main` requires
+  CI result, so a merge can't outrun its tests. Rejected: requiring each PR to
+  contain the latest `main`, since every merge would then cost the other open
+  PRs a full CI run. Open: two PRs that are green apart can still break `main`
+  together, as #516 and #520 did.
 - **Provider tests** (2026-12-11, #450). Run the same Google scenarios against
   the fake and the live service. The fake gives fast feedback on PRs. Only a
   live run can tell us whether the fake still matches Google.
@@ -105,6 +117,7 @@ These choices still shape Solunivo. For how they work, see the
   a label on every PR, which nobody acted on and which cost a CI job per PR.
 - **Supply chain and safety follow-ups** (2026-12-17, #480). Every action is
   pinned to a commit; Dependabot moves the pins in one PR after two days.
+  Its security alerts are on since 2026-12-24 (#532), without automatic fix PRs.
   Knip config hints fail the gate. A production publish stops when GitHub
   cannot say which release is latest. `reset:local` resets only dev unless
   builds are named. Rejected: removing the duplicate gate in `ios.yml` (about
@@ -245,6 +258,14 @@ These choices still shape Solunivo. For how they work, see the
   locking the form under the question; taking what was stored as the new
   opening, since an occurrence keeps its own values through an edit of all
   events. Open: the time is still written before the move, so Cancel leaves it.
+- **A kind switch names what was typed, not only what was stored** (2026-12-24,
+  #529). A move or conversion copies the form and deletes the source, but Save's
+  question came from the stored item, so a priority typed on a reminder was lost
+  without a word when it became a Google task. Save adds the forms' own fields to
+  the backend's preview. A Google task shown as a reminder asks at the switch
+  back: that Save is a plain update. Rejected: sending the form to the backend,
+  which only knows the store's part better (subtasks, alerts at a place). Open: a
+  field cleared and not saved is still named.
 - **A look at another kind changes nothing** (2026-12-24, #531). A new item
   keeps its end, its all-day days or its missing due date while the day and
   time stay as they were on the other form. A saved item finds what was typed
@@ -315,6 +336,12 @@ These choices still shape Solunivo. For how they work, see the
   list says its weeks itself. Rejected: no report at a glide's end, which
   leaves the title to a scroll event that may not come. Open: a real
   trackpad's momentum may not be cancelable (only simulated input was tried).
+- **Going somewhere ends a swipe on Mac** (2026-12-24, #530). Today, the arrows
+  or a picked day in the week, day and two-day views stop the days, momentum
+  included, until the trackpad has been quiet for 150 ms, as in the month view.
+  Today can leave the first day where it is, so the strip listens to the count
+  of jumps, not only to its first day. Rejected: only resetting the position,
+  which the next momentum event undoes. Open: only simulated swipes were tried.
 - **Screen sharing** (2026-11-13, #314, #317, #318). Hiding details is opt-in.
   A temporary pause ends on wake or restart so it can't silently carry into
   the next meeting.
@@ -545,6 +572,15 @@ These choices still shape Solunivo. For how they work, see the
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
   this repo. Use the root privacy notice so the published copy can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.
+- **maytide.app on Cloudflare** (2026-12-24, #533). The website takes the new
+  name before the apps do. Cloudflare builds it from GitHub and serves static
+  files, free at any traffic, where the domain already is. Its cookieless Web
+  Analytics counts visits; the app keeps none. Rejected: Vercel (the free plan
+  excludes commercial use), Netlify (each deploy and gigabyte uses up credits),
+  GitHub Pages (no previews), and Maple on our own ClickHouse, a server to run
+  for one static site. Wrangler is a locked dev dependency, about 190 MB, so
+  the tool that holds the deploy token can't change unseen. Open: download
+  clicks are not counted, and the apps still say Solunivo.
 - **Buttons and fields on the Mac** (2026-12-16, #475). Every action is a
   button with a shape: a light `control` face with a half-pixel edge, one
   `primary` fill per surface, a red fill only for the answer that confirms a
