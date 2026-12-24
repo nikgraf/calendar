@@ -76,6 +76,11 @@ These choices still shape Solunivo. For how they work, see the
   so a broken condition or a cancelled run looked green. One job now compares
   every result with what the change needed. Listing every job in a branch rule
   was rejected: skips still pass there and each new job needs a settings change.
+- **Green CI before a merge** (2026-12-24, #532). The rule on `main` requires
+  CI result, so a merge can't outrun its tests. Rejected: requiring each PR to
+  contain the latest `main`, since every merge would then cost the other open
+  PRs a full CI run. Open: two PRs that are green apart can still break `main`
+  together, as #516 and #520 did.
 - **Provider tests** (2026-12-11, #450). Run the same Google scenarios against
   the fake and the live service. The fake gives fast feedback on PRs. Only a
   live run can tell us whether the fake still matches Google.
@@ -104,6 +109,7 @@ These choices still shape Solunivo. For how they work, see the
   a label on every PR, which nobody acted on and which cost a CI job per PR.
 - **Supply chain and safety follow-ups** (2026-12-17, #480). Every action is
   pinned to a commit; Dependabot moves the pins in one PR after two days.
+  Its security alerts are on since 2026-12-24 (#532), without automatic fix PRs.
   Knip config hints fail the gate. A production publish stops when GitHub
   cannot say which release is latest. `reset:local` resets only dev unless
   builds are named. Rejected: removing the duplicate gate in `ios.yml` (about
