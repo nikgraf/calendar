@@ -5,6 +5,7 @@ import { slotTimes } from '../time/slotSelection.ts';
 import {
   type EventRecord,
   EventReminders,
+  type EventVisibility,
   ReminderOverride,
   type TaskPriority,
   type TaskProvider,
@@ -42,6 +43,8 @@ export interface EventConvertValues {
   readonly title: string;
   /** Apple events only: the event URL. */
   readonly url?: string | undefined;
+  /** The private mark a new draft was copied with; a stored event's is the record's. */
+  readonly visibility?: EventVisibility | undefined;
 }
 
 /** A task as its editor holds it. */

@@ -1187,6 +1187,32 @@ describe('landRefinement — the answer lands on the draft it was asked about', 
     expect(landed.focused).toBe(1);
   });
 
+  it('keeps a copy’s private mark with the to-do it was switched to by hand meanwhile', () => {
+    const extras = {
+      attendees: [],
+      description: '',
+      reminders: undefined,
+      visibility: 'private' as const,
+    };
+    const todo = {
+      kind: 'task' as const,
+      prefill: { date: dinner.prefill.date, title: 'Dinner' },
+    };
+    const landed = landRefinement(startThread([dinner], 'x', { extras, id: ids() }), {
+      changes: [
+        { id: 'd1', item: { kind: 'event', prefill: { ...dinner.prefill, date: '2026-08-31' } } },
+      ],
+      fresh: { extras: { ...extras, listKey: 'acc:errands', taskNotes: '' }, item: todo },
+      submitted: { extras, item: dinner },
+      targetId: 'd1',
+      utterance: 'move it to the 31st',
+    });
+    expect(landed.drafts[0]).toMatchObject({
+      extras: { visibility: 'private' },
+      item: { kind: 'task', prefill: { date: '2026-08-31' } },
+    });
+  });
+
   it('without a form, the change is folded in as it is', () => {
     const state = startThread([dinner], 'x', { id: ids() });
     expect(
@@ -2098,6 +2124,30 @@ describe('a calendar or a list from the words', () => {
       id: ids(),
     });
     expect(phraseSteps(same)[0]?.summary).toBe('Dinner with Teo · Fri, Aug 28 · 19:00–20:00');
+  });
+
+  it('keeps the private mark a copy came with, wherever the words send it, and through Undo', () => {
+    const marked = { ...inPersonal, visibility: 'private' } as const;
+    const copy = startThread([dinner], 'when was dinner with Teo?', { extras: marked, id: ids() });
+    const sent = refineThread(copy, 'in my work calendar, and invite Anna', [
+      {
+        container: work,
+        guests: {
+          add: [{ email: 'anna@example.com' }],
+          choices: [],
+          invited: ['Anna'],
+          remove: [],
+        },
+        id: 'd1',
+        item: dinner,
+      },
+    ]);
+    expect(sent.drafts[0]?.extras).toMatchObject({
+      attendees: [{ email: 'anna@example.com' }],
+      calendarKey: 'acc:work',
+      visibility: 'private',
+    });
+    expect(undoTurn(sent).drafts[0]?.extras).toEqual(marked);
   });
 
   it('starts a to-do on the list the phrase named, on blank extras for a form that held none', () => {

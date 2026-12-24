@@ -504,8 +504,16 @@ export function EditorPanel({
         >
           {/* The lesson's frame is over the form too: the lesson goes on there after the Assistant. */}
           {lessonBanner}
-          {/* An older step on show is looked at, not edited; nor is a form whose switch or move is being asked about. */}
-          <fieldset className="contents" disabled={previewing || moveConfirmation.pending !== null}>
+          {/*
+           * An older step on show is looked at, not edited; nor is a form
+           * between two kinds while its switch asks. Save's question is over
+           * a form that can still be edited: a yes saves it as it is then
+           * (`runAskedSave`).
+           */}
+          <fieldset
+            className="contents"
+            disabled={previewing || moveConfirmation.pending?.kind === 'switch'}
+          >
             {showToggle ? (
               <SegmentedControl
                 className="mb-4 w-full"

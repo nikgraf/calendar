@@ -6,6 +6,7 @@ import {
   eventToTaskLossSummary,
   eventValuesToTaskValues,
   isEventToTaskLossy,
+  isMarkedPrivate,
   isTaskMoveLossy,
   isTaskToEventLossy,
   type ItemKind,
@@ -166,22 +167,27 @@ export const switchEditorMode = async ({
     // home on a Google list (its URL folds into the notes); an existing
     // one moves on Save, which asks then.
     if (sourceKind === 'new' && next === 'task' && taskModel.provider === 'apple') {
-      const values = taskModel.values();
-      const loss = taskMoveLoss(
-        {
-          alarms: values.alarms,
-          dueTime: values.dueTime,
-          priority: values.priority,
-          recurrence: values.recurrence,
-        },
-        { sameAccount: false, source: 'apple', target: 'google' },
-      );
-      const summary = taskMoveLossSummary(loss, 'Switching to a task');
-      if (
-        isTaskMoveLossy(loss) &&
-        summary &&
-        !(await confirm({ kind: 'switch', subject: 'reminder', summary, target: 'task' }))
-      ) {
+      const agreed = await agreeLoss(confirm, () => {
+        const values = latest().taskModel.values();
+        const loss = taskMoveLoss(
+          {
+            alarms: values.alarms,
+            dueTime: values.dueTime,
+            priority: values.priority,
+            recurrence: values.recurrence,
+          },
+          { sameAccount: false, source: 'apple', target: 'google' },
+        );
+        return isTaskMoveLossy(loss)
+          ? {
+              kind: 'switch',
+              subject: 'reminder',
+              summary: taskMoveLossSummary(loss, 'Switching to a task'),
+              target: 'task',
+            }
+          : undefined;
+      });
+      if (!agreed) {
         return false;
       }
     }
@@ -198,7 +204,14 @@ export const switchEditorMode = async ({
   const provider = target?.provider ?? taskModel.provider;
   if (sourceKind === 'new') {
     const agreed = await agreeLoss(confirm, () => {
-      const loss = eventToTaskLoss(latest().eventModel.values(), provider, 0);
+      const values = latest().eventModel.values();
+      // A copy's private mark is named whatever the list: before Save the
+      // to-do can still go to a shared Reminders list, by hand or in words,
+      // and nothing asks then.
+      const loss = {
+        ...eventToTaskLoss(values, provider, 0),
+        privateMark: isMarkedPrivate(values),
+      };
       return isEventToTaskLossy(loss)
         ? {
             kind: 'switch',

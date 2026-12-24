@@ -62,7 +62,7 @@ export interface EventConvertSource {
    * absent = chosen. Only a chosen time is carried or counted.
    */
   readonly timeChosen?: boolean | undefined;
-  /** A stored Google event's; the editor's own fields have none. */
+  /** A stored Google event's, or the one a new draft was copied with. */
   readonly visibility?: EventVisibility | undefined;
 }
 

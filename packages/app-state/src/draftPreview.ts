@@ -419,6 +419,8 @@ export const eventDraftFromPrefill = (
     ...(recurrence ? { recurrence } : {}),
     ...(reminders ? { reminders } : {}),
     title: prefill.title.trim(),
+    // Sent to any calendar: an Apple one refuses it, so it is never dropped unasked.
+    ...(extras?.visibility ? { visibility: extras.visibility } : {}),
     ...buildEventTimes(prefill, timeZone),
     ...(provider === 'apple' && extras?.url ? { url: extras.url } : {}),
   };
