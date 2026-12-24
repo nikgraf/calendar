@@ -875,6 +875,13 @@ describe('hookFiles', () => {
     ).toEqual(other);
   });
 
+  it('reads a duration as code and a comment beside code as none', () => {
+    expect(sorted("-  await wait('5 seconds');\n+  await wait('50 seconds');")).toEqual(stateful);
+    expect(
+      sorted('-  const at = useRef(0); // owner\n+  const at = useRef(0); // who asked'),
+    ).toEqual({ other: [], stateful: [] });
+  });
+
   it('sees state logic beside a text worded anew', () => {
     const reworded = "-  setError('It failed.');\n+  setError('Try again later.');\n   close();\n";
     for (const more of [
@@ -1040,6 +1047,20 @@ describe('codeChanged', () => {
     ]) {
       expect(codeChanged(code, same)).toBe(false);
     }
+  });
+
+  it('sees a changed duration, which is no wording', () => {
+    const waits = "Effect.timeout('5 seconds');";
+    expect(codeChanged(waits, waits.replace('5', '50'))).toBe(true);
+  });
+
+  it('passes over a comment beside code or in JSX, not a `//` inside a string', () => {
+    const line = 'const request = useRef(0);';
+    expect(codeChanged(`${line} // owner`, `${line} // who asked`)).toBe(false);
+    expect(codeChanged(line, `${line} /* it's "owned" */`)).toBe(false);
+    expect(codeChanged('<List />', '{/* Then. */}\n<List />')).toBe(false);
+    expect(codeChanged("open('https://a.test');", "open('https://b.test');")).toBe(true);
+    expect(codeChanged("join('//a');", "join('//b');")).toBe(true);
   });
 
   it('sees a changed condition and a line that moved', () => {

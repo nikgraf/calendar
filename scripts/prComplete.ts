@@ -365,18 +365,32 @@ export interface ChangedFile {
 
 const QUOTED = /(['"])((?:(?!\1)[^\\\n]|\\.)*)\1/g;
 
+/** An Effect duration, e.g. '5 seconds': code, though it has a space. */
+const DURATION = /^['"]\d+(?:\.\d+)? \w+['"]$/;
+
+const isWording = (quoted: string): boolean => /\s/.test(quoted) && !DURATION.test(quoted);
+
 /**
  * Code without its wording and line breaks. A quoted text with a space in
  * it is words for a person; one without may be a `kind` or a key.
  */
 const shape = (lines: ReadonlyArray<string>): string =>
   lines
-    .map((line) => line.replaceAll(QUOTED, (quoted: string) => (/\s/.test(quoted) ? "''" : quoted)))
+    .map((line) => line.replaceAll(QUOTED, (quoted: string) => (isWording(quoted) ? "''" : quoted)))
     .join('')
     .replaceAll(/\s/g, '');
 
-/** Whether a trimmed line is a comment, or one line of a longer one. */
-const isComment = (code: string): boolean => /^(?:\/\/|\/\*|\*)/.test(code);
+/** A string, kept so that a `//` inside it stays; or a comment beside code, JSX braces and all. */
+const STRING_OR_COMMENT =
+  /((['"`])(?:\\.|(?!\2)[^\\])*\2)|\{\s*\/\*.*?\*\/\s*\}|\/\*.*?\*\/|(?:^|\s)\/\/.*$/g;
+
+/** A line's code without its comments; empty for a comment, or one line of a longer one. */
+const codeOf = (line: string): string => {
+  const code = line.trim();
+  return /^(?:\/\/|\/\*(?!.*\*\/)|\*)/.test(code)
+    ? ''
+    : code.replaceAll(STRING_OR_COMMENT, (_, kept: string | undefined) => kept ?? '').trim();
+};
 
 /** Lines taken out and the lines put in right there. */
 interface Edit {
@@ -394,8 +408,8 @@ const editsOf = (patch: string): ReadonlyArray<Edit> => {
       if (last === ' ' || (last === '+' && sign === '-')) {
         edits.push({ added: [], removed: [] });
       }
-      const code = line.slice(1).trim();
-      if (code !== '' && !isComment(code)) {
+      const code = codeOf(line.slice(1));
+      if (code !== '') {
         edits.at(-1)?.[sign === '+' ? 'added' : 'removed'].push(code);
       }
       last = sign;
@@ -403,7 +417,7 @@ const editsOf = (patch: string): ReadonlyArray<Edit> => {
       last = ' ';
     }
   }
-  return edits.filter(({ added, removed }) => added.length + removed.length > 0);
+  return edits.filter(({ added, removed }) => added.join('\n') !== removed.join('\n'));
 };
 
 /** An edit with state logic in it, a guard taken out as much as one put in, unless it only words a text anew. */
@@ -440,8 +454,7 @@ export const hookFiles = (files: ReadonlyArray<ChangedFile>): HookFiles => {
 };
 
 /** A file's code as one string: comments, blank lines, wording and line breaks aside. */
-const codeShape = (text: string): string =>
-  shape(text.split('\n').filter((line) => !isComment(line.trim())));
+const codeShape = (text: string): string => shape(text.split('\n').map(codeOf));
 
 /** Whether a file's code changed between two versions of it. */
 export const codeChanged = (before: string, after: string): boolean =>
