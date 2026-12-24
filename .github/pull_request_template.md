@@ -76,13 +76,17 @@ section when every real finding was fixed.
 
 Not covered: what the model leaves out.
 
+**Checked at** `<commit>`
+
 **Against the reviews:** what the review rounds found in this code that the check missed, or nothing.
 
 <!--
 Owed when the PR touches the apps' React code
 (.agents/skills/ship-pr/SKILL.md, step 5): one Checked line per file whose
 state logic changed, and every other changed React file checked or
-explained. A PR without React code drops the section.
+explained. "Checked at" is the pushed commit the check last ran on: checked
+code that changes later is checked again. A PR without React code drops the
+section.
 -->
 
 ## After review (Claude Opus 5.5, xhigh)

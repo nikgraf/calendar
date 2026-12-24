@@ -3,7 +3,7 @@
  * The `PR complete` check (.github/workflows/pr-complete.yml): reads a PR's
  * body and files from GitHub and fails when something is still owed —
  * the short opening, the user section, the steps to try it, the hook
- * check of changed React code, a review stage, a listed finding without its outcome or left unfixed without
+ * check of changed React code as it is now, a review stage, a listed finding without its outcome or left unfixed without
  * its entry after the decisions, a platform's screenshots or the
  * decisions record (scripts/prComplete.ts says what counts).
  *
@@ -21,10 +21,13 @@ import { appendFileSync } from 'node:fs';
 import { isRecord } from './isRecord.ts';
 import {
   type ChangedFile,
+  checkedCode,
+  codeChanged,
   type CompleteStatus,
   completeStatus,
   hookFiles,
   missingParts,
+  type PullRequest,
   verdictInputsChanged,
 } from './prComplete.ts';
 
@@ -54,8 +57,13 @@ const headers = {
   'X-GitHub-Api-Version': '2022-11-28',
 };
 
+const get = async (path: string, accept = headers.Accept): Promise<Response> =>
+  fetch(`https://api.github.com/repos/${repo}${path}`, {
+    headers: { ...headers, Accept: accept },
+  });
+
 const api = async (path: string): Promise<unknown> => {
-  const response = await fetch(`https://api.github.com/repos/${repo}${path}`, { headers });
+  const response = await get(path);
   if (!response.ok) {
     throw new Error(`GET ${path}: ${String(response.status)} ${await response.text()}`);
   }
@@ -145,6 +153,54 @@ const allFiles = async (): Promise<ReadonlyArray<ChangedFile>> => {
   return files;
 };
 
+/** A file's text at a commit; undefined when that commit has no such file. */
+const textAt = async (file: string, sha: string): Promise<string | undefined> => {
+  // Expo Router's names hold brackets and parentheses.
+  const path = `/contents/${file.split('/').map(encodeURIComponent).join('/')}?ref=${sha}`;
+  const response = await get(path, 'application/vnd.github.raw+json');
+  if (response.status === 404) {
+    return undefined;
+  }
+  if (!response.ok) {
+    throw new Error(`GET ${path}: ${String(response.status)} ${await response.text()}`);
+  }
+  return response.text();
+};
+
+/**
+ * The checked files whose code is not what the hook check ran on. It
+ * compares the files themselves, not the history between the commits: a
+ * rebase or a merge of main that leaves them alone keeps the check good.
+ */
+const changedSinceCheck = async (
+  pull: PullResponse,
+  hooks: PullRequest['hooks'],
+): Promise<PullRequest['changedSinceCheck']> => {
+  const checked = checkedCode(pull.body ?? '', hooks);
+  if (checked === undefined) {
+    return [];
+  }
+  const path = `/commits/${checked.commit}`;
+  const response = await get(path, 'application/vnd.github.sha');
+  // 422: no commit starts with these digits.
+  if (response.status === 404 || response.status === 422) {
+    return 'no commit';
+  }
+  if (!response.ok) {
+    throw new Error(`GET ${path}: ${String(response.status)} ${await response.text()}`);
+  }
+  const sha = (await response.text()).trim();
+  const changed: Array<string> = [];
+  for (const file of checked.files) {
+    const before = await textAt(file, sha);
+    const after = await textAt(file, pull.head.sha);
+    if (before === undefined || after === undefined || codeChanged(before, after)) {
+      changed.push(file);
+    }
+  }
+  return changed;
+};
+
 /** The patch's added lines, split into runs wherever a context or removed line or a hunk header comes between. */
 const addedRuns = (patch: string): ReadonlyArray<ReadonlyArray<string>> => {
   const runs: Array<Array<string>> = [[]];
@@ -178,13 +234,15 @@ const evaluate = async (pull: PullResponse): Promise<Verdict> => {
   const decisionsAdded = addedRuns(
     files.find(({ filename }) => filename === 'docs/decisions.md')?.patch ?? '',
   );
+  const hooks = hookFiles(waived ? [] : files);
   return {
     missing: missingParts({
       body: pull.body ?? '',
       branch: pull.head.ref,
+      changedSinceCheck: await changedSinceCheck(pull, hooks),
       decisionsAdded,
       files: files.map(({ filename }) => filename),
-      hooks: hookFiles(waived ? [] : files),
+      hooks,
       number,
     }),
   };

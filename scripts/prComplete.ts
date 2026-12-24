@@ -12,6 +12,8 @@ export interface PullRequest {
   readonly body: string;
   /** The head branch, e.g. `todo/discard-confirm`: a record may cite it instead of the number. */
   readonly branch: string;
+  /** The checked files whose code differs from the commit the hook check names (`checkedCode`), or that GitHub has no such commit. */
+  readonly changedSinceCheck: ReadonlyArray<string> | 'no commit';
   /** The lines the PR adds to `docs/decisions.md`, one run per stretch of consecutive added lines. */
   readonly decisionsAdded: ReadonlyArray<ReadonlyArray<string>>;
   /** Every path the PR touches. */
@@ -84,6 +86,7 @@ export const PLACEHOLDERS = [
   'The steps on the iPhone, written the same way',
   'The decision.** Why. Rejected: the alternative',
   'what this PR leaves open',
+  '**Checked at** `<commit>`',
   'One line on what ran and that it is green',
   'the new and changed tests, and what each proves',
   'specs added or changed; what ran locally',
@@ -372,6 +375,9 @@ const shape = (lines: ReadonlyArray<string>): string =>
     .join('')
     .replaceAll(/\s/g, '');
 
+/** Whether a trimmed line is a comment, or one line of a longer one. */
+const isComment = (code: string): boolean => /^(?:\/\/|\/\*|\*)/.test(code);
+
 /** Lines taken out and the lines put in right there. */
 interface Edit {
   readonly added: Array<string>;
@@ -389,7 +395,7 @@ const editsOf = (patch: string): ReadonlyArray<Edit> => {
         edits.push({ added: [], removed: [] });
       }
       const code = line.slice(1).trim();
-      if (code !== '' && !/^(?:\/\/|\/\*|\*)/.test(code)) {
+      if (code !== '' && !isComment(code)) {
         edits.at(-1)?.[sign === '+' ? 'added' : 'removed'].push(code);
       }
       last = sign;
@@ -433,17 +439,19 @@ export const hookFiles = (files: ReadonlyArray<ChangedFile>): HookFiles => {
   return { other, stateful };
 };
 
+/** A file's code as one string: comments, blank lines, wording and line breaks aside. */
+const codeShape = (text: string): string =>
+  shape(text.split('\n').filter((line) => !isComment(line.trim())));
+
+/** Whether a file's code changed between two versions of it. */
+export const codeChanged = (before: string, after: string): boolean =>
+  codeShape(before) !== codeShape(after);
+
 const baseName = (file: string): string => file.slice(file.lastIndexOf('/') + 1);
 
-/** The hook check: every changed React file named, one with changed state logic as checked. */
-const hookGaps = (
-  { other, stateful }: HookFiles,
-  parts: ReadonlyArray<Section>,
-): ReadonlyArray<string> => {
+/** What the body's hook check says of the changed React files. */
+const readHookCheck = ({ other, stateful }: HookFiles, parts: ReadonlyArray<Section>) => {
   const files = [...stateful, ...other];
-  if (files.length === 0) {
-    return [];
-  }
   const text = parts.find(({ heading }) => HOOK_HEADING.test(heading))?.text ?? '';
   const lines = text.split('\n');
   const checked = lines.filter((line) => /^\s*[-*+]\s+\*\*Checked:?\*\*/i.test(line));
@@ -460,8 +468,57 @@ const hookGaps = (
       (line) => line.includes(`\`${file}\``) || (!shared && line.includes(`\`${name}\``)),
     );
   };
-  const isChecked = named(checked);
-  const isExplained = named(explained);
+  return {
+    commit: /^\*\*Checked at:?\*\*:?\s*`([0-9a-f]{7,40})`/im.exec(text)?.[1],
+    hasChecked: checked.length > 0,
+    isChecked: named(checked),
+    isExplained: named(explained),
+    text,
+  };
+};
+
+/** The commit a body's hook check ran on and the changed files it checked; undefined when it names no commit or file. */
+export const checkedCode = (
+  body: string,
+  hooks: HookFiles,
+): { readonly commit: string; readonly files: ReadonlyArray<string> } | undefined => {
+  const { commit, isChecked } = readHookCheck(hooks, bodySections(body));
+  const files = [...hooks.stateful, ...hooks.other].filter(isChecked);
+  return commit === undefined || files.length === 0 ? undefined : { commit, files };
+};
+
+/** The commit the check ran on: named, on GitHub, and with the checked code as it is now. */
+const checkedAtGaps = (
+  commit: string | undefined,
+  since: PullRequest['changedSinceCheck'],
+): ReadonlyArray<string> => {
+  if (commit === undefined) {
+    return [
+      `"## ${HOOK_SECTION}" needs "**Checked at** \`<commit>\`": the pushed commit whose code the check last ran on.`,
+    ];
+  }
+  if (since === 'no commit') {
+    return [
+      `"## ${HOOK_SECTION}" says it was checked at ${commit}, which is no commit on GitHub: name the pushed one with that code.`,
+    ];
+  }
+  return since.length === 0
+    ? []
+    : [
+        `Checked code changed after ${commit}: run the hook check again on ${since.join(', ')} and name the new commit.`,
+      ];
+};
+
+/** The hook check: every changed React file named, one with changed state logic as checked, on the code as it is now. */
+const hookGaps = (
+  { changedSinceCheck, hooks }: PullRequest,
+  parts: ReadonlyArray<Section>,
+): ReadonlyArray<string> => {
+  const { other, stateful } = hooks;
+  if (stateful.length + other.length === 0) {
+    return [];
+  }
+  const { commit, hasChecked, isChecked, isExplained, text } = readHookCheck(hooks, parts);
   const unchecked = stateful.filter((file) => !isChecked(file));
   const silent = other.filter((file) => !isChecked(file) && !isExplained(file));
   return [
@@ -475,7 +532,8 @@ const hookGaps = (
       : [
           `React code changed: "## ${HOOK_SECTION}" needs a **Checked** line, or "**Not checked** \`file\`: <why>", naming ${silent.join(', ')}.`,
         ]),
-    ...(checked.length > 0 && !/^\*\*Against the reviews:?\*\*:?\s*\S/im.test(text)
+    ...(hasChecked ? checkedAtGaps(commit, changedSinceCheck) : []),
+    ...(hasChecked && !/^\*\*Against the reviews:?\*\*:?\s*\S/im.test(text)
       ? [
           `"## ${HOOK_SECTION}" ends with "**Against the reviews:**": what the rounds found in checked code that the check missed, or nothing.`,
         ]
@@ -545,10 +603,16 @@ const findingGaps = (
   ];
 };
 
+/** The body as it renders: the template's comments and fenced examples aside. */
+const readable = (body: string): string =>
+  withoutFences(withoutComments(body).replaceAll('\r\n', '\n'));
+
+const bodySections = (body: string): ReadonlyArray<Section> => sections(readable(body));
+
 /** Everything the PR still lacks, as sentences for the check's output; empty when it is complete. */
 
 export const missingParts = (pr: PullRequest): ReadonlyArray<string> => {
-  const body = withoutFences(withoutComments(pr.body).replaceAll('\r\n', '\n'));
+  const body = readable(pr.body);
   const parts = sections(body);
   const user = parts.find(({ heading }) => heading === USER_SECTION);
   // A reviewer counts when a review section's heading names it ("## After
@@ -570,7 +634,7 @@ export const missingParts = (pr: PullRequest): ReadonlyArray<string> => {
     ...userSectionGaps(parts),
     ...tryItGaps(parts),
     ...testsGaps(parts),
-    ...hookGaps(pr.hooks, parts),
+    ...hookGaps(pr, parts),
     ...(reviewedBy('Claude')
       ? []
       : [

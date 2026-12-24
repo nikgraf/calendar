@@ -122,7 +122,12 @@ before the first review round, so the rounds read code that has passed it.
 - One mechanical edit across many files (#493 reworded errors in 24) has
   nothing to model. The label `skip-hook-check` waives the check for such
   a PR. Only Nik sets it: ask him, with the reason.
-- A review fix that changes checked code runs the check again.
+- "**Checked at** `<commit>`" names the pushed commit whose code the check
+  last ran on. A review fix, or a merge of `main`, that changes a checked
+  file runs the check again, and the line moves to the new commit: `PR
+  complete` compares the checked files there with the PR's head, and fails
+  when more than comments or wording differs. Never move the line without
+  running the check.
 - After the rounds, fill in "**Against the reviews:**": what they found
   in checked code that the check missed, or nothing.
 

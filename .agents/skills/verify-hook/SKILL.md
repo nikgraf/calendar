@@ -124,10 +124,14 @@ for every other changed React file:
 
 Not covered: the microphone, two windows at once.
 
+**Checked at** `b89274da`
+
 **Against the reviews:** Codex 2 was in this hook and the model had left it out.
 ```
 
-Several files checked by one model share a line that names each. The
+Several files checked by one model share a line that names each.
+"Checked at" is the pushed commit with the code the last run read, fixes
+included; when a checked file changes after it, check again. The
 last line is filled in after the review rounds: what they found in
 checked code that this check missed, or that they found nothing there.
 Without a **Checked** line that last one goes.
