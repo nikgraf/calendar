@@ -320,6 +320,24 @@ export const removeStored = async (
   );
 };
 
+/** Makes the running app's database refuse new events of a title, until the returned call ends it. */
+export const refuseNewEvents = async (
+  userDataDir: string,
+  title: string,
+): Promise<() => Promise<void>> => {
+  const run = (statement: string) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* (yield* SqlClient).unsafe(statement);
+      }).pipe(Effect.provide(SqliteClient.layer({ filename: join(userDataDir, 'calendar.db') }))),
+    );
+  await run(
+    `CREATE TRIGGER e2e_refuse BEFORE INSERT ON events WHEN NEW.title = '${title.replaceAll("'", "''")}'
+     BEGIN SELECT RAISE(ABORT, 'refused'); END`,
+  );
+  return () => run('DROP TRIGGER e2e_refuse');
+};
+
 /**
  * The stored rows a range is drawn from, as the views read them: masters,
  * their exceptions (cancelled ones included, in any range) and singles.

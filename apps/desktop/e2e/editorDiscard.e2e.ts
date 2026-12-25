@@ -1,5 +1,6 @@
 import {
   Account,
+  APPLE_REMINDERS_ACCOUNT_ID,
   CalendarInfo,
   EventRecord,
   TaskListInfo,
@@ -50,6 +51,16 @@ const seed = {
       status: 'ok',
       tasksEnabled: true,
     }),
+    Account.make({
+      contactsEnabled: false,
+      createdAt: 1,
+      displayName: 'Apple Reminders',
+      email: '',
+      id: APPLE_REMINDERS_ACCOUNT_ID,
+      provider: 'apple',
+      status: 'ok',
+      tasksEnabled: true,
+    }),
   ],
   calendars: [
     CalendarInfo.make({
@@ -78,6 +89,14 @@ const seed = {
       isVisible: true,
       provider: 'google',
       title: 'My Tasks',
+    }),
+    // First among the lists: a new to-do's form opens on it, and Task picks the other.
+    TaskListInfo.make({
+      accountId: APPLE_REMINDERS_ACCOUNT_ID,
+      id: 'ek-home',
+      isVisible: true,
+      provider: 'apple',
+      title: 'Home',
     }),
   ],
   tasks: [
@@ -115,7 +134,13 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 describe('Discarding an editor that holds something', () => {
   let app: App;
   beforeAll(async () => {
-    app = await launchApp(seed, { env: { TZ }, model: 'fixture' });
+    app = await launchApp(seed, {
+      env: { TZ },
+      model: 'fixture',
+      reminders: {
+        fixture: { lists: [{ allowsModifications: true, id: 'ek-home', title: 'Home' }] },
+      },
+    });
   }, 60_000);
   afterAll(async () => {
     await app.stop();
@@ -352,6 +377,18 @@ describe('Discarding an editor that holds something', () => {
     }
     await cdp.clickTestId('mode-task');
     await headingIs('Edit task');
+    await cdp.pressEscape();
+    await closesAtOnce();
+  });
+
+  it('lets a saved event taken through Task and back close at once', async () => {
+    const { cdp } = app;
+    await cdp.openEditor('[title^="Coffee chat"]');
+    await headingIs('Edit event');
+    await cdp.clickTestId('mode-task');
+    await headingIs('Convert to task');
+    await cdp.clickTestId('mode-event');
+    await headingIs('Edit event');
     await cdp.pressEscape();
     await closesAtOnce();
   });

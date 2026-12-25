@@ -683,15 +683,15 @@ export const useThreadEditor = ({
     taskNotes: taskModel.notes,
     undated: !taskModel.dated,
   });
-  const currentExtras = (): DraftExtras => ({
-    ...eventModel.extras(),
-    ...(mode === 'event'
-      ? { calendarKey: eventModel.calendarKey, hidden: { listKey: taskModel.listKey } }
+  const eventExtras = () => ({ ...eventModel.extras(), calendarKey: eventModel.calendarKey });
+  const currentExtras = (): DraftExtras =>
+    mode === 'event'
+      ? { ...eventExtras(), hidden: { listKey: taskModel.listKey } }
       : {
+          ...eventModel.extras(),
           ...todoExtras(),
           hidden: { calendarKey: eventModel.calendarKey, location: eventModel.location },
-        }),
-  });
+        };
   // The latest render's readers, for a turn that reads the form after an await.
   // The draft whose fields the form holds as rendered: set with the fields
   // themselves, so a reading names the draft it is of — after the focus
@@ -743,9 +743,10 @@ export const useThreadEditor = ({
     kind: kinds.kind,
     mode,
     // The form on show only: a to-do's notes carried into the hidden event
-    // form on a round trip through Event are no change of the to-do's.
+    // form on a round trip through Event are no change of the to-do's, nor
+    // is the list a look at Task picked one of the event's.
     reading: formReading({
-      extras: mode === 'event' ? currentExtras() : todoExtras(),
+      extras: mode === 'event' ? eventExtras() : todoExtras(),
       item: currentItem(),
       ruleDirty: eventModel.repeatDirty,
     }),

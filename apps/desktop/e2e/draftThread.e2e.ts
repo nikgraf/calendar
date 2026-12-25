@@ -6,7 +6,14 @@ import {
   Temporal,
 } from '@calendar/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { type App, launchApp, readDeviceSetting, readEvents, readTasks } from './harness.ts';
+import {
+  type App,
+  launchApp,
+  readDeviceSetting,
+  readEvents,
+  readTasks,
+  refuseNewEvents,
+} from './harness.ts';
 import type { PageKit } from './page.ts';
 
 // The draft thread: a phrase to the editor's Assistant makes drafts the grid
@@ -17,9 +24,9 @@ import type { PageKit } from './page.ts';
 // is clicked. The model is the deterministic fixture, so phrases are in its grammar —
 // `Title | +N | HH:MM-HH:MM | Location`, empty parts in a change meaning
 // "unchanged" — and nothing here depends on the date or on Apple
-// Intelligence. Two calendars (Work sorts first: the default), a Google
-// task list and a Reminders list (the fixture's), so drafts can go to
-// different places as different kinds.
+// Intelligence. Two calendars (Work sorts first: the default), two
+// Google task lists and a Reminders list (the fixture's), so drafts can go
+// to different places as different kinds.
 const WORK = '#3b82f6';
 const YOGA = '#16a34a';
 const seed = {
@@ -538,6 +545,33 @@ describe('The draft thread', () => {
     expect(await cdp.evaluate(valueOf, START)).toBe('10:00');
     expect(await cdp.evaluate(valueOf, 'input[aria-label="End time"]')).toBe('11:00');
     expect(await cdp.evaluate(valueOf, 'input[aria-label="Location"]')).toBe('');
+    await leaveEditor(cdp);
+  });
+
+  it('keeps why a draft was refused in Add all on the way to it, and lets it go once that is left', async () => {
+    const { cdp } = app;
+    const reason = ($: PageKit) => $.has('[data-testid="draft-batch-error"]');
+    await cdp.evaluate(
+      paste,
+      ['Breakfast | +0 | 08:00-08:30', 'Refused lunch | +0 | 12:00-13:00'].join('\n'),
+    );
+    await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
+    await cdp.showEditorView('form');
+    const allow = await refuseNewEvents(app.userDataDir, 'Refused lunch');
+    try {
+      await cdp.clickTestId('draft-add-all');
+      await cdp.waitUntil(reason);
+      // The first is still on show: the reason is about the one behind it.
+      expect(await cdp.evaluate(position)).toBe('1 of 2');
+      await cdp.clickTestId('draft-next');
+      await cdp.waitUntil(titleIs, TITLE, 'Refused lunch');
+      expect(await cdp.evaluate(reason)).toBe(true);
+      await cdp.clickTestId('draft-prev');
+      await cdp.waitUntil(titleIs, TITLE, 'Breakfast');
+      expect(await cdp.evaluate(reason)).toBe(false);
+    } finally {
+      await allow();
+    }
     await leaveEditor(cdp);
   });
 
