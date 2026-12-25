@@ -175,7 +175,8 @@ export function UnsyncedPage() {
                 key={change.id}
                 leading={<LeadingSymbol color={colors.danger} name="xmark.circle.fill" />}
                 onPress={() => setExpandedId(expanded ? null : change.id)}
-                subtitle={rejectionWhy(change.cause)}
+                // Closed, the row says why; open, the lines under it do.
+                subtitle={expanded ? undefined : rejectionWhy(change.cause)}
                 testID={`rejected-change-${change.id}`}
                 title={pendingOpLabel({ ...change, attempts: 0 }).text}
               />

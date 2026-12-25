@@ -638,12 +638,15 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
       router.setParams(params);
       return;
     }
-    const push = () => router.push({ params, pathname: '/settings/unsynced' });
+    const href = { params, pathname: '/settings/unsynced' } as const;
     if (settingsShown) {
-      push();
+      router.push(href);
       return;
     }
-    openSettingsAt(push);
+    // From outside, the page lands on Settings' root (`withAnchor`), so it
+    // has a way back and the root's Done: a push from inside the app skips
+    // the stack's anchor, which only a link from outside gets on its own.
+    openSettingsAt(() => router.push(href, { withAnchor: true }));
   };
   const host: EditorHost = {
     actOn: ({ seed, task }) => {

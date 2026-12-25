@@ -156,9 +156,12 @@ function RejectedChanges({
               <span className="block truncate">
                 {pendingOpLabel({ ...change, attempts: 0 }).text}
               </span>
-              <span className="block truncate text-xs text-danger">
-                {rejectionWhy(change.cause)}
-              </span>
+              {/* Closed, the row says why; open, the lines below do, in full. */}
+              {expanded ? null : (
+                <span className="block truncate text-xs text-danger">
+                  {rejectionWhy(change.cause)}
+                </span>
+              )}
             </ChangeRow>
             {expanded ? (
               <div
