@@ -248,6 +248,14 @@ These choices still shape Solunivo. For how they work, see the
 - **When updates become visible** (2026-12-11, #451, #453). Notify readers
   only after a transaction commits. Otherwise they can read stale data and
   miss the change. Stop each background loop when its owning service closes.
+- **A rejected change is told where the person is** (2026-12-24, #537). On the
+  iPhone the toast shows on every tab, Ask, Settings, a lesson, the setup and
+  a fold's list, not only the calendar, since the queue sends an edit after
+  its screen was left. Each rejection is a broadcast of its own: a copy of the
+  keys, as the toasts tell two apart by the array. Rejected: one overlay over
+  the whole app, which native modals cover; the toast on the editor, where it
+  reads as if the open draft had been discarded. Open: under an
+  open editor the toast is heard with VoiceOver but not seen.
 - **Repeated background requests** (2026-12-11, #460). A burst of requests for
   the same job (sending queued changes, a sync pass, notifications, mirrors)
   runs it once more after the current run, not once per request. Callers that

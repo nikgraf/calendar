@@ -12,7 +12,7 @@ import {
 } from '@calendar/app-state';
 import { describeConflict, isParkedOp } from '@calendar/core';
 import { DROPPED_NOTICE_KEY } from '@calendar/db/keys';
-import { createContext, type ReactNode, useContext, useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import {
   AccessibilityInfo,
   Pressable,
@@ -36,22 +36,23 @@ export const NOTICE_GAP = 8;
 export const announce = (text: string): void =>
   AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });
 
-const InStack = createContext(false);
-
 /**
- * Notices in one column that grows up from where it is mounted, its
- * children top to bottom. The calendar puts a failed write on top, a
- * change Google discarded under it and the conflict banner at the foot —
- * the desktop's order: the banner stays put while toasts come and go above
- * it, so it never moves under a finger.
+ * A screen's notices, in one column that grows up from where it is
+ * mounted: a failed write on top, a change Google discarded under it, and
+ * `children` at the foot. The calendar puts the conflict banner there, the
+ * desktop's order: the banner stays put while toasts come and go above it,
+ * so it never moves under a finger.
+ *
+ * Every tab, Ask, Settings, a lesson, the setup and a fold's list mount
+ * one, since a change can fail or be rejected while any of them is up. The
+ * sheets that hold a draft (the editor, the pickers) have none: there it
+ * would read as if the draft on screen had been discarded.
  *
  * Mount it as a flow child at the edge the notices should stand on: last
  * in a tab screen's SafeAreaView, whose content ends at the tab bar's top
- * edge, or right above a screen's own controls at the bottom (the Tasks
- * tab's add field). It takes no room. `offset` lifts the column further:
- * a gap above the tab bar, over the home indicator in a modal.
- * A notice mounted on its own anchors itself the same way, so a screen
- * that shows one kind needs no stack.
+ * edge, or right above a screen's own controls at the bottom (Ask's
+ * question bar). It takes no room. `offset` lifts the column further:
+ * over the home indicator in a modal.
  *
  * The anchor reaches a window's height up from that edge — its negative
  * margin cancels the height — and lets touches through, so the column
@@ -63,7 +64,7 @@ export function NoticeStack({
   children,
   offset = NOTICE_GAP,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
   offset?: number;
 }) {
   const styles = useStyles(makeStyles);
@@ -71,15 +72,12 @@ export function NoticeStack({
   return (
     <View pointerEvents="box-none" style={[styles.anchor, { height, marginTop: -height }]}>
       <View pointerEvents="box-none" style={[styles.stack, { bottom: offset }]}>
-        <InStack.Provider value>{children}</InStack.Provider>
+        <MutationNoticeToast />
+        <DroppedToast />
+        {children}
       </View>
     </View>
   );
-}
-
-/** A notice inside a stack is one of its rows; one mounted alone anchors itself. */
-function Placed({ children }: { children: ReactNode }) {
-  return useContext(InStack) ? children : <NoticeStack>{children}</NoticeStack>;
 }
 
 const spoken = (notice: MutationNotice): string =>
@@ -87,11 +85,11 @@ const spoken = (notice: MutationNotice): string =>
 
 /**
  * A failed fire-and-forget write (mutationGuard), or a drop the UI
- * refused; mirrors the desktop's. Every screen that can fail a write
- * mounts one (hidden tabs stay mounted), so a publish is spoken by
- * whichever toast gets it first, and only once.
+ * refused; mirrors the desktop's. Every stack has one (hidden tabs stay
+ * mounted), so a publish is spoken by whichever toast gets it first, and
+ * only once.
  */
-export function MutationNoticeToast() {
+function MutationNoticeToast() {
   const styles = useStyles(makeStyles);
   const shown = useMutationNotice();
   useEffect(() => {
@@ -103,27 +101,28 @@ export function MutationNoticeToast() {
     return null;
   }
   return (
-    <Placed>
-      <View
-        accessibilityLabel={spoken(shown.value)}
-        accessible
-        pointerEvents="none"
-        style={[styles.toast, styles.error]}
-        testID="mutation-toast"
-      >
-        <Text style={[styles.text, styles.onError]}>{mutationNoticeText(shown.value)}</Text>
-        {shown.value.detail ? (
-          <Text numberOfLines={2} style={[styles.detail, styles.onError]}>
-            {shown.value.detail}
-          </Text>
-        ) : null}
-      </View>
-    </Placed>
+    <View
+      accessibilityLabel={spoken(shown.value)}
+      accessible
+      pointerEvents="none"
+      style={[styles.toast, styles.error]}
+      testID="mutation-toast"
+    >
+      <Text style={[styles.text, styles.onError]}>{mutationNoticeText(shown.value)}</Text>
+      {shown.value.detail ? (
+        <Text numberOfLines={2} style={[styles.detail, styles.onError]}>
+          {shown.value.detail}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
-/** A queued change Google permanently rejected (4xx) was discarded. Parity with the desktop. */
-export function DroppedToast() {
+/**
+ * A queued change Google permanently rejected (4xx) was discarded. Parity
+ * with the desktop. Every stack has one, and it is spoken once, as above.
+ */
+function DroppedToast() {
   const styles = useStyles(makeStyles);
   const shown = useBroadcastNotice(subscribeInvalidations, DROPPED_NOTICE_KEY);
   useEffect(() => {
@@ -135,16 +134,14 @@ export function DroppedToast() {
     return null;
   }
   return (
-    <Placed>
-      <View
-        accessible
-        pointerEvents="none"
-        style={[styles.toast, styles.info]}
-        testID="dropped-toast"
-      >
-        <Text style={[styles.text, styles.onInfo]}>{DROPPED_NOTICE_TEXT}</Text>
-      </View>
-    </Placed>
+    <View
+      accessible
+      pointerEvents="none"
+      style={[styles.toast, styles.info]}
+      testID="dropped-toast"
+    >
+      <Text style={[styles.text, styles.onInfo]}>{DROPPED_NOTICE_TEXT}</Text>
+    </View>
   );
 }
 
@@ -167,19 +164,17 @@ export function ConflictBanner() {
     return null;
   }
   return (
-    <Placed>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => askConflict(first, resolveConflict, timeZone)}
-        style={[styles.toast, styles.conflict]}
-        testID="conflict-banner"
-      >
-        <Text style={styles.conflictText}>
-          {describeConflict(first, timeZone).headline} Tap to choose a version
-          {parked.length > 1 ? ` (+${String(parked.length - 1)} more)` : ''}.
-        </Text>
-      </Pressable>
-    </Placed>
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => askConflict(first, resolveConflict, timeZone)}
+      style={[styles.toast, styles.conflict]}
+      testID="conflict-banner"
+    >
+      <Text style={styles.conflictText}>
+        {describeConflict(first, timeZone).headline} Tap to choose a version
+        {parked.length > 1 ? ` (+${String(parked.length - 1)} more)` : ''}.
+      </Text>
+    </Pressable>
   );
 }
 

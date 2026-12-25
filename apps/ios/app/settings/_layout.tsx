@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NotificationSettingsProvider } from '../../src/ui/settings/NotificationSettings.tsx';
 import { SettingsProvider } from '../../src/ui/settings/SettingsContext.tsx';
 import { groupedGround, useTheme } from '../../src/ui/theme.ts';
-import { MutationNoticeToast, NOTICE_GAP, NoticeStack } from '../../src/ui/Toast.tsx';
+import { NOTICE_GAP, NoticeStack } from '../../src/ui/Toast.tsx';
 
 /**
  * A page opened directly (a deep link into Settings) lands on top of the
@@ -20,7 +20,7 @@ export const unstable_settings = { anchor: 'index' };
  * under them. Done sits on the root only; a pushed page goes back, and the
  * sheet's swipe down closes Settings from anywhere. The providers hold the
  * connection state and the notification editors every page shares; the
- * toast covers every page, since the modal hides the tabs' own, and stands
+ * notices cover every page, since the modal hides the tabs' own, and stand
  * over the home indicator.
  */
 export default function SettingsLayout() {
@@ -76,9 +76,7 @@ export default function SettingsLayout() {
             <Stack.Screen name="speech-spike" options={{ title: 'Speech Spike' }} />
           </Stack>
         </NotificationSettingsProvider>
-        <NoticeStack offset={insets.bottom + NOTICE_GAP}>
-          <MutationNoticeToast />
-        </NoticeStack>
+        <NoticeStack offset={insets.bottom + NOTICE_GAP} />
       </SettingsProvider>
     </GestureHandlerRootView>
   );

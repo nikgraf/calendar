@@ -68,13 +68,7 @@ import { InvitationCard } from './invitation/InvitationCard.tsx';
 import { cardReducer, INITIAL_CARD } from './invitation/invitationCard.ts';
 import { useInvitationRequests } from './invitation/invitationRequests.ts';
 import { MonthGrid } from './MonthGrid.tsx';
-import {
-  ConflictBanner,
-  DroppedToast,
-  MutationNoticeToast,
-  NOTICE_GAP,
-  NoticeStack,
-} from './Toast.tsx';
+import { ConflictBanner, NoticeStack } from './Toast.tsx';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles } from './theme.ts';
 import { WeekStrip } from './WeekStrip.tsx';
 
@@ -557,9 +551,7 @@ function CalendarBody({
       <AddButton onPress={() => host.openNew({ focused, kind: 'event' })} />
       {/* The notices stand on the same row: above the tab bar, which "+"
           hangs into. */}
-      <NoticeStack offset={NOTICE_GAP}>
-        <MutationNoticeToast />
-        <DroppedToast />
+      <NoticeStack>
         <ConflictBanner />
       </NoticeStack>
     </OwnSafeAreaView>

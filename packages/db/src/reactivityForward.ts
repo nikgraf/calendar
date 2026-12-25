@@ -16,9 +16,11 @@ const idText = (id: unknown): string =>
     ? String(id)
     : String(Hash.hash(id));
 
+// Always a new array: listeners tell one broadcast from the next by it
+// (`broadcastNumber`), and an invalidation built once hands over the same keys.
 const flattenKeys = (keys: Keys): ReadonlyArray<unknown> =>
   isKeyList(keys)
-    ? keys
+    ? [...keys]
     : Object.entries(keys).flatMap(([namespace, values]) =>
         values.map((value) => `${namespace}:${idText(value)}`),
       );
