@@ -20,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const LOCAL = join(ROOT, '.local');
 const REPO = 'nikgraf/calendar';
-const MAX_RUNNING = 2;
+const MAX_RUNNING = 1;
 const MAX_OPEN_PRS = 20;
 const LIMITS = { diskGb: 12, load: 6, processes: 950 };
 /** How much one session takes on: a file at or above this gets one of its own. */
@@ -197,7 +197,7 @@ const machine = () => {
 /** Why no job may start now, or undefined. */
 const blocked = (state, prs, computer) =>
   Object.keys(state.running).length >= MAX_RUNNING
-    ? `${MAX_RUNNING} jobs are running`
+    ? 'a job is running'
     : prs.length >= MAX_OPEN_PRS
       ? `${prs.length} pull requests wait for Nik`
       : computer.busy.length > 0
