@@ -216,5 +216,8 @@ describe('built website', () => {
       headings,
     );
     expect(privacy).toContain('<link rel="canonical" href="https://maytide.app/privacy">');
+    // The policy itself, not only the footer, says who "we" is.
+    const contact = privacy.slice(privacy.indexOf('id="contact"'), privacy.indexOf('</article>'));
+    expect(contact).toContain('Naisho GmbH, Zollergasse 2/18');
   });
 });
