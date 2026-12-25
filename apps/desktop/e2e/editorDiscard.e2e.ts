@@ -226,8 +226,10 @@ describe('Discarding an editor that holds something', () => {
 
   it('goes to the event clicked over the editor once Save, pressed under the question, is through', async () => {
     const { cdp } = app;
+    // A title of this attempt's own: a retry finds the first one's event stored.
+    const title = `Saved on the way ${String(Date.now())}`;
     await openNewForm();
-    await setTitle('Saved on the way');
+    await setTitle(title);
     // The click asks instead of opening the inspector.
     await cdp.openInspector('[title^="Lunch plan"]').catch(() => undefined);
     await cdp.waitUntil(($) => $.has('[data-testid="discard-confirm"]'));
@@ -236,7 +238,7 @@ describe('Discarding an editor that holds something', () => {
     await cdp.waitUntil(($) => $.text('[data-testid="inspector-title"]') === 'Lunch plan');
     await expect
       .poll(async () =>
-        (await readEvents(app.userDataDir)).filter((event) => event.title === 'Saved on the way'),
+        (await readEvents(app.userDataDir)).filter((event) => event.title === title),
       )
       .toHaveLength(1);
     await cdp.pressEscape();
@@ -401,19 +403,37 @@ describe('Discarding an editor that holds something', () => {
 
   it('closes on Save when the to-do asked for is the one just saved', async () => {
     const { cdp } = app;
-    await cdp.clickTaskChip('[title="Water plants"]');
+    // Found by its first word: a retry finds it renamed.
+    const title = `Water the herbs ${String(Date.now())}`;
+    await cdp.clickTaskChip('[title^="Water"]');
     await headingIs('Edit task');
-    await setTitle('Water the herbs');
+    await setTitle(title);
     // Its own row, which still has the values from before the save.
-    await cdp.clickTaskChip('[title="Water plants"]');
+    await cdp.clickTaskChip('[title^="Water"]');
     await cdp.waitUntil(($) => $.has('[data-testid="discard-confirm"]'));
     await cdp.clickButtonWithText('Save');
     await expect
       .poll(async () => (await readTasks(app.userDataDir)).map((task) => task.title))
-      .toContain('Water the herbs');
-    await cdp.waitUntil(($) => $.has('[title="Water the herbs"]'));
+      .toContain(title);
+    await cdp.waitUntil(($, want: string) => $.has(`[title="${want}"]`), title);
     // An editor opened on the old values would write them back on its Save.
     await closesAtOnce();
+  });
+
+  it('closes on Save when the event asked for is the one just saved', async () => {
+    const { cdp } = app;
+    const title = `Coffee chat ${String(Date.now())}`;
+    await cdp.openEditor('[title^="Coffee chat"]');
+    await setTitle(title);
+    await cdp.openInspector('[title^="Coffee chat"]').catch(() => undefined);
+    await cdp.waitUntil(($) => $.has('[data-testid="discard-confirm"]'));
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    // Deleted or made a to-do instead, it would show an event that is gone.
+    expect(await cdp.evaluate(($) => $.has('[data-testid="inspector"]'))).toBe(false);
+    await expect
+      .poll(async () => (await readEvents(app.userDataDir)).map((event) => event.title))
+      .toContain(title);
   });
 
   it('lets a saved event taken through Task and back close at once', async () => {

@@ -186,6 +186,23 @@ const CLOSE_WAIT_MS = 1000;
 const backFrom = (panel: PanelState): PanelState =>
   panel.kind !== 'search' && isSearching(panel) ? RESULTS : CLOSED;
 
+/**
+ * Whether `next` shows what the editor in `editor` has just written: its
+ * to-do or a subtask, its event or another of the series. Asked for before
+ * the write, it may be gone by now, or its old values would be saved again.
+ */
+const asksForWritten = (editor: PanelState, next: PanelState): boolean => {
+  if (editor.kind === 'editTask') {
+    return next.kind === 'editTask' && writeTakes(editor.task, next.task);
+  }
+  return (
+    editor.kind === 'editEvent' &&
+    editor.seed.event !== undefined &&
+    next.kind === 'inspector' &&
+    deleteTakes(editor.seed.event, 'series', next.event)
+  );
+};
+
 let openings = 0;
 /** A fresh identity for an editor opening; the panel is keyed by it. */
 const nextOpening = (): number => {
@@ -756,7 +773,7 @@ function CalendarBody({
   // close waits and ends on its own (`editorClose.ts`). It leads where the
   // editor was asked to go meanwhile (Save pressed under the question): a
   // paste's events found over the editor would otherwise be gone unseen.
-  // Not to a to-do the write took along (`writeTakes`): that just closes.
+  // Not to the item the write was about (`asksForWritten`): that just closes.
   const refreshing = useGridRefreshing(
     range.startUtc,
     range.endUtc,
@@ -784,11 +801,7 @@ function CalendarBody({
   }, [closing]);
   const endClose = useEffectEvent((ended: PendingClose) => {
     setClosing((waiting) => closeEnded(waiting, ended));
-    const stale =
-      panel.kind === 'editTask' &&
-      leaving?.next.kind === 'editTask' &&
-      writeTakes(panel.task, leaving.next.task);
-    if (asked && leaving.from === ended.opening && !stale) {
+    if (asked && leaving.from === ended.opening && !asksForWritten(panel, leaving.next)) {
       leaveFor(leaving);
       return;
     }
