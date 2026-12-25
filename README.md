@@ -1,0 +1,215 @@
+# Hook checks
+
+**12 of 184 files with React state are checked at their current version.** Updated 2026-12-25 13:17 UTC.
+
+Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
+
+## Running now
+
+Nothing.
+
+Before the queue: three bugs in dictation, found on December 23; hook check for #537; hook check for #531; hook check for #522.
+
+## Pull requests waiting for you
+
+- [#537](https://github.com/nikgraf/calendar/pull/537) The iPhone tells you about every change Google rejects, on every main screen (draft)
+- [#531](https://github.com/nikgraf/calendar/pull/531) A look at another kind keeps an item's times and typed text (draft)
+- [#522](https://github.com/nikgraf/calendar/pull/522) A failed search no longer leaves an earlier search's results on screen or under the keys (draft)
+
+## Rare bugs and open questions, your call
+
+None.
+
+## Checked (12)
+
+| File | Result | Checked | Code | PR |
+| --- | --- | --- | --- | --- |
+| `apps/desktop/renderer/calendar/useEventDrag.ts` | fixed | 2026-12-24 | `65709618` | [#527](https://github.com/nikgraf/calendar/pull/527) |
+| `apps/ios/src/ui/EditorHost.tsx` | fixed | 2026-12-24 | `c60b20ad` | [#536](https://github.com/nikgraf/calendar/pull/536) |
+| `packages/app-state/src/taskEditorModel.ts` | fixed | 2026-12-24 | `104bf41c` | [#529](https://github.com/nikgraf/calendar/pull/529) |
+| `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
+| `apps/desktop/renderer/onboarding/SetupDialog.tsx` | fixed | 2026-12-24 | `a7cc7236` | [#528](https://github.com/nikgraf/calendar/pull/528) |
+| `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
+| `apps/ios/src/ui/settings/SettingsContext.tsx` | fixed | 2026-12-24 | `136aca94` | [#521](https://github.com/nikgraf/calendar/pull/521) |
+| `apps/ios/src/ui/settings/useSettingsTransfer.ts` | correct | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
+| `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
+| `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
+| `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
+| `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
+
+## Still to check (172), riskiest first
+
+| File | Risk | |
+| --- | --- | --- |
+| `packages/app-state/src/threadEditor.ts` | 179 | changed since 2026-12-23 |
+| `packages/app-state/src/editorModel.ts` | 115 | changed since 2026-12-23 |
+| `packages/app-state/src/draftThread.ts` | 100 | changed since 2026-12-23 |
+| `apps/desktop/renderer/calendar/CalendarApp.tsx` | 95 |  |
+| `apps/desktop/renderer/calendar/useMonthScroll.ts` | 83 | changed since 2026-12-24 |
+| `apps/ios/src/ui/MonthGrid.tsx` | 69 |  |
+| `packages/app-state/src/hooks.ts` | 68 |  |
+| `apps/ios/src/ui/AskScreen.tsx` | 63 |  |
+| `apps/ios/src/ui/EventEditSheet.tsx` | 49 |  |
+| `apps/ios/src/ui/assistant/useViewSwitch.ts` | 48 |  |
+| `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | 46 |  |
+| `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | 45 |  |
+| `apps/desktop/renderer/ui/SlidingColumn.tsx` | 44 |  |
+| `apps/ios/src/ui/DayTimeline.tsx` | 44 |  |
+| `apps/desktop/renderer/BirthdayReminderList.tsx` | 41 |  |
+| `apps/desktop/renderer/MirrorsSection.tsx` | 41 |  |
+| `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | 40 |  |
+| `apps/desktop/renderer/calendar/WeekView.tsx` | 36 |  |
+| `apps/desktop/renderer/agents/AgentsSection.tsx` | 35 |  |
+| `packages/app-state/src/notices.ts` | 35 |  |
+| `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | 34 |  |
+| `apps/desktop/renderer/ai/assistantModel.ts` | 33 |  |
+| `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | 32 |  |
+| `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | 31 |  |
+| `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | 29 |  |
+| `apps/desktop/renderer/ModelSection.tsx` | 28 |  |
+| `apps/desktop/renderer/settingsCode/useQrCamera.ts` | 28 |  |
+| `packages/app-state/src/createdItem.ts` | 28 |  |
+| `apps/ios/src/assistantRuntime.ts` | 27 |  |
+| `apps/ios/src/ui/settings/MirrorEditSheet.tsx` | 27 |  |
+| `apps/desktop/renderer/calendar/useSlotDrag.ts` | 26 |  |
+| `apps/ios/src/modelChoice.ts` | 25 |  |
+| `apps/desktop/renderer/DictationSection.tsx` | 23 |  |
+| `apps/ios/src/ui/settings/DictationLanguagePage.tsx` | 23 |  |
+| `apps/ios/src/ui/settings/ModelChoiceSection.tsx` | 23 |  |
+| `apps/desktop/renderer/SettingsFileSection.tsx` | 22 |  |
+| `apps/desktop/renderer/ui/Popover.tsx` | 22 |  |
+| `apps/ios/src/parakeetRuntime.ts` | 22 |  |
+| `packages/app-state/src/loaded.ts` | 22 |  |
+| `apps/desktop/renderer/calendar/assistant/MicButton.tsx` | 21 |  |
+| `apps/desktop/renderer/calendar/TaskFoldPopover.tsx` | 21 |  |
+| `apps/ios/src/ui/setup/SetupCopied.tsx` | 21 |  |
+| `packages/app-state/src/quickAddModel.ts` | 21 |  |
+| `apps/ios/src/ui/CalendarScreen.tsx` | 20 |  |
+| `packages/app-state/src/editorKinds.ts` | 20 |  |
+| `apps/ios/src/ui/assistant/AssistantView.tsx` | 19 |  |
+| `apps/desktop/renderer/calendar/useLaneDrag.ts` | 18 |  |
+| `apps/ios/src/ui/RouteFade.tsx` | 18 |  |
+| `apps/ios/src/ui/SearchScreen.tsx` | 18 |  |
+| `packages/app-state/src/draftAtoms.ts` | 18 |  |
+| `packages/app-state/src/search.ts` | 18 |  |
+| `apps/desktop/renderer/CaptureHint.tsx` | 17 |  |
+| `apps/desktop/renderer/PrivacySection.tsx` | 17 |  |
+| `apps/ios/src/ui/assistant/AssistantBar.tsx` | 17 |  |
+| `apps/ios/src/ui/settings/ModelSpikePage.tsx` | 17 |  |
+| `apps/desktop/renderer/calendar/panel/useStepKeys.ts` | 16 |  |
+| `apps/ios/src/ui/DraggableEventBlock.tsx` | 16 |  |
+| `packages/app-state/src/captureModel.ts` | 16 |  |
+| `apps/desktop/renderer/calendar/panel/LessonPanel.tsx` | 15 |  |
+| `packages/app-state/src/oneWrite.ts` | 15 |  |
+| `apps/desktop/renderer/agents/AgentApprovalDialog.tsx` | 14 |  |
+| `apps/desktop/renderer/calendar/ConflictBanner.tsx` | 14 |  |
+| `apps/ios/src/ui/settings/NotificationSettings.tsx` | 14 |  |
+| `apps/desktop/renderer/AssistantSessionsSection.tsx` | 13 |  |
+| `apps/desktop/renderer/calendar/AllDayLane.tsx` | 13 |  |
+| `apps/ios/src/ui/settings/DictationPage.tsx` | 13 |  |
+| `apps/ios/src/ui/TaskCheck.tsx` | 13 |  |
+| `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | 12 |  |
+| `apps/desktop/renderer/ContactsSection.tsx` | 12 |  |
+| `apps/desktop/renderer/settingsCode/CodeImportDialog.tsx` | 12 |  |
+| `apps/desktop/renderer/ui/FocusTrap.tsx` | 12 |  |
+| `apps/ios/src/settingsCodeInbox.ts` | 12 |  |
+| `apps/desktop/renderer/AppleCalendarSection.tsx` | 11 |  |
+| `apps/desktop/renderer/calendar/panel/SearchOrAsk.tsx` | 11 |  |
+| `apps/desktop/renderer/onboarding/enabled.ts` | 11 |  |
+| `apps/desktop/renderer/RemindersSection.tsx` | 11 |  |
+| `apps/desktop/renderer/settingsCode/ReadCodePanel.tsx` | 11 |  |
+| `apps/ios/src/ui/TaskDetailSheet.tsx` | 11 |  |
+| `packages/app-state/src/latest.ts` | 11 |  |
+| `packages/app-state/src/locationField.ts` | 11 |  |
+| `apps/desktop/renderer/AccountsView.tsx` | 10 |  |
+| `apps/desktop/renderer/ai/parakeetModel.ts` | 10 |  |
+| `apps/desktop/renderer/calendar/DeleteConfirm.tsx` | 10 |  |
+| `apps/desktop/renderer/calendar/panel/EventInspector.tsx` | 10 |  |
+| `apps/desktop/renderer/SettingsWindow.tsx` | 10 |  |
+| `apps/ios/src/ui/lesson/LessonFrame.tsx` | 10 |  |
+| `packages/app-state/src/action.ts` | 10 |  |
+| `packages/app-state/src/calendarNavigation.ts` | 10 |  |
+| `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | 9 |  |
+| `apps/desktop/renderer/NoticeStack.tsx` | 9 |  |
+| `apps/ios/src/ui/discardGuard.tsx` | 9 |  |
+| `packages/app-state/src/invitations.ts` | 9 |  |
+| `apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx` | 8 |  |
+| `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | 8 |  |
+| `apps/desktop/renderer/ui/Copyable.tsx` | 8 |  |
+| `apps/desktop/renderer/ui/useFlash.ts` | 8 |  |
+| `apps/ios/app/_layout.tsx` | 8 |  |
+| `apps/ios/src/ui/assistant/MicHalo.tsx` | 8 |  |
+| `apps/ios/src/ui/CaptureBanner.tsx` | 8 |  |
+| `apps/ios/src/ui/settings/MirrorPage.tsx` | 8 |  |
+| `apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx` | 8 |  |
+| `apps/ios/src/ui/setup/SetupContext.tsx` | 8 |  |
+| `apps/ios/src/ui/Toast.tsx` | 8 |  |
+| `apps/desktop/renderer/ai/assistantSessions.ts` | 7 |  |
+| `apps/desktop/renderer/BirthdayRemindersSection.tsx` | 7 |  |
+| `apps/desktop/renderer/Dialog.tsx` | 7 |  |
+| `apps/ios/src/ui/settingsCode/CodeScanner.tsx` | 7 |  |
+| `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | 6 |  |
+| `apps/desktop/renderer/calendar/gridAnchor.ts` | 5 |  |
+| `apps/desktop/renderer/TimeZonesSection.tsx` | 5 |  |
+| `apps/ios/src/ui/assistant/SwitchCapsule.tsx` | 5 |  |
+| `apps/ios/src/ui/assistant/useKeyboardInset.ts` | 5 |  |
+| `apps/ios/src/ui/EventDetailSheet.tsx` | 5 |  |
+| `apps/ios/src/ui/GroupedList.tsx` | 5 |  |
+| `apps/ios/src/ui/settings/PrPreviewPage.tsx` | 5 |  |
+| `apps/ios/src/ui/settings/TimeZonePickerSheet.tsx` | 5 |  |
+| `apps/ios/src/ui/settings/TimeZonesPage.tsx` | 5 |  |
+| `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | 4 |  |
+| `apps/desktop/renderer/calendar/sidebar/CalendarList.tsx` | 4 |  |
+| `apps/desktop/renderer/calendar/TimedTaskBlock.tsx` | 4 |  |
+| `apps/desktop/renderer/calendar/usePinnedLane.ts` | 4 |  |
+| `apps/desktop/renderer/EventNotificationsSection.tsx` | 4 |  |
+| `apps/desktop/renderer/LocationsSection.tsx` | 4 |  |
+| `apps/desktop/renderer/TaskNotificationsSection.tsx` | 4 |  |
+| `apps/desktop/renderer/theme.ts` | 4 |  |
+| `apps/desktop/renderer/update.ts` | 4 |  |
+| `apps/desktop/renderer/useMediaQuery.ts` | 4 |  |
+| `apps/ios/app/editor.tsx` | 4 |  |
+| `apps/ios/app/setup/_layout.tsx` | 4 |  |
+| `apps/ios/src/onboarding.ts` | 4 |  |
+| `apps/ios/src/ui/assistant/TuckAway.tsx` | 4 |  |
+| `apps/ios/src/ui/BirthdayDetail.tsx` | 4 |  |
+| `apps/ios/src/ui/FlashView.tsx` | 4 |  |
+| `apps/ios/src/ui/invitation/invitationRequests.ts` | 4 |  |
+| `apps/ios/src/ui/InviteeField.tsx` | 4 |  |
+| `apps/ios/src/ui/LoadingOrb.tsx` | 4 |  |
+| `apps/ios/src/ui/searchHandoff.ts` | 4 |  |
+| `apps/ios/src/ui/settings/AdvancedPage.tsx` | 4 |  |
+| `apps/ios/src/ui/settings/NotificationsPage.tsx` | 4 |  |
+| `apps/ios/src/ui/settings/UnsyncedPage.tsx` | 4 |  |
+| `apps/ios/src/ui/setup/SetupWelcome.tsx` | 4 |  |
+| `packages/app-state/src/repeatState.ts` | 4 |  |
+| `apps/desktop/renderer/agents/CommandLinkLine.tsx` | 3 |  |
+| `apps/desktop/renderer/agents/useAgentsState.ts` | 3 |  |
+| `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | 3 |  |
+| `apps/desktop/renderer/calendar/sidebar/UpdateCard.tsx` | 3 |  |
+| `apps/desktop/renderer/ui/LoadFailed.tsx` | 3 |  |
+| `apps/ios/src/ui/StartupFailure.tsx` | 3 |  |
+| `apps/desktop/renderer/TimeZonePicker.tsx` | 2 |  |
+| `apps/ios/src/ui/assistant/QuestionCard.tsx` | 2 |  |
+| `apps/ios/src/ui/LocationSheet.tsx` | 2 |  |
+| `apps/ios/src/ui/settingsCode/CodePasteField.tsx` | 2 |  |
+| `packages/app-state/src/editorUnsaved.ts` | 2 |  |
+| `apps/desktop/renderer/calendar/sidebar/GettingStartedCard.tsx` | 1 |  |
+| `apps/desktop/renderer/calendar/sidebar/MiniMonth.tsx` | 1 |  |
+| `apps/desktop/renderer/calendar/TaskDoneToggle.tsx` | 1 |  |
+| `apps/desktop/renderer/CalendarColorButton.tsx` | 1 |  |
+| `apps/desktop/renderer/onboarding/LessonBanner.tsx` | 1 |  |
+| `apps/desktop/renderer/settingsCode/SettingsCodeCard.tsx` | 1 |  |
+| `apps/desktop/renderer/settingsCode/SettingsCodeSection.tsx` | 1 |  |
+| `apps/ios/app/(tabs)/tasks.tsx` | 1 |  |
+| `apps/ios/src/ui/assistant/PlaceMap.tsx` | 1 |  |
+| `apps/ios/src/ui/DayColumn.tsx` | 1 |  |
+| `apps/ios/src/ui/lesson/LessonBanner.tsx` | 1 |  |
+| `apps/ios/src/ui/LocationField.tsx` | 1 |  |
+| `apps/ios/src/ui/SearchFiltersSheet.tsx` | 1 |  |
+| `apps/ios/src/ui/settings/MirrorsPage.tsx` | 1 |  |
+| `apps/ios/src/ui/settings/ReadCodePage.tsx` | 1 |  |
+| `apps/ios/src/ui/useLaneDraft.ts` | 1 |  |
+| `apps/ios/src/ui/useTaskDrag.ts` | 1 |  |
+| `packages/app-state/src/latched.ts` | 1 |  |
+| `packages/app-state/src/searchField.ts` | 1 |  |
