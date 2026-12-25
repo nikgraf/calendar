@@ -1,0 +1,182 @@
+{
+  "files": {
+    "packages/app-state/src/draftThread.ts": {
+      "commits": [
+        "5604ce15d36ec446aaeed36f4a4ac4cbfae60051"
+      ],
+      "date": "2026-12-23",
+      "pr": 511,
+      "verdict": "fixed"
+    },
+    "packages/app-state/src/threadEditor.ts": {
+      "commits": [
+        "0556f27d3969591b5c20ad1a89bd6b38960471c1"
+      ],
+      "date": "2026-12-23",
+      "pr": 516,
+      "verdict": "fixed"
+    },
+    "packages/app-state/src/editorModel.ts": {
+      "commits": [
+        "335299c9ffc0334b4587442f1b93c6078921d75f"
+      ],
+      "date": "2026-12-23",
+      "pr": 520,
+      "verdict": "fixed"
+    },
+    "packages/app-state/src/taskEditorModel.ts": {
+      "commits": [
+        "104bf41c5a37d54e7c129ea4afed977d767db20f"
+      ],
+      "date": "2026-12-24",
+      "pr": 529,
+      "verdict": "fixed"
+    },
+    "packages/app-state/src/findTimeModel.ts": {
+      "commits": [
+        "345d7f9292e2c9ab78c7c053b49219a7db25bede"
+      ],
+      "date": "2026-12-23",
+      "pr": 519,
+      "verdict": "fixed"
+    },
+    "packages/app-state/src/askThread.ts": {
+      "commits": [
+        "58aa0c636ec53b5a570406f31037437d6388d00e"
+      ],
+      "date": "2026-12-23",
+      "pr": 518,
+      "verdict": "fixed"
+    },
+    "packages/app-state/src/inviteeField.ts": {
+      "commits": [
+        "5005262f6174ddfa0bc1985087ac32249b034211"
+      ],
+      "date": "2026-12-24",
+      "pr": 524,
+      "verdict": "fixed"
+    },
+    "packages/app-state/src/settingsEditor.ts": {
+      "commits": [
+        "ae0dcc788002d605939cf87ae3e59d16f45c4e13"
+      ],
+      "date": "2026-12-23",
+      "pr": 517,
+      "verdict": "fixed"
+    },
+    "apps/ios/src/ui/EditorHost.tsx": {
+      "commits": [
+        "c60b20adc791c240e983bfcc4a61596f75cef4d2"
+      ],
+      "date": "2026-12-24",
+      "pr": 536,
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/onboarding/SetupDialog.tsx": {
+      "commits": [
+        "a7cc72362e754efe94e5d7939424689a7513cdc9"
+      ],
+      "date": "2026-12-24",
+      "pr": 528,
+      "verdict": "fixed"
+    },
+    "apps/ios/src/ui/settingsCode/useCodeReader.ts": {
+      "commits": [
+        "1b2ce902e650f1f141ba0bb6493a55d43db1cd48"
+      ],
+      "date": "2026-12-24",
+      "pr": 523,
+      "verdict": "fixed"
+    },
+    "apps/ios/src/ui/settings/SettingsContext.tsx": {
+      "commits": [
+        "136aca9436462d457b400ae4cf009dd39ff8cace"
+      ],
+      "date": "2026-12-24",
+      "pr": 521,
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/useEventDrag.ts": {
+      "commits": [
+        "65709618ba0f69e0b869eda4120d0c7847726785"
+      ],
+      "date": "2026-12-24",
+      "pr": 527,
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/useWheelPan.ts": {
+      "commits": [
+        "2d97e5b9a244d44e19ae42bfb81e19c7a98565d0"
+      ],
+      "date": "2026-12-24",
+      "pr": 530,
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/useMonthScroll.ts": {
+      "commits": [
+        "d6728049aab78932af4e8067ee1253712e924835"
+      ],
+      "date": "2026-12-24",
+      "pr": 526,
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/panel/useViewSwitch.ts": {
+      "commits": [
+        "90a4395bd2d54a2922e223955d8c756f2d1a21f4"
+      ],
+      "date": "2026-12-23",
+      "pr": 514,
+      "verdict": "fixed"
+    },
+    "apps/ios/src/ui/settings/useSettingsTransfer.ts": {
+      "commits": [
+        "1b2ce902e650f1f141ba0bb6493a55d43db1cd48"
+      ],
+      "date": "2026-12-24",
+      "pr": 523,
+      "verdict": "correct"
+    }
+  },
+  "last": 0,
+  "prs": [
+    522,
+    531,
+    537
+  ],
+  "running": {},
+  "stalled": [],
+  "waiting": [
+    {
+      "files": [
+        "packages/app-state/src/dictation.ts"
+      ],
+      "id": "dictation",
+      "title": "three bugs in dictation, found on December 23",
+      "message": "Nik said yes to draft PRs for the bugs these checks find: ship your three dictation fixes as one draft PR with regression tests, by the calendar repo's ship-pr skill. `main` has moved since your check: rebase, and run the check again on the fixed code. Refused spoken words go after the typed ones, as you proposed; name that under Decisions. You are job dictation of the hook sweep: `~/react-tla-examples/hook-checks/TASK.md`, \"End\" and \"Limits\", apply to you; \"Record\" does not, your PR's Hook check section takes its place. Free the job with `node ~/react-tla-examples/hook-checks/sweep.mjs finish dictation` once CI is green."
+    },
+    {
+      "files": [
+        "packages/app-state/src/notices.ts"
+      ],
+      "id": "pr-537",
+      "title": "hook check for #537",
+      "message": "#525 is merged: `PR complete` now wants a `## Hook check` section for changed React code. Bring #537 up to date with `main`, run the check on its current code by `.agents/skills/verify-hook/SKILL.md` (your model from the first check is the start), and add the section with its Checked at commit. If the check finds a bug in the PR's code, fix it there. Keep it a draft. You are job pr-537 of the hook sweep: `~/react-tla-examples/hook-checks/TASK.md`, \"End\" and \"Limits\", apply to you; \"Record\" does not, your PR's Hook check section takes its place. Free the job with `node ~/react-tla-examples/hook-checks/sweep.mjs finish pr-537` once CI is green."
+    },
+    {
+      "files": [
+        "packages/app-state/src/editorKinds.ts"
+      ],
+      "id": "pr-531",
+      "title": "hook check for #531",
+      "message": "#525 is merged: `PR complete` now wants a `## Hook check` section for changed React code. Bring #531 up to date with `main`, run the check on its current code by `.agents/skills/verify-hook/SKILL.md` (your model from the first check is the start), and add the section with its Checked at commit. If the check finds a bug in the PR's code, fix it there. Keep it a draft. You are job pr-531 of the hook sweep: `~/react-tla-examples/hook-checks/TASK.md`, \"End\" and \"Limits\", apply to you; \"Record\" does not, your PR's Hook check section takes its place. Free the job with `node ~/react-tla-examples/hook-checks/sweep.mjs finish pr-531` once CI is green."
+    },
+    {
+      "files": [
+        "packages/app-state/src/search.ts"
+      ],
+      "id": "pr-522",
+      "title": "hook check for #522",
+      "message": "#525 is merged: `PR complete` now wants a `## Hook check` section for changed React code. Bring #522 up to date with `main`, run the check on its current code by `.agents/skills/verify-hook/SKILL.md` (your model from the first check is the start), and add the section with its Checked at commit. If the check finds a bug in the PR's code, fix it there. Keep it a draft. You are job pr-522 of the hook sweep: `~/react-tla-examples/hook-checks/TASK.md`, \"End\" and \"Limits\", apply to you; \"Record\" does not, your PR's Hook check section takes its place. Free the job with `node ~/react-tla-examples/hook-checks/sweep.mjs finish pr-522` once CI is green."
+    }
+  ]
+}
