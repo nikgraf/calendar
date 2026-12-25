@@ -47,6 +47,7 @@ const commandN = () => {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', metaKey: true }));
 };
 const TITLE = 'input[placeholder="Title"]';
+const FIELD = '[data-testid="quick-add-input"]';
 const START = 'input[aria-label="Start time"]';
 const titleValue = ($: PageKit, title: string) => $.value(title);
 // What the Assistant's conversation holds: a line per phrase taken.
@@ -102,6 +103,9 @@ describe('Hands-free dictation', () => {
     expect(await cdp.evaluate(($) => $.has('[data-testid="quick-add-mic-stop"]'))).toBe(false);
     expect(await cdp.evaluate(($) => $.has('[data-testid="quick-add-mic-halo"]'))).toBe(false);
 
+    // Typed and not sent: what is said next leaves it in the field.
+    await cdp.type(FIELD, 'Dentist on Friday');
+
     // One click: the first phrase makes the draft, the second moves it — no click between.
     await cdp.clickTestId('quick-add-mic');
     // Listening: a stop square where the microphone was, since a click now
@@ -132,6 +136,8 @@ describe('Hands-free dictation', () => {
     );
     await cdp.waitUntil(startIs, START, '20:00');
     expect(await cdp.evaluate(dictating)).toBe(true);
+    // Empty only while a phrase is read.
+    await cdp.waitUntil(($, field: string) => $.value(field) === 'Dentist on Friday', FIELD);
     // One microphone for both phrases: it stayed open while each was read.
     expect(await cdp.evaluate(microphoneOpens)).toBe(1);
 

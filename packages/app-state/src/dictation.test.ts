@@ -520,6 +520,40 @@ describe('a press that means "that’s all"', () => {
     expect(play.view()).toMatchObject({ busy: false, phrase: '', voice: 'idle' });
   });
 
+  it('takes words said after the cap’s cut along: both are read as one', () => {
+    for (const stage of ['read', 'sent'] as const) {
+      const play = listening();
+      play.dispatch(quick(play, 'Lunch'), { kind: 'capped' });
+      const flight = phraseIn(play);
+      if (stage === 'sent') {
+        play.dispatch(readAs(play, 'Lunch.'));
+      }
+      play.dispatch(quick(play, 'Lunch with Sarah'));
+      expect(play.dispatch(...TAP)).toEqual([
+        ...(stage === 'sent' ? [{ kind: 'drop' }] : []),
+        { kind: 'finish' },
+      ]);
+      expect(play.view()).toMatchObject({
+        busy: false,
+        pending: 'Lunch with Sarah',
+        voice: 'transcribing',
+      });
+      // The part cut off lands nowhere by itself.
+      expect(play.dispatch(answered(flight))).toEqual([]);
+      const heard = heardAs('Lunch with Sarah.');
+      expect(play.dispatch({ heard, kind: 'finished' })).toMatchObject([
+        { kind: 'send', text: 'Lunch with Sarah.' },
+      ]);
+    }
+  });
+
+  it('lets a phrase the cap cut land when nothing was said after it', () => {
+    const play = listening();
+    play.dispatch(quick(play, 'Lunch'), { kind: 'capped' });
+    expect(play.dispatch(...TAP)).toEqual([{ kind: 'cancel' }]);
+    expect(play.dispatch(readAs(play, 'Lunch.'))).toMatchObject([{ kind: 'send' }]);
+  });
+
   it('says so when the words were not caught, and nothing when none were heard', () => {
     const spoken = listening();
     spoken.dispatch(quick(spoken, 'Lunch'), ...TAP, { heard: undefined, kind: 'finished' });
@@ -739,8 +773,83 @@ describe('the field', () => {
     expect(play.view()).toMatchObject({ busy: false, held: false, phrase: '' });
   });
 
+  it('keeps words typed and not sent while a phrase is said, sent and taken', () => {
+    const play = dictation();
+    play.dispatch({ kind: 'typed', text: 'Dentist Friday' }, ...TAP);
+    play.dispatch(started(play), quick(play, 'Lunch tomorrow'), paused(play));
+    play.dispatch(readAs(play, 'Lunch tomorrow.'));
+    expect(play.view()).toMatchObject({
+      busy: true,
+      pending: 'Lunch tomorrow.',
+      phrase: 'Dentist Friday',
+    });
+    play.dispatch(answered(phraseIn(play)));
+    expect(play.view()).toMatchObject({ busy: false, held: true, phrase: 'Dentist Friday' });
+
+    // The recording read at a stop is a phrase like any other.
+    play.dispatch(quick(play, 'Lunch tomorrow Dinner'), ...TAP);
+    play.dispatch({ heard: heardAs('Dinner.'), kind: 'finished' });
+    expect(play.view()).toMatchObject({ pending: 'Dinner.', phrase: 'Dentist Friday' });
+    play.dispatch({ error: null, kind: 'answered', turn: { kind: 'reading' } });
+    expect(play.view()).toMatchObject({ phrase: 'Dentist Friday', voice: 'idle' });
+
+    // Sent themselves, they go; the next phrase has the field again.
+    play.dispatch(
+      { kind: 'submitted' },
+      { error: null, kind: 'answered', turn: { field: true, kind: 'typed' } },
+    );
+    later(play);
+    play.dispatch(...TAP);
+    play.dispatch(started(play), quick(play, 'Tea'), paused(play), readAs(play, 'Tea.'));
+    expect(play.view().phrase).toBe('Tea.');
+  });
+
+  it('keeps words typed while a phrase is still read', () => {
+    const play = flying();
+    const read = readAs(play, 'Lunch tomorrow.');
+    play.dispatch({ kind: 'taken-over' }, { kind: 'typed', text: 'Dentist' }, read);
+    expect(play.view()).toMatchObject({ busy: true, phrase: 'Dentist' });
+  });
+
+  it('puts a spoken phrase that was refused after the words typed before it', () => {
+    const play = dictation();
+    play.dispatch({ kind: 'typed', text: 'Dentist Friday' }, ...TAP);
+    play.dispatch(started(play), quick(play, 'Lunch'), paused(play), readAs(play, 'Lunch.'));
+    play.dispatch(answered(phraseIn(play), 'No.'));
+    expect(play.view()).toMatchObject({ error: 'No.', phrase: 'Dentist Friday Lunch.' });
+  });
+
+  it('sends what it holds with the microphone on, which ends hands-free: no second phrase overlaps it', () => {
+    const play = listening();
+    play.dispatch({ kind: 'given', text: 'Call it Standup' });
+    expect(play.dispatch({ kind: 'submitted' })).toMatchObject([
+      { kind: 'cancel' },
+      { kind: 'send', text: 'Call it Standup' },
+    ]);
+    expect(play.view()).toMatchObject({ busy: true, handsFree: false, voice: 'idle' });
+  });
+
+  it('sends nothing over words being said or on their way, and keeps its own', () => {
+    const said = listening();
+    said.dispatch(quick(said, 'Lunch'));
+    const stopped = listening();
+    stopped.dispatch(quick(stopped, 'Lunch'), ...TAP);
+    const lost = flying();
+    lost.moment.hold = true;
+    lost.dispatch(readAs(lost, 'Lunch.'), { kind: 'lost', listening: listeningIn(lost) });
+    for (const play of [said, stopped, lost, flying(), sent()]) {
+      play.dispatch({ kind: 'typed', text: 'Dentist' });
+      const before = play.state();
+      expect(play.dispatch({ kind: 'submitted' })).toEqual([]);
+      expect(play.state()).toBe(before);
+    }
+  });
+
   it('sends nothing when it holds nothing', () => {
     expect(dictation().dispatch({ kind: 'submitted' })).toEqual([]);
+    const open = listening();
+    expect(open.dispatch({ kind: 'submitted' })).toEqual([]);
+    expect(open.view().handsFree).toBe(true);
     expect(dictation().dispatch({ kind: 'submitted', text: '  ' })).toEqual([]);
   });
 

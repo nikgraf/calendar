@@ -137,7 +137,11 @@ export const useQuickAddModel = ({
      */
     say: (text: string) => void dispatch({ kind: 'offered', text }),
     setPhrase: (text: string) => void dispatch({ kind: 'typed', text }),
-    /** Reads the words (the field's, unless given) and hands them on; ends once they were answered. */
+    /**
+     * Reads the words (the field's, unless given) and hands them on; ends
+     * once they were answered. Hands-free ends. Not while `canSay` is
+     * false: the field keeps its words to send after.
+     */
     submit: (text?: string) => dispatch({ kind: 'submitted', text }),
     /** The microphone's click: a tap of it, or a press from the keyboard or VoiceOver. */
     toggleVoice: () => void dispatch({ kind: 'clicked' }),

@@ -58,6 +58,8 @@ export interface DictationState {
   readonly mic: Mic;
   /** The number the next listening or phrase gets: an answer names the one it is for. */
   readonly nextId: number;
+  /** The field holds words typed and not sent: a spoken phrase on its way leaves them there. */
+  readonly own: boolean;
   /** What the field holds. */
   readonly phrase: string;
   readonly press: Press;
@@ -292,6 +294,7 @@ export const initialDictation = ({
   liftedAt: Number.NEGATIVE_INFINITY,
   mic: OFF,
   nextId: 1,
+  own: false,
   phrase: initialText,
   press: UP,
   sending: null,
@@ -340,9 +343,9 @@ const voiceIn = (mic: Mic): VoiceState => {
 const liveIn = (mic: Mic): string =>
   mic.kind === 'reading' ? mic.live : (listeningOf(mic)?.live ?? '');
 
-/** Whether words the editor offers may be said now (`maySay`). */
-const mayOffer = ({ mic, sending }: DictationState): boolean =>
-  maySay({ busy: sending !== null, live: liveIn(mic), voice: voiceIn(mic) });
+/** Whether words of the field or the editor may be sent now: none are being said or on their way (`maySay`). */
+const mayOffer = ({ mic, sending, strays }: DictationState): boolean =>
+  strays.length === 0 && maySay({ busy: sending !== null, live: liveIn(mic), voice: voiceIn(mic) });
 
 const withListening = (state: DictationState, change: Partial<Listening>): DictationState => {
   const { mic } = state;
@@ -509,10 +512,19 @@ const act = (
         return step(state);
       }
       const { listening } = state.mic;
-      const flying = listening.phrase.kind === 'flying';
-      return sendPress({ inFlight: flying, saidSince: !flying }) === 'land'
+      if (listening.phrase.kind !== 'flying') {
+        return finish(state, listening);
+      }
+      // Words after a phrase the cap cut are not in it: they are read with it, as one.
+      const { flight } = listening.phrase;
+      const { accurate, quick } = countsOf(listening.texts);
+      const saidSince =
+        flight.forced && (accurate > flight.atPause.accurate || quick > flight.atPause.quick);
+      return sendPress({ inFlight: true, saidSince }) === 'land'
         ? endHandsFree(state)
-        : finish(state, listening);
+        : andThen(takeBack(state, listening, flight), (next) =>
+            finish(next, listeningOf(next.mic) ?? listening),
+          );
     }
     case 'keep':
     case 'wait':
@@ -721,7 +733,7 @@ const send = (state: DictationState, found: Found, heard: Heard, mark: number): 
       ...withListening(sent, found.listening ? { live: '' } : {}),
       // A listening lost while the phrase waited keeps its message.
       error: found.listening ? null : state.error,
-      phrase: heard.text,
+      phrase: state.own ? state.phrase : heard.text,
       sending: heard.text,
     },
     { heard, kind: 'send', text: heard.text, turn: { flight: found.flight.id, kind: 'flight' } },
@@ -814,30 +826,38 @@ const onFinished = (state: DictationState, heard: Heard | undefined): DictationS
           error: null,
           // The words heard give way to the phrase as read.
           mic: { ...mic, live: '' },
-          phrase: heard.text,
+          phrase: state.own ? state.phrase : heard.text,
           sending: heard.text,
         },
         { heard, kind: 'send', text: heard.text, turn: { kind: 'reading' } },
       );
 };
 
-/** A phrase taken leaves the field free for the next one; one refused stays in it, with why. */
+/**
+ * A phrase taken leaves the field free for the next one; one refused
+ * stays in it, with why. Words typed and not sent stay through a spoken
+ * phrase, and one refused goes after them.
+ */
 const onAnswered = (state: DictationState, turn: Turn, error: string | null): DictationStep => {
   const answered = (emptied: boolean): DictationState => ({
     ...state,
     error: error ?? state.error,
-    phrase: error === null && emptied ? '' : state.phrase,
+    ...(error === null && emptied ? { own: false, phrase: '' } : {}),
     sending: null,
   });
+  const spoken = (): DictationState =>
+    state.own && error !== null && state.sending !== null
+      ? { ...answered(false), phrase: `${state.phrase} ${state.sending}` }
+      : answered(!state.own);
   switch (turn.kind) {
     case 'flight': {
       const found = findFlight(state, turn.flight);
       return found?.flight.stage.kind === 'sent'
-        ? land(answered(true), found, found.flight.stage.mark)
+        ? land(spoken(), found, found.flight.stage.mark)
         : step(state);
     }
     case 'reading':
-      return step({ ...answered(true), mic: state.mic.kind === 'reading' ? OFF : state.mic });
+      return step({ ...spoken(), mic: state.mic.kind === 'reading' ? OFF : state.mic });
     case 'typed':
       return step(answered(turn.field));
   }
@@ -898,7 +918,7 @@ const onField = (
 ): DictationStep => {
   switch (event.kind) {
     case 'given':
-      return step({ ...state, given: event.text, phrase: event.text });
+      return step({ ...state, given: event.text, own: false, phrase: event.text });
     case 'offered':
       return mayOffer(state)
         ? andThen(endHandsFree(state), (next) => submit(next, event.text, false))
@@ -907,13 +927,18 @@ const onField = (
       // The person took over, as a key typed into the field says.
       return mayOffer(state)
         ? andThen(endHandsFree(state), (next) =>
-            step({ ...next, error: null, given: event.text, phrase: event.text }),
+            step({ ...next, error: null, given: event.text, own: false, phrase: event.text }),
           )
         : step(state);
-    case 'submitted':
-      return submit(state, event.text ?? state.phrase, true);
+    case 'submitted': {
+      const text = event.text ?? state.phrase;
+      // Two phrases at once would lose one: the field keeps these until the other landed.
+      return text.trim() !== '' && mayOffer(state)
+        ? andThen(endHandsFree(state), (next) => submit(next, text, true))
+        : step(state);
+    }
     case 'typed':
-      return step({ ...state, phrase: event.text });
+      return step({ ...state, own: event.text.trim() !== '', phrase: event.text });
   }
 };
 
@@ -1001,8 +1026,8 @@ export interface DictationClock {
  * The timers that run in this state, each from when the state began to ask
  * for it until it stops asking: whether a press is a hold, whether a
  * release's click still comes, the cap on a phrase, and the wait for
- * somebody to speak. That one stands still while a phrase is read or the
- * microphone is held.
+ * somebody to speak. That one stands still while the thread reads a
+ * phrase or the microphone is held.
  */
 export const dictationClocks = ({
   click,
