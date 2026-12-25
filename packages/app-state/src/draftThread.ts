@@ -71,7 +71,7 @@ import type { EventEditorPrefill } from './editorModel.ts';
 import { useLatest } from './latest.ts';
 import { type OtherReading, otherReadings, type ReadingOutcome } from './otherReadings.ts';
 import { convertQuickAddItem, type QuickAddItem } from './quickAddItem.ts';
-import { recurrenceKey, recurrenceKeyOn, seedRepeatFields } from './repeatState.ts';
+import { recurrenceKey, recurrenceKeyOn, ruleOnDay, seedRepeatFields } from './repeatState.ts';
 import {
   beginTurn,
   EMPTY_TRACE,
@@ -1810,23 +1810,27 @@ const FORM_DRAFT_ID = 'form';
  * A first phrase's item with the repeat the form held before it, where
  * the words gave none: a repeat picked by hand (on the event form or the
  * reminder form) stays with the draft the phrase makes, as the form's
- * other fields do. The words' own repeat is theirs.
+ * other fields do, on the phrase's day (`ruleOnDay`). The words' own
+ * repeat is theirs.
  */
 export const withFormRule = <P extends QuickAddItem['prefill']>(
   prefill: P,
   form: FormSnapshot | undefined,
 ): P => {
-  const held = form?.item.prefill.recurrence;
-  return prefill.recurrence === undefined && held !== undefined
-    ? { ...prefill, recurrence: held }
-    : prefill;
+  if (form === undefined || prefill.recurrence !== undefined) {
+    return prefill;
+  }
+  const { date, recurrence: held } = form.item.prefill;
+  return held === undefined
+    ? prefill
+    : { ...prefill, recurrence: ruleOnDay(held, { from: date, to: prefill.date }) };
 };
 
 /**
  * A first phrase's event with what the form held before it and the words
  * did not give: a title (a phrase that only asks for free time may name
- * none), a place, a repeat (`withFormRule`). The day and the times are the
- * phrase's: one that names no day is for the day on view.
+ * none), a place, a repeat (`withFormRule`). The day and the times are
+ * never the form's: the answer or the slot found always has them.
  */
 export const withFormFields = (
   prefill: EventItem['prefill'],

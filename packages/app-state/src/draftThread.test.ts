@@ -1557,6 +1557,24 @@ describe('withFormRule', () => {
     expect(withFormRule(plants, undefined)).toBe(plants);
   });
 
+  it('moves a monthly weekday that only followed the form’s day to the phrase’s day', () => {
+    const { item } = formWith();
+    const lastFriday = {
+      byDay: [{ ordinal: -1, weekday: 'FR' as const }],
+      freq: 'monthly' as const,
+    };
+    const form: FormSnapshot = {
+      item: {
+        kind: 'task',
+        prefill: { ...plants, date: item.prefill.date, recurrence: lastFriday },
+      },
+    };
+    expect(withFormRule(plants, form)).toEqual({
+      ...plants,
+      recurrence: { byDay: [{ ordinal: -1, weekday: 'MO' }], freq: 'monthly' },
+    });
+  });
+
   it('keeps the words’ own repeat over the form’s', () => {
     const daily = { ...plants, recurrence: { freq: 'daily' as const } };
     expect(withFormRule(daily, formWith({ freq: 'weekly' }))).toBe(daily);

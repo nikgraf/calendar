@@ -8,6 +8,7 @@ import {
   repeatDisplaySpec,
   repeatNumberError,
   repeatSpecFrom,
+  ruleOnDay,
   seedRepeatFields,
   shownOrdinal,
   shownWeekdays,
@@ -184,6 +185,33 @@ describe('repeatSpecFrom', () => {
       freq: 'weekly',
       interval: 1,
     });
+  });
+});
+
+describe('ruleOnDay', () => {
+  // Friday, August 28 is the last one; Monday, August 24 the fourth.
+  const days = { from: '2026-08-28', to: '2026-08-24' };
+
+  it('moves a monthly weekday that was the form’s own day to the new one', () => {
+    const rule = {
+      byDay: [{ ordinal: -1, weekday: 'FR' as const }],
+      count: 3,
+      freq: 'monthly' as const,
+    };
+    expect(ruleOnDay(rule, days)).toEqual({
+      byDay: [{ ordinal: 4, weekday: 'MO' }],
+      count: 3,
+      freq: 'monthly',
+    });
+  });
+
+  it('leaves a weekday that was picked, and every other rule', () => {
+    const picked = { byDay: [{ ordinal: 2, weekday: 'FR' as const }], freq: 'monthly' as const };
+    const weekly = { byDay: [{ weekday: 'FR' as const }], freq: 'weekly' as const };
+    const daily = { freq: 'daily' as const };
+    for (const rule of [picked, weekly, daily]) {
+      expect(ruleOnDay(rule, days)).toBe(rule);
+    }
   });
 });
 
