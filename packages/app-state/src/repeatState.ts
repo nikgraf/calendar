@@ -203,8 +203,9 @@ export const repeatSpecFrom = (
 
 /**
  * A form's rule for another day than the form's: "monthly on the last
- * Friday" that only named the form's own day names the new one's, as when
- * the date is moved by hand. Any other weekday was picked, and stays.
+ * Friday" that named the form's own day names the new one's. Any other
+ * weekday was picked, and stays. The rule does not tell one picked by hand
+ * that happens to be the form's own day: that one moves too.
  */
 export const ruleOnDay = <Rule extends RepeatSeed>(
   rule: Rule,
