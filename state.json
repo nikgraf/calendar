@@ -187,14 +187,7 @@
     544,
     546
   ],
-  "running": {
-    "005": {
-      "files": [
-        "apps/desktop/renderer/calendar/CalendarApp.tsx"
-      ],
-      "since": "2026-12-25T21:38:26.993Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
