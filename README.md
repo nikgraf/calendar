@@ -1,43 +1,44 @@
 # Hook checks
 
-**12 of 184 files with React state are checked at their current version.** Updated 2026-12-25 14:20 UTC.
+**15 of 184 files with React state are checked at their current version.** Updated 2026-12-25 15:18 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-- **dictation**: three bugs in dictation, found on December 23 (since 2026-12-25 13:20 UTC)
 - **pr-531**: hook check for #531 (since 2026-12-25 14:20 UTC)
 
 Before the queue: hook check for #522.
 
 ## Pull requests waiting for you
 
-- [#537](https://github.com/nikgraf/calendar/pull/537) The iPhone tells you about every change Google rejects, on every main screen
-- [#531](https://github.com/nikgraf/calendar/pull/531) A look at another kind keeps an item's times and typed text (draft)
+None.
 
 ## Rare bugs and open questions, your call
 
 None.
 
-## Checked (12)
+## Checked (15)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
 | `apps/desktop/renderer/calendar/useEventDrag.ts` | fixed | 2026-12-24 | `65709618` | [#527](https://github.com/nikgraf/calendar/pull/527) |
 | `apps/ios/src/ui/EditorHost.tsx` | fixed | 2026-12-24 | `c60b20ad` | [#536](https://github.com/nikgraf/calendar/pull/536) |
-| `packages/app-state/src/taskEditorModel.ts` | fixed | 2026-12-24 | `104bf41c` | [#529](https://github.com/nikgraf/calendar/pull/529) |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | fixed | 2026-12-24 | `a7cc7236` | [#528](https://github.com/nikgraf/calendar/pull/528) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | fixed | 2026-12-24 | `136aca94` | [#521](https://github.com/nikgraf/calendar/pull/521) |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | correct | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
+| `packages/app-state/src/notices.ts` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
+| `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
+| `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
+| `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 
-## Still to check (172), riskiest first
+## Still to check (169), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
@@ -47,6 +48,7 @@ None.
 | `apps/desktop/renderer/calendar/CalendarApp.tsx` | 95 |  |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | 83 | changed since 2026-12-24 |
 | `apps/ios/src/ui/MonthGrid.tsx` | 69 |  |
+| `packages/app-state/src/taskEditorModel.ts` | 69 | changed since 2026-12-24 |
 | `packages/app-state/src/hooks.ts` | 68 |  |
 | `apps/ios/src/ui/AskScreen.tsx` | 63 |  |
 | `apps/ios/src/ui/EventEditSheet.tsx` | 49 |  |
@@ -60,7 +62,6 @@ None.
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | 40 |  |
 | `apps/desktop/renderer/calendar/WeekView.tsx` | 36 |  |
 | `apps/desktop/renderer/agents/AgentsSection.tsx` | 35 |  |
-| `packages/app-state/src/notices.ts` | 35 |  |
 | `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | 34 |  |
 | `apps/desktop/renderer/ai/assistantModel.ts` | 33 |  |
 | `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | 32 |  |
@@ -72,6 +73,7 @@ None.
 | `apps/ios/src/assistantRuntime.ts` | 27 |  |
 | `apps/ios/src/ui/settings/MirrorEditSheet.tsx` | 27 |  |
 | `apps/desktop/renderer/calendar/useSlotDrag.ts` | 26 |  |
+| `packages/app-state/src/editorKinds.ts` | 26 |  |
 | `apps/ios/src/modelChoice.ts` | 25 |  |
 | `apps/desktop/renderer/DictationSection.tsx` | 23 |  |
 | `apps/ios/src/ui/settings/DictationLanguagePage.tsx` | 23 |  |
@@ -85,11 +87,9 @@ None.
 | `apps/ios/src/ui/setup/SetupCopied.tsx` | 21 |  |
 | `packages/app-state/src/quickAddModel.ts` | 21 |  |
 | `apps/ios/src/ui/CalendarScreen.tsx` | 20 |  |
-| `packages/app-state/src/editorKinds.ts` | 20 |  |
 | `apps/ios/src/ui/assistant/AssistantView.tsx` | 19 |  |
 | `apps/desktop/renderer/calendar/useLaneDrag.ts` | 18 |  |
 | `apps/ios/src/ui/RouteFade.tsx` | 18 |  |
-| `apps/ios/src/ui/SearchScreen.tsx` | 18 |  |
 | `packages/app-state/src/draftAtoms.ts` | 18 |  |
 | `packages/app-state/src/search.ts` | 18 |  |
 | `apps/desktop/renderer/CaptureHint.tsx` | 17 |  |
@@ -143,7 +143,6 @@ None.
 | `apps/ios/src/ui/settings/MirrorPage.tsx` | 8 |  |
 | `apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx` | 8 |  |
 | `apps/ios/src/ui/setup/SetupContext.tsx` | 8 |  |
-| `apps/ios/src/ui/Toast.tsx` | 8 |  |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | 7 |  |
 | `apps/desktop/renderer/BirthdayRemindersSection.tsx` | 7 |  |
 | `apps/desktop/renderer/Dialog.tsx` | 7 |  |
@@ -169,7 +168,6 @@ None.
 | `apps/desktop/renderer/update.ts` | 4 |  |
 | `apps/desktop/renderer/useMediaQuery.ts` | 4 |  |
 | `apps/ios/app/editor.tsx` | 4 |  |
-| `apps/ios/app/setup/_layout.tsx` | 4 |  |
 | `apps/ios/src/onboarding.ts` | 4 |  |
 | `apps/ios/src/ui/assistant/TuckAway.tsx` | 4 |  |
 | `apps/ios/src/ui/BirthdayDetail.tsx` | 4 |  |

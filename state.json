@@ -144,13 +144,6 @@
     537
   ],
   "running": {
-    "dictation": {
-      "files": [
-        "packages/app-state/src/dictation.ts"
-      ],
-      "since": "2026-12-25T13:20:21.599Z",
-      "title": "three bugs in dictation, found on December 23"
-    },
     "pr-531": {
       "files": [
         "packages/app-state/src/editorKinds.ts"
