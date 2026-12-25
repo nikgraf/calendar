@@ -7,12 +7,14 @@ import {
   eventsScope,
   PendingOp,
   plainDateToUtcMs,
+  REJECTED_KEEP_MS,
 } from '@calendar/core';
 import {
   AccountRepo,
   CalendarRepo,
   EventRepo,
   PendingOpRepo,
+  RejectedChangeRepo,
   reposLayer,
   runMigrations,
   SyncStateRepo,
@@ -4440,6 +4442,38 @@ describe('SyncEngine', () => {
       expect(accounts[0]!.status).toBe('reauth_required');
     }).pipe(Effect.provide(engineLayer(client)));
   });
+});
+
+describe('rejected changes', () => {
+  // The old ones used to go only when another rejection joined: one on
+  // its own stayed listed, and counted on the badge, for good. A pass runs
+  // with every poll, so an app that stays open drops it too.
+  it.effect('a pass takes a rejected change off the list after its 30 days', () =>
+    Effect.gen(function* () {
+      yield* seedAccount;
+      const engine = yield* SyncEngine;
+      const rejected = yield* RejectedChangeRepo;
+      yield* TestClock.setTime(REJECTED_KEEP_MS);
+      yield* rejected.add(
+        {
+          accountId: 'acc-1',
+          at: REJECTED_KEEP_MS,
+          calendarId: 'cal-1',
+          cause: 'refused',
+          eventId: 'evt-1',
+          id: 'lone',
+          kind: 'update',
+        },
+        { keepFrom: 0, keepMax: 10 },
+      );
+      yield* TestClock.setTime(2 * REJECTED_KEEP_MS);
+      yield* engine.syncAll;
+      expect(yield* rejected.list).toHaveLength(1);
+      yield* TestClock.setTime(2 * REJECTED_KEEP_MS + 1);
+      yield* engine.syncAll;
+      expect(yield* rejected.list).toEqual([]);
+    }).pipe(Effect.provide(engineLayer(stubClient([])))),
+  );
 });
 
 describe('sync requests', () => {

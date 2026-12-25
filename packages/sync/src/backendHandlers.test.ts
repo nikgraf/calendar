@@ -13,7 +13,6 @@ import {
   mapToBackendError,
   PendingOp,
   type PendingOpDiffLine,
-  REJECTED_KEEP_MS,
   TaskListInfo,
   TaskRecord,
   type TimeZoneSettings,
@@ -39,7 +38,6 @@ import {
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
-import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe, vi } from 'vite-plus/test';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
@@ -601,46 +599,14 @@ describe('listPendingOps', () => {
   );
 });
 
-describe('listRejectedChanges', () => {
-  // The repo drops the old ones only when another joins: a lone rejection
-  // stayed listed, and counted on the badge, for good.
-  it.effect('no longer lists a change rejected more than 30 days ago', () =>
-    Effect.gen(function* () {
-      const rejected = yield* RejectedChangeRepo;
-      yield* TestClock.setTime(REJECTED_KEEP_MS);
-      for (const [id, at] of [
-        ['old', REJECTED_KEEP_MS],
-        ['newer', REJECTED_KEEP_MS + 2],
-      ] as const) {
-        yield* rejected.add(
-          {
-            accountId: 'acc-1',
-            at,
-            calendarId: 'cal-1',
-            cause: 'refused',
-            eventId: 'evt-1',
-            id,
-            kind: 'update',
-          },
-          { keepFrom: 0, keepMax: 10 },
-        );
-      }
-      const listed = Effect.map(commonBackendHandlers.listRejectedChanges(), (kept) =>
-        kept.map((change) => change.id),
-      );
-      yield* TestClock.setTime(2 * REJECTED_KEEP_MS);
-      expect(yield* listed).toEqual(['newer', 'old']);
-      yield* TestClock.setTime(2 * REJECTED_KEEP_MS + 1);
-      expect(yield* listed).toEqual(['newer']);
-    }).pipe(Effect.provide(queueLayer)),
-  );
-});
-
 describe('removeAccount', () => {
   it.effect("removes a Google account's tokens through the token manager", () => {
     const removed: Array<string> = [];
     return Effect.gen(function* () {
       yield* (yield* AccountRepo).upsert(googleAccount);
+      yield* (yield* AccountRepo).upsert(
+        Account.make({ ...googleAccount, email: 'other@example.com', id: 'acc-2' }),
+      );
       const rejected = yield* RejectedChangeRepo;
       for (const [id, accountId] of [
         ['mine', 'acc-1'],
@@ -662,7 +628,7 @@ describe('removeAccount', () => {
       yield* commonBackendHandlers.removeAccount({ accountId: 'acc-1' });
       // The manager waits for a refresh in flight; a direct store removal would not.
       expect(removed).toEqual(['acc-1']);
-      expect(yield* (yield* AccountRepo).list).toEqual([]);
+      expect((yield* (yield* AccountRepo).list).map((kept) => kept.id)).toEqual(['acc-2']);
       // What Google turned down for it goes too; another account's stays.
       expect((yield* commonBackendHandlers.listRejectedChanges()).map((kept) => kept.id)).toEqual([
         'theirs',

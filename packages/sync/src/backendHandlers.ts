@@ -16,7 +16,6 @@ import {
   birthdaysInRange,
   contactsNamed,
   rankContacts,
-  REJECTED_KEEP_MS,
   withPeopleMet,
 } from '@calendar/core';
 import { AppleCalendarClient } from '@calendar/apple-calendar';
@@ -429,13 +428,9 @@ export const commonBackendHandlers = {
       }));
     }),
 
-  // Held to the 30 days here too: the repo drops the old ones only when
-  // another joins, and a lone rejection is the usual case.
   listRejectedChanges: () =>
     Effect.gen(function* () {
-      const kept = yield* (yield* RejectedChangeRepo).list;
-      const keepFrom = (yield* Clock.currentTimeMillis) - REJECTED_KEEP_MS;
-      return kept.filter((change) => change.at >= keepFrom);
+      return yield* (yield* RejectedChangeRepo).list;
     }),
 
   listSyncStatus: () =>

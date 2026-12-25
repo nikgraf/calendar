@@ -9,8 +9,18 @@ import { REJECTED_KEY, REJECTED_SETTING } from './keys.ts';
 import { runMigrations } from './migrate.ts';
 import { RejectedChangeRepo } from './rejectedChangeRepo.ts';
 
+/** The accounts `a` and `b`: a change is kept only for an account that is there. */
+const seedAccounts = Effect.gen(function* () {
+  const sql = yield* SqlClient;
+  for (const id of ['a', 'b']) {
+    yield* sql`INSERT INTO accounts (id, email, status, created_at, provider)
+               VALUES (${id}, ${`${id}@example.com`}, 'ok', 1, 'google')`;
+  }
+});
+
 const freshDbLayer = () =>
   RejectedChangeRepo.layer.pipe(
+    Layer.provideMerge(Layer.effectDiscard(seedAccounts)),
     Layer.provideMerge(Layer.effectDiscard(runMigrations)),
     Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
     Layer.provideMerge(reactivityLayer),
@@ -90,6 +100,31 @@ describe('RejectedChangeRepo', () => {
       expect((yield* repo.list).map((kept) => kept.id)).toEqual(['three', 'one']);
       yield* repo.remove();
       expect(yield* repo.list).toEqual([]);
+    }).pipe(Effect.provide(freshDbLayer())),
+  );
+
+  // The drain can hold a change of an account while it is being removed:
+  // kept after `removeForAccount`, it brought the account's title back.
+  it.effect('keeps nothing for an account that is no longer there', () =>
+    Effect.gen(function* () {
+      const repo = yield* RejectedChangeRepo;
+      yield* repo.add(change('one', 10), KEEP);
+      yield* (yield* SqlClient)`DELETE FROM accounts WHERE id = 'a'`;
+      yield* repo.removeForAccount('a');
+      yield* repo.add(change('late', 20), KEEP);
+      expect(yield* repo.list).toEqual([]);
+    }).pipe(Effect.provide(freshDbLayer())),
+  );
+
+  it.effect('prunes what was rejected before the cut, and nothing else', () =>
+    Effect.gen(function* () {
+      const repo = yield* RejectedChangeRepo;
+      yield* repo.add(change('old', 10), KEEP);
+      yield* repo.add(change('new', 20), KEEP);
+      yield* repo.prune(10);
+      expect((yield* repo.list).map((entry) => entry.id)).toEqual(['new', 'old']);
+      yield* repo.prune(11);
+      expect((yield* repo.list).map((entry) => entry.id)).toEqual(['new']);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 

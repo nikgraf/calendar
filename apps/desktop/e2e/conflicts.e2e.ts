@@ -527,6 +527,26 @@ describe('A rejected change’s Details', () => {
         }),
       );
     const opened = JSON.parse(await read()) as Record<string, string | boolean>;
+    // The list is short and the change is its last row: it is scrolled up
+    // to the list's top, or as far as its lines and its button need.
+    const place = JSON.parse(
+      await cdp.evaluate(($) => {
+        const box = (selector: string) => $.el(selector)?.getBoundingClientRect();
+        const list = box('[data-testid="unsynced-list"]');
+        const row = box('[data-testid^="rejected-change-"][aria-expanded="true"]');
+        const remove = box('[data-testid="rejected-change-remove"]');
+        return JSON.stringify(
+          list && row && remove
+            ? { below: remove.bottom - list.bottom, fromTop: row.top - list.top }
+            : null,
+        );
+      }),
+    ) as { below: number; fromTop: number } | null;
+    expect(place).not.toBeNull();
+    expect(
+      place!.fromTop >= -1 && (place!.fromTop <= 1 || place!.below <= 1),
+      JSON.stringify(place),
+    ).toBe(true);
     // Its button was pressed: the toast has said what it had to.
     expect(opened['toast']).toBe(false);
     // Counted beside the parked change, and listed under its own heading.

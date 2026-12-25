@@ -107,6 +107,27 @@ function ChangeRow({
 }
 
 /**
+ * Brings a rejected change that just opened into the list's view: the
+ * list is short and these rows are its last, so the toast's Details would
+ * open one below the edge. Scrolled as far as its lines and its button
+ * need, never past its own first line. By hand: `scrollIntoView` would
+ * move the sidebar's other scrolling boxes too. A ref of the opened
+ * lines, so it runs once, as they mount.
+ */
+const revealOpened = (lines: HTMLElement | null): void => {
+  const row = lines?.parentElement;
+  const list = row?.parentElement;
+  if (!row || !list) {
+    return;
+  }
+  const view = list.getBoundingClientRect();
+  const box = row.getBoundingClientRect();
+  const fromTop = box.top - view.top;
+  list.scrollTop +=
+    fromTop < 0 ? fromTop : Math.max(0, Math.min(box.bottom - view.bottom, fromTop));
+};
+
+/**
  * The changes Google turned down for good, under the ones still waiting:
  * each opens to what it would have changed, where the item is now and
  * why. They stay until removed here, a month at most.
@@ -160,6 +181,7 @@ function RejectedChanges({
               <div
                 className="flex flex-col gap-2 px-3 pb-2 pl-7"
                 data-testid="rejected-change-detail"
+                ref={revealOpened}
               >
                 <ChangeLines
                   empty="No details for this change."
