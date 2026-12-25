@@ -23,6 +23,9 @@ shared with another job: only run the script there, change nothing by hand.
 3. Look at the open PRs that touch your files (`gh pr list`), and do not
    report or fix again what they fix.
 4. Earlier jobs' notes in `reports/` may cover a neighbour of your file.
+   Models of earlier checks are in `~/react-tla-examples/sweep/` (`first-20/`
+   holds the ones from December 23): start from one that covers your file, and
+   bring it up to the code as it is now.
 
 ## 2. Decide per bug
 

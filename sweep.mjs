@@ -72,9 +72,9 @@ const locked = async (action) => {
 
 const sync = () => {
   git('fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main');
-  if (quiet(() => git('fetch', '-q', 'origin', '+refs/heads/hook-checks:refs/remotes/origin/hook-checks')) !== undefined) {
-    git('reset', '-q', '--hard', 'origin/hook-checks');
-  }
+  git('fetch', '-q', 'origin', '+refs/heads/hook-checks:refs/remotes/origin/hook-checks');
+  // What was not pushed is dropped: GitHub's copy is the state.
+  git('reset', '-q', '--hard', 'origin/hook-checks');
 };
 
 const readState = () => readJson(join(ROOT, 'state.json'), undefined);
@@ -265,6 +265,7 @@ const render = (state, files, prs) => {
 
 /** Applies a change to the state and pushes it; another push in between starts it over. */
 const change = async (message, mutate) => {
+  let failure = '';
   for (let tries = 0; tries < 5; tries++) {
     sync();
     const state = readState();
@@ -278,12 +279,15 @@ const change = async (message, mutate) => {
       return result;
     }
     git('commit', '-q', '--no-verify', '-m', message);
-    if (quiet(() => git('push', '-q', 'origin', 'HEAD:refs/heads/hook-checks')) !== undefined) {
+    try {
+      git('push', '-q', 'origin', 'HEAD:refs/heads/hook-checks');
       return result;
+    } catch (error) {
+      failure = String(error.stderr || error.message);
     }
     sleep(2000);
   }
-  throw new Error('could not push to hook-checks');
+  throw new Error(`could not push to hook-checks: ${failure}`);
 };
 
 const threads = () => readJson(localFile('threads.json'), {});
