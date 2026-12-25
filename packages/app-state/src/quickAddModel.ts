@@ -74,6 +74,7 @@ export const useQuickAddModel = ({
     }),
   );
   const { dispatch, level } = dictation;
+  const answered = state.sending === null;
 
   useLayoutEffect(() => {
     dictation.follow({ dropPhrase, hold, onPhrase });
@@ -92,12 +93,13 @@ export const useQuickAddModel = ({
   }, [dispatch, speech]);
 
   // The form was edited by hand, has taken the last phrase in (`hold`), or
-  // has nothing to say a phrase to. Not in a layout effect: what waited for
-  // the form is sent from here, and the thread it goes to is this commit's
-  // only once the parents' layout effects have run.
+  // has nothing to say a phrase to; or the thread has answered. Not in a
+  // layout effect: what waited for either is sent from here, and the
+  // thread it goes to is this commit's only once the parents' layout
+  // effects have run.
   useEffect(() => {
     void dispatch({ editKey, kind: 'form', off });
-  }, [dispatch, editKey, hold, off]);
+  }, [answered, dispatch, editKey, hold, off]);
 
   useEffect(
     () => () => {
