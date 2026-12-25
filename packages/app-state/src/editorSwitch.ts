@@ -25,7 +25,12 @@ import {
   todoProviderOf,
 } from '@calendar/core';
 import { errorMessage } from './action.ts';
-import type { EditorConfirm, EditorConfirmRequest, useEventEditorModel } from './editorModel.ts';
+import {
+  type EditorConfirm,
+  type EditorConfirmRequest,
+  repeatScopeError,
+  type useEventEditorModel,
+} from './editorModel.ts';
 import { getLastUsedTaskListKey, type useTaskEditorModel } from './taskEditorModel.ts';
 
 /** What the editor was opened with: a chip's item, or nothing (create mode). */
@@ -193,7 +198,8 @@ const fillEvent = async ({
  * is told that scope with the fields (`setConvertScope`), so Save
  * converts what the form shows even if the event form's scope changed
  * while the preview was on its way. A preview the backend refuses leaves
- * the event form up with the reason on it. Flipping back to the kind the
+ * the event form up with the reason on it, and so does a rule changed at
+ * "This event", which one occurrence cannot take along. Flipping back to the kind the
  * item already is only changes the mode, so the original form is
  * untouched, and flipping to the other kind again finds what was typed
  * there: it carries again only once the original form or its scope has
@@ -384,6 +390,22 @@ export const switchEditorMode = async ({
   // taken off reads as another form than an untouched one.
   const changedRule = () => (scope === 'series' ? latest().eventModel.changedRule : undefined);
   const reading = () => JSON.stringify([latest().eventModel.values(), changedRule(), scope]);
+  // One occurrence cannot take the rule along: it stays an event, for the
+  // reason its own Save gives.
+  const ruleStays = () => {
+    const reason = repeatScopeError({
+      dirty: latest().eventModel.changedRule !== undefined,
+      isRecurring: event.recurringEventId !== undefined,
+      scope,
+    });
+    if (reason !== undefined) {
+      eventModel.showError(reason);
+    }
+    return reason !== undefined;
+  };
+  if (ruleStays()) {
+    return false;
+  }
   if (carry.current?.source === reading()) {
     // Carried before and not edited since: the to-do form is as it was left,
     // and a refusal of what the event form held in between is answered.
@@ -406,7 +428,7 @@ export const switchEditorMode = async ({
     }
     return false;
   }
-  if (!stands()) {
+  if (!stands() || ruleStays()) {
     return false;
   }
   eventModel.showError(null);

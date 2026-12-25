@@ -289,7 +289,8 @@ These choices still shape Solunivo. For how they work, see the
   time stay as they were on the other form. A saved item finds what was typed
   on the other kind until its own form is edited, which carries it over again.
   A repeat given to the event dates the to-do, since only a dated one repeats;
-  one changed for all events goes along, not the stored one. The last kind
+  one changed for all events goes along, not the stored one, and at This event
+  it stops the switch with Save's own reason. The last kind
   tapped wins over one still loading. Rejected: merging both forms field by
   field; locking the kind control while a preview loads. Open: “Convert to
   task” without any task list opens the event with no reason given.

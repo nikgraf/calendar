@@ -553,6 +553,18 @@ describe('switchEditorMode on an occurrence of a series', () => {
     expect(off.adopted[0]?.recurrence).toBeUndefined();
   });
 
+  it('"This event" with a changed rule stays an event and says why, as its Save does', async () => {
+    const why = 'Choose “All events” or “This and following” to change how it repeats.';
+    const changed = { rule: { freq: 'daily', interval: 1 } } as const;
+    const stopped = await convertAt('instance', undefined, undefined, changed);
+    expect(stopped).toMatchObject({ adopted: [], asked: [], shown: [why], switched: false });
+    // Changed while the preview was on its way.
+    const late = await convertAt('instance', (form) => {
+      (form as { changedRule: Form['changedRule'] }).changedRule = changed;
+    });
+    expect(late).toMatchObject({ adopted: [], shown: [why], switched: false });
+  });
+
   it('Save is told the scope the carry was made for, not one picked while it loaded', async () => {
     const { asked, scopes } = await convertAt('instance', (form) => {
       (form as { scope: RecurringScope }).scope = 'series';

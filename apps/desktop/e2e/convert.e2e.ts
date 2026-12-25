@@ -475,10 +475,15 @@ describe('Converting between events and tasks', () => {
     const shows = ($: PageKit, select: string, value: string) =>
       $.el<HTMLSelectElement>(select)?.value === value;
     await cdp.openEditor('[title^="Daily review"]');
-    await cdp.clickButtonWithText('All events');
     await cdp.waitUntil(shows, repeat, 'daily');
     await cdp.evaluate(($, select: string) => $.setValue(select, 'weekly'), repeat);
     await cdp.waitUntil(shows, repeat, 'weekly');
+    // One occurrence cannot take it along: the event stays, and says why.
+    await clickTestId('mode-reminder');
+    const why = 'Choose “All events” or “This and following” to change how it repeats.';
+    await cdp.waitUntil(heading, why);
+    expect(await cdp.evaluate(heading, 'Edit event')).toBe(true);
+    await cdp.clickButtonWithText('All events');
     await clickTestId('mode-reminder');
     await cdp.waitUntil(heading, 'Convert to reminder');
     await cdp.waitUntil(shows, repeat, 'weekly');
