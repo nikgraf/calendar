@@ -143,17 +143,17 @@
     531,
     537
   ],
-  "running": {},
-  "stalled": [],
-  "waiting": [
-    {
+  "running": {
+    "dictation": {
       "files": [
         "packages/app-state/src/dictation.ts"
       ],
-      "id": "dictation",
-      "title": "three bugs in dictation, found on December 23",
-      "message": "Nik said yes to draft PRs for the bugs these checks find: ship your three dictation fixes as one draft PR with regression tests, by the calendar repo's ship-pr skill. `main` has moved since your check: rebase, and run the check again on the fixed code. Refused spoken words go after the typed ones, as you proposed; name that under Decisions. You are job dictation of the hook sweep: `~/react-tla-examples/hook-checks/TASK.md`, \"End\" and \"Limits\", apply to you; \"Record\" does not, your PR's Hook check section takes its place. Free the job with `node ~/react-tla-examples/hook-checks/sweep.mjs finish dictation` once CI is green."
-    },
+      "since": "2026-12-25T13:20:21.599Z",
+      "title": "three bugs in dictation, found on December 23"
+    }
+  },
+  "stalled": [],
+  "waiting": [
     {
       "files": [
         "packages/app-state/src/notices.ts"
