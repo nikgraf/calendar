@@ -28,15 +28,8 @@ import { ConflictActions } from '../ConflictBanner.tsx';
 import { UpdateCard } from './UpdateCard.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { CONTROL_CLASS } from '../../ui/buttonStyles.ts';
+import type { UnsyncedList } from './unsyncedList.ts';
 import { LossConfirm } from '../../ui/LossConfirm.tsx';
-
-/**
- * A press of Details on the rejected-change toast: a new object per
- * press, so pressing it again for the same change opens the list again.
- */
-export interface RejectedAsk {
-  readonly id?: string | undefined;
-}
 
 /** One field of a change: what it was (struck through) and what it becomes. */
 interface DetailLine {
@@ -198,34 +191,22 @@ function RejectedChanges({
  * way to discard it (which puts the item back as it was) or, for a
  * conflict, the choice between the two versions. Under them are the
  * changes Google turned down for good, which the toast for one opens the
- * list on (`shown`).
+ * list on (`list`).
  */
 export function SyncFooter({
+  list,
   onManageAccounts,
-  shown,
 }: {
+  /** Whether the list is open and on which row: the window's, since the toast opens it too. */
+  list: UnsyncedList;
   onManageAccounts: () => void;
-  /** The toast's Details was pressed: the list opens, on that change when it names one. */
-  shown: RejectedAsk | null;
 }) {
   const ops = usePendingOps();
   const rejected = useRejectedChanges();
   const importing = useSyncStatus().some((account) => account.importing);
   const { discardPendingOp } = useGuardedMutations();
   const { primary: timeZone } = useTimeZones();
-  const [open, setOpen] = useState(false);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  // Render-phase state adjustment (React's "derive from props" pattern):
-  // each press of Details opens the list once, and leaves it to the
-  // person from then on.
-  const [answered, setAnswered] = useState(shown);
-  if (shown !== answered) {
-    setAnswered(shown);
-    if (shown !== null) {
-      setOpen(true);
-      setExpandedId(shown.id ?? null);
-    }
-  }
+  const { expandedId, open, setExpandedId, setOpen } = list;
   /** A discard that would lose its item for good, waiting for a yes. */
   const [asking, setAsking] = useState<{ readonly opId: string; readonly question: string } | null>(
     null,

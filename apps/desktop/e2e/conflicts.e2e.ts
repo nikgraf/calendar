@@ -481,9 +481,13 @@ describe('The notice stack', () => {
     expect(log.filter((entry) => entry.id === 'notice-status' && entry.first)).toHaveLength(1);
   });
 
-  it('opens what was rejected from the toast’s button, where it stays until removed', async () => {
+  it('opens what was rejected from the toast’s button, in a sidebar that was hidden, where it stays until removed', async () => {
     const { cdp } = app;
-    // The rejected move of the test before is still on the toast.
+    // The rejected move of the test before is still on the toast. The
+    // sidebar is hidden first: Details brings it back, its list open.
+    const toggle = await cdp.locate('[data-testid="sidebar-toggle"]');
+    await cdp.click(toggle.x, toggle.y);
+    await cdp.waitUntil(($) => !$.has('[data-testid="sidebar"]'));
     await cdp.clickButtonWithText('Details');
     await cdp.waitUntil(($) => $.has('[data-testid="rejected-change-detail"]'));
     const read = () =>

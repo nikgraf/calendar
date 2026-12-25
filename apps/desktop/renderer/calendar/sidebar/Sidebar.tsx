@@ -2,7 +2,8 @@ import type { Account, CalendarInfo, LessonId, Temporal } from '@calendar/core';
 import { CalendarList } from './CalendarList.tsx';
 import { GettingStartedCard } from './GettingStartedCard.tsx';
 import { MiniMonth } from './MiniMonth.tsx';
-import { type RejectedAsk, SyncFooter } from './SyncFooter.tsx';
+import { SyncFooter } from './SyncFooter.tsx';
+import type { UnsyncedList } from './unsyncedList.ts';
 
 /** The left column: a month at a glance, the Getting started card while it is needed, the calendars and lists, and sync. */
 export function Sidebar({
@@ -13,8 +14,8 @@ export function Sidebar({
   onOpenLesson,
   onOpenSetup,
   onPickDay,
-  rejectedAsk,
   today,
+  unsyncedList,
   visible,
 }: {
   accounts: ReadonlyArray<Account>;
@@ -26,9 +27,9 @@ export function Sidebar({
   /** "Add your accounts": the setup dialog on "What do you use?". */
   onOpenSetup: () => void;
   onPickDay: (date: Temporal.PlainDate) => void;
-  /** The rejected-change toast's Details was pressed: the sync footer opens its list. */
-  rejectedAsk: RejectedAsk | null;
   today: Temporal.PlainDate;
+  /** The sync footer's list, as the window keeps it. */
+  unsyncedList: UnsyncedList;
   /** The main view's first and last day, highlighted in the month; null in the month view. */
   visible: { readonly end: Temporal.PlainDate; readonly start: Temporal.PlainDate } | null;
 }) {
@@ -46,7 +47,7 @@ export function Sidebar({
       />
       <GettingStartedCard onOpenLesson={onOpenLesson} onOpenSetup={onOpenSetup} />
       <CalendarList accounts={accounts} calendars={calendars} />
-      <SyncFooter onManageAccounts={onManageAccounts} shown={rejectedAsk} />
+      <SyncFooter list={unsyncedList} onManageAccounts={onManageAccounts} />
     </aside>
   );
 }

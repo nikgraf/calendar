@@ -1,5 +1,5 @@
 import { describeConflict, type ParkedOpSummary, type RejectedChange } from '@calendar/core';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { type MutationNotice, subscribeMutationNotices } from './mutationGuard.ts';
 
 /**
@@ -62,30 +62,60 @@ export const NO_REJECTED_NOTICE: RejectedNoticeState = { seen: null, shown: null
  * row read "3 changes" and not the last one's name. The notice's number
  * is when the newest of them was rejected: every toast on a phone's
  * screens reads the same list and so offers the same number
- * (`firstToTell`). Returns `state` itself when nothing is new.
+ * (`firstToTell`). A notice numbered `hidden` or lower has had its
+ * button pressed, on this screen or another (`hideRejectedThrough`): it
+ * goes, and a later change does not bring its changes back with it.
+ * Returns `state` itself when nothing changes.
  */
 export const rejectedNoticeStep = (
   state: RejectedNoticeState,
   changes: ReadonlyArray<RejectedChange> | undefined,
+  hidden = 0,
 ): RejectedNoticeState => {
+  const up = state.shown !== null && state.shown.id <= hidden ? { ...state, shown: null } : state;
   if (changes === undefined) {
-    return state;
+    return up;
   }
-  const { seen } = state;
+  const { seen } = up;
   if (seen === null) {
     return { seen: new Set(changes.map((change) => change.id)), shown: null };
   }
   const fresh = changes.filter((change) => !seen.has(change.id));
   if (fresh.length === 0) {
-    return state;
+    return up;
   }
   return {
     seen: new Set([...seen, ...fresh.map((change) => change.id)]),
     shown: {
       id: Math.max(...fresh.map((change) => change.at)),
-      value: [...fresh, ...(state.shown?.value ?? [])],
+      value: [...fresh, ...(up.shown?.value ?? [])],
     },
   };
+};
+
+// The number of the last rejected-change notice whose button was pressed.
+// One value for the app: a phone has a toast on every screen, and the one
+// under Settings would still be up when the person comes back from the
+// list its twin opened.
+let hiddenThrough = 0;
+const hiddenListeners = new Set<() => void>();
+const subscribeHidden = (listener: () => void): (() => void) => {
+  hiddenListeners.add(listener);
+  return () => {
+    hiddenListeners.delete(listener);
+  };
+};
+const readHidden = (): number => hiddenThrough;
+
+/** The notice numbered `id` had its button pressed: every toast showing it, or an older one, goes. */
+const hideRejectedThrough = (id: number): void => {
+  if (id <= hiddenThrough) {
+    return;
+  }
+  hiddenThrough = id;
+  for (const listener of hiddenListeners) {
+    listener();
+  }
 };
 
 /** `shown` without the changes taken off the list meanwhile; itself when all are still kept. */
@@ -107,8 +137,8 @@ const stillKept = (
  * The toast for changes Google rejected: the ones that joined the kept
  * list (`useRejectedChangesRead`) since this toast was mounted, newest
  * first, gone REJECTED_NOTICE_MS after the latest or when `hide` is called
- * (its button was pressed). One the person takes off the list leaves the
- * toast too.
+ * (its button was pressed), on every screen that shows it. One the person
+ * takes off the list leaves the toast too.
  */
 export const useRejectedNotice = (
   changes: ReadonlyArray<RejectedChange> | undefined,
@@ -119,7 +149,8 @@ export const useRejectedNotice = (
   const [state, setState] = useState(NO_REJECTED_NOTICE);
   // The list is this hook's input, so what it shows follows in the same
   // render: an effect would draw the list's new state without its toast first.
-  const next = rejectedNoticeStep(state, changes);
+  const hidden = useSyncExternalStore(subscribeHidden, readHidden, readHidden);
+  const next = rejectedNoticeStep(state, changes, hidden);
   if (next !== state) {
     setState(next);
   }
@@ -135,7 +166,11 @@ export const useRejectedNotice = (
     return () => clearTimeout(timer);
   }, [shown]);
   return {
-    hide: () => setState((now) => (now.shown === null ? now : { ...now, shown: null })),
+    hide: () => {
+      if (shown !== null) {
+        hideRejectedThrough(shown.id);
+      }
+    },
     shown: stillKept(shown, changes),
   };
 };

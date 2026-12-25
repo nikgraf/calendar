@@ -64,6 +64,23 @@ describe('RejectedChangeRepo', () => {
     }).pipe(Effect.provide(freshDbLayer())),
   );
 
+  it.effect('gives each one a time after the newest kept, so the times order the list', () =>
+    Effect.gen(function* () {
+      const repo = yield* RejectedChangeRepo;
+      yield* repo.add(change('one', 10), KEEP);
+      // The same millisecond, then a clock set back.
+      yield* repo.add(change('two', 10), KEEP);
+      yield* repo.add(change('three', 4), KEEP);
+      yield* repo.add(change('four', 50), KEEP);
+      expect((yield* repo.list).map((entry) => [entry.id, entry.at])).toEqual([
+        ['four', 50],
+        ['three', 12],
+        ['two', 11],
+        ['one', 10],
+      ]);
+    }).pipe(Effect.provide(freshDbLayer())),
+  );
+
   it.effect('takes one off, or all of them', () =>
     Effect.gen(function* () {
       const repo = yield* RejectedChangeRepo;

@@ -620,8 +620,17 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (sheet.kind === 'birthday' || sheet.kind === 'fold') {
+      // As behind an editor: a sheet opened before this one has gone
+      // takes over (the effect above clears the slot), and Settings is
+      // not pushed onto it.
+      afterFormSheet.current = push;
       setSheet(NONE);
-      setTimeout(push, PAGE_SHEET_DISMISS_MS);
+      setTimeout(() => {
+        if (afterFormSheet.current === push) {
+          afterFormSheet.current = undefined;
+          push();
+        }
+      }, PAGE_SHEET_DISMISS_MS);
       return;
     }
     if (inRoute(sheet)) {

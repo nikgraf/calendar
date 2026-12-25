@@ -23,7 +23,9 @@ export interface RejectedChangeRepoShape {
   /**
    * Keeps `change`, then drops what was rejected before `keepFrom` and,
    * past `keepMax`, the oldest: nobody has to clear the list for it to
-   * stay short.
+   * stay short. Its `at` is moved past the newest one kept when it is not
+   * later already (two in one millisecond, a clock set back): the times
+   * order the list, and the toast is numbered by them.
    */
   readonly add: (
     change: RejectedChange,
@@ -102,11 +104,12 @@ const makeRejectedChangeRepo: Effect.Effect<
     );
   return {
     add: (change, { keepFrom, keepMax }) =>
-      update((kept) =>
-        [change, ...kept.filter((entry) => entry.id !== change.id)]
-          .filter((entry) => entry.at >= keepFrom)
-          .slice(0, keepMax),
-      ),
+      update((kept) => {
+        const others = kept.filter((entry) => entry.id !== change.id);
+        const newest = others.reduce((latest, entry) => Math.max(latest, entry.at), 0);
+        const added = change.at > newest ? change : { ...change, at: newest + 1 };
+        return [added, ...others].filter((entry) => entry.at >= keepFrom).slice(0, keepMax);
+      }),
     list,
     remove: (id) => update((kept) => (id === undefined ? [] : kept.filter((e) => e.id !== id))),
     removeForAccount: (accountId) =>

@@ -29,6 +29,7 @@ const react = vi.hoisted(() => {
       }
     },
     useEffectEvent: <F>(callback: F): F => callback,
+    // Read at each render; the tests render again themselves.
     useRef: <T>(initial: T): { current: T } => {
       const slot = index++;
       if (!(slot in slots)) {
@@ -47,6 +48,7 @@ const react = vi.hoisted(() => {
       };
       return [own[slot] as T, set] as const;
     },
+    useSyncExternalStore: <T>(_subscribe: unknown, read: () => T): T => read(),
   };
 });
 vi.mock('react', async (importOriginal) => ({
@@ -55,6 +57,7 @@ vi.mock('react', async (importOriginal) => ({
   useEffectEvent: react.useEffectEvent,
   useRef: react.useRef,
   useState: react.useState,
+  useSyncExternalStore: react.useSyncExternalStore,
 }));
 
 const {
@@ -259,12 +262,36 @@ describe('rejectedNoticeStep', () => {
     const gone = rejectedNoticeStep(read, []);
     expect(rejectedNoticeStep(gone, [dentist])).toBe(gone);
   });
+
+  it('lets a notice whose button was pressed go, and keeps its changes out of the next one', () => {
+    const up = rejectedNoticeStep(read, [lunch, dentist]);
+    // An older notice was pressed: this one stays.
+    expect(rejectedNoticeStep(up, [lunch, dentist], 19)).toBe(up);
+    const pressed = rejectedNoticeStep(up, [lunch, dentist], 20);
+    expect(pressed.shown).toBeNull();
+    expect(rejectedNoticeStep(pressed, [lunch, dentist], 20)).toBe(pressed);
+    // Before the list was read again, too.
+    expect(rejectedNoticeStep(up, undefined, 20).shown).toBeNull();
+    const walk = rejected('Walk', 30);
+    expect(rejectedNoticeStep(up, [walk, lunch, dentist], 20).shown).toEqual({
+      id: 30,
+      value: [walk],
+    });
+  });
 });
 
 /** As React does for a state set while rendering: render again until it settles. */
 const renderRejected = (changes: ReadonlyArray<RejectedChange> | undefined) => {
   react.render(() => useRejectedNotice(changes));
   return react.render(() => useRejectedNotice(changes));
+};
+
+/** Two screens’ toasts over one list. */
+const useTwoToasts = (changes: ReadonlyArray<RejectedChange>) =>
+  [useRejectedNotice(changes), useRejectedNotice(changes)] as const;
+const both = (changes: ReadonlyArray<RejectedChange>) => {
+  react.render(() => useTwoToasts(changes));
+  return react.render(() => useTwoToasts(changes));
 };
 
 describe('useRejectedNotice', () => {
@@ -309,19 +336,37 @@ describe('useRejectedNotice', () => {
     expect(renderRejected([walk, lunch, dentist]).shown).toBeNull();
   });
 
-  it('hides at once when asked, and stays hidden', () => {
-    renderRejected([dentist]);
-    renderRejected([lunch, dentist]).hide();
-    expect(renderRejected([lunch, dentist]).shown).toBeNull();
-    vi.advanceTimersByTime(REJECTED_NOTICE_MS);
-    expect(renderRejected([lunch, dentist]).shown).toBeNull();
-  });
-
   it('drops a change that was taken off the list while the toast is up', () => {
     renderRejected([dentist]);
     renderRejected([walk, lunch, dentist]);
     expect(renderRejected([walk, dentist]).shown).toEqual({ id: 30, value: [walk] });
     expect(renderRejected([dentist]).shown).toBeNull();
+  });
+
+  // The pressed notice's number is kept for the app (every screen's toast
+  // reads it), so these two come last and count on from the ones above.
+  it('hides at once when asked, and stays hidden', () => {
+    const swim = rejected('Swim', 40);
+    renderRejected([dentist]);
+    renderRejected([swim, dentist]).hide();
+    expect(renderRejected([swim, dentist]).shown).toBeNull();
+    vi.advanceTimersByTime(REJECTED_NOTICE_MS);
+    expect(renderRejected([swim, dentist]).shown).toBeNull();
+  });
+
+  it('hides the toast of every screen when one’s button is pressed, until the next rejection', () => {
+    const run = rejected('Run', 50);
+    const read = rejected('Read', 60);
+    both([dentist]);
+    const [front, under] = both([run, dentist]);
+    expect(under.shown).toEqual({ id: 50, value: [run] });
+    front.hide();
+    expect(both([run, dentist]).map((toast) => toast.shown)).toEqual([null, null]);
+    // The next one is told on both, without the one that was pressed.
+    expect(both([read, run, dentist]).map((toast) => toast.shown)).toEqual([
+      { id: 60, value: [read] },
+      { id: 60, value: [read] },
+    ]);
   });
 });
 
