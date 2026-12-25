@@ -163,7 +163,7 @@
       "verdict": "correct"
     }
   },
-  "last": 4,
+  "last": 5,
   "prs": [
     522,
     531,
@@ -171,7 +171,14 @@
     543,
     544
   ],
-  "running": {},
+  "running": {
+    "005": {
+      "files": [
+        "apps/desktop/renderer/calendar/CalendarApp.tsx"
+      ],
+      "since": "2026-12-25T21:38:26.993Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
