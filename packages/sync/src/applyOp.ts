@@ -5,6 +5,7 @@ import {
   EventRecord,
   errorMessage,
   failureText,
+  googleAnswer,
   isMarkedFree,
   isOneOf,
   normalizeHexColor,
@@ -268,7 +269,7 @@ const refusal = (error: { readonly message: string; readonly status: number }): 
       : error.status === 403
         ? 'forbidden'
         : 'refused',
-  detail: `${String(error.status)}: ${error.message}`,
+  detail: googleAnswer(error.message, error.status),
 });
 
 /**
@@ -3507,7 +3508,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
             TASK_KINDS.has(op.kind)
               ? Effect.ignore(accountRepo.setTasksEnabled(op.accountId, false))
               : Effect.void,
-            drop(op, { cause: 'scope', detail: error.message }),
+            drop(op, { cause: 'scope', detail: googleAnswer(error.message) }),
           ),
         NotFoundError: () => gone(op),
         // Keep the op; flag the account so the UI offers a reconnect and

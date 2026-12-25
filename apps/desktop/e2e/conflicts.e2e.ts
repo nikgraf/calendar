@@ -472,16 +472,53 @@ describe('The notice stack', () => {
       'conflict-banner',
     ]);
     const log = await regionLog(cdp);
+    // Which change, where it is now, and the button to the rest.
     expect(
-      log.some(
-        (entry) =>
-          entry.id === 'notice-status' &&
-          !entry.first &&
-          // Which change, where it is now, and the button to the rest.
-          entry.text === 'Google did not move “Move me”.It is back where it was.Details',
-      ),
-    ).toBe(true);
+      log
+        .filter((entry) => entry.id === 'notice-status' && !entry.first)
+        .map((entry) => entry.text),
+    ).toEqual(['Google did not move “Move me”.It is back where it was.Details']);
     expect(log.filter((entry) => entry.id === 'notice-status' && entry.first)).toHaveLength(1);
+  });
+
+  it('opens what was rejected from the toast’s button, where it stays until removed', async () => {
+    const { cdp } = app;
+    // The rejected move of the test before is still on the toast.
+    await cdp.clickButtonWithText('Details');
+    await cdp.waitUntil(($) => $.has('[data-testid="rejected-change-detail"]'));
+    const read = () =>
+      cdp.evaluate(($) =>
+        JSON.stringify({
+          detail: $.text('[data-testid="rejected-change-detail"]'),
+          list: $.text('[data-testid="unsynced-list"]'),
+          toast: $.has('[data-testid="rejected-toast"]'),
+          toggle: $.text('[data-testid="unsynced-toggle"]'),
+        }),
+      );
+    const opened = JSON.parse(await read()) as Record<string, string | boolean>;
+    // Its button was pressed: the toast has said what it had to.
+    expect(opened['toast']).toBe(false);
+    // Counted beside the parked change, and listed under its own heading.
+    expect(opened['toggle']).toBe('1 unsynced, 1 rejected');
+    expect(opened['list']).toContain('Rejected by Google');
+    expect(opened['list']).toContain('Move · Move me');
+    // What it would have done, where the event is now, and why.
+    for (const part of [
+      'Calendar',
+      'Work',
+      'Other',
+      'It is back where it was.',
+      'Google says this account may not make this change.',
+      // Google's own words, read out of its error body.
+      '403: Forbidden (forbiddenForNonOrganizer)',
+    ]) {
+      expect(opened['detail']).toContain(part);
+    }
+    await cdp.clickButtonWithText('Remove from list');
+    await cdp.waitUntil(($) => !$.has('[data-testid^="rejected-change-"]'));
+    expect((JSON.parse(await read()) as Record<string, unknown>)['toggle']).toBe(
+      '1 unsynced change',
+    );
   });
 });
 

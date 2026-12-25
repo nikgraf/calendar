@@ -12,6 +12,10 @@ describe('pendingOpLabel', () => {
   it('names the subject by its title, the id only when there is none', () => {
     expect(pendingOpLabel({ ...op, title: 'Pay rent' }).text).toBe('Task · Pay rent');
     expect(pendingOpLabel(op).text).toBe('Task · N3oyb0ljT3l3VjRqYk1vMw');
+    // A color change is about its calendar: by name, else by its id.
+    const color = { ...op, calendarId: 'cal-1', kind: 'calendarColor' as const };
+    expect(pendingOpLabel({ ...color, title: 'Family' }).text).toBe('Color · Family');
+    expect(pendingOpLabel(color).text).toBe('Color · cal-1');
   });
 
   it('says why a retried op failed, on one capped line', () => {

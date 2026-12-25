@@ -67,7 +67,7 @@ export const pendingOpLabel = (op: {
         : op.attempts > 0
           ? `retrying (${String(op.attempts)}×)`
           : null,
-  text: `${KIND_LABEL[op.kind]} · ${op.kind === 'calendarColor' ? op.calendarId : (op.title ?? op.eventId)}`,
+  text: `${KIND_LABEL[op.kind]} · ${op.title ?? (op.kind === 'calendarColor' ? op.calendarId : op.eventId)}`,
 });
 
 const counted = (count: number, noun: string): string =>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { RejectedChange } from '../backend.ts';
 import {
+  googleAnswer,
   rejectedDetailLines,
   rejectedHeadline,
   rejectedNoticeText,
@@ -38,6 +39,9 @@ describe('rejectedHeadline', () => {
     );
     expect(rejectedHeadline(change('calendarColor'))).toBe(
       'Google rejected a calendar’s new color.',
+    );
+    expect(rejectedHeadline(change('calendarColor', 'Family'))).toBe(
+      'Google rejected the new color of “Family”.',
     );
   });
 
@@ -133,5 +137,28 @@ describe('rejectedDetailLines', () => {
     expect(
       rejectedDetailLines({ ...base, cause: 'nested' }, 'Europe/Vienna').map((line) => line.label),
     ).toEqual(['Now', 'Why', 'Rejected']);
+  });
+});
+
+describe('googleAnswer', () => {
+  it('reads the message, and the reason when it says more', () => {
+    expect(
+      googleAnswer(
+        '{"error":{"errors":[{"reason":"forbiddenForNonOrganizer"}],"message":"Forbidden"}}',
+        403,
+      ),
+    ).toBe('403: Forbidden (forbiddenForNonOrganizer)');
+    expect(
+      googleAnswer('{"error":{"code":400,"message":"The specified time range is empty."}}', 400),
+    ).toBe('400: The specified time range is empty.');
+    expect(googleAnswer('{"error":{"errors":[{"reason":"Gone"}],"message":"Gone"}}')).toBe('Gone');
+  });
+
+  it('shows a body it cannot read as it is, capped', () => {
+    expect(googleAnswer('unexpected body', 200)).toBe('200: unexpected body');
+    expect(googleAnswer('"unknown error"', 400)).toBe('400: "unknown error"');
+    const long = googleAnswer('x'.repeat(500), 400);
+    expect(long).toHaveLength(300);
+    expect(long.endsWith('…')).toBe(true);
   });
 });

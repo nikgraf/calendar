@@ -21,6 +21,7 @@ import {
   AccountRepo,
   CalendarRepo,
   DeviceSettingsRepo,
+  EventRepo,
   PendingOpRepo,
   RejectedChangeRepo,
   reposLayer,
@@ -519,7 +520,25 @@ describe('listPendingOps', () => {
             targetCalendarId: 'cal-2',
           }),
         );
-        const diffs = Object.fromEntries((yield* listPendingOps).map((op) => [op.id, op.diff]));
+        yield* queue.enqueue(
+          PendingOp.make({
+            ...base,
+            colorHex: '#ff0000',
+            createdAt: 4,
+            eventId: '__calendar_color__',
+            id: 'color',
+            kind: 'calendarColor',
+          }),
+        );
+        // A queued move's row is already in the calendar it moves to.
+        yield* (yield* EventRepo).upsertMany([
+          EventRecord.make({ ...eventRow('Standup'), calendarId: 'cal-2' }),
+        ]);
+        const listed = yield* listPendingOps;
+        // A move and a color change carry no title: the row's, the calendar's.
+        expect(listed.find((op) => op.id === 'move')?.title).toBe('Standup');
+        expect(listed.find((op) => op.id === 'color')?.title).toBe('Work');
+        const diffs = Object.fromEntries(listed.map((op) => [op.id, op.diff]));
         expect(diffs['edit']).toEqual([
           { after: 'Standup (moved)', before: 'Standup', label: 'Title' },
         ]);

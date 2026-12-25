@@ -1089,6 +1089,7 @@ const make: Effect.Effect<
         Effect.map((described) => described[0] ?? {}),
         Effect.provideService(CalendarRepo, calendarRepo),
         Effect.provideService(DeviceSettingsRepo, deviceSettingsRepo),
+        Effect.provideService(EventRepo, eventRepo),
         Effect.provideService(TaskRepo, taskRepo),
         Effect.orElseSucceed(() => ({})),
       ),

@@ -1,4 +1,5 @@
 import type { PendingOpDiffLine, RejectedChange, RejectionCause } from '../backend.ts';
+import { isRecord } from '../guards.ts';
 import { Temporal } from '../time/temporal.ts';
 import { plainDateLabel } from './conflict.ts';
 
@@ -41,7 +42,9 @@ export const rejectedHeadline = (change: Named): string => {
   }
   switch (change.kind) {
     case 'calendarColor':
-      return 'Google rejected a calendar’s new color.';
+      return change.title === undefined
+        ? 'Google rejected a calendar’s new color.'
+        : `Google rejected the new color of ${what}.`;
     case 'create':
     case 'createTask':
       return change.title === undefined
@@ -136,6 +139,41 @@ export const rejectedDetailLines = (
     : [{ after: change.detail, before: null, label: 'Google’s answer' }]),
   { after: whenLabel(change.at, timeZone), before: null, label: 'Rejected' },
 ];
+
+/** Long enough for Google's sentence and its reason, short enough for a list. */
+const ANSWER_MAX = 300;
+
+const capped = (text: string): string =>
+  text.length > ANSWER_MAX ? `${text.slice(0, ANSWER_MAX - 1)}…` : text;
+
+/**
+ * Google's answer to a refused write as a line a person can read. The
+ * clients hand the error body on as JSON text
+ * (`{"error":{"message":"Forbidden","errors":[{"reason":"forbiddenForNonOrganizer"}]}}`):
+ * its message, with the first reason in brackets when that says more,
+ * after the status. A body that is not such an object is shown as it is,
+ * capped.
+ */
+export const googleAnswer = (body: string, status?: number): string => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    parsed = undefined;
+  }
+  const error = isRecord(parsed) ? parsed['error'] : undefined;
+  const message = isRecord(error) && typeof error['message'] === 'string' ? error['message'] : '';
+  const errors = isRecord(error) && Array.isArray(error['errors']) ? error['errors'] : [];
+  const first: unknown = errors[0];
+  const reason = isRecord(first) && typeof first['reason'] === 'string' ? first['reason'] : '';
+  const said =
+    message === ''
+      ? body.trim()
+      : reason === '' || reason === message
+        ? message
+        : `${message} (${reason})`;
+  return capped(status === undefined ? said : `${String(status)}: ${said}`);
+};
 
 /** How long a rejected change stays on the list before it is dropped unread. */
 export const REJECTED_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
