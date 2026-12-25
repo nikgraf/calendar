@@ -150,18 +150,17 @@
       ],
       "since": "2026-12-25T13:20:21.599Z",
       "title": "three bugs in dictation, found on December 23"
+    },
+    "pr-531": {
+      "files": [
+        "packages/app-state/src/editorKinds.ts"
+      ],
+      "since": "2026-12-25T14:20:23.023Z",
+      "title": "hook check for #531"
     }
   },
   "stalled": [],
   "waiting": [
-    {
-      "files": [
-        "packages/app-state/src/editorKinds.ts"
-      ],
-      "id": "pr-531",
-      "title": "hook check for #531",
-      "message": "#525 is merged: `PR complete` now wants a `## Hook check` section for changed React code. Bring #531 up to date with `main`, run the check on its current code by `.agents/skills/verify-hook/SKILL.md` (your model from the first check is the start), and add the section with its Checked at commit. If the check finds a bug in the PR's code, fix it there. Keep it a draft. You are job pr-531 of the hook sweep: `~/react-tla-examples/hook-checks/TASK.md`, \"End\" and \"Limits\", apply to you; \"Record\" does not, your PR's Hook check section takes its place. Free the job with `node ~/react-tla-examples/hook-checks/sweep.mjs finish pr-531` once CI is green."
-    },
     {
       "files": [
         "packages/app-state/src/search.ts"
