@@ -1,6 +1,6 @@
 # Hook checks
 
-**21 of 184 files with React state are checked at their current version.** Updated 2026-12-25 22:16 UTC.
+**21 of 184 files with React state are checked at their current version.** Updated 2026-12-25 22:59 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,7 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
-None.
+- [#546](https://github.com/nikgraf/calendar/pull/546) Save goes on to the event you clicked, and Ask keeps its thread (draft)
 
 ## Rare bugs and open questions, your call
 
@@ -21,6 +21,7 @@ None.
 - `editorModel.ts`: Answer an invitation when the app cannot store the answer: an error shows, but the reply you pressed stays marked as if it were given. Pressing it again retries. The fix is to go back to the stored reply when the last answer fails. ([report](reports/004.md))
 - `editorModel.ts`: Make a repeating event all-day, give it another last day and move it to another calendar, all in one Save for all events. If only the move fails, the rest is already saved, and pressing Save again is refused with “An all-day repeating event moves one occurrence at a time”. Nothing is lost: close the editor and move the event from there. The fix is to compare with what the first Save wrote. ([report](reports/004.md))
 - `CalendarApp.tsx`: Rare, from reading the code: press Save, leave the editor before the write has answered, and the write is refused. The changes are gone without a message. The fix would keep the editor's words until the write is through. ([report](reports/005.md))
+- `CalendarApp.tsx`: Rare: change a to-do, click its own row, press Save, then Discard Changes before the editor closes. It reopens with its old values, and moving it to another list from there writes them back. The fix is new state that hides the question once a save starts. ([report](reports/005.md))
 
 ## Checked (21)
 
@@ -31,7 +32,7 @@ None.
 | `packages/app-state/src/editorModel.ts` | [rare bug](reports/004.md) | 2026-12-25 | `54c78875` |  |
 | `apps/ios/src/ui/EditorHost.tsx` | fixed | 2026-12-24 | `c60b20ad` | [#536](https://github.com/nikgraf/calendar/pull/536) |
 | `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#543](https://github.com/nikgraf/calendar/pull/543) |
-| `apps/desktop/renderer/calendar/CalendarApp.tsx` | [fixed](reports/005.md) | 2026-12-25 | `54c78875` |  |
+| `apps/desktop/renderer/calendar/CalendarApp.tsx` | [fixed](reports/005.md) | 2026-12-25 | `889049ff` | [#546](https://github.com/nikgraf/calendar/pull/546) |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | fixed | 2026-12-24 | `a7cc7236` | [#528](https://github.com/nikgraf/calendar/pull/528) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
