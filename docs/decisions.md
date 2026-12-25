@@ -564,15 +564,15 @@ These choices still shape Solunivo. For how they work, see the
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
   this repo. Use the root privacy notice so the published copy can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.
-- **maytide.app on Cloudflare** (2026-12-24, #533). The website takes the new
-  name before the apps do. Cloudflare builds it from GitHub and serves static
-  files, free at any traffic, where the domain already is. Its cookieless Web
-  Analytics counts visits; the app keeps none. Rejected: Vercel (the free plan
-  excludes commercial use), Netlify (each deploy and gigabyte uses up credits),
-  GitHub Pages (no previews), and Maple on our own ClickHouse, a server to run
-  for one static site. Wrangler is a locked dev dependency, about 190 MB, so
-  the tool that holds the deploy token can't change unseen. Open: download
-  clicks are not counted, and the apps still say Solunivo.
+- **maytide.app on Cloudflare** (2026-12-24, #533, #534). The website takes the new
+  name before the apps do. GitHub Actions builds it and uploads static files,
+  free at any traffic; Cloudflare gets no access to the repo, so PRs have no
+  hosted preview. Its cookieless Web Analytics counts visits; the app has none.
+  Rejected: Vercel (the free plan excludes commercial use), Netlify (deploys
+  use up credits), GitHub Pages (not for business sites), and Maple on our own
+  ClickHouse, a server to run for one static site. Wrangler is a locked dev
+  dependency, about 190 MB, so the tool that holds the deploy token can't
+  change unseen. Open: downloads aren't counted; the apps still say Solunivo.
 - **Buttons and fields on the Mac** (2026-12-16, #475). Every action is a
   button with a shape: a light `control` face with a half-pixel edge, one
   `primary` fill per surface, a red fill only for the answer that confirms a

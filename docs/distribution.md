@@ -206,23 +206,26 @@ render tests build the site as part of `pnpm test`.
 
 ### Deploying the website
 
-Cloudflare builds maytide.app from GitHub (Workers Builds) and serves the files
-from the Worker `maytide-web`: every push to `main` that touches the site goes
-live, and other branches get a preview linked on their PR.
-[wrangler.jsonc](../apps/web/wrangler.jsonc) holds the domain, the 404 page and
-the preview setting. These settings live only in Cloudflare, under the Worker's
-**Settings → Build**:
+[website.yml](../.github/workflows/website.yml) runs the gate, builds the site
+and uploads it to the Cloudflare Worker `maytide-web` on every push to `main`
+that touches the site or the dependency versions. To deploy by hand, use
+**Actions → Website → Run workflow** on `main`. Don't re-run an old run: it
+deploys its old commit. Cloudflare has no access to the repository, and the first
+deploy creates the Worker and connects the domain.
+[wrangler.jsonc](../apps/web/wrangler.jsonc) holds the domain and the 404 page.
 
-| Setting           | Value                                                             |
-| ----------------- | ----------------------------------------------------------------- |
-| Production branch | `main`                                                            |
-| Root directory    | `apps/web`                                                        |
-| Build command     | `pnpm build`                                                      |
-| Deploy command    | `npx wrangler deploy`                                             |
-| Preview command   | `npx wrangler preview`                                            |
-| Build watch paths | `apps/web/*`, `brand/*`, `PRIVACY.md`, `apps/ios/assets/icon.png` |
+The workflow needs two repository secrets:
 
-To go back to an earlier version, open **Deployments** and roll back.
+| Secret                  | Value                                                                                                                               |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | A token from **Account API tokens** with the policy **Edit Cloudflare Workers**, limited to this account and the domain maytide.app |
+| `CLOUDFLARE_ACCOUNT_ID` | The account ID from the Cloudflare dashboard                                                                                        |
+
+Pull requests get no hosted preview, because their runs would need the deploy
+token. Use the local preview above.
+
+To go back to an earlier version, open the Worker's **Deployments** in Cloudflare
+and roll back. The next run of the workflow deploys `main` again.
 
 Web Analytics is switched on for the domain in Cloudflare, not in the code.
 Cloudflare documents that automatic setup for sites behind its proxy, not for
