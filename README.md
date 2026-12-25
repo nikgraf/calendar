@@ -1,12 +1,12 @@
 # Hook checks
 
-**16 of 184 files with React state are checked at their current version.** Updated 2026-12-25 15:22 UTC.
+**16 of 184 files with React state are checked at their current version.** Updated 2026-12-25 16:13 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-- **pr-531**: hook check for #531 (since 2026-12-25 14:20 UTC)
+Nothing.
 
 ## Pull requests waiting for you
 

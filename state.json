@@ -152,15 +152,7 @@
     531,
     537
   ],
-  "running": {
-    "pr-531": {
-      "files": [
-        "packages/app-state/src/editorKinds.ts"
-      ],
-      "since": "2026-12-25T14:20:23.023Z",
-      "title": "hook check for #531"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
