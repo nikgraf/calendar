@@ -1,17 +1,16 @@
 # Hook checks
 
-**19 of 184 files with React state are checked at their current version.** Updated 2026-12-25 19:01 UTC.
+**19 of 184 files with React state are checked at their current version.** Updated 2026-12-25 19:14 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-Nothing.
+- **004**: `editorModel.ts` (since 2026-12-25 19:14 UTC)
 
 ## Pull requests waiting for you
 
-- [#544](https://github.com/nikgraf/calendar/pull/544) What you typed into a new event stays when the Assistant finds a time (draft)
-- [#543](https://github.com/nikgraf/calendar/pull/543) Each draft keeps its own place, calendar and edits (draft)
+None.
 
 ## Rare bugs and open questions, your call
 
@@ -27,9 +26,8 @@ Nothing.
 | --- | --- | --- | --- | --- |
 | `packages/app-state/src/threadEditor.ts` | [fixed](reports/001.md) | 2026-12-25 | `3fe74fab` | [#543](https://github.com/nikgraf/calendar/pull/543) |
 | `apps/desktop/renderer/calendar/useEventDrag.ts` | fixed | 2026-12-24 | `65709618` | [#527](https://github.com/nikgraf/calendar/pull/527) |
-| `packages/app-state/src/editorModel.ts` | [rare bug](reports/002.md) | 2026-12-25 | `0f8600d9` |  |
 | `apps/ios/src/ui/EditorHost.tsx` | fixed | 2026-12-24 | `c60b20ad` | [#536](https://github.com/nikgraf/calendar/pull/536) |
-| `packages/app-state/src/draftThread.ts` | [fixed](reports/003.md) | 2026-12-25 | `526bd453` | [#544](https://github.com/nikgraf/calendar/pull/544) |
+| `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#543](https://github.com/nikgraf/calendar/pull/543) |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | fixed | 2026-12-24 | `a7cc7236` | [#528](https://github.com/nikgraf/calendar/pull/528) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
@@ -40,6 +38,7 @@ Nothing.
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
+| `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
 | `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `packages/app-state/src/search.ts` | [correct](reports/pr-522.md) | 2026-12-25 | `0f8600d9` |  |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
@@ -49,6 +48,7 @@ Nothing.
 
 | File | Risk | |
 | --- | --- | --- |
+| `packages/app-state/src/editorModel.ts` | 115 | changed since 2026-12-25 |
 | `apps/desktop/renderer/calendar/CalendarApp.tsx` | 95 |  |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | 83 | changed since 2026-12-24 |
 | `apps/ios/src/ui/MonthGrid.tsx` | 69 |  |
@@ -89,7 +89,6 @@ Nothing.
 | `apps/desktop/renderer/calendar/assistant/MicButton.tsx` | 21 |  |
 | `apps/desktop/renderer/calendar/TaskFoldPopover.tsx` | 21 |  |
 | `apps/ios/src/ui/setup/SetupCopied.tsx` | 21 |  |
-| `packages/app-state/src/quickAddModel.ts` | 21 |  |
 | `apps/ios/src/ui/CalendarScreen.tsx` | 20 |  |
 | `apps/ios/src/ui/assistant/AssistantView.tsx` | 19 |  |
 | `apps/desktop/renderer/calendar/useLaneDrag.ts` | 18 |  |

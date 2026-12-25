@@ -162,7 +162,7 @@
       "verdict": "correct"
     }
   },
-  "last": 3,
+  "last": 4,
   "prs": [
     522,
     531,
@@ -170,7 +170,14 @@
     543,
     544
   ],
-  "running": {},
+  "running": {
+    "004": {
+      "files": [
+        "packages/app-state/src/editorModel.ts"
+      ],
+      "since": "2026-12-25T19:14:00.179Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
