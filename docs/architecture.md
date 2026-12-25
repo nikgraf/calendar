@@ -69,13 +69,14 @@ operation they need leaves the queue.
 <a id="rejected-changes"></a>**Rejected changes.** `drop` in `applyOp.ts` describes the change while its
 row is still as the person left it, then stores one `RejectedChange` through
 [RejectedChangeRepo](../packages/db/src/rejectedChangeRepo.ts): what it was
-(`title`, `kind`, `diff`), why (`cause`) and Google's answer (`detail`). A
-write that landed with an answer that did not decode is not stored: nothing
-was rejected. The list is JSON in the `rejectedChanges` device setting, so it
-needs no migration: 100 entries at most, an account's entries go with the
-account, and each entry gets a time after the newest kept. Entries older than
-30 days are left out when the list is read (`listRejectedChanges`) and
-removed when the next one is stored. Both apps read it with
+(`title`, `kind`, `diff`), why (`cause`) and Google's answer (`detail`). Not
+stored: a write that landed with an answer that did not decode, a change the
+person discarded while its request was out, and one of an account that is no
+longer there (checked in the transaction that stores it). The list is JSON in
+the `rejectedChanges` device setting, so it needs no migration: 100 entries at
+most, an account's entries go with the account, and each entry gets a time
+after the newest kept. Entries older than 30 days go with every sync pass
+(`prune`) and when the next one is stored. Both apps read the list with
 `useRejectedChanges`. `useRejectedNotice` shows a toast for entries newer than
 its first read, with Details leading to the same list: Settings › Unsynced
 Changes on the iPhone, the sidebar's unsynced list on the Mac. A screen that

@@ -185,7 +185,7 @@ export const googleAnswer = (body: string, status?: number): string => {
   return capped(status === undefined ? said : `${String(status)}: ${said}`);
 };
 
-/** How long a rejected change stays on the list: an older one is no longer shown, and goes with the next one kept. */
+/** How long a rejected change stays on the list: an older one goes with the next sync pass, or with the next one kept. */
 export const REJECTED_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** The most rejected changes kept: past it the oldest go first. */
