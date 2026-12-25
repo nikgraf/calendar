@@ -520,8 +520,14 @@ These choices still shape Solunivo. For how they work, see the
 - **A closed field sends no more words** (2026-12-23, #518). A field that goes
   drops what was said into it and not sent yet, also while it is still read:
   on the Mac, words left behind in Ask opened the editor over the search.
-  Rejected: a check in Ask alone, since every field had it. Open: a question
-  typed while a recording is read is replaced by the recording's words.
+  Rejected: a check in Ask alone, since every field had it.
+- **Dictation loses no words** (2026-12-25, #541). Words typed and not sent
+  stay in the field while phrases are said; a refused phrase goes after them.
+  Stopping reads words said after the 60-second cut with the phrase. The
+  Assistant reads one phrase at a time, the oldest first, and Return does
+  nothing while words are heard or on their way. Rejected: replacing the
+  typed words, and keeping the microphone closed until a phrase landed.
+  Open: Return doesn't say why it does nothing.
 - **Assistant history** (2026-11-26, #386). Saving sessions is opt-in. Keep
   at most 200 on the device as text, not audio.
 - **Model evaluation** (2026-11-15, #327). Reserve a blind set to measure

@@ -28,7 +28,8 @@ export interface QuickAddModelOptions {
   /**
    * The editor's thread reads the words as a first phrase or a change
    * (`useDraftThread`). Resolves an error message, or nothing when the
-   * phrase was taken; the field is cleared then. `heard`: the dictated
+   * phrase was taken; the field is cleared then, but for words typed
+   * and not sent when a spoken one was. `heard`: the dictated
    * phrase as the recogniser read it, its other readings with it; none
    * for words typed.
    */
@@ -73,6 +74,7 @@ export const useQuickAddModel = ({
     }),
   );
   const { dispatch, level } = dictation;
+  const { answers } = state;
 
   useLayoutEffect(() => {
     dictation.follow({ dropPhrase, hold, onPhrase });
@@ -91,12 +93,13 @@ export const useQuickAddModel = ({
   }, [dispatch, speech]);
 
   // The form was edited by hand, has taken the last phrase in (`hold`), or
-  // has nothing to say a phrase to. Not in a layout effect: what waited for
-  // the form is sent from here, and the thread it goes to is this commit's
-  // only once the parents' layout effects have run.
+  // has nothing to say a phrase to; or the thread has answered. Not in a
+  // layout effect: what waited for either is sent from here, and the
+  // thread it goes to is this commit's only once the parents' layout
+  // effects have run.
   useEffect(() => {
     void dispatch({ editKey, kind: 'form', off });
-  }, [dispatch, editKey, hold, off]);
+  }, [answers, dispatch, editKey, hold, off]);
 
   useEffect(
     () => () => {
@@ -137,7 +140,11 @@ export const useQuickAddModel = ({
      */
     say: (text: string) => void dispatch({ kind: 'offered', text }),
     setPhrase: (text: string) => void dispatch({ kind: 'typed', text }),
-    /** Reads the words (the field's, unless given) and hands them on; ends once they were answered. */
+    /**
+     * Reads the words (the field's, unless given) and hands them on; ends
+     * once they were answered. Hands-free ends. Not while `canSay` is
+     * false: the field keeps its words to send after.
+     */
     submit: (text?: string) => dispatch({ kind: 'submitted', text }),
     /** The microphone's click: a tap of it, or a press from the keyboard or VoiceOver. */
     toggleVoice: () => void dispatch({ kind: 'clicked' }),

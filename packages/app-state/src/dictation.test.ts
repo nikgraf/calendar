@@ -90,6 +90,9 @@ const answered = (flight: number, error: string | null = null): DictationEvent =
   turn: { flight, kind: 'flight' },
 });
 
+/** The form's word: nothing edited, on, and (the moment's `hold`) taking a phrase in or not. */
+const FORM: DictationEvent = { editKey: undefined, kind: 'form', off: false };
+
 /** The microphone open, after a tap. */
 const listening = (): Play => {
   const play = dictation();
@@ -110,6 +113,18 @@ const sent = (words = 'Lunch tomorrow'): Play => {
   const play = flying(words);
   play.dispatch(readAs(play, `${words}.`));
   return play;
+};
+
+/** A phrase still read as its listening was lost, and the microphone open again. */
+const lostAndOpen = () => {
+  const play = flying('Lunch');
+  const flight = phraseIn(play);
+  const read = readAs(play, 'Lunch.');
+  play.dispatch({ kind: 'lost', listening: listeningIn(play) });
+  expect(play.dispatch(...TAP)).toMatchObject([{ kind: 'start' }]);
+  play.dispatch(started(play));
+  later(play);
+  return { flight, play, read };
 };
 
 describe('a press of the microphone', () => {
@@ -520,6 +535,54 @@ describe('a press that means "that’s all"', () => {
     expect(play.view()).toMatchObject({ busy: false, phrase: '', voice: 'idle' });
   });
 
+  it('takes words said after the cap’s cut along: both are read as one', () => {
+    for (const stage of ['read', 'sent'] as const) {
+      const play = listening();
+      play.dispatch(quick(play, 'Lunch'), { kind: 'capped' });
+      const flight = phraseIn(play);
+      if (stage === 'sent') {
+        play.dispatch(readAs(play, 'Lunch.'));
+      }
+      play.dispatch(quick(play, 'Lunch with Sarah'));
+      expect(play.dispatch(...TAP)).toEqual([
+        ...(stage === 'sent' ? [{ kind: 'drop' }] : []),
+        { kind: 'finish' },
+      ]);
+      expect(play.view()).toMatchObject({
+        busy: false,
+        pending: 'Lunch with Sarah',
+        voice: 'transcribing',
+      });
+      // The part cut off lands nowhere by itself.
+      expect(play.dispatch(answered(flight))).toEqual([]);
+      const heard = heardAs('Lunch with Sarah.');
+      expect(play.dispatch({ heard, kind: 'finished' })).toMatchObject([
+        { kind: 'send', text: 'Lunch with Sarah.' },
+      ]);
+    }
+  });
+
+  it('lets a phrase the cap cut land when nothing was said after it', () => {
+    const play = listening();
+    play.dispatch(quick(play, 'Lunch'), { kind: 'capped' });
+    expect(play.dispatch(...TAP)).toEqual([{ kind: 'cancel' }]);
+    expect(play.dispatch(readAs(play, 'Lunch.'))).toMatchObject([{ kind: 'send' }]);
+  });
+
+  it('takes no late word of the accurate recogniser for words after the cap’s cut', () => {
+    const play = listening();
+    const accurate = (text: string): DictationEvent => ({
+      kind: 'words',
+      listening: listeningIn(play),
+      source: 'accurate',
+      text,
+    });
+    play.dispatch(quick(play, 'Lunch with Sarah'), accurate('Lunch'), { kind: 'capped' });
+    play.dispatch(readAs(play, 'Lunch with Sarah.'), accurate('Lunch with Sarah'));
+    expect(play.dispatch(...TAP)).toEqual([{ kind: 'cancel' }]);
+    expect(play.view()).toMatchObject({ busy: true, voice: 'transcribing' });
+  });
+
   it('says so when the words were not caught, and nothing when none were heard', () => {
     const spoken = listening();
     spoken.dispatch(quick(spoken, 'Lunch'), ...TAP, { heard: undefined, kind: 'finished' });
@@ -637,6 +700,79 @@ describe('what ends hands-free', () => {
     expect(play.state().strays).toEqual([]);
   });
 
+  it('a phrase said after the recognisers were lost waits for the one before, however that ends', () => {
+    const ends: ReadonlyArray<(lost: ReturnType<typeof lostAndOpen>) => DictationEvent> = [
+      ({ flight }) => ({ flight, kind: 'read', read: undefined }),
+      ({ flight }) => ({ flight, kind: 'read-failed' }),
+      ({ flight, play, read }) => {
+        expect(play.dispatch(read)).toMatchObject([{ kind: 'send', text: 'Lunch.' }]);
+        return answered(flight, 'No.');
+      },
+    ];
+    for (const end of ends) {
+      const lost = lostAndOpen();
+      const { play } = lost;
+      play.dispatch(quick(play, 'Tea'), paused(play));
+      expect(play.dispatch(readAs(play, 'Tea.'))).toEqual([]);
+      // An answer is on show first: the next goes with the form's word after it.
+      expect(play.dispatch(end(lost), FORM)).toMatchObject([{ kind: 'send', text: 'Tea.' }]);
+    }
+  });
+
+  it('a hold after the recognisers were lost is recorded, and sent once the phrase before landed', () => {
+    const { flight, play, read } = lostAndOpen();
+    play.dispatch({ kind: 'typed', text: 'Dentist' });
+    play.dispatch({ kind: 'down' }, { kind: 'held' }, quick(play, 'Tea'));
+    expect(play.dispatch({ kind: 'lifted' })).toEqual([{ kind: 'finish' }]);
+    expect(play.dispatch(read)).toMatchObject([{ kind: 'send', text: 'Lunch.' }]);
+    expect(play.dispatch({ heard: heardAs('Tea.'), kind: 'finished' })).toEqual([]);
+    expect(play.view()).toMatchObject({ pending: 'Lunch.', voice: 'transcribing' });
+    // Refused, it is named with its own words, and the next one goes.
+    expect(play.dispatch(answered(flight, 'No.'))).toEqual([]);
+    expect(play.dispatch(FORM)).toMatchObject([{ kind: 'send', text: 'Tea.' }]);
+    expect(play.view()).toMatchObject({ error: 'No.', phrase: 'Dentist Lunch.' });
+    play.dispatch(answered(phraseIn(play)));
+    expect(play.view()).toMatchObject({ busy: false, phrase: 'Dentist Lunch.', voice: 'idle' });
+  });
+
+  it('words behind another phrase stay on show, and closing would lose them', () => {
+    const { play } = lostAndOpen();
+    // The lost one's own, still read.
+    expect(play.view()).toMatchObject({ held: true });
+    play.dispatch(quick(play, 'Tea'), ...TAP, { heard: heardAs('Tea.'), kind: 'finished' });
+    expect(play.view()).toMatchObject({ busy: false, held: true, pending: 'Tea.', phrase: '' });
+  });
+
+  it('each answer counts, one given before a render too: what waited hears of it', () => {
+    const { flight, play, read } = lostAndOpen();
+    const before = play.state().answers;
+    play.dispatch(read, answered(flight, 'No.'));
+    expect(play.state().answers).toBe(before + 1);
+  });
+
+  it('a phrase refused with another behind it keeps its words in the field', () => {
+    const { flight, play, read } = lostAndOpen();
+    play.dispatch(quick(play, 'Tea'), paused(play), readAs(play, 'Tea.'), read);
+    play.dispatch(answered(flight, 'No.'), FORM);
+    expect(play.view()).toMatchObject({ busy: true, pending: 'Tea.', phrase: 'Lunch.' });
+    play.dispatch(answered(phraseIn(play)));
+    expect(play.view()).toMatchObject({ held: true, phrase: 'Lunch.' });
+  });
+
+  it('phrases that waited for the form go one at a time, the oldest first', () => {
+    const { flight, play, read } = lostAndOpen();
+    play.moment.hold = true;
+    play.dispatch(quick(play, 'Tea'), paused(play));
+    expect(play.dispatch(readAs(play, 'Tea.'), read)).toEqual([]);
+    play.moment.hold = false;
+    expect(play.dispatch(FORM, FORM)).toMatchObject([{ kind: 'send', text: 'Lunch.' }]);
+    // The form takes that one in: the next waits for it.
+    play.moment.hold = true;
+    expect(play.dispatch(answered(flight))).toEqual([]);
+    play.moment.hold = false;
+    expect(play.dispatch(FORM)).toMatchObject([{ kind: 'send', text: 'Tea.' }]);
+  });
+
   it('a phrase waiting for the form when the recognisers were lost is sent, its message kept', () => {
     const play = flying();
     play.moment.hold = true;
@@ -739,8 +875,83 @@ describe('the field', () => {
     expect(play.view()).toMatchObject({ busy: false, held: false, phrase: '' });
   });
 
+  it('keeps words typed and not sent while a phrase is said, sent and taken', () => {
+    const play = dictation();
+    play.dispatch({ kind: 'typed', text: 'Dentist Friday' }, ...TAP);
+    play.dispatch(started(play), quick(play, 'Lunch tomorrow'), paused(play));
+    play.dispatch(readAs(play, 'Lunch tomorrow.'));
+    expect(play.view()).toMatchObject({
+      busy: true,
+      pending: 'Lunch tomorrow.',
+      phrase: 'Dentist Friday',
+    });
+    play.dispatch(answered(phraseIn(play)));
+    expect(play.view()).toMatchObject({ busy: false, held: true, phrase: 'Dentist Friday' });
+
+    // The recording read at a stop is a phrase like any other.
+    play.dispatch(quick(play, 'Lunch tomorrow Dinner'), ...TAP);
+    play.dispatch({ heard: heardAs('Dinner.'), kind: 'finished' });
+    expect(play.view()).toMatchObject({ pending: 'Dinner.', phrase: 'Dentist Friday' });
+    play.dispatch({ error: null, kind: 'answered', turn: { kind: 'reading' } });
+    expect(play.view()).toMatchObject({ phrase: 'Dentist Friday', voice: 'idle' });
+
+    // Sent themselves, they go; the next phrase has the field again.
+    play.dispatch(
+      { kind: 'submitted' },
+      { error: null, kind: 'answered', turn: { field: true, kind: 'typed' } },
+    );
+    later(play);
+    play.dispatch(...TAP);
+    play.dispatch(started(play), quick(play, 'Tea'), paused(play), readAs(play, 'Tea.'));
+    expect(play.view().phrase).toBe('Tea.');
+  });
+
+  it('keeps words typed while a phrase is still read', () => {
+    const play = flying();
+    const read = readAs(play, 'Lunch tomorrow.');
+    play.dispatch({ kind: 'taken-over' }, { kind: 'typed', text: 'Dentist' }, read);
+    expect(play.view()).toMatchObject({ busy: true, phrase: 'Dentist' });
+  });
+
+  it('puts a spoken phrase that was refused after the words typed before it', () => {
+    const play = dictation();
+    play.dispatch({ kind: 'typed', text: 'Dentist Friday' }, ...TAP);
+    play.dispatch(started(play), quick(play, 'Lunch'), paused(play), readAs(play, 'Lunch.'));
+    play.dispatch(answered(phraseIn(play), 'No.'));
+    expect(play.view()).toMatchObject({ error: 'No.', phrase: 'Dentist Friday Lunch.' });
+  });
+
+  it('sends what it holds with the microphone on, which ends hands-free: no second phrase overlaps it', () => {
+    const play = listening();
+    play.dispatch({ kind: 'given', text: 'Call it Standup' });
+    expect(play.dispatch({ kind: 'submitted' })).toMatchObject([
+      { kind: 'cancel' },
+      { kind: 'send', text: 'Call it Standup' },
+    ]);
+    expect(play.view()).toMatchObject({ busy: true, handsFree: false, voice: 'idle' });
+  });
+
+  it('sends nothing over words being said or on their way, and keeps its own', () => {
+    const said = listening();
+    said.dispatch(quick(said, 'Lunch'));
+    const stopped = listening();
+    stopped.dispatch(quick(stopped, 'Lunch'), ...TAP);
+    const lost = flying();
+    lost.moment.hold = true;
+    lost.dispatch(readAs(lost, 'Lunch.'), { kind: 'lost', listening: listeningIn(lost) });
+    for (const play of [said, stopped, lost, flying(), sent()]) {
+      play.dispatch({ kind: 'typed', text: 'Dentist' });
+      const before = play.state();
+      expect(play.dispatch({ kind: 'submitted' })).toEqual([]);
+      expect(play.state()).toBe(before);
+    }
+  });
+
   it('sends nothing when it holds nothing', () => {
     expect(dictation().dispatch({ kind: 'submitted' })).toEqual([]);
+    const open = listening();
+    expect(open.dispatch({ kind: 'submitted' })).toEqual([]);
+    expect(open.view().handsFree).toBe(true);
     expect(dictation().dispatch({ kind: 'submitted', text: '  ' })).toEqual([]);
   });
 

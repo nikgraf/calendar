@@ -146,7 +146,8 @@ export const micClick = ({
  * words written by then, words a recogniser wrote late included, or, for
  * a phrase the 60 s cap cut (`forced`), after the words it was cut at —
  * words said past the cap never join it (it would never end), and they
- * are the next phrase.
+ * are the next phrase. Stopping the microphone before it landed reads
+ * both as one instead (`sendPress`).
  */
 export const landedWords = ({
   atPause,
