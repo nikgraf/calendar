@@ -1,21 +1,19 @@
 # Hook checks
 
-**12 of 184 files with React state are checked at their current version.** Updated 2026-12-25 13:20 UTC.
+**12 of 184 files with React state are checked at their current version.** Updated 2026-12-25 14:19 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
 - **dictation**: three bugs in dictation, found on December 23 (since 2026-12-25 13:20 UTC)
-- **pr-537**: hook check for #537 (since 2026-12-25 13:20 UTC)
 
 Before the queue: hook check for #531; hook check for #522.
 
 ## Pull requests waiting for you
 
-- [#537](https://github.com/nikgraf/calendar/pull/537) The iPhone tells you about every change Google rejects, on every main screen (draft)
+- [#537](https://github.com/nikgraf/calendar/pull/537) The iPhone tells you about every change Google rejects, on every main screen
 - [#531](https://github.com/nikgraf/calendar/pull/531) A look at another kind keeps an item's times and typed text (draft)
-- [#522](https://github.com/nikgraf/calendar/pull/522) A failed search no longer leaves an earlier search's results on screen or under the keys (draft)
 
 ## Rare bugs and open questions, your call
 
@@ -52,7 +50,7 @@ None.
 | `apps/ios/src/ui/AskScreen.tsx` | 63 |  |
 | `apps/ios/src/ui/EventEditSheet.tsx` | 49 |  |
 | `apps/ios/src/ui/assistant/useViewSwitch.ts` | 48 |  |
-| `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | 46 |  |
+| `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | 47 |  |
 | `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | 45 |  |
 | `apps/desktop/renderer/ui/SlidingColumn.tsx` | 44 |  |
 | `apps/ios/src/ui/DayTimeline.tsx` | 44 |  |
