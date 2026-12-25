@@ -161,6 +161,18 @@
       "job": "pr-522",
       "report": "reports/pr-522.md",
       "verdict": "correct"
+    },
+    "apps/desktop/renderer/calendar/CalendarApp.tsx": {
+      "commits": [
+        "54c788755eac0e7d5ed532d053a402d0939becfa"
+      ],
+      "date": "2026-12-25",
+      "job": "005",
+      "notes": [
+        "Rare, from reading the code: press Save, leave the editor before the write has answered, and the write is refused. The changes are gone without a message. The fix would keep the editor's words until the write is through."
+      ],
+      "report": "reports/005.md",
+      "verdict": "fixed"
     }
   },
   "last": 5,
