@@ -156,8 +156,8 @@ export function UnsyncedPage() {
       ) : null}
       {rejected.length > 0 ? (
         <Section
-          footer="Google did not accept these changes, so they were taken back. Tap one to see what it was and why. They stay here for 30 days, or until you remove them."
-          header="Rejected by Google"
+          footer="These changes could not be saved to Google, so they were taken back. Tap one to see what it was and why. They stay here for 30 days, or until you remove them."
+          header="Rejected Changes"
         >
           {rejected.flatMap((change) => {
             const expanded = expandedId === change.id;

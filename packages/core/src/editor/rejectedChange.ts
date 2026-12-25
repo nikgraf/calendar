@@ -9,7 +9,14 @@ import { plainDateLabel } from './conflict.ts';
  * them from here, so a toast and the list it leads to never disagree.
  */
 
-type Named = Pick<RejectedChange, 'kind' | 'outcome' | 'title'>;
+type Named = Pick<RejectedChange, 'cause' | 'kind' | 'title'>;
+
+/**
+ * Whether Google turned the change down. The other two were given up
+ * before anything was sent, so their words do not name Google.
+ */
+const reachedGoogle = (cause: RejectionCause): boolean =>
+  cause !== 'noDestination' && cause !== 'unreadable';
 
 const NOUN: Record<RejectedChange['kind'], 'calendar' | 'event' | 'task'> = {
   calendarColor: 'calendar',
@@ -37,8 +44,8 @@ const subject = ({ kind, title }: Named): string => {
 /** One rejected change as a sentence: the toast's line. */
 export const rejectedHeadline = (change: Named): string => {
   const what = subject(change);
-  if (change.outcome === 'kept') {
-    return `Google’s answer about ${what} could not be read.`;
+  if (!reachedGoogle(change.cause)) {
+    return `Your change to ${what} could not be sent.`;
   }
   switch (change.kind) {
     case 'calendarColor':
@@ -69,16 +76,16 @@ export const rejectedHeadline = (change: Named): string => {
 /** What a toast says for the changes it stands for: the one by name, several by their number. */
 export const rejectedNoticeText = (changes: ReadonlyArray<Named>): string => {
   const [only] = changes;
-  return changes.length === 1 && only !== undefined
-    ? rejectedHeadline(only)
-    : `Google rejected ${String(changes.length)} changes.`;
+  if (changes.length === 1 && only !== undefined) {
+    return rejectedHeadline(only);
+  }
+  return changes.every((change) => reachedGoogle(change.cause))
+    ? `Google rejected ${String(changes.length)} changes.`
+    : `${String(changes.length)} changes could not be saved.`;
 };
 
 /** What became of the item, so nobody has to guess why it looks as it did before. */
-export const rejectionOutcome = ({ kind, outcome }: Named): string => {
-  if (outcome === 'kept') {
-    return 'Your change is still shown. The next sync checks it against Google.';
-  }
+export const rejectionOutcome = ({ kind }: Pick<RejectedChange, 'kind'>): string => {
   switch (kind) {
     case 'calendarColor':
       return 'The calendar has its earlier color again.';
@@ -108,7 +115,6 @@ const WHY: Record<RejectionCause, string> = {
   noDestination: 'The change did not say where to move it.',
   refused: 'Google did not accept the change as it was sent.',
   scope: 'The account no longer allows this app to make the change. Connect it again in Settings.',
-  undecoded: 'Google accepted the change, but its answer could not be read.',
   unreadable: 'The saved change could not be read on this device.',
 };
 
@@ -175,7 +181,7 @@ export const googleAnswer = (body: string, status?: number): string => {
   return capped(status === undefined ? said : `${String(status)}: ${said}`);
 };
 
-/** How long a rejected change stays on the list before it is dropped unread. */
+/** How long a rejected change stays on the list: an older one is no longer shown, and goes with the next one kept. */
 export const REJECTED_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** The most rejected changes kept: past it the oldest go first. */

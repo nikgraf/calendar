@@ -210,8 +210,9 @@ export type PendingOpSummary = typeof PendingOpSummary.Type;
  * Why the queue gave a change up for good (`rejectionWhy` says it in
  * plain words): Google's 403, another 4xx, a scope the account no longer
  * grants, an answer changed on Google first, a task or its new place gone
- * there, a subtask nested too deep, a move that names no destination, a
- * stored change that no longer reads, and a 2xx whose body did not decode.
+ * there, a subtask nested too deep, a move that names no destination and
+ * a stored change that no longer reads. The last two never reached Google
+ * (`reachedGoogle`).
  */
 export const RejectionCause = Schema.Literals([
   'changedOnGoogle',
@@ -221,7 +222,6 @@ export const RejectionCause = Schema.Literals([
   'noDestination',
   'refused',
   'scope',
-  'undecoded',
   'unreadable',
 ]);
 export type RejectionCause = typeof RejectionCause.Type;
@@ -229,10 +229,9 @@ export type RejectionCause = typeof RejectionCause.Type;
 /**
  * A queued change Google turned down for good, as it is kept for the
  * person to read: what it was (`title`, `kind`, `diff` as the
- * unsynced-changes list showed it), why (`cause`, and Google's own words
- * in `detail`), and what became of it. `undone`: the item is back as
- * Google has it, a new one is gone. `kept`: the write landed and only its
- * answer was unreadable, so the change stays. `id` is the op's.
+ * unsynced-changes list showed it) and why (`cause`, and Google's own
+ * words in `detail`). The item is back as Google has it, a new one is
+ * gone. `id` is the op's.
  */
 export const RejectedChange = Schema.Struct({
   accountId: Schema.String,
@@ -244,7 +243,6 @@ export const RejectedChange = Schema.Struct({
   eventId: Schema.String,
   id: Schema.String,
   kind: PendingOpSummary.fields.kind,
-  outcome: Schema.Literals(['kept', 'undone']),
   title: Schema.optional(Schema.String),
 });
 export type RejectedChange = typeof RejectedChange.Type;

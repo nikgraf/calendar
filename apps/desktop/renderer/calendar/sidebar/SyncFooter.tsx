@@ -126,7 +126,7 @@ function RejectedChanges({
   return (
     <>
       <li className="flex items-center justify-between gap-2 border-b border-hairline px-2 py-1 text-xs text-ink-secondary">
-        <span>Rejected by Google</span>
+        <span>Rejected changes</span>
         {changes.length > 1 ? (
           <Button
             data-testid="rejected-remove-all"

@@ -480,14 +480,41 @@ describe('The notice stack', () => {
     ).toEqual(['Google did not move “Move me”.It is back where it was.Details']);
     expect(log.filter((entry) => entry.id === 'notice-status' && entry.first)).toHaveLength(1);
   });
+});
+
+// Details marks the notice as pressed for the whole window, and the test
+// takes the change off the list: an app per attempt, so a retry starts
+// with a rejection of its own and not with a button that never comes back.
+describe('A rejected change’s Details', () => {
+  let app: App;
+  beforeEach(async () => {
+    app = await launchApp(noticesSeed, {
+      google: { fixture: noticesFixture },
+      window: { height: 681, width: 1024 },
+    });
+  }, 60_000);
+  afterEach(async (context) => {
+    if (context.task.result?.state === 'fail') {
+      await app.dump(context.task.name);
+    }
+    await app.stop();
+  });
 
   it('opens what was rejected from the toast’s button, in a sidebar that was hidden, where it stays until removed', async () => {
     const { cdp } = app;
-    // The rejected move of the test before is still on the toast. The
-    // sidebar is hidden first: Details brings it back, its list open.
+    // Counted beside the rejected change below.
+    await cdp.waitUntil(($) =>
+      $.text('[data-testid="conflict-banner"]').includes('Budget review (mine)'),
+    );
+    // The sidebar is hidden first: Details brings it back, its list open.
     const toggle = await cdp.locate('[data-testid="sidebar-toggle"]');
     await cdp.click(toggle.x, toggle.y);
     await cdp.waitUntil(($) => !$.has('[data-testid="sidebar"]'));
+    // The rejection is made here, so its toast is new when Details is pressed.
+    await cdp.openEditor('[title^="Move me"]');
+    await cdp.evaluate(($) => $.setValue('select[aria-label="Calendar"]', 'acc-e2e:cal-other'));
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil({ timeoutMs: 20_000 }, ($) => $.has('[data-testid="rejected-toast"]'));
     await cdp.clickButtonWithText('Details');
     await cdp.waitUntil(($) => $.has('[data-testid="rejected-change-detail"]'));
     const read = () =>
@@ -504,7 +531,7 @@ describe('The notice stack', () => {
     expect(opened['toast']).toBe(false);
     // Counted beside the parked change, and listed under its own heading.
     expect(opened['toggle']).toBe('1 unsynced, 1 rejected');
-    expect(opened['list']).toContain('Rejected by Google');
+    expect(opened['list']).toContain('Rejected changes');
     expect(opened['list']).toContain('Move · Move me');
     // What it would have done, where the event is now, and why.
     for (const part of [

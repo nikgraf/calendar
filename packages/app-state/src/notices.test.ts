@@ -179,7 +179,6 @@ const rejected = (id: string, at: number): RejectedChange => ({
   eventId: `e-${id}`,
   id,
   kind: 'update',
-  outcome: 'undone',
   title: id,
 });
 

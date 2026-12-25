@@ -32,7 +32,6 @@ const change = (
   eventId: `event-${id}`,
   id,
   kind: 'update',
-  outcome: 'undone',
   title: 'Lunch',
   ...overrides,
 });

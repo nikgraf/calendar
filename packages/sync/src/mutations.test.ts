@@ -929,7 +929,6 @@ describe('EventMutations', () => {
           diff: [{ after: 'Rejected edit', before: 'New event', label: 'Title' }],
           eventId: record.id,
           kind: 'update',
-          outcome: 'undone',
           title: 'Rejected edit',
         },
       ]);
@@ -982,15 +981,8 @@ describe('EventMutations', () => {
       const row = yield* rowOf(record.id);
       expect(row?.title).toBe('Landed edit');
       expect(row?.syncStatus).toBe('synced');
-      // Said as what it is: the change is kept, only its answer was unreadable.
-      expect(yield* (yield* RejectedChangeRepo).list).toMatchObject([
-        {
-          cause: 'undecoded',
-          detail: '200: unexpected body',
-          outcome: 'kept',
-          title: 'Landed edit',
-        },
-      ]);
+      // Nothing was rejected, so nothing is listed as rejected.
+      expect(yield* (yield* RejectedChangeRepo).list).toEqual([]);
     }).pipe(Effect.provide(mutationsLayer(client)));
   });
 

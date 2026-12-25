@@ -589,7 +589,6 @@ describe('reorderTask (Google)', () => {
           cause: 'nested',
           eventId: 'party',
           kind: 'reorderTask',
-          outcome: 'undone',
           title: 'party',
         },
       ]);

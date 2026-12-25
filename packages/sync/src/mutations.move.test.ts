@@ -30,6 +30,7 @@ import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { DateTime, Effect, Fiber, Layer, Result, Scheduler } from 'effect';
+import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
@@ -1406,6 +1407,27 @@ describe('a copy toward Google that does not land', () => {
       expect(agreed._tag).toBe('SourceNotRestoredError');
       // Lunch went, as agreed; Dentist stays, holding its source.
       expect((yield* queued).map((op) => op.payload?.title)).toEqual(['Dentist']);
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
+  // The list shows this line under the copy: words, not the cause's name.
+  it.effect('says in words why a kept copy was given up when Google was never asked', () => {
+    const apple = appleFake();
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      // A stored change this build no longer reads.
+      yield* (yield* SqlClient)`UPDATE pending_ops SET payload = '{}'`;
+      apple.state.authorization = 'denied';
+      yield* mutations.processPendingOps;
+      const [copy] = yield* queued;
+      expect(copy?.copySource?.kind).toBe('appleEvent');
+      expect(copy?.lastError).toMatch(
+        /^The saved change could not be read on this device; Apple Calendar did not take /,
+      );
     }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
   });
 

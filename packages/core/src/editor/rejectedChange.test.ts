@@ -12,8 +12,8 @@ import {
 const change = (
   kind: RejectedChange['kind'],
   title?: string,
-  outcome: RejectedChange['outcome'] = 'undone',
-) => ({ kind, outcome, ...(title === undefined ? {} : { title }) });
+  cause: RejectedChange['cause'] = 'refused',
+) => ({ cause, kind, ...(title === undefined ? {} : { title }) });
 
 describe('rejectedHeadline', () => {
   it('names the item and what was done to it', () => {
@@ -54,9 +54,16 @@ describe('rejectedHeadline', () => {
     );
   });
 
-  it('does not call a change that landed rejected', () => {
-    expect(rejectedHeadline(change('update', 'Dentist', 'kept'))).toBe(
-      'Google’s answer about “Dentist” could not be read.',
+  it('does not name Google for a change that was never sent', () => {
+    expect(rejectedHeadline(change('update', 'Dentist', 'unreadable'))).toBe(
+      'Your change to “Dentist” could not be sent.',
+    );
+    expect(rejectedHeadline(change('moveTask', 'Buy milk', 'noDestination'))).toBe(
+      'Your change to “Buy milk” could not be sent.',
+    );
+    // Google's own rule, checked before sending: still its refusal.
+    expect(rejectedHeadline(change('reorderTask', 'Buy milk', 'nested'))).toBe(
+      'Google did not move “Buy milk”.',
     );
   });
 });
@@ -70,6 +77,12 @@ describe('rejectedNoticeText', () => {
       'Google rejected 2 changes.',
     );
   });
+
+  it('counts several without naming Google when one of them was never sent', () => {
+    expect(
+      rejectedNoticeText([change('update', 'Dentist'), change('update', 'Lunch', 'unreadable')]),
+    ).toBe('2 changes could not be saved.');
+  });
 });
 
 describe('rejectionOutcome', () => {
@@ -82,9 +95,6 @@ describe('rejectionOutcome', () => {
     expect(rejectionOutcome(change('update'))).toBe('It is back as Google has it.');
     expect(rejectionOutcome(change('calendarColor'))).toBe(
       'The calendar has its earlier color again.',
-    );
-    expect(rejectionOutcome(change('update', 'Dentist', 'kept'))).toBe(
-      'Your change is still shown. The next sync checks it against Google.',
     );
   });
 });
@@ -106,7 +116,6 @@ describe('rejectedDetailLines', () => {
     eventId: 'e',
     id: 'op',
     kind: 'update',
-    outcome: 'undone',
     title: 'Dentist',
   };
 

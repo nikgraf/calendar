@@ -15,6 +15,7 @@ import {
   REJECTED_KEEP_MAX,
   REJECTED_KEEP_MS,
   type RejectionCause,
+  rejectionWhy,
   TaskRecord,
   withConsistentGeo,
 } from '@calendar/core';
@@ -263,12 +264,7 @@ interface Rejection {
 
 /** Google's answer to a write as a rejection: its status and message are the detail. */
 const refusal = (error: { readonly message: string; readonly status: number }): Rejection => ({
-  cause:
-    error.status >= 200 && error.status < 300
-      ? 'undecoded'
-      : error.status === 403
-        ? 'forbidden'
-        : 'refused',
+  cause: error.status === 403 ? 'forbidden' : 'refused',
   detail: googleAnswer(error.message, error.status),
 });
 
@@ -1999,7 +1995,9 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * A rejection retrying cannot fix: say so, drop the op and keep what it
    * was for the person to read (`RejectedChange`), which is also what
    * tells the UI. It is described first: taking it back removes the row
-   * and Google's copy the description compares.
+   * and Google's copy the description compares. One that landed
+   * (`revert: false`, a 2xx that did not decode) is not kept: nothing was
+   * rejected, and the next pull settles the row.
    */
   const drop = (
     op: PendingOp,
@@ -2007,7 +2005,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     options: ReleaseOptions = {},
   ): Effect.Effect<ApplyOutcome> =>
     Effect.gen(function* () {
-      const reason = rejection.detail ?? rejection.cause;
+      // In words: a copy kept for another try shows this as its reason.
+      const reason = rejection.detail ?? rejectionWhy(rejection.cause).replace(/\.$/, '');
       // Replaced while this request was in flight: the replacement owns
       // the row now (and meets the same answer itself); nothing to put back.
       const queued = yield* Effect.orElseSucceed(pendingOpRepo.getById(op.id), () => op);
@@ -2027,11 +2026,12 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (queued === undefined) {
         return 'done' as const;
       }
-      const described = yield* describeOp(queued);
+      const described = givenUp ? yield* describeOp(queued) : undefined;
       yield* releaseRow(op, options);
-      if (givenUp) {
-        yield* Effect.ignore(transaction(dropUndrawn(op)));
+      if (described === undefined) {
+        return 'done' as const;
       }
+      yield* Effect.ignore(transaction(dropUndrawn(op)));
       const at = yield* Clock.currentTimeMillis;
       yield* rejectedChangeRepo
         .add(
@@ -2045,7 +2045,6 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
             eventId: op.eventId,
             id: op.id,
             kind: op.kind,
-            outcome: givenUp ? 'undone' : 'kept',
           },
           { keepFrom: at - REJECTED_KEEP_MS, keepMax: REJECTED_KEEP_MAX },
         )
