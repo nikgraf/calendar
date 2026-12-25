@@ -617,6 +617,27 @@ describe('Ask your calendar', () => {
     await cdp.waitUntil(($) => $.has('[data-testid="search-panel"]'));
   });
 
+  it('keeps the thread when the search asked for over an editor is turned down', async () => {
+    const { cdp } = app;
+    await askAfresh('lunch | | next');
+    const row = await cdp.locate('[data-testid="ask-answer"] [data-search-result]');
+    await cdp.click(row.x, row.y);
+    await cdp.clickTestId('inspector-edit');
+    await cdp.waitUntil(($) => $.text('[data-testid="editor-title"]') === 'Edit event');
+    await cdp.evaluate(($) => $.setValue('input[placeholder="Title"]', 'Lunch, changed'));
+    await cdp.clickTestId('search-toggle');
+    await cdp.answerDiscard(false);
+    // Closed on its own terms, the editor leads back to the thread it came from.
+    await cdp.clickButtonWithText('Cancel');
+    await cdp.answerDiscard(true);
+    await cdp.waitUntil(($) => $.has('[data-testid="ask-panel"], [data-testid="search-panel"]'));
+    expect(await cdp.evaluate(($) => $.has('[data-testid="ask-panel"]'))).toBe(true);
+    await cdp.waitUntil(answered, 1);
+    // Back in the search's field, where the next test starts.
+    await cdp.pressEscape();
+    await cdp.waitUntil(($) => $.has('[data-testid="search-panel"]'));
+  });
+
   it('ends dictation when a question is typed, and sends nothing it heard', async () => {
     const { cdp } = app;
     await cdp.waitUntil(($, input: string) => document.activeElement === $.el(input), SEARCH_INPUT);

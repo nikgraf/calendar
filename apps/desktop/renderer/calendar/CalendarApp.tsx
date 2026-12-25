@@ -86,7 +86,7 @@ import { makeColorLookup } from './colors.ts';
 import { useGridAnchor } from './gridAnchor.ts';
 import { MonthView } from './MonthView.tsx';
 import { DragGhost } from './panel/DragGhost.tsx';
-import { closeEnded, closeWaits, type PendingClose } from './editorClose.ts';
+import { closeEnded, closeWaits, type PendingClose, writeTakes } from './editorClose.ts';
 import { EditorPanel } from './panel/EditorPanel.tsx';
 import { EventInspector, type InspectorActions } from './panel/EventInspector.tsx';
 import { LessonPanel, type PanelLessonId } from './panel/LessonPanel.tsx';
@@ -157,6 +157,14 @@ type PanelState =
       readonly said?: string | undefined;
       readonly task: TaskRecord;
     };
+
+/** Where the panel goes once the editor it was asked over (`from`, its opening) lets go. */
+interface Leaving {
+  /** What goes with the change once it is made (the grid's day, a capture let go, Ask left). */
+  readonly after: (() => void) | undefined;
+  readonly from: number;
+  readonly next: PanelState;
+}
 
 const CLOSED: PanelState = { kind: 'closed' };
 /** Back from a search result: the same results, the text left as it was. */
@@ -303,13 +311,9 @@ function CalendarBody({
   // Whether the open editor holds something (`EditorPanel`'s `onUnsaved`), by its opening.
   const editorHolds = useRef<{ readonly opening: number; readonly unsaved: boolean } | null>(null);
   // A panel asked for over an editor that holds something: the editor asks
-  // first (`DiscardConfirm`), and Discard goes there.
-  const [leaving, setLeaving] = useState<{
-    /** What goes with the change once it is made (the grid's day, a capture let go). */
-    readonly after: (() => void) | undefined;
-    readonly from: number;
-    readonly next: PanelState;
-  } | null>(null);
+  // first (`DiscardConfirm`), and Discard goes there; so does a Save or a
+  // Delete pressed instead, once it is through (`endClose`).
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
   /**
    * Every way the panel changes but an editor's own close after its write
    * (`closeEditor`, `closeDeleted`): one that would take an editor holding
@@ -317,7 +321,8 @@ function CalendarBody({
    * or chip, "+ New", search, a lesson, a paste, a notification — is held
    * while the editor asks. A change within the same editor goes through.
    * `after` goes with the change, only once it is made: Keep Editing
-   * leaves the grid's day and a capture under way as they were.
+   * leaves the grid's day, the Ask thread and a capture under way as they
+   * were.
    */
   const setPanel = useCallback((update: SetStateAction<PanelState>, after?: () => void) => {
     const current = panelNow.current;
@@ -340,12 +345,17 @@ function CalendarBody({
   }, []);
   // The question shows while the editor it was asked over is up.
   const asked = leaving !== null && 'opening' in panel && leaving.from === panel.opening;
-  const answerLeaving = (discard: boolean) => {
+  const leaveFor = ({ after, next }: Leaving) => {
     setLeaving(null);
+    showPanel(next);
+    after?.();
+  };
+  const answerLeaving = (discard: boolean) => {
     if (discard && leaving !== null) {
-      showPanel(leaving.next);
-      leaving.after?.();
+      leaveFor(leaving);
+      return;
     }
+    setLeaving(null);
   };
   const reportUnsaved = (opening: number) => (unsaved: boolean) => {
     editorHolds.current = { opening, unsaved };
@@ -743,7 +753,10 @@ function CalendarBody({
   // form). At most CLOSE_WAIT_MS. Its write holds until then (`onClose`
   // resolves once the editor is let go): Save and Delete stay taken, as
   // pressed again in the wait they wrote the item a second time. Each
-  // close waits and ends on its own (`editorClose.ts`).
+  // close waits and ends on its own (`editorClose.ts`). It leads where the
+  // editor was asked to go meanwhile (Save pressed under the question): a
+  // paste's events found over the editor would otherwise be gone unseen.
+  // Not to a to-do the write took along (`writeTakes`): that just closes.
   const refreshing = useGridRefreshing(
     range.startUtc,
     range.endUtc,
@@ -769,16 +782,25 @@ function CalendarBody({
     }
     return () => closing.done();
   }, [closing]);
+  const endClose = useEffectEvent((ended: PendingClose) => {
+    setClosing((waiting) => closeEnded(waiting, ended));
+    const stale =
+      panel.kind === 'editTask' &&
+      leaving?.next.kind === 'editTask' &&
+      writeTakes(panel.task, leaving.next.task);
+    if (asked && leaving.from === ended.opening && !stale) {
+      leaveFor(leaving);
+      return;
+    }
+    showPanel((current) =>
+      'opening' in current && current.opening === ended.opening ? backFrom(current) : current,
+    );
+  });
   useEffect(() => {
     if (closing === null) {
       return undefined;
     }
-    const close = () => {
-      setClosing((waiting) => closeEnded(waiting, closing));
-      showPanel((current) =>
-        'opening' in current && current.opening === closing.opening ? backFrom(current) : current,
-      );
-    };
+    const close = () => endClose(closing);
     if (!refreshing) {
       close();
       return undefined;
@@ -808,11 +830,11 @@ function CalendarBody({
         ? backFrom(current)
         : current;
     });
-  const openSearch = () => {
-    ask.leave();
-    setPanel({ kind: 'search', selectText: true });
-    setSearchFocus((count) => count + 1);
-  };
+  const openSearch = () =>
+    setPanel({ kind: 'search', selectText: true }, () => {
+      ask.leave();
+      setSearchFocus((count) => count + 1);
+    });
   // A Getting started lesson, from the sidebar card or the settings
   // window (`openLesson`): Create with AI is the editor on today with
   // the phrase in its quick-add field; Ask your calendar is the Ask

@@ -1,3 +1,5 @@
+import type { TaskRecord } from '@calendar/core';
+
 /**
  * An editor's close after its write (Save, Delete), waiting for the grid
  * to hold the write (`CalendarApp`): the editor's opening, and what lets
@@ -28,3 +30,14 @@ export const closeEnded = (
   waiting: PendingClose | null,
   ended: PendingClose,
 ): PendingClose | null => (waiting === ended ? null : waiting);
+
+/**
+ * Whether a write of `written` may have changed or removed `task` too: the
+ * to-do itself, or a subtask, which moves and goes with it. The row it was
+ * asked for from is older than the write, and an editor opened on it would
+ * write the old values back.
+ */
+export const writeTakes = (written: TaskRecord, task: TaskRecord): boolean =>
+  task.accountId === written.accountId &&
+  task.listId === written.listId &&
+  (task.id === written.id || task.parentId === written.id);

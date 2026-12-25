@@ -152,6 +152,24 @@ describe('Capture from a paste', () => {
     await cdp.locate('[title^="Standup ·"]');
   });
 
+  it('opens the events pasted over an unsaved event once that one is saved', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('new-event');
+    await cdp.waitUntil(($) => $.has('[data-testid="editor"]'));
+    await cdp.showEditorView('form');
+    await cdp.evaluate(($, title: string) => $.setValue(title, 'Typed before'), TITLE);
+    await cdp.evaluate(paste, { text: 'Checkup | +0 | 16:00-17:00' });
+    // Read, and held: the editor asks about what was typed.
+    await cdp.waitUntil(($) => $.has('[data-testid="discard-confirm"]'));
+    expect(await cdp.evaluate(($, title: string) => $.value(title), TITLE)).toBe('Typed before');
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(titleIs, TITLE, 'Checkup');
+    await expect
+      .poll(async () => (await readEvents(app.userDataDir)).map((event) => event.title))
+      .toContain('Typed before');
+    await cdp.discardEditor();
+  });
+
   it('opens the editor directly for a single event, as a thread of one', async () => {
     const { cdp } = app;
     await cdp.evaluate(paste, { text: 'Dentist | +3 | 14:30' });
