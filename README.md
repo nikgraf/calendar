@@ -1,6 +1,6 @@
 # Hook checks
 
-**16 of 184 files with React state are checked at their current version.** Updated 2026-12-25 16:20 UTC.
+**17 of 184 files with React state are checked at their current version.** Updated 2026-12-25 16:28 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -15,13 +15,15 @@ None.
 
 ## Rare bugs and open questions, your call
 
-None.
+- `editorModel.ts`: Pick a place from the suggestions and press Save before Apple Maps has answered: the event is saved with the right location text but without the exact map pin, so the map later goes by the text. A fix would make Save wait briefly for the answer, with a limit for a slow or missing connection. ([report](reports/002.md))
+- `editorModel.ts`: Answer an invitation when the app cannot store the answer: an error shows, but the reply you pressed stays marked as if it were given. Pressing it again retries. The fix is to go back to the stored reply when the last answer fails. ([report](reports/002.md))
 
-## Checked (16)
+## Checked (17)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
 | `apps/desktop/renderer/calendar/useEventDrag.ts` | fixed | 2026-12-24 | `65709618` | [#527](https://github.com/nikgraf/calendar/pull/527) |
+| `packages/app-state/src/editorModel.ts` | [rare bug](reports/002.md) | 2026-12-25 | `0f8600d9` |  |
 | `apps/ios/src/ui/EditorHost.tsx` | fixed | 2026-12-24 | `c60b20ad` | [#536](https://github.com/nikgraf/calendar/pull/536) |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | fixed | 2026-12-24 | `a7cc7236` | [#528](https://github.com/nikgraf/calendar/pull/528) |
@@ -38,12 +40,11 @@ None.
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 
-## Still to check (168), riskiest first
+## Still to check (167), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
 | `packages/app-state/src/threadEditor.ts` | 179 | changed since 2026-12-23 |
-| `packages/app-state/src/editorModel.ts` | 115 | changed since 2026-12-23 |
 | `packages/app-state/src/draftThread.ts` | 100 | changed since 2026-12-23 |
 | `apps/desktop/renderer/calendar/CalendarApp.tsx` | 95 |  |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | 83 | changed since 2026-12-24 |
