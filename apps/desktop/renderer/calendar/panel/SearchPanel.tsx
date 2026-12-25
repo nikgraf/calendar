@@ -14,6 +14,7 @@ import {
   makeColorLookup,
   queryTerms,
   SEARCH_WINDOW_YEARS,
+  searchQueryKey,
   searchQuerySentence,
   type TaskListInfo,
   type TaskRecord,
@@ -51,6 +52,8 @@ import { SearchTokenField } from './SearchTokenField.tsx';
 
 /** What a search cannot find: the window Apple Calendar is read over. */
 const WINDOW_NOTE = `Events of any date; Apple Calendar events from ${SEARCH_WINDOW_YEARS} years back to ${SEARCH_WINDOW_YEARS} years ahead.`;
+
+const FAILED_NOTE = 'The search did not go through. Change the text to try again.';
 
 /** One row of the list the arrows walk: Ask, a suggestion, then the results. */
 type Row =
@@ -211,10 +214,14 @@ export function SearchPanel({
     }
   }, [saveScrollTop, search.key]);
 
-  const { results } = search;
+  // A failed search says so in the list's place: the keys and the read-out
+  // must not reach an earlier answer's results, which are not on screen.
+  const results = search.failed ? null : search.results;
+  // The failure is of the words as they stand, not of ones typed on since.
+  const failedAsTyped = search.failed && search.key === searchQueryKey(query);
   const suggestions = searchFieldSuggestions({
     calendars,
-    results,
+    results: search.results,
     state: field.state,
     taskLists,
     today,
@@ -272,7 +279,8 @@ export function SearchPanel({
 
   // Enter pressed while the results still answer an earlier text (the
   // debounce, the lookup) opens the top result of what was typed once its
-  // results are in; typing on cancels it.
+  // results are in; typing on cancels it, and so does a failure of those
+  // words: a sync may run the search again much later.
   const enterWaits = useRef(false);
   const openWaited = useEffectEvent(() => {
     const top = rows[firstResult];
@@ -281,11 +289,13 @@ export function SearchPanel({
     }
   });
   useEffect(() => {
-    if (enterWaits.current && !search.stale) {
+    if (failedAsTyped) {
+      enterWaits.current = false;
+    } else if (enterWaits.current && !search.stale) {
       enterWaits.current = false;
       openWaited();
     }
-  }, [search.results, search.stale]);
+  }, [failedAsTyped, search.results, search.stale]);
 
   const onKey = (key: KeyboardEvent<HTMLInputElement>) => {
     if (key.nativeEvent.isComposing) {
@@ -314,7 +324,7 @@ export function SearchPanel({
       const top = rows[firstResult];
       if (walkedTo !== undefined) {
         act(walkedTo);
-      } else if (search.stale) {
+      } else if (search.stale && !failedAsTyped) {
         enterWaits.current = true;
       } else if (top !== undefined) {
         act(top);
@@ -431,13 +441,16 @@ export function SearchPanel({
     tasks: listed + bestCount + results.upcoming.hits.length + results.past.hits.length,
     upcoming: listed + bestCount,
   };
-  // Read out once the latest query's results are in.
-  const status =
-    blank || results === null || search.stale
-      ? ''
-      : found + bestCount === 0
-        ? 'No results'
-        : `${String(found + bestCount)} ${found + bestCount === 1 ? 'result' : 'results'}`;
+  // Read out once the latest query's results are in, or it failed.
+  const status = blank
+    ? ''
+    : search.failed
+      ? FAILED_NOTE
+      : results === null || search.stale
+        ? ''
+        : found + bestCount === 0
+          ? 'No results'
+          : `${String(found + bestCount)} ${found + bestCount === 1 ? 'result' : 'results'}`;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="search-panel">
@@ -486,7 +499,7 @@ export function SearchPanel({
         </p>
       </div>
       <div
-        aria-busy={search.stale}
+        aria-busy={search.stale && !failedAsTyped}
         className="min-h-0 flex-1 overflow-y-auto px-1 pb-3"
         data-testid="search-results"
         id={listId}
@@ -508,7 +521,7 @@ export function SearchPanel({
           </div>
         ) : search.failed ? (
           <p className="px-3 py-4 text-sm text-danger" data-testid="search-failed">
-            The search did not go through. Change the text to try again.
+            {FAILED_NOTE}
           </p>
         ) : results === null || groups === null || (found + bestCount === 0 && search.stale) ? (
           <p className="px-3 py-4 text-sm text-ink-secondary">Searching…</p>
