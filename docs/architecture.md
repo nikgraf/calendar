@@ -71,8 +71,9 @@ row is still as the person left it, then stores one `RejectedChange` through
 [RejectedChangeRepo](../packages/db/src/rejectedChangeRepo.ts): what it was
 (`title`, `kind`, `diff`), why (`cause`) and Google's answer (`detail`). Not
 stored: a write that landed with an answer that did not decode, a change the
-person discarded while its request was out, and one of an account that is no
-longer there (checked in the transaction that stores it). The list is JSON in
+person discarded while its request was out, a new item or copy they deleted or
+moved on while its create was out, and one of an account that is no longer
+there (checked in the transaction that stores it). The list is JSON in
 the `rejectedChanges` device setting, so it needs no migration: 100 entries at
 most, an account's entries go with the account, and each entry gets a time
 after the newest kept. Entries older than 30 days go with every sync pass

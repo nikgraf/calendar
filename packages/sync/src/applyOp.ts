@@ -1513,14 +1513,16 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * source stays — unless the user deleted the copy (or moved it back to
    * Apple, which deletes it here) while its create was out: then the
    * source goes as they meant, the deletes it held free to go.
+   * Whether the item was still the create's to give up: false once the
+   * person moved it on or deleted it, and nothing was put back.
    */
   const abandonCopy = (
     op: PendingOp,
     forgetGone = false,
-  ): Effect.Effect<void, SourceGoneError | SourceNotRestoredError | SqlError> =>
+  ): Effect.Effect<boolean, SourceGoneError | SourceNotRestoredError | SqlError> =>
     Effect.gen(function* () {
       if (yield* handOn(op)) {
-        return;
+        return false;
       }
       const deleted = (yield* pendingOpRepo.listForEvent({
         accountId: op.accountId,
@@ -1528,35 +1530,46 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         eventId: op.eventId,
       })).some((other) => other.kind === 'delete' || other.kind === 'deleteTask');
       if (!deleted) {
-        return yield* releaseCopySource(op, forgetGone);
+        yield* releaseCopySource(op, forgetGone);
+        return true;
       }
       if (op.copySource?.kind === 'held') {
         for (const opId of op.copySource.opIds) {
           yield* pendingOpRepo.makeDue(opId);
         }
       }
+      return false;
     });
 
   const releaseCopy = (
     op: PendingOp,
     forgetGone: boolean,
   ): Effect.Effect<void, SourceGoneError | SourceNotRestoredError | SqlError> =>
-    op.kind === 'create' || op.kind === 'createTask' ? abandonCopy(op, forgetGone) : Effect.void;
+    op.kind === 'create' || op.kind === 'createTask'
+      ? Effect.asVoid(abandonCopy(op, forgetGone))
+      : Effect.void;
 
   /**
    * A copy that will not land, given up by the drain: what it was copied
    * from is settled before its row goes. An Apple source EventKit will not
    * make again keeps the copy queued, to be tried again (`kept`), rather
-   * than the item being in neither place.
+   * than the item being in neither place. `theirs`: the person moved the
+   * item on or deleted it while the create was out, so nothing came back.
    */
-  const giveUpCopy = (op: PendingOp): Effect.Effect<{ readonly kept: string } | undefined> =>
-    releaseCopy(op, false).pipe(
-      Effect.as(undefined),
+  const giveUpCopy = (
+    op: PendingOp,
+  ): Effect.Effect<{ readonly kept?: string; readonly theirs: boolean }> =>
+    (op.kind === 'create' || op.kind === 'createTask'
+      ? abandonCopy(op)
+      : Effect.succeed(true)
+    ).pipe(
+      Effect.map((stays) => ({ theirs: !stays })),
       Effect.catchTags({
-        SourceGoneError: (error) => Effect.succeed({ kept: goneSourceText(error, op) }),
-        SourceNotRestoredError: (error) => Effect.succeed({ kept: error.message }),
+        SourceGoneError: (error) =>
+          Effect.succeed({ kept: goneSourceText(error, op), theirs: false }),
+        SourceNotRestoredError: (error) => Effect.succeed({ kept: error.message, theirs: false }),
         // As before: a store that failed here leaves the row to go anyway.
-        SqlError: () => Effect.undefined,
+        SqlError: () => Effect.succeed({ theirs: false }),
       }),
     );
 
@@ -2016,7 +2029,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       // decode) keeps what follows it.
       const givenUp = options.revert ?? true;
       const copy = queued !== undefined && givenUp ? yield* giveUpCopy(op) : undefined;
-      if (copy) {
+      if (copy?.kept !== undefined) {
         return retry(`${reason}; ${copy.kept}`);
       }
       yield* Effect.logWarning('pending op dropped', {
@@ -2028,8 +2041,9 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         return 'done' as const;
       }
       // Not told: a write that landed, and a change the person gave up
-      // while this request was out (`discarded`), which is theirs to forget.
-      const told = givenUp && queued.discarded !== true;
+      // while this request was out — discarded, or a new item they moved
+      // on or deleted since (`theirs`) — which is theirs to forget.
+      const told = givenUp && queued.discarded !== true && copy?.theirs !== true;
       const described = told ? yield* describeOp(queued) : undefined;
       yield* releaseRow(op, options);
       if (givenUp) {
@@ -2150,7 +2164,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (op.kind === 'create' || op.kind === 'createTask') {
         if (yield* Effect.orElseSucceed(pendingOpRepo.getById(op.id), () => op)) {
           const copy = yield* giveUpCopy(op);
-          if (copy) {
+          if (copy.kept !== undefined) {
             return retry(`its calendar or list is gone; ${copy.kept}`);
           }
           yield* releaseRow(op);
