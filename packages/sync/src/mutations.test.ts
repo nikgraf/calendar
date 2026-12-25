@@ -986,6 +986,48 @@ describe('EventMutations', () => {
     }).pipe(Effect.provide(mutationsLayer(client)));
   });
 
+  // Discard marks the change and waits for the drain: the answer to the
+  // request that was out is no news to the person who gave it up.
+  it.effect('a change discarded while its request was out is not listed as rejected', () => {
+    let discard: Effect.Effect<void> = Effect.void;
+    const client = stubClient({
+      insertEvent: ({ event }) =>
+        Effect.succeed({
+          end: event.end,
+          etag: '"server-1"',
+          id: event.id ?? 'x',
+          start: event.start,
+          status: 'confirmed',
+          summary: event.summary,
+        }),
+      patchEvent: () =>
+        Effect.andThen(
+          Effect.suspend(() => discard),
+          Effect.fail(GoogleApiError.make({ message: 'Forbidden', status: 403 })),
+        ),
+    });
+    return Effect.gen(function* () {
+      yield* seedCalendar;
+      const mutations = yield* EventMutations;
+      const record = yield* mutations.createEvent(draft);
+      yield* mutations.processPendingOps;
+      yield* mutations.updateEvent({
+        accountId: 'acc-1',
+        calendarId: 'cal-1',
+        changes: { title: 'Given up' },
+        eventId: record.id,
+      });
+      const ops = yield* PendingOpRepo;
+      const [update] = yield* ops.listAll;
+      discard = Effect.orDie(ops.markDiscarded(update!.id, 'discarded'));
+      yield* mutations.processPendingOps;
+
+      expect(yield* ops.listAll).toHaveLength(0);
+      expect((yield* rowOf(record.id))?.title).toBe('New event');
+      expect(yield* (yield* RejectedChangeRepo).list).toEqual([]);
+    }).pipe(Effect.provide(mutationsLayer(client)));
+  });
+
   it.effect('a create Google rejects for good takes its optimistic event with it', () => {
     const client = stubClient({
       insertEvent: () =>

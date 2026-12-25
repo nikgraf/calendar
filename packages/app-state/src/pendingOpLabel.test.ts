@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { pendingOpLabel, unsyncedLabel } from './pendingOpLabel.ts';
+import { accountBadge, pendingOpLabel, unsyncedLabel } from './pendingOpLabel.ts';
 
 const op = {
   attempts: 0,
@@ -69,5 +69,24 @@ describe('unsyncedLabel', () => {
     expect(unsyncedLabel(0, 1)).toBe('1 rejected change');
     expect(unsyncedLabel(0, 2)).toBe('2 rejected changes');
     expect(unsyncedLabel(2, 1)).toBe('2 unsynced, 1 rejected');
+  });
+});
+
+describe('accountBadge', () => {
+  it('counts what waits and what was rejected while something waits', () => {
+    expect(accountBadge(2, 1, false)).toEqual({ count: 3, kind: 'waiting' });
+    expect(accountBadge(1, 0, true)).toEqual({ count: 1, kind: 'waiting' });
+  });
+
+  // A rejected change is kept for a month: counted first, it hid the
+  // only sign on the tabs that an account is signed out.
+  it('shows the sign-in dot over a count of rejected changes alone', () => {
+    expect(accountBadge(0, 2, true)).toEqual({ kind: 'dot' });
+    expect(accountBadge(0, 0, true)).toEqual({ kind: 'dot' });
+  });
+
+  it('counts the rejected ones when nothing else is to say', () => {
+    expect(accountBadge(0, 2, false)).toEqual({ count: 2, kind: 'rejected' });
+    expect(accountBadge(0, 0, false)).toBeNull();
   });
 });

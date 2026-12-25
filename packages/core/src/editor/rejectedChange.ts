@@ -9,7 +9,7 @@ import { plainDateLabel } from './conflict.ts';
  * them from here, so a toast and the list it leads to never disagree.
  */
 
-type Named = Pick<RejectedChange, 'cause' | 'kind' | 'title'>;
+type Named = Pick<RejectedChange, 'cause' | 'copy' | 'kind' | 'title'>;
 
 /**
  * Whether Google turned the change down. The other two were given up
@@ -54,6 +54,10 @@ export const rejectedHeadline = (change: Named): string => {
         : `Google rejected the new color of ${what}.`;
     case 'create':
     case 'createTask':
+      // A copy is an item the person moved or converted, not a new one.
+      if (change.copy === true) {
+        return `Google rejected your change to ${what}.`;
+      }
       return change.title === undefined
         ? `Google rejected a new ${NOUN[change.kind]}.`
         : `Google rejected your new ${NOUN[change.kind]} ${what}.`;
@@ -85,13 +89,13 @@ export const rejectedNoticeText = (changes: ReadonlyArray<Named>): string => {
 };
 
 /** What became of the item, so nobody has to guess why it looks as it did before. */
-export const rejectionOutcome = ({ kind }: Pick<RejectedChange, 'kind'>): string => {
+export const rejectionOutcome = ({ copy, kind }: Pick<RejectedChange, 'copy' | 'kind'>): string => {
   switch (kind) {
     case 'calendarColor':
       return 'The calendar has its earlier color again.';
     case 'create':
     case 'createTask':
-      return `The new ${NOUN[kind]} was removed.`;
+      return copy === true ? 'It is back where it was.' : `The new ${NOUN[kind]} was removed.`;
     case 'delete':
     case 'deleteTask':
       return `The ${NOUN[kind]} is back.`;

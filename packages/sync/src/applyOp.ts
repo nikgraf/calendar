@@ -1997,7 +1997,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * tells the UI. It is described first: taking it back removes the row
    * and Google's copy the description compares. One that landed
    * (`revert: false`, a 2xx that did not decode) is not kept: nothing was
-   * rejected, and the next pull settles the row.
+   * rejected, and the next pull settles the row. Nor is one the person
+   * discarded while its request was out.
    */
   const drop = (
     op: PendingOp,
@@ -2026,12 +2027,17 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (queued === undefined) {
         return 'done' as const;
       }
-      const described = givenUp ? yield* describeOp(queued) : undefined;
+      // Not told: a write that landed, and a change the person gave up
+      // while this request was out (`discarded`), which is theirs to forget.
+      const told = givenUp && queued.discarded !== true;
+      const described = told ? yield* describeOp(queued) : undefined;
       yield* releaseRow(op, options);
+      if (givenUp) {
+        yield* Effect.ignore(transaction(dropUndrawn(op)));
+      }
       if (described === undefined) {
         return 'done' as const;
       }
-      yield* Effect.ignore(transaction(dropUndrawn(op)));
       const at = yield* Clock.currentTimeMillis;
       yield* rejectedChangeRepo
         .add(
@@ -2041,6 +2047,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
             at,
             calendarId: op.calendarId,
             cause: rejection.cause,
+            // Its source was put back above (`giveUpCopy`).
+            ...(op.copySource === undefined ? {} : { copy: true }),
             ...(rejection.detail === undefined ? {} : { detail: rejection.detail }),
             eventId: op.eventId,
             id: op.id,

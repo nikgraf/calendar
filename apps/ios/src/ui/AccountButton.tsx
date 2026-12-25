@@ -1,4 +1,10 @@
-import { unsyncedLabel, useAccounts, usePendingOps, useRejectedChanges } from '@calendar/app-state';
+import {
+  accountBadge,
+  unsyncedLabel,
+  useAccounts,
+  usePendingOps,
+  useRejectedChanges,
+} from '@calendar/app-state';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useEditorHost } from './EditorHost.tsx';
 import { Avatar, Glyph } from './GroupedList.tsx';
@@ -16,7 +22,8 @@ const SIZE = 30;
  * as the App Store badges updates (the list is the Settings root's first
  * row): the ones still waiting for Google and the ones it turned down,
  * which stay counted until they are removed from that list. A dot says an
- * account must sign in again.
+ * account must sign in again, also over a count of rejected ones alone
+ * (`accountBadge`).
  */
 export function AccountButton() {
   const { openSettings } = useEditorHost();
@@ -25,10 +32,10 @@ export function AccountButton() {
   const accounts = useAccounts();
   const pending = usePendingOps().length;
   const rejected = useRejectedChanges().length;
-  const unsynced = pending + rejected;
   const google = accounts.filter((account) => account.provider === 'google');
   const first = google[0];
   const signInNeeded = google.some((account) => account.status === 'reauth_required');
+  const badge = accountBadge(pending, rejected, signInNeeded);
   const tint = avatarColors(colors, 0);
   const label = [
     'Settings',
@@ -66,21 +73,21 @@ export function AccountButton() {
           accessibility element, so a child's id would never reach Maestro
           (the live suite waits on `pending-badge` to go). VoiceOver hears
           the count in the button's label instead. */}
-      {unsynced > 0 ? (
+      {badge === null ? null : badge.kind === 'dot' ? (
+        <View pointerEvents="none" style={styles.dot} testID="sign-in-dot" />
+      ) : (
         // `pending-badge` only while something waits: the live suite takes
         // its going as "the queue has drained".
         <View
           pointerEvents="none"
           style={styles.badge}
-          testID={pending > 0 ? 'pending-badge' : 'rejected-badge'}
+          testID={badge.kind === 'waiting' ? 'pending-badge' : 'rejected-badge'}
         >
           <Text accessible={false} maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.badgeLabel}>
-            {unsynced > 99 ? '99+' : unsynced}
+            {badge.count > 99 ? '99+' : badge.count}
           </Text>
         </View>
-      ) : signInNeeded ? (
-        <View pointerEvents="none" style={styles.dot} testID="sign-in-dot" />
-      ) : null}
+      )}
     </View>
   );
 }

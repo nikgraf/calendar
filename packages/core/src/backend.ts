@@ -231,13 +231,16 @@ export type RejectionCause = typeof RejectionCause.Type;
  * person to read: what it was (`title`, `kind`, `diff` as the
  * unsynced-changes list showed it) and why (`cause`, and Google's own
  * words in `detail`). The item is back as Google has it, a new one is
- * gone. `id` is the op's.
+ * gone. `copy`: the new item was a copy of one from elsewhere (a move
+ * between accounts, a conversion), and that one is back where it was.
+ * `id` is the op's.
  */
 export const RejectedChange = Schema.Struct({
   accountId: Schema.String,
   at: Schema.Finite,
   calendarId: Schema.String,
   cause: RejectionCause,
+  copy: Schema.optional(Schema.Boolean),
   detail: Schema.optional(Schema.String),
   diff: Schema.optional(Schema.Array(PendingOpDiffLine)),
   eventId: Schema.String,

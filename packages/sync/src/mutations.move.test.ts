@@ -14,6 +14,7 @@ import {
   CalendarRepo,
   EventRepo,
   PendingOpRepo,
+  RejectedChangeRepo,
   reposLayer,
   runMigrations,
 } from '@calendar/db';
@@ -1274,6 +1275,10 @@ describe('a copy toward Google that does not land', () => {
       expect(remade[0]?.event.calendarId).toBe('ek-home');
       expect(remade[0]?.event.location).toBe('Dr. Weiss');
       expect(remade[0]?.event.url).toBe('https://example.com/agenda');
+      // Kept as a copy: the words say the event is back, not that a new one was removed.
+      expect(yield* (yield* RejectedChangeRepo).list).toMatchObject([
+        { cause: 'forbidden', copy: true, kind: 'create', title: 'Dentist' },
+      ]);
     }).pipe(noYield, Effect.provide(testLayer(refusing(calls), apple)));
   });
 

@@ -68,6 +68,19 @@ describe('rejectedHeadline', () => {
   });
 });
 
+describe('a refused copy', () => {
+  // A move between accounts and a conversion are queued as a new item
+  // that copies an old one: the old one is back, nothing was removed.
+  it('reads as a change to the item, which is back where it was', () => {
+    const copy = { ...change('create', 'Dentist'), copy: true };
+    expect(rejectedHeadline(copy)).toBe('Google rejected your change to “Dentist”.');
+    expect(rejectionOutcome(copy)).toBe('It is back where it was.');
+    expect(rejectionOutcome({ ...change('createTask', 'Buy milk'), copy: true })).toBe(
+      'It is back where it was.',
+    );
+  });
+});
+
 describe('rejectedNoticeText', () => {
   it('names one change and counts several', () => {
     expect(rejectedNoticeText([change('update', 'Dentist')])).toBe(
