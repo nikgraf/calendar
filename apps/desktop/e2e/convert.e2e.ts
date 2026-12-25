@@ -469,6 +469,40 @@ describe('Converting between events and tasks', () => {
     await cdp.locate('[title^="Call mom"]');
   });
 
+  it('carries a repeat changed for all events into the reminder, and back again', async () => {
+    const { cdp } = app;
+    const repeat = 'select[aria-label="Repeat"]';
+    const shows = ($: PageKit, select: string, value: string) =>
+      $.el<HTMLSelectElement>(select)?.value === value;
+    await cdp.openEditor('[title^="Daily review"]');
+    await cdp.waitUntil(shows, repeat, 'daily');
+    await cdp.evaluate(($, select: string) => $.setValue(select, 'weekly'), repeat);
+    await cdp.waitUntil(shows, repeat, 'weekly');
+    // One occurrence cannot take it along: the event stays, and says why.
+    await clickTestId('mode-reminder');
+    const why = 'Choose “All events” to convert it with this repeat, or set the repeat back.';
+    await cdp.waitUntil(heading, why);
+    expect(await cdp.evaluate(heading, 'Edit event')).toBe(true);
+    await cdp.clickButtonWithText('All events');
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'Convert to reminder');
+    await cdp.waitUntil(shows, repeat, 'weekly');
+    // Taken off, it is another rule again, not the stored one.
+    await clickTestId('mode-event');
+    await cdp.waitUntil(heading, 'Edit event');
+    await cdp.evaluate(($, select: string) => $.setValue(select, 'none'), repeat);
+    await cdp.waitUntil(shows, repeat, 'none');
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'Convert to reminder');
+    await cdp.waitUntil(shows, repeat, 'none');
+    await cdp.clickButtonWithText('Cancel');
+    await cdp.answerDiscard(true);
+    await cdp.waitUntil(
+      (_: PageKit, text: string) => !document.body.textContent.includes(text),
+      'Convert to reminder',
+    );
+  });
+
   it('converts one occurrence of a series and leaves the rest of it', async () => {
     const { cdp } = app;
     // The series' own event blocks, excluding the reminder one becomes.

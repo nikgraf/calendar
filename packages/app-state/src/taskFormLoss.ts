@@ -76,9 +76,10 @@ export const formConvertLoss = (
       (toGoogle && form.dueTime !== undefined && carried?.dueTime === undefined),
     location: stored.location || edited.location,
     priority: toGoogle && form.priority !== undefined,
-    recurrence:
-      stored.recurrence ||
-      (toGoogle && form.recurrence !== undefined && carried?.recurrence === undefined),
+    // A repeat on the reminder takes the place of a rule it could not hold.
+    recurrence: toGoogle
+      ? stored.recurrence || (form.recurrence !== undefined && carried?.recurrence === undefined)
+      : stored.recurrence && form.recurrence === undefined,
     reminders: typed === 0 ? own : Math.max(typed, own + typed - gone),
   };
 };

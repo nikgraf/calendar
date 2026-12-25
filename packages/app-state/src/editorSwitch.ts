@@ -193,7 +193,8 @@ const fillEvent = async ({
  * is told that scope with the fields (`setConvertScope`), so Save
  * converts what the form shows even if the event form's scope changed
  * while the preview was on its way. A preview the backend refuses leaves
- * the event form up with the reason on it. Flipping back to the kind the
+ * the event form up with the reason on it, and so does a rule changed at
+ * "This event", which one occurrence cannot take along. Flipping back to the kind the
  * item already is only changes the mode, so the original form is
  * untouched, and flipping to the other kind again finds what was typed
  * there: it carries again only once the original form or its scope has
@@ -223,7 +224,7 @@ export const switchEditorMode = async ({
   readonly from: EditorMode;
   /** Both forms as they are once a question or a preview was answered: a turn may have landed meanwhile. */
   readonly latest: () => {
-    readonly eventModel: Pick<ReturnType<typeof useEventEditorModel>, 'values'>;
+    readonly eventModel: Pick<ReturnType<typeof useEventEditorModel>, 'changedRule' | 'values'>;
     readonly taskModel: Pick<ReturnType<typeof useTaskEditorModel>, 'values'>;
   };
   readonly next: ItemKind;
@@ -380,7 +381,27 @@ export const switchEditorMode = async ({
   if (named === undefined) {
     return false;
   }
-  const reading = () => JSON.stringify([latest().eventModel.values(), scope]);
+  // A rule changed for all events goes over the stored one. Wrapped, so one
+  // taken off reads as another form than an untouched one.
+  const changedRule = () => (scope === 'series' ? latest().eventModel.changedRule : undefined);
+  const reading = () => JSON.stringify([latest().eventModel.values(), changedRule(), scope]);
+  // One occurrence cannot take the rule along: it stays an event. Save's own
+  // reason would not do, "This and following" cannot be converted.
+  const ruleStays = () => {
+    const stays =
+      event.recurringEventId !== undefined &&
+      scope === 'instance' &&
+      latest().eventModel.changedRule !== undefined;
+    if (stays) {
+      eventModel.showError(
+        'Choose “All events” to convert it with this repeat, or set the repeat back.',
+      );
+    }
+    return stays;
+  };
+  if (ruleStays()) {
+    return false;
+  }
   if (carry.current?.source === reading()) {
     // Carried before and not edited since: the to-do form is as it was left,
     // and a refusal of what the event form held in between is answered.
@@ -403,15 +424,16 @@ export const switchEditorMode = async ({
     }
     return false;
   }
-  if (!stands()) {
+  if (!stands() || ruleStays()) {
     return false;
   }
   eventModel.showError(null);
   const values = latest().eventModel.values();
+  const changed = changedRule();
   const carried = eventValuesToTaskValues(values, timeZone);
   taskModel.adopt({
     ...carried,
-    recurrence: preview.carriedRecurrence,
+    recurrence: changed ? changed.rule : preview.carriedRecurrence,
     url: carried.url ?? preview.carriedUrl,
   });
   taskModel.setConvertScope(scope);

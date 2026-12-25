@@ -166,7 +166,10 @@ describe('switchEditorMode while its question is open', () => {
       },
       eventModel: { ...eventModel, values: () => values },
       from: 'event',
-      latest: () => ({ eventModel: { values: () => now }, taskModel: model }),
+      latest: () => ({
+        eventModel: { changedRule: undefined, values: () => now },
+        taskModel: model,
+      }),
       next: 'task',
       previewEventToTask: () => Promise.reject(new Error('unused')),
       sourceKind: 'new',
@@ -193,7 +196,10 @@ describe('switchEditorMode while its question is open', () => {
         },
         eventModel,
         from: 'event',
-        latest: () => ({ eventModel: { values: () => now }, taskModel: model }),
+        latest: () => ({
+          eventModel: { changedRule: undefined, values: () => now },
+          taskModel: model,
+        }),
         next: 'task',
         previewEventToTask: () => Promise.reject(new Error('unused')),
         sourceKind: 'new',
@@ -225,7 +231,10 @@ describe('switchEditorMode while its question is open', () => {
       },
       eventModel: { ...eventModel, values: () => values },
       from: 'event',
-      latest: () => ({ eventModel: { values: () => now }, taskModel: model }),
+      latest: () => ({
+        eventModel: { changedRule: undefined, values: () => now },
+        taskModel: model,
+      }),
       next: 'task',
       previewEventToTask: () => Promise.reject(new Error('unused')),
       sourceKind: 'new',
@@ -450,6 +459,7 @@ describe('switchEditorMode on an occurrence of a series', () => {
     scope: RecurringScope,
     whilePreviewing?: (form: Form) => void,
     refusal?: Error,
+    changedRule?: Form['changedRule'],
   ) => {
     const asked: Array<PreviewEventToTaskParams> = [];
     const adopted: Array<TaskConvertValues> = [];
@@ -458,6 +468,7 @@ describe('switchEditorMode on an occurrence of a series', () => {
     const { model } = taskModel('google-a:inbox');
     const form: Form = {
       ...eventModel,
+      changedRule,
       existing: occurrence,
       scope,
       showError: (message: string | null) => {
@@ -534,6 +545,26 @@ describe('switchEditorMode on an occurrence of a series', () => {
     expect(scopes).toEqual(['series']);
   });
 
+  it('carries a rule changed for all events, or taken off, over the stored one', async () => {
+    const daily = { freq: 'daily', interval: 1 } as const;
+    const { adopted } = await convertAt('series', undefined, undefined, { rule: daily });
+    expect(adopted[0]?.recurrence).toEqual(daily);
+    const off = await convertAt('series', undefined, undefined, { rule: undefined });
+    expect(off.adopted[0]?.recurrence).toBeUndefined();
+  });
+
+  it('"This event" with a changed rule stays an event and says what converts it', async () => {
+    const why = 'Choose “All events” to convert it with this repeat, or set the repeat back.';
+    const changed = { rule: { freq: 'daily', interval: 1 } } as const;
+    const stopped = await convertAt('instance', undefined, undefined, changed);
+    expect(stopped).toMatchObject({ adopted: [], asked: [], shown: [why], switched: false });
+    // Changed while the preview was on its way.
+    const late = await convertAt('instance', (form) => {
+      (form as { changedRule: Form['changedRule'] }).changedRule = changed;
+    });
+    expect(late).toMatchObject({ adopted: [], shown: [why], switched: false });
+  });
+
   it('Save is told the scope the carry was made for, not one picked while it loaded', async () => {
     const { asked, scopes } = await convertAt('instance', (form) => {
       (form as { scope: RecurringScope }).scope = 'series';
@@ -588,7 +619,10 @@ describe('switchEditorMode there and back', () => {
   /** Two mounted forms with values to edit, and what each switch told them to take. */
   const editor = (sourceKind: 'event' | 'new' | 'task') => {
     const { model } = taskModel('apple-reminders:reminders');
-    const now = { event: plain, todo: due({}) };
+    const now: { event: typeof plain; rule?: Form['changedRule']; todo: TaskConvertValues } = {
+      event: plain,
+      todo: due({}),
+    };
     const took: Array<string> = [];
     const carry: { current: LastCarry } = { current: null };
     let previews = 0;
@@ -598,6 +632,9 @@ describe('switchEditorMode there and back', () => {
       ...eventModel,
       adopt: (_: unknown, options?: { readonly keepTimes?: boolean }) => {
         took.push(options?.keepTimes ? 'event, its times kept' : 'event');
+      },
+      get changedRule() {
+        return now.rule;
       },
       existing:
         sourceKind === 'event'
@@ -654,6 +691,17 @@ describe('switchEditorMode there and back', () => {
     };
     return { carry, flip, now, previews: () => previews, refuse, shown, took };
   };
+
+  it('carries a series again once its rule was changed or taken off', async () => {
+    const { flip, now, took } = editor('event');
+    await flip('reminder');
+    await flip('event');
+    now.rule = { rule: undefined };
+    await flip('reminder');
+    await flip('event');
+    await flip('reminder');
+    expect(took).toEqual(['to-do', 'to-do']);
+  });
 
   it('keeps a new event’s times while the to-do’s day and time stay', async () => {
     const { flip, now, took } = editor('new');
