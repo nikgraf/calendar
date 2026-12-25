@@ -1,6 +1,6 @@
 ---
 name: ship-pr
-description: How every change in this repo becomes a pull request Nik can merge — the branch, the commits, the self-check, the review rounds (Claude Opus, then Codex), screenshots for each platform, the PR body, the draft that gets its number, the decisions record, and what happens after the merge. Use for every PR, from the first edit on, not only at the end.
+description: How every change in this repo becomes a pull request Nik can merge — the branch, the commits, the self-check, the hook check, the review rounds (Claude Opus, then Codex), screenshots for each platform, the PR body, the draft that gets its number, the decisions record, and what happens after the merge. Use for every PR, from the first edit on, not only at the end.
 ---
 
 # Ship a PR
@@ -98,7 +98,40 @@ Read your own diff (`git diff origin/main...HEAD`) against `SELF-CHECK.md`:
 the bug classes earlier review rounds kept finding here. Fix what it turns
 up before the first round, so the rounds spend their time on new bugs.
 
-## 5. Review rounds
+## 5. Hook check
+
+Every PR that touches the apps' React code (`packages/app-state/src`,
+`apps/desktop/renderer`, `apps/ios/app`, `apps/ios/src`) has a
+`## Hook check` section in its body, and `PR complete` fails without it.
+Run the check with the [verify-hook skill](../verify-hook/SKILL.md)
+before the first review round, so the rounds read code that has passed it.
+
+- **Owed**, whatever the size of the change: a new hook, and any change
+  to what a hook or component does with state, refs, effects, reducers,
+  awaits, promises or timers. The script reads most of this off the
+  changed lines (`hookFiles` in `scripts/prComplete.ts`) and wants each
+  such file named on a **Checked** line; no reason stands in for it.
+- **Every other changed React file** is named too: on a **Checked** line,
+  or as "- **Not checked** `file.tsx`: <why>." Copy, styling and layout
+  are reasons. "A small change" is not: a changed condition, a reducer
+  case or a call on an animation owes the check though the script cannot
+  see it (#514 and #518 fixed bugs in lines like that).
+- Code moved between files is still checked: moving is where a guard gets
+  lost. A whole file moved as it was is named, and checked when it gains
+  callers.
+- One mechanical edit across many files (#493 reworded errors in 24) has
+  nothing to model. The label `skip-hook-check` waives the check for such
+  a PR. Only Nik sets it: ask him, with the reason.
+- "**Checked at** `<commit>`" names the pushed commit whose code the check
+  last ran on. A review fix, or a merge of `main`, that changes a checked
+  file runs the check again, and the line moves to the new commit: `PR
+  complete` compares the checked files there with the PR's head, and fails
+  when more than comments or wording differs. Never move the line without
+  running the check.
+- After the rounds, fill in "**Against the reviews:**": what they found
+  in checked code that the check missed, or nothing.
+
+## 6. Review rounds
 
 Every PR, without asking: first Claude Opus, then Codex. `REVIEW.md` has
 the commands. In short:
@@ -120,13 +153,13 @@ code before acting on it, then:
   finding): worth fixing, or a corner so rare that the fix costs more
   than it saves. You judge that yourself, on the model the session runs
   on. Worth fixing: test, fix, gate. Left: it gets an entry under
-  `## Not fixed, your call`, where Nik decides (step 7).
+  `## Not fixed, your call`, where Nik decides (step 8).
 
-Record every finding in the body with its outcome (step 7). If Codex
+Record every finding in the body with its outcome (step 8). If Codex
 cannot run (usage limit), its round is still owed: an extra Opus round
 does not replace it. Keep the PR a draft, say so in the body and tell Nik.
 
-## 6. Screenshots
+## 7. Screenshots
 
 A PR that changes UI shows it, one screenshot per platform it touches
 (iOS, Desktop): a before/after pair when an existing screen changes, a
@@ -136,7 +169,7 @@ capture recipes for both apps and how the images are hosted (the
 be captured is named in the body with the reason; never leave it out
 silently.
 
-## 7. The PR body
+## 8. The PR body
 
 Start from `.github/pull_request_template.md` (`gh pr create --body-file`
 does not read it for you). Nik reads the body from the top: what changes
@@ -171,7 +204,7 @@ him to decide, and the proof comes last.
 - `## Decisions`: what was decided, what was rejected and why, what is
   left as it is.
 - `## Not fixed, your call`, right after the decisions and only when a
-  review left a real finding unfixed (step 5): one numbered entry per
+  review left a real finding unfixed (step 6): one numbered entry per
   finding with what goes wrong, what it needs, what happens then and what
   the fix would take, so Nik can say which he wants fixed. Name the model
   that judged. No such finding, no section. It never goes above
@@ -182,6 +215,8 @@ him to decide, and the proof comes last.
   that says what ran and that it is green ("14 unit tests, the editor
   spec, flow 07; the gate is green"). Keep the empty line after
   `</summary>`, or GitHub shows the list as raw text.
+- `## Hook check`: what was checked, its bounds and what it found, or why
+  nothing had to be (step 5). The verify-hook skill has the form.
 - `## After review (Claude Opus 5.5, xhigh)` and
   `## After review (Codex, gpt-6-astra, xhigh)`: per round one line on
   what it found, then every finding as one numbered line that starts with
@@ -190,7 +225,7 @@ him to decide, and the proof comes last.
   `REVIEW.md` → Recording a round has the form. Name the model and effort that actually ran.
 - Nothing "still to come": a PR that owes something stays a draft.
 
-## 8. Open, number, record
+## 9. Open, number, record
 
 Parallel sessions open PRs within minutes of each other, so never predict
 the next number.
@@ -249,9 +284,9 @@ the next number.
    review section becomes **Fixed** and its entry goes, and the section
    goes with its last entry. Run `gh pr ready <n>` yourself only when he asked for that.
    The session is not done yet: it stays on the PR until CI is green
-   (step 9).
+   (step 10).
 
-## 9. CI and after
+## 10. CI and after
 
 - A session is done only when CI is green on its last push. Watch the
   checks after every push, without being asked, and fix what fails on

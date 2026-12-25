@@ -1,0 +1,56 @@
+name: Website
+
+# Builds maytide.app and uploads the files to Cloudflare, which has no access
+# to this repository. It doesn't run for pull requests: they'd need the token.
+# Setup: docs/distribution.md → Deploying the website.
+
+on:
+  push:
+    branches: [main]
+    # What the site is built from: its folder, the files it takes from
+    # elsewhere, and the versions of its dependencies.
+    paths:
+      - .github/workflows/website.yml
+      - PRIVACY.md
+      - apps/ios/assets/icon.png
+      - apps/web/**
+      - brand/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+  # The first deploy, or one after the secrets changed (Actions → Website → Run workflow).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Pushes go live one at a time and in order. Re-running an old run still
+# deploys its old commit.
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Gate
+    uses: ./.github/workflows/gate.yml
+
+  deploy:
+    name: Deploy maytide.app
+    needs: gate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @calendar/web build
+      # Only this step gets the token.
+      - run: pnpm --filter @calendar/web exec wrangler deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

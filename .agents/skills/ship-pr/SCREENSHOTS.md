@@ -77,7 +77,7 @@ The repacked e2e build with this branch's JS, the same way CI runs it
    (`docs/distribution.md` → Simulator dev client). It needs an EAS
    login and says so up front; a shell outside the desktop login cannot
    read a token from the login Keychain, so run it from Terminal then
-   (`SKILL.md`, step 8).
+   (`SKILL.md`, step 9).
 3. Embed this branch's JS with the switches CI uses (its "Embed this
    commit's JS" step in `.github/workflows/ci.yml` is the reference):
    `EXPO_PUBLIC_CALENDAR_GEO=off EXPO_PUBLIC_CALENDAR_GOOGLE=fixture EXPO_PUBLIC_CALENDAR_MODEL=fixture EXPO_PUBLIC_CALENDAR_ONBOARDING=off EXPO_PUBLIC_CALENDAR_NOTIFICATIONS=off bash e2e/ci/repack-app.sh <scratch>/eas/Solunivo.app <scratch>/repacked/Solunivo.app`.
@@ -154,7 +154,7 @@ It names the remote branch on purpose: `FETCH_HEAD` is whatever was fetched
 last, and `scripts/review.sh` running beside it fetches `main` (#508).
 
 From a shell outside the desktop login (the Keychain case in `SKILL.md`,
-step 8) run the whole block from Terminal, not only the push: the fetch
+step 9) run the whole block from Terminal, not only the push: the fetch
 fails there too, hidden by `2>/dev/null`, and the block then starts a new
 orphan branch that GitHub refuses as non-fast-forward.
 

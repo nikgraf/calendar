@@ -22,6 +22,9 @@ export default {
   workspaces: {
     '.': {
       entry: ['scripts/**/*.{ts,mjs}', 'brand/preview/*.js'],
+      // The verify-hook skill's worked example, copied out of the repo to be
+      // run: react-tla and esbuild are installed there, never here.
+      ignore: ['.agents/skills/verify-hook/example/*.mjs'],
       ignoreBinaries: [
         // The user's Codex CLI, whose app-server install-agent-tooling asks
         // to approve the hook it installs.
