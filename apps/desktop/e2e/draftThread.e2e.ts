@@ -6,7 +6,14 @@ import {
   Temporal,
 } from '@calendar/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { type App, launchApp, readDeviceSetting, readEvents, readTasks } from './harness.ts';
+import {
+  type App,
+  launchApp,
+  readDeviceSetting,
+  readEvents,
+  readTasks,
+  refuseNewEvents,
+} from './harness.ts';
 import type { PageKit } from './page.ts';
 
 // The draft thread: a phrase to the editor's Assistant makes drafts the grid
@@ -17,9 +24,9 @@ import type { PageKit } from './page.ts';
 // is clicked. The model is the deterministic fixture, so phrases are in its grammar —
 // `Title | +N | HH:MM-HH:MM | Location`, empty parts in a change meaning
 // "unchanged" — and nothing here depends on the date or on Apple
-// Intelligence. Two calendars (Work sorts first: the default), a Google
-// task list and a Reminders list (the fixture's), so drafts can go to
-// different places as different kinds.
+// Intelligence. Two calendars (Work sorts first: the default), two
+// Google task lists and a Reminders list (the fixture's), so drafts can go
+// to different places as different kinds.
 const WORK = '#3b82f6';
 const YOGA = '#16a34a';
 const seed = {
@@ -85,6 +92,13 @@ const seed = {
       provider: 'google',
       title: 'Errands',
     }),
+    TaskListInfo.make({
+      accountId: 'acc-e2e',
+      id: 'list-house',
+      isVisible: true,
+      provider: 'google',
+      title: 'House',
+    }),
   ],
 };
 const reminders = {
@@ -115,6 +129,7 @@ const saveIsOff = ($: PageKit) => $.button('Save')?.disabled === true;
 const marked = ($: PageKit, selector: string) => $.el(selector)?.dataset.marked === '';
 const position = ($: PageKit) => $.text('[data-testid="draft-position"]');
 const titleIs = ($: PageKit, title: string, want: string) => $.value(title) === want;
+const retitle = ($: PageKit, title: string) => $.setValue('input[placeholder="Title"]', title);
 const headingIs = ($: PageKit, text: string) => $.text('[data-testid="editor-title"]') === text;
 const valueOf = ($: PageKit, selector: string) => $.value(selector);
 const CALENDAR = 'select[aria-label="Calendar"]';
@@ -506,12 +521,12 @@ describe('The draft thread', () => {
       });
   });
 
-  it('gives a to-do draft made an event its own hour, not the times another draft left in the form', async () => {
+  it('gives a to-do draft made an event its own hour and place, not what another draft left in the form', async () => {
     const { cdp } = app;
     // Drafts at one start come in the order of their titles.
     await cdp.evaluate(
       paste,
-      ['Call Anna | +0 | 10:00-10:20', 'Workshop | +0 | 10:00-12:30'].join('\n'),
+      ['Call Anna | +0 | 10:00-10:20', 'Workshop | +0 | 10:00-12:30 | Room 4'].join('\n'),
     );
     await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
     await cdp.waitUntil(titleIs, TITLE, 'Call Anna');
@@ -529,6 +544,137 @@ describe('The draft thread', () => {
     await cdp.waitUntil(headingIs, 'New event');
     expect(await cdp.evaluate(valueOf, START)).toBe('10:00');
     expect(await cdp.evaluate(valueOf, 'input[aria-label="End time"]')).toBe('11:00');
+    expect(await cdp.evaluate(valueOf, 'input[aria-label="Location"]')).toBe('');
+    await leaveEditor(cdp);
+  });
+
+  it('keeps why a draft was refused in Add all on the way to it, and lets it go once that is left', async () => {
+    const { cdp } = app;
+    const reason = ($: PageKit) => $.has('[data-testid="draft-batch-error"]');
+    await cdp.evaluate(
+      paste,
+      ['Breakfast | +0 | 08:00-08:30', 'Refused lunch | +0 | 12:00-13:00'].join('\n'),
+    );
+    await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
+    await cdp.showEditorView('form');
+    const allow = await refuseNewEvents(app.userDataDir, 'Refused lunch');
+    try {
+      await cdp.clickTestId('draft-add-all');
+      await cdp.waitUntil(reason);
+      // The first is still on show: the reason is about the one behind it.
+      expect(await cdp.evaluate(position)).toBe('1 of 2');
+      await cdp.clickTestId('draft-next');
+      await cdp.waitUntil(titleIs, TITLE, 'Refused lunch');
+      expect(await cdp.evaluate(reason)).toBe(true);
+      await cdp.clickTestId('draft-prev');
+      await cdp.waitUntil(titleIs, TITLE, 'Breakfast');
+      expect(await cdp.evaluate(reason)).toBe(false);
+    } finally {
+      await allow();
+    }
+    await leaveEditor(cdp);
+  });
+
+  it('gives a draft its own place, calendar and list back when it is of its first kind again', async () => {
+    const { cdp } = app;
+    const LOCATION = 'input[aria-label="Location"]';
+    const GROCERIES = `${APPLE_REMINDERS_ACCOUNT_ID}:ek-groceries`;
+    await cdp.evaluate(
+      paste,
+      ['Call Anna | +0 | 10:00-10:20', 'Workshop | +0 | 10:00-12:30 | Room 4'].join('\n'),
+    );
+    await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
+    await cdp.waitUntil(titleIs, TITLE, 'Call Anna');
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('draft-next');
+    await cdp.waitUntil(titleIs, TITLE, 'Workshop');
+    // The second goes to Yoga and is made a reminder, its place given up as asked.
+    await cdp.evaluate(setSelect, CALENDAR, 'acc-e2e:cal-yoga');
+    await cdp.waitUntil(($, field: string) => $.value(field) === 'acc-e2e:cal-yoga', CALENDAR);
+    await cdp.clickTestId('mode-reminder');
+    await cdp.waitUntil(asked);
+    await cdp.clickTestId('move-confirm-yes');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    expect(await cdp.evaluate(valueOf, LIST)).toBe(GROCERIES);
+
+    // The first goes to Work, is a task on the House list for a moment, and an event again.
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Call Anna');
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.evaluate(setSelect, CALENDAR, 'acc-e2e:cal-e2e');
+    await cdp.waitUntil(($, field: string) => $.value(field) === 'acc-e2e:cal-e2e', CALENDAR);
+    await cdp.clickTestId('mode-task');
+    await cdp.waitUntil(asked);
+    await cdp.clickTestId('move-confirm-yes');
+    await cdp.waitUntil(headingIs, 'New task');
+    await cdp.evaluate(setSelect, LIST, 'acc-e2e:list-house');
+    await cdp.waitUntil(($, field: string) => $.value(field) === 'acc-e2e:list-house', LIST);
+    await cdp.clickTestId('mode-event');
+    await cdp.waitUntil(headingIs, 'New event');
+
+    // The second is an event again: in Yoga and Room 4, not in the first one's.
+    await cdp.clickTestId('draft-next');
+    await cdp.waitUntil(titleIs, TITLE, 'Workshop');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    await cdp.clickTestId('mode-event');
+    await cdp.waitUntil(headingIs, 'New event');
+    expect(await cdp.evaluate(valueOf, CALENDAR)).toBe('acc-e2e:cal-yoga');
+    expect(await cdp.evaluate(valueOf, LOCATION)).toBe('Room 4');
+
+    // The first, made a task again, is on House, not on the second one's list.
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Call Anna');
+    await cdp.waitUntil(headingIs, 'New event');
+    expect(await cdp.evaluate(valueOf, CALENDAR)).toBe('acc-e2e:cal-e2e');
+    await cdp.clickTestId('mode-task');
+    await cdp.waitUntil(asked);
+    await cdp.clickTestId('move-confirm-yes');
+    await cdp.waitUntil(headingIs, 'New task');
+    expect(await cdp.evaluate(valueOf, LIST)).toBe('acc-e2e:list-house');
+    await leaveEditor(cdp);
+  });
+
+  it('says why Add all stopped only while the draft it stopped at is there and not left since', async () => {
+    const { cdp } = app;
+    const nextIsOn = ($: PageKit) =>
+      $.el<HTMLButtonElement>('[data-testid="draft-next"]')?.disabled === false;
+    await cdp.evaluate(
+      paste,
+      ['Breakfast | +0 | 08:00-08:30', 'Lunch | +0 | 12:00-13:00'].join('\n'),
+    );
+    await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('draft-next');
+    await cdp.waitUntil(titleIs, TITLE, 'Lunch');
+    await cdp.evaluate(retitle, '');
+    await cdp.waitUntil(titleIs, TITLE, '');
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Breakfast');
+
+    // The second has no title: it takes the form, with the reason.
+    await cdp.clickTestId('draft-add-all');
+    await cdp.waitUntil(($) => $.has('[data-testid="draft-batch-error"]'));
+    expect(await cdp.evaluate(position)).toBe('2 of 2');
+    // Named, and left for the other: nothing is wrong any more.
+    await cdp.evaluate(retitle, 'Brunch');
+    await cdp.waitUntil(titleIs, TITLE, 'Brunch');
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Breakfast');
+    expect(await cdp.evaluate(($) => $.has('[data-testid="draft-batch-error"]'))).toBe(false);
+
+    // Removed instead of named, the reason goes with it.
+    await cdp.waitUntil(nextIsOn);
+    await cdp.clickTestId('draft-next');
+    await cdp.waitUntil(titleIs, TITLE, 'Brunch');
+    await cdp.evaluate(retitle, '');
+    await cdp.waitUntil(titleIs, TITLE, '');
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Breakfast');
+    await cdp.clickTestId('draft-add-all');
+    await cdp.waitUntil(($) => $.has('[data-testid="draft-batch-error"]'));
+    await cdp.clickTestId('draft-remove');
+    await cdp.waitUntil(titleIs, TITLE, 'Breakfast');
+    expect(await cdp.evaluate(($) => $.has('[data-testid="draft-batch-error"]'))).toBe(false);
     await leaveEditor(cdp);
   });
 
@@ -1085,7 +1231,7 @@ describe('The draft thread', () => {
           (row) => `${row.dataset.kind ?? ''}:${row.textContent ?? ''}`,
         ),
       ),
-    ).toEqual(['heard:Work', 'heard:Yoga', 'heard:Errands', 'heard:Groceries']);
+    ).toEqual(['heard:Work', 'heard:Yoga', 'heard:Errands', 'heard:House', 'heard:Groceries']);
     // Back returns to the empty conversation; an example picked in the guide goes to the field and closes it.
     await cdp.evaluate(($) => {
       $.el<HTMLButtonElement>('[data-testid="assistant-guide-back"]')!.click();

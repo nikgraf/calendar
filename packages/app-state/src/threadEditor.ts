@@ -21,7 +21,14 @@ import {
 } from '@calendar/core';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { errorMessage } from './action.ts';
-import { draftCalendarKey, draftListKey, planAddAll } from './addAll.ts';
+import {
+  batchErrorOf,
+  type BatchStop,
+  draftCalendarKey,
+  draftListKey,
+  planAddAll,
+  stopAfterLeaving,
+} from './addAll.ts';
 import {
   type DraftFocusRequest,
   useDraftFocusRequest,
@@ -657,7 +664,7 @@ export const useThreadEditor = ({
   // Nothing moves by hand while a write runs, nor while an older step is
   // on show: that one is looked at, and kept or left.
   const settled = !writing && !previewing;
-  const [batchError, setBatchError] = useState<string | null>(null);
+  const [stopped, setStopped] = useState<BatchStop | null>(null);
 
   /** The form as the thread's item: what a turn starts from and what the preview draws. */
   const currentItem = (): QuickAddItem =>
@@ -667,7 +674,8 @@ export const useThreadEditor = ({
   /**
    * What the form holds beyond the item: the event form's extras, and the
    * calendar picked for an event — or a to-do's list, notes, undated state
-   * and Reminders-only fields.
+   * and Reminders-only fields. What the form of the other kind has for the
+   * draft goes with it (`hidden`), and `showDraft` gives it back.
    */
   const todoExtras = () => ({
     listKey: taskModel.listKey,
@@ -675,10 +683,15 @@ export const useThreadEditor = ({
     taskNotes: taskModel.notes,
     undated: !taskModel.dated,
   });
-  const currentExtras = (): DraftExtras => ({
-    ...eventModel.extras(),
-    ...(mode === 'event' ? { calendarKey: eventModel.calendarKey } : todoExtras()),
-  });
+  const eventExtras = () => ({ ...eventModel.extras(), calendarKey: eventModel.calendarKey });
+  const currentExtras = (): DraftExtras =>
+    mode === 'event'
+      ? { ...eventExtras(), hidden: { listKey: taskModel.listKey } }
+      : {
+          ...eventModel.extras(),
+          ...todoExtras(),
+          hidden: { calendarKey: eventModel.calendarKey, location: eventModel.location },
+        };
   // The latest render's readers, for a turn that reads the form after an await.
   // The draft whose fields the form holds as rendered: set with the fields
   // themselves, so a reading names the draft it is of — after the focus
@@ -730,9 +743,10 @@ export const useThreadEditor = ({
     kind: kinds.kind,
     mode,
     // The form on show only: a to-do's notes carried into the hidden event
-    // form on a round trip through Event are no change of the to-do's.
+    // form on a round trip through Event are no change of the to-do's, nor
+    // is the list a look at Task picked one of the event's.
     reading: formReading({
-      extras: mode === 'event' ? currentExtras() : todoExtras(),
+      extras: mode === 'event' ? eventExtras() : todoExtras(),
       item: currentItem(),
       ruleDirty: eventModel.repeatDirty,
     }),
@@ -818,14 +832,23 @@ export const useThreadEditor = ({
    * carries over from the draft that left, nothing is asked.
    */
   const showDraft = (draft: Draft) => {
-    const { extras, item } = draft;
+    const { item } = draft;
+    // The hidden form too: it still has what the draft that left was given.
+    const extras = draft.extras && {
+      ...draft.extras,
+      calendarKey: draft.extras.calendarKey ?? draft.extras.hidden?.calendarKey,
+      listKey: draft.extras.listKey ?? draft.extras.hidden?.listKey,
+    };
     undated.current = null;
     eventModel.restoreExtras(extras);
-    taskModel.setListKey(draftListKey(draft, taskLists, taskModel.listKey));
+    taskModel.setListKey(draftListKey({ ...draft, extras }, taskLists, taskModel.listKey));
     taskModel.restoreReminderFields(extras?.reminder, item.prefill);
     taskModel.setNotes(extras?.taskNotes ?? '');
-    if (kinds.show(item).kind === 'task' && extras?.undated) {
-      taskModel.clearDueDate?.();
+    if (kinds.show(item).kind === 'task') {
+      eventModel.setLocation(extras?.hidden?.location ?? '');
+      if (extras?.undated) {
+        taskModel.clearDueDate?.();
+      }
     }
   };
 
@@ -1100,6 +1123,7 @@ export const useThreadEditor = ({
     if (index === focused || drafts[index] === undefined || !settled || applying) {
       return;
     }
+    setStopped(stopAfterLeaving(stopped, drafts[focused]?.id));
     thread.update(focused, currentItem(), currentExtras());
     thread.focus(index);
   };
@@ -1381,7 +1405,7 @@ export const useThreadEditor = ({
   const forms = useLatest({ event: eventModel, mode, todo: taskModel });
   const addAll = () =>
     write.run(async () => {
-      setBatchError(null);
+      setStopped(null);
       // The form's edits go into the thread first: should the batch stop
       // short, the focused draft is still what the user last saw.
       const form = readForm();
@@ -1400,26 +1424,27 @@ export const useThreadEditor = ({
         timeZone,
       });
       if (plan.kind === 'blocked') {
-        setBatchError(plan.reason);
+        const blocking = current.drafts[plan.index];
+        setStopped(blocking ? { id: blocking.id, reason: plan.reason } : null);
         thread.focus(plan.index);
         return;
       }
-      try {
-        for (const planned of plan.writes) {
+      for (const planned of plan.writes) {
+        try {
           await (planned.kind === 'event'
             ? mutations.createEvent(planned.event)
             : mutations.createTask(planned.task));
-          // The session log's: the draft as it stood, before it leaves.
-          const written = current.drafts.find((draft) => draft.id === planned.id);
-          if (written) {
-            thread.wrote({ extras: written.extras, item: written.item, shown: written.id });
-          }
-          // Written: out of the thread, so a failing form save cannot add it twice.
-          thread.removeMany([planned.id]);
+        } catch (error) {
+          setStopped({ id: planned.id, reason: errorMessage(error) });
+          return;
         }
-      } catch (error) {
-        setBatchError(errorMessage(error));
-        return;
+        // The session log's: the draft as it stood, before it leaves.
+        const written = current.drafts.find((draft) => draft.id === planned.id);
+        if (written) {
+          thread.wrote({ extras: written.extras, item: written.item, shown: written.id });
+        }
+        // Written: out of the thread, so a failing form save cannot add it twice.
+        thread.removeMany([planned.id]);
       }
       closingAll.current = true;
       try {
@@ -1455,7 +1480,7 @@ export const useThreadEditor = ({
      * all (a read-only item, a birthday, an editor opened to convert).
      */
     assistant,
-    batchError,
+    batchError: batchErrorOf(stopped, drafts),
     canAddAll,
     /** A name let go of: no contact is picked for it. */
     dismissInvitee,
