@@ -7,8 +7,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **dictation**: three bugs in dictation, found on December 23 (since 2026-12-25 13:20 UTC)
+- **pr-537**: hook check for #537 (since 2026-12-25 13:20 UTC)
 
-Before the queue: hook check for #537; hook check for #531; hook check for #522.
+Before the queue: hook check for #531; hook check for #522.
 
 ## Pull requests waiting for you
 
