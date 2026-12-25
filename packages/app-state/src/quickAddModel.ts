@@ -28,7 +28,8 @@ export interface QuickAddModelOptions {
   /**
    * The editor's thread reads the words as a first phrase or a change
    * (`useDraftThread`). Resolves an error message, or nothing when the
-   * phrase was taken; the field is cleared then. `heard`: the dictated
+   * phrase was taken; the field is cleared then, but for words typed
+   * and not sent when a spoken one was. `heard`: the dictated
    * phrase as the recogniser read it, its other readings with it; none
    * for words typed.
    */

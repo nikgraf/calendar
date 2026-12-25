@@ -28,7 +28,8 @@ import {
  * Where the microphone stands (`Mic`):
  *
  * - `off`: nobody asked it to listen.
- * - `due`: hands-free is on, and the form still takes the last phrase in.
+ * - `due`: hands-free is on, and waits: the form still takes the last
+ *   phrase in, or one of a lost listening is on its way (`strays`).
  * - `opening`: the languages are prepared, the microphone is granted. The
  *   iPhone's recognisers can write words before the start has answered.
  * - `open`: it listens, phrase after phrase. Each phrase is being `said`,
@@ -122,7 +123,10 @@ type Phrase =
 export interface Flight {
   /** Each recogniser's words when its pause ended: more is the phrase going on (`grewSince`). */
   readonly atPause: WordCounts;
-  /** Cut by the 60 s cap: words after it are the next phrase, never part of it (`landedWords`). */
+  /**
+   * Cut by the 60 s cap: words after it are the next phrase
+   * (`landedWords`), unless the microphone is stopped first (`act`).
+   */
   readonly forced: boolean;
   readonly id: number;
   readonly stage: Stage;
@@ -386,14 +390,15 @@ const sayNext = (
 
 /**
  * Hands-free starts: the microphone opens, or waits for the form to take
- * the last phrase in. The line of a phrase that failed goes.
+ * the last phrase in and for a lost listening's phrase to land: the thread
+ * reads one at a time. The line of a phrase that failed goes.
  */
 const listen = (state: DictationState, { hold }: Moment): DictationStep => {
   if (state.mic.kind !== 'off') {
     return step(state);
   }
   const asked: DictationState = { ...state, error: null, mic: { kind: 'due' } };
-  return hold ? step(asked) : open(asked);
+  return hold ? step(asked) : openDue(asked);
 };
 
 const open = (state: DictationState): DictationStep => {
@@ -419,6 +424,10 @@ const open = (state: DictationState): DictationStep => {
     { kind: 'start', listening: id },
   );
 };
+
+/** The microphone that waited opens, once no phrase of a lost listening is on its way. */
+const openDue = (state: DictationState): DictationStep =>
+  state.mic.kind === 'due' && state.strays.length === 0 ? open(state) : step(state);
 
 /**
  * Hands-free ends: the microphone closes and what is being said goes
@@ -517,9 +526,9 @@ const act = (
       }
       // Words after a phrase the cap cut are not in it: they are read with it, as one.
       const { flight } = listening.phrase;
-      const { accurate, quick } = countsOf(listening.texts);
+      const { landed, texts } = listening;
       const saidSince =
-        flight.forced && (accurate > flight.atPause.accurate || quick > flight.atPause.quick);
+        flight.forced && grewSince({ atPause: flight.atPause, landed, now: countsOf(texts) });
       return sendPress({ inFlight: true, saidSince }) === 'land'
         ? endHandsFree(state)
         : andThen(takeBack(state, listening, flight), (next) =>
@@ -771,9 +780,6 @@ const onReadFailed = (state: DictationState, found: Found): DictationStep =>
 /** The form has taken the last phrase in: what waited for it goes on. */
 const onFormReady = (state: DictationState): DictationStep => {
   const { mic } = state;
-  if (mic.kind === 'due') {
-    return andThen(open(state), onFormReady);
-  }
   const phrase = listeningOf(mic)?.phrase;
   const waiting = [
     ...(phrase?.kind === 'flying' ? [phrase.flight] : []),
@@ -783,7 +789,7 @@ const onFormReady = (state: DictationState): DictationStep => {
   const found = waiting && findFlight(state, waiting.id);
   return found?.flight.stage.kind === 'waiting'
     ? andThen(send(state, found, found.flight.stage.heard, found.flight.stage.mark), onFormReady)
-    : step(state);
+    : openDue(state);
 };
 
 /** What the form says: edited by hand, the user took over; off, nothing may listen behind a control that is. */
@@ -953,9 +959,11 @@ export const dictationReducer = (
   event: DictationEvent,
   moment: Moment,
 ): DictationStep => {
+  /** A phrase may have landed that a microphone waits for. */
+  const landed = (next: DictationState) => (moment.hold ? step(next) : openDue(next));
   switch (event.kind) {
     case 'answered':
-      return onAnswered(state, event.turn, event.error);
+      return andThen(onAnswered(state, event.turn, event.error), landed);
     case 'capped':
       return onCapped(state);
     case 'click-missed':
@@ -994,12 +1002,12 @@ export const dictationReducer = (
     case 'read': {
       const found = findFlight(state, event.flight);
       return found?.flight.stage.kind === 'reading'
-        ? onRead(state, found, event.read, moment)
+        ? andThen(onRead(state, found, event.read, moment), landed)
         : step(state);
     }
     case 'read-failed': {
       const found = findFlight(state, event.flight);
-      return found ? onReadFailed(state, found) : step(state);
+      return found ? andThen(onReadFailed(state, found), landed) : step(state);
     }
     case 'support':
       return step({ ...state, available: event.available });
