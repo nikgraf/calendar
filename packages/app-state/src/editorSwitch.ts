@@ -25,12 +25,7 @@ import {
   todoProviderOf,
 } from '@calendar/core';
 import { errorMessage } from './action.ts';
-import {
-  type EditorConfirm,
-  type EditorConfirmRequest,
-  repeatScopeError,
-  type useEventEditorModel,
-} from './editorModel.ts';
+import type { EditorConfirm, EditorConfirmRequest, useEventEditorModel } from './editorModel.ts';
 import { getLastUsedTaskListKey, type useTaskEditorModel } from './taskEditorModel.ts';
 
 /** What the editor was opened with: a chip's item, or nothing (create mode). */
@@ -390,18 +385,19 @@ export const switchEditorMode = async ({
   // taken off reads as another form than an untouched one.
   const changedRule = () => (scope === 'series' ? latest().eventModel.changedRule : undefined);
   const reading = () => JSON.stringify([latest().eventModel.values(), changedRule(), scope]);
-  // One occurrence cannot take the rule along: it stays an event, for the
-  // reason its own Save gives.
+  // One occurrence cannot take the rule along: it stays an event. Save's own
+  // reason would not do, "This and following" cannot be converted.
   const ruleStays = () => {
-    const reason = repeatScopeError({
-      dirty: latest().eventModel.changedRule !== undefined,
-      isRecurring: event.recurringEventId !== undefined,
-      scope,
-    });
-    if (reason !== undefined) {
-      eventModel.showError(reason);
+    const stays =
+      event.recurringEventId !== undefined &&
+      scope === 'instance' &&
+      latest().eventModel.changedRule !== undefined;
+    if (stays) {
+      eventModel.showError(
+        'Choose “All events” to convert it with this repeat, or set the repeat back.',
+      );
     }
-    return reason !== undefined;
+    return stays;
   };
   if (ruleStays()) {
     return false;

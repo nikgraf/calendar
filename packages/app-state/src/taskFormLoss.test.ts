@@ -142,6 +142,18 @@ describe('formConvertLoss', () => {
     const loss = formConvertLoss(toApple, { ...untouched, form: typed, target: 'apple' });
     expect(isEventToTaskLossy(loss)).toBe(false);
   });
+
+  it('names a rule no reminder can hold, unless the reminder has another one', () => {
+    const twiceMonthly = { isAllDay: true, recurrence: ['RRULE:FREQ=MONTHLY;BYMONTHDAY=1,15'] };
+    const lossOf = (recurrence: ReminderOnlyValues['recurrence'], target: 'apple' | 'google') => {
+      const form = { ...empty, recurrence };
+      const stored = eventToTaskLoss(twiceMonthly, target, 0);
+      return formConvertLoss(stored, { ...untouched, carried: form, form, target }).recurrence;
+    };
+    expect(lossOf(undefined, 'apple')).toBe(true);
+    expect(lossOf(typed.recurrence, 'apple')).toBe(false);
+    expect(lossOf(typed.recurrence, 'google')).toBe(true);
+  });
 });
 
 describe('formEventLoss', () => {
