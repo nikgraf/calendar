@@ -1,6 +1,6 @@
 # Hook checks
 
-**19 of 184 files with React state are checked at their current version.** Updated 2026-12-25 17:49 UTC.
+**19 of 184 files with React state are checked at their current version.** Updated 2026-12-25 18:06 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,12 +11,14 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#544](https://github.com/nikgraf/calendar/pull/544) What you typed into a new event stays when the Assistant finds a time (draft)
 - [#543](https://github.com/nikgraf/calendar/pull/543) Each draft keeps its own place, calendar and edits (draft)
 
 ## Rare bugs and open questions, your call
 
 - `draftThread.ts`: With several drafts open, tell the Assistant to change one and press Save before it has answered: the draft is saved as it was, and the words are gone without a message. The fix is to answer in the field that the draft was already saved, so the words can be sent again. ([report](reports/003.md))
 - `draftThread.ts`: Have free slots offered in the Assistant view, then change the primary time zone: the slots keep their old clock times, and picking one can put the event over something else. The time is on show before Save. The fix is to let the slots go on a new zone, with a message of its own. ([report](reports/003.md))
+- `draftThread.ts`: Set a repeat or a place by hand in a new event, then say a first phrase with "just once" or "no location": what was set stays. The form shows it before Save. The fix is an answer from the Assistant that tells "none" from "not mentioned". ([report](reports/003.md))
 - `editorModel.ts`: Pick a place from the suggestions and press Save before Apple Maps has answered: the event is saved with the right location text but without the exact map pin, so the map later goes by the text. A fix would make Save wait briefly for the answer, with a limit for a slow or missing connection. ([report](reports/002.md))
 - `editorModel.ts`: Answer an invitation when the app cannot store the answer: an error shows, but the reply you pressed stays marked as if it were given. Pressing it again retries. The fix is to go back to the stored reply when the last answer fails. ([report](reports/002.md))
 
@@ -28,7 +30,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/useEventDrag.ts` | fixed | 2026-12-24 | `65709618` | [#527](https://github.com/nikgraf/calendar/pull/527) |
 | `packages/app-state/src/editorModel.ts` | [rare bug](reports/002.md) | 2026-12-25 | `0f8600d9` |  |
 | `apps/ios/src/ui/EditorHost.tsx` | fixed | 2026-12-24 | `c60b20ad` | [#536](https://github.com/nikgraf/calendar/pull/536) |
-| `packages/app-state/src/draftThread.ts` | [fixed](reports/003.md) | 2026-12-25 | `0f8600d9` |  |
+| `packages/app-state/src/draftThread.ts` | [fixed](reports/003.md) | 2026-12-25 | `526bd453` | [#544](https://github.com/nikgraf/calendar/pull/544) |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | fixed | 2026-12-24 | `a7cc7236` | [#528](https://github.com/nikgraf/calendar/pull/528) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
