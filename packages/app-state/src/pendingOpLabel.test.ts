@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { pendingOpLabel } from './pendingOpLabel.ts';
+import { pendingOpLabel, unsyncedLabel } from './pendingOpLabel.ts';
 
 const op = {
   attempts: 0,
@@ -54,5 +54,16 @@ describe('pendingOpLabel', () => {
     const parked = pendingOpLabel({ ...op, attempts: 1, conflict: {}, lastError: '412' });
     expect(parked.reason).toBeNull();
     expect(parked.retry).toBe('changed on Google — choose a version');
+  });
+});
+
+describe('unsyncedLabel', () => {
+  it('says what the list holds: waiting, rejected, or both', () => {
+    expect(unsyncedLabel(0, 0)).toBeNull();
+    expect(unsyncedLabel(1, 0)).toBe('1 unsynced change');
+    expect(unsyncedLabel(3, 0)).toBe('3 unsynced changes');
+    expect(unsyncedLabel(0, 1)).toBe('1 rejected change');
+    expect(unsyncedLabel(0, 2)).toBe('2 rejected changes');
+    expect(unsyncedLabel(2, 1)).toBe('2 unsynced, 1 rejected');
   });
 });

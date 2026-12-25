@@ -69,3 +69,22 @@ export const pendingOpLabel = (op: {
           : null,
   text: `${KIND_LABEL[op.kind]} · ${op.kind === 'calendarColor' ? op.calendarId : (op.title ?? op.eventId)}`,
 });
+
+const counted = (count: number, noun: string): string =>
+  `${String(count)} ${noun} ${count === 1 ? 'change' : 'changes'}`;
+
+/**
+ * What the way into the unsynced-changes list says it holds: the changes
+ * still waiting for Google, the ones it turned down for good, or both —
+ * "2 unsynced changes", "1 rejected change", "2 unsynced, 1 rejected".
+ * Null when there is nothing to open it for.
+ */
+export const unsyncedLabel = (waiting: number, rejected: number): string | null => {
+  if (waiting > 0 && rejected > 0) {
+    return `${String(waiting)} unsynced, ${String(rejected)} rejected`;
+  }
+  if (waiting > 0) {
+    return counted(waiting, 'unsynced');
+  }
+  return rejected > 0 ? counted(rejected, 'rejected') : null;
+};

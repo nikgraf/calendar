@@ -1,4 +1,4 @@
-import { EventRecord, type ParkedOpSummary } from '@calendar/core';
+import { EventRecord, type ParkedOpSummary, type RejectedChange } from '@calendar/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 /**
@@ -58,15 +58,17 @@ vi.mock('react', async (importOriginal) => ({
 }));
 
 const {
-  broadcastNumber,
   conflictAnnouncement,
   firstToTell,
   freshConflicts,
   mutationNoticeText,
+  NO_REJECTED_NOTICE,
   NOTICE_MS,
-  useBroadcastNotice,
+  REJECTED_NOTICE_MS,
+  rejectedNoticeStep,
   useConflictAnnouncement,
   useMutationNotice,
+  useRejectedNotice,
 } = await import('./notices.ts');
 const { publishMutationNotice } = await import('./mutationGuard.ts');
 
@@ -166,25 +168,109 @@ describe('useConflictAnnouncement', () => {
   });
 });
 
-describe('a transient notice', () => {
-  const KEY = 'notice:dropped';
-  let broadcast: ((keys: ReadonlyArray<unknown>) => void) | undefined;
-  const subscribe = (listener: (keys: ReadonlyArray<unknown>) => void) => {
-    broadcast = listener;
-    return () => {};
-  };
-  const kinds = [
-    {
-      name: 'a change Google rejected',
-      raise: () => broadcast?.([KEY]),
-      use: () => useBroadcastNotice(subscribe, KEY),
-    },
-    {
-      name: 'a failed write',
-      raise: () => publishMutationNotice({ action: 'reschedule the event', detail: '' }),
-      use: () => useMutationNotice(),
-    },
-  ];
+const rejected = (id: string, at: number): RejectedChange => ({
+  accountId: 'a',
+  at,
+  calendarId: 'c',
+  cause: 'refused',
+  eventId: `e-${id}`,
+  id,
+  kind: 'update',
+  outcome: 'undone',
+  title: id,
+});
+
+const raise = () => publishMutationNotice({ action: 'reschedule the event', detail: '' });
+const renderFailed = () => react.render<unknown>(() => useMutationNotice());
+
+describe('a failed write’s notice', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    react.reset();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('starts the clock again for a second one', () => {
+    renderFailed();
+    raise();
+    const first = renderFailed();
+    expect(first).not.toBeNull();
+    vi.advanceTimersByTime(NOTICE_MS - 1000);
+    raise();
+    const second = renderFailed();
+    expect(second).not.toEqual(first);
+    vi.advanceTimersByTime(NOTICE_MS - 1);
+    expect(renderFailed()).toEqual(second);
+    vi.advanceTimersByTime(1);
+    expect(renderFailed()).toBeNull();
+  });
+
+  // The timer fires between the second notice and the render that would
+  // have cleared it.
+  it('leaves a second one up when the first one’s timer fires', () => {
+    renderFailed();
+    raise();
+    const first = renderFailed();
+    raise();
+    vi.advanceTimersByTime(NOTICE_MS);
+    const second = renderFailed();
+    expect(second).not.toBeNull();
+    expect(second).not.toEqual(first);
+    vi.advanceTimersByTime(NOTICE_MS);
+    expect(renderFailed()).toBeNull();
+  });
+});
+
+describe('rejectedNoticeStep', () => {
+  const dentist = rejected('Dentist', 10);
+  const lunch = rejected('Lunch', 20);
+  const read = rejectedNoticeStep(NO_REJECTED_NOTICE, [dentist]);
+
+  it('waits for the list, and takes what the first read holds as told', () => {
+    expect(rejectedNoticeStep(NO_REJECTED_NOTICE, undefined)).toBe(NO_REJECTED_NOTICE);
+    expect(read.shown).toBeNull();
+    expect([...(read.seen ?? [])]).toEqual(['Dentist']);
+    // Nothing kept yet is a read too: the first rejection after it is news.
+    const empty = rejectedNoticeStep(NO_REJECTED_NOTICE, []);
+    expect(rejectedNoticeStep(empty, [dentist]).shown?.value).toEqual([dentist]);
+  });
+
+  it('shows a change that joined the list, numbered by when it was rejected', () => {
+    const next = rejectedNoticeStep(read, [lunch, dentist]);
+    expect(next.shown).toEqual({ id: 20, value: [lunch] });
+    // The same list again, a failed refresh, one taken off: nothing new.
+    expect(rejectedNoticeStep(next, [lunch, dentist])).toBe(next);
+    expect(rejectedNoticeStep(next, undefined)).toBe(next);
+    expect(rejectedNoticeStep(next, [dentist])).toBe(next);
+  });
+
+  it('adds one rejected while the toast is up to the ones it shows', () => {
+    const first = rejectedNoticeStep(read, [lunch, dentist]);
+    const walk = rejected('Walk', 30);
+    expect(rejectedNoticeStep(first, [walk, lunch, dentist]).shown).toEqual({
+      id: 30,
+      value: [walk, lunch],
+    });
+  });
+
+  it('does not tell again of one that left the list and is read once more', () => {
+    const gone = rejectedNoticeStep(read, []);
+    expect(rejectedNoticeStep(gone, [dentist])).toBe(gone);
+  });
+});
+
+/** As React does for a state set while rendering: render again until it settles. */
+const renderRejected = (changes: ReadonlyArray<RejectedChange> | undefined) => {
+  react.render(() => useRejectedNotice(changes));
+  return react.render(() => useRejectedNotice(changes));
+};
+
+describe('useRejectedNotice', () => {
+  const dentist = rejected('Dentist', 10);
+  const lunch = rejected('Lunch', 20);
+  const walk = rejected('Walk', 30);
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -194,45 +280,48 @@ describe('a transient notice', () => {
     vi.useRealTimers();
   });
 
-  it.each(kinds)('$name: a second one starts the clock again', ({ raise, use }) => {
-    const render = () => react.render<unknown>(use);
-    render();
-    raise();
-    const first = render();
-    expect(first).not.toBeNull();
-    vi.advanceTimersByTime(NOTICE_MS - 1000);
-    raise();
-    const second = render();
-    expect(second).not.toEqual(first);
-    vi.advanceTimersByTime(NOTICE_MS - 1);
-    expect(render()).toEqual(second);
+  it('shows nothing for what was rejected before it mounted', () => {
+    expect(renderRejected(undefined).shown).toBeNull();
+    expect(renderRejected([dentist]).shown).toBeNull();
+    vi.advanceTimersByTime(REJECTED_NOTICE_MS);
+    expect(renderRejected([dentist]).shown).toBeNull();
+  });
+
+  it('shows a new one until its time is up', () => {
+    renderRejected([dentist]);
+    const up = renderRejected([lunch, dentist]).shown;
+    expect(up).toEqual({ id: 20, value: [lunch] });
+    vi.advanceTimersByTime(REJECTED_NOTICE_MS - 1);
+    // The same notice, not a copy: a toast keyed or announced by it stays put.
+    expect(renderRejected([lunch, dentist]).shown).toBe(up);
     vi.advanceTimersByTime(1);
-    expect(render()).toBeNull();
+    expect(renderRejected([lunch, dentist]).shown).toBeNull();
   });
 
-  // The timer fires between the second notice and the render that would
-  // have cleared it.
-  it.each(kinds)('$name: the first one’s timer leaves a second one up', ({ raise, use }) => {
-    const render = () => react.render<unknown>(use);
-    render();
-    raise();
-    const first = render();
-    raise();
-    vi.advanceTimersByTime(NOTICE_MS);
-    const second = render();
-    expect(second).not.toBeNull();
-    expect(second).not.toEqual(first);
-    vi.advanceTimersByTime(NOTICE_MS);
-    expect(render()).toBeNull();
+  it('starts the clock again when another joins, and the first one’s timer leaves both up', () => {
+    renderRejected([dentist]);
+    renderRejected([lunch, dentist]);
+    vi.advanceTimersByTime(REJECTED_NOTICE_MS - 1000);
+    expect(renderRejected([walk, lunch, dentist]).shown).toEqual({ id: 30, value: [walk, lunch] });
+    vi.advanceTimersByTime(1000);
+    expect(renderRejected([walk, lunch, dentist]).shown?.value).toEqual([walk, lunch]);
+    vi.advanceTimersByTime(REJECTED_NOTICE_MS - 1000);
+    expect(renderRejected([walk, lunch, dentist]).shown).toBeNull();
   });
-});
 
-describe('broadcastNumber', () => {
-  it('gives every listener of one batch the same number, and the next batch a new one', () => {
-    const batch = ['notice:dropped'];
-    const first = broadcastNumber(batch);
-    expect(broadcastNumber(batch)).toBe(first);
-    expect(broadcastNumber(['notice:dropped'])).toBeGreaterThan(first);
+  it('hides at once when asked, and stays hidden', () => {
+    renderRejected([dentist]);
+    renderRejected([lunch, dentist]).hide();
+    expect(renderRejected([lunch, dentist]).shown).toBeNull();
+    vi.advanceTimersByTime(REJECTED_NOTICE_MS);
+    expect(renderRejected([lunch, dentist]).shown).toBeNull();
+  });
+
+  it('drops a change that was taken off the list while the toast is up', () => {
+    renderRejected([dentist]);
+    renderRejected([walk, lunch, dentist]);
+    expect(renderRejected([walk, dentist]).shown).toEqual({ id: 30, value: [walk] });
+    expect(renderRejected([dentist]).shown).toBeNull();
   });
 });
 

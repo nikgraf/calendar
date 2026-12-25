@@ -1,17 +1,22 @@
 import {
-  DROPPED_NOTICE_TEXT,
   firstToTell,
   type MutationNotice,
   mutationNoticeText,
-  useBroadcastNotice,
   useConflictAnnouncement,
   useGuardedMutations,
   useMutationNotice,
   usePendingOps,
+  useRejectedChangesRead,
+  useRejectedNotice,
   useTimeZones,
 } from '@calendar/app-state';
-import { describeConflict, isParkedOp } from '@calendar/core';
-import { DROPPED_NOTICE_KEY } from '@calendar/db/keys';
+import {
+  describeConflict,
+  isParkedOp,
+  type RejectedChange,
+  rejectedNoticeText,
+  rejectionOutcome,
+} from '@calendar/core';
 import { type ReactNode, useEffect } from 'react';
 import {
   AccessibilityInfo,
@@ -21,8 +26,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { subscribeInvalidations } from '../backend.ts';
 import { askConflict } from './conflictAlert.ts';
+import { useOpenRejected } from './rejectedDetails.ts';
 import { type ThemeColors, useStyles } from './theme.ts';
 
 /** The space between two notices, and between the stack and the edge it stands on. */
@@ -38,7 +43,7 @@ export const announce = (text: string): void =>
 
 /**
  * A screen's notices, in one column that grows up from where it is
- * mounted: a failed write on top, a change Google discarded under it, and
+ * mounted: a failed write on top, a change Google rejected under it, and
  * `children` at the foot. The calendar puts the conflict banner there, the
  * desktop's order: the banner stays put while toasts come and go above it,
  * so it never moves under a finger.
@@ -73,7 +78,7 @@ export function NoticeStack({
     <View pointerEvents="box-none" style={[styles.anchor, { height, marginTop: -height }]}>
       <View pointerEvents="box-none" style={[styles.stack, { bottom: offset }]}>
         <MutationNoticeToast />
-        <DroppedToast />
+        <RejectedToast />
         {children}
       </View>
     </View>
@@ -118,29 +123,59 @@ function MutationNoticeToast() {
   );
 }
 
+/** What the toast says under its first line: where the one item is now; nothing for several. */
+const outcomeOf = (changes: ReadonlyArray<RejectedChange>): string | undefined => {
+  const [only] = changes;
+  return changes.length === 1 && only !== undefined ? rejectionOutcome(only) : undefined;
+};
+
 /**
- * A queued change Google permanently rejected (4xx) was discarded. Parity
- * with the desktop. Every stack has one, and it is spoken once, as above.
+ * Google turned a queued change down for good (a 4xx), and the queue took
+ * it back: which one, where the item is now, and a button to what it was
+ * and why — Settings › Unsynced Changes, where it stays. The words can
+ * be read past the toast's ten seconds there. Every stack has one, and it
+ * is spoken once, as above.
  */
-function DroppedToast() {
+function RejectedToast() {
   const styles = useStyles(makeStyles);
-  const shown = useBroadcastNotice(subscribeInvalidations, DROPPED_NOTICE_KEY);
+  const { hide, shown } = useRejectedNotice(useRejectedChangesRead());
+  const openRejected = useOpenRejected();
+  const text = shown === null ? '' : rejectedNoticeText(shown.value);
+  const outcome = shown === null ? undefined : outcomeOf(shown.value);
+  const spokenText = outcome === undefined ? text : `${text} ${outcome}`;
   useEffect(() => {
-    if (shown !== null && firstToTell('dropped', shown)) {
-      announce(DROPPED_NOTICE_TEXT);
+    if (shown !== null && firstToTell('rejected', shown.id)) {
+      announce(`${spokenText} Details are in Settings, under Unsynced Changes.`);
     }
-  }, [shown]);
+    // The words change only with the notice, and each notice is told once.
+  }, [shown, spokenText]);
   if (shown === null) {
     return null;
   }
+  const [only] = shown.value;
   return (
-    <View
-      accessible
-      pointerEvents="none"
-      style={[styles.toast, styles.info]}
-      testID="dropped-toast"
-    >
-      <Text style={[styles.text, styles.onInfo]}>{DROPPED_NOTICE_TEXT}</Text>
+    <View style={[styles.toast, styles.info, styles.withAction]} testID="rejected-toast">
+      <View accessibilityLabel={spokenText} accessible style={styles.words}>
+        <Text style={[styles.text, styles.onInfo, styles.leading]}>{text}</Text>
+        {outcome === undefined ? null : (
+          <Text style={[styles.detail, styles.onInfo, styles.leading]}>{outcome}</Text>
+        )}
+      </View>
+      {openRejected === null ? null : (
+        <Pressable
+          accessibilityLabel="Details"
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => {
+            hide();
+            openRejected(shown.value.length === 1 ? only?.id : undefined);
+          }}
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+          testID="rejected-toast-details"
+        >
+          <Text style={styles.actionLabel}>Details</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -180,6 +215,21 @@ export function ConflictBanner() {
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    // A capsule in the canvas color on the inverted toast: a button's
+    // face, so nobody has to guess that the toast leads somewhere.
+    action: {
+      alignItems: 'center',
+      backgroundColor: colors.canvas,
+      borderRadius: 18,
+      justifyContent: 'center',
+      minHeight: 36,
+      paddingHorizontal: 14,
+    },
+    actionLabel: {
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: '600',
+    },
     anchor: {
       zIndex: 40,
     },
@@ -205,11 +255,18 @@ const makeStyles = (colors: ThemeColors) =>
     info: {
       backgroundColor: colors.text,
     },
+    // Beside a button the words start at the leading edge.
+    leading: {
+      textAlign: 'left',
+    },
     onError: {
       color: colors['on-danger'],
     },
     onInfo: {
       color: colors.canvas,
+    },
+    pressed: {
+      opacity: 0.6,
     },
     stack: {
       alignItems: 'center',
@@ -232,5 +289,14 @@ const makeStyles = (colors: ThemeColors) =>
       shadowOffset: { height: 2, width: 0 },
       shadowOpacity: 0.25,
       shadowRadius: 6,
+    },
+    withAction: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 12,
+      paddingRight: 8,
+    },
+    words: {
+      flexShrink: 1,
     },
   });

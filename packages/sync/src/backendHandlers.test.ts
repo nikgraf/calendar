@@ -22,6 +22,7 @@ import {
   CalendarRepo,
   DeviceSettingsRepo,
   PendingOpRepo,
+  RejectedChangeRepo,
   reposLayer,
   runMigrations,
   TaskRepo,
@@ -584,10 +585,35 @@ describe('removeAccount', () => {
     const removed: Array<string> = [];
     return Effect.gen(function* () {
       yield* (yield* AccountRepo).upsert(googleAccount);
+      const rejected = yield* RejectedChangeRepo;
+      for (const [id, accountId] of [
+        ['mine', 'acc-1'],
+        ['theirs', 'acc-2'],
+      ] as const) {
+        yield* rejected.add(
+          {
+            accountId,
+            at: 1,
+            calendarId: 'cal-1',
+            cause: 'refused',
+            eventId: 'evt-1',
+            id,
+            kind: 'update',
+            outcome: 'undone',
+          },
+          { keepFrom: 0, keepMax: 10 },
+        );
+      }
       yield* commonBackendHandlers.removeAccount({ accountId: 'acc-1' });
       // The manager waits for a refresh in flight; a direct store removal would not.
       expect(removed).toEqual(['acc-1']);
       expect(yield* (yield* AccountRepo).list).toEqual([]);
+      // What Google turned down for it goes too; another account's stays.
+      expect((yield* commonBackendHandlers.listRejectedChanges()).map((kept) => kept.id)).toEqual([
+        'theirs',
+      ]);
+      yield* commonBackendHandlers.dismissRejectedChanges({ id: 'theirs' });
+      expect(yield* commonBackendHandlers.listRejectedChanges()).toEqual([]);
     }).pipe(
       Effect.provide([
         queueLayer,

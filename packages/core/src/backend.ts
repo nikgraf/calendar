@@ -206,6 +206,49 @@ export const PendingOpSummary = Schema.Struct({
 });
 export type PendingOpSummary = typeof PendingOpSummary.Type;
 
+/**
+ * Why the queue gave a change up for good (`rejectionWhy` says it in
+ * plain words): Google's 403, another 4xx, a scope the account no longer
+ * grants, an answer changed on Google first, a task or its new place gone
+ * there, a subtask nested too deep, a move that names no destination, a
+ * stored change that no longer reads, and a 2xx whose body did not decode.
+ */
+export const RejectionCause = Schema.Literals([
+  'changedOnGoogle',
+  'forbidden',
+  'gone',
+  'nested',
+  'noDestination',
+  'refused',
+  'scope',
+  'undecoded',
+  'unreadable',
+]);
+export type RejectionCause = typeof RejectionCause.Type;
+
+/**
+ * A queued change Google turned down for good, as it is kept for the
+ * person to read: what it was (`title`, `kind`, `diff` as the
+ * unsynced-changes list showed it), why (`cause`, and Google's own words
+ * in `detail`), and what became of it. `undone`: the item is back as
+ * Google has it, a new one is gone. `kept`: the write landed and only its
+ * answer was unreadable, so the change stays. `id` is the op's.
+ */
+export const RejectedChange = Schema.Struct({
+  accountId: Schema.String,
+  at: Schema.Finite,
+  calendarId: Schema.String,
+  cause: RejectionCause,
+  detail: Schema.optional(Schema.String),
+  diff: Schema.optional(Schema.Array(PendingOpDiffLine)),
+  eventId: Schema.String,
+  id: Schema.String,
+  kind: PendingOpSummary.fields.kind,
+  outcome: Schema.Literals(['kept', 'undone']),
+  title: Schema.optional(Schema.String),
+});
+export type RejectedChange = typeof RejectedChange.Type;
+
 /** Source event (the master id for a series) and the calendar it moves to. */
 export const MoveEventParams = Schema.Struct({
   accountId: Schema.String,
@@ -468,6 +511,11 @@ export class AppBackendRpcs extends RpcGroup.make(
       taskListId: Schema.String,
     },
   }),
+  /** Takes a rejected change off the list; without an `id`, all of them. */
+  Rpc.make('dismissRejectedChanges', {
+    error: BackendError,
+    payload: { id: Schema.optional(Schema.String) },
+  }),
   /**
    * `confirmSourceLoss`: the user agreed to lose a copy's Apple source
    * whose calendar or list is gone; without it, such a discard fails with
@@ -618,6 +666,11 @@ export class AppBackendRpcs extends RpcGroup.make(
   Rpc.make('listPendingOps', {
     error: BackendError,
     success: Schema.Array(PendingOpSummary),
+  }),
+  /** The changes Google turned down for good that are still kept, newest first. */
+  Rpc.make('listRejectedChanges', {
+    error: BackendError,
+    success: Schema.Array(RejectedChange),
   }),
   Rpc.make('listAccounts', {
     error: BackendError,

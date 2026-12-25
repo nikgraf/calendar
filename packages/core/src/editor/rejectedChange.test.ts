@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vite-plus/test';
+import type { RejectedChange } from '../backend.ts';
+import {
+  rejectedDetailLines,
+  rejectedHeadline,
+  rejectedNoticeText,
+  rejectionOutcome,
+  rejectionWhy,
+} from './rejectedChange.ts';
+
+const change = (
+  kind: RejectedChange['kind'],
+  title?: string,
+  outcome: RejectedChange['outcome'] = 'undone',
+) => ({ kind, outcome, ...(title === undefined ? {} : { title }) });
+
+describe('rejectedHeadline', () => {
+  it('names the item and what was done to it', () => {
+    expect(rejectedHeadline(change('update', 'Dentist'))).toBe(
+      'Google rejected your change to “Dentist”.',
+    );
+    expect(rejectedHeadline(change('completeTask', 'Buy milk'))).toBe(
+      'Google rejected your change to “Buy milk”.',
+    );
+    expect(rejectedHeadline(change('create', 'Dentist'))).toBe(
+      'Google rejected your new event “Dentist”.',
+    );
+    expect(rejectedHeadline(change('createTask', 'Buy milk'))).toBe(
+      'Google rejected your new task “Buy milk”.',
+    );
+    expect(rejectedHeadline(change('delete', 'Dentist'))).toBe('Google did not delete “Dentist”.');
+    expect(rejectedHeadline(change('move', 'Dentist'))).toBe('Google did not move “Dentist”.');
+    expect(rejectedHeadline(change('reorderTask', 'Buy milk'))).toBe(
+      'Google did not move “Buy milk”.',
+    );
+    expect(rejectedHeadline(change('rsvp', 'Dentist'))).toBe(
+      'Google rejected your answer to “Dentist”.',
+    );
+    expect(rejectedHeadline(change('calendarColor'))).toBe(
+      'Google rejected a calendar’s new color.',
+    );
+  });
+
+  it('still reads as a sentence without a title, or with an empty one', () => {
+    expect(rejectedHeadline(change('update'))).toBe('Google rejected your change to an event.');
+    expect(rejectedHeadline(change('deleteTask'))).toBe('Google did not delete a task.');
+    expect(rejectedHeadline(change('create'))).toBe('Google rejected a new event.');
+    expect(rejectedHeadline(change('updateTask', ' '))).toBe(
+      'Google rejected your change to “(no title)”.',
+    );
+  });
+
+  it('does not call a change that landed rejected', () => {
+    expect(rejectedHeadline(change('update', 'Dentist', 'kept'))).toBe(
+      'Google’s answer about “Dentist” could not be read.',
+    );
+  });
+});
+
+describe('rejectedNoticeText', () => {
+  it('names one change and counts several', () => {
+    expect(rejectedNoticeText([change('update', 'Dentist')])).toBe(
+      'Google rejected your change to “Dentist”.',
+    );
+    expect(rejectedNoticeText([change('update', 'Dentist'), change('delete', 'Lunch')])).toBe(
+      'Google rejected 2 changes.',
+    );
+  });
+});
+
+describe('rejectionOutcome', () => {
+  it('says where the item is now', () => {
+    expect(rejectionOutcome(change('create'))).toBe('The new event was removed.');
+    expect(rejectionOutcome(change('createTask'))).toBe('The new task was removed.');
+    expect(rejectionOutcome(change('delete'))).toBe('The event is back.');
+    expect(rejectionOutcome(change('deleteTask'))).toBe('The task is back.');
+    expect(rejectionOutcome(change('moveTask'))).toBe('It is back where it was.');
+    expect(rejectionOutcome(change('update'))).toBe('It is back as Google has it.');
+    expect(rejectionOutcome(change('calendarColor'))).toBe(
+      'The calendar has its earlier color again.',
+    );
+    expect(rejectionOutcome(change('update', 'Dentist', 'kept'))).toBe(
+      'Your change is still shown. The next sync checks it against Google.',
+    );
+  });
+});
+
+describe('rejectionWhy', () => {
+  it('has plain words for each cause', () => {
+    expect(rejectionWhy('forbidden')).toBe('Google says this account may not make this change.');
+    expect(rejectionWhy('nested')).toBe('Google Tasks keeps subtasks one level deep.');
+  });
+});
+
+describe('rejectedDetailLines', () => {
+  const base: RejectedChange = {
+    accountId: 'a',
+    // 09:05 in Vienna (UTC+2 in September).
+    at: Date.parse('2026-09-22T07:05:00Z'),
+    calendarId: 'c',
+    cause: 'refused',
+    eventId: 'e',
+    id: 'op',
+    kind: 'update',
+    outcome: 'undone',
+    title: 'Dentist',
+  };
+
+  it('lists the change, then where the item is, why, Google’s words and when', () => {
+    expect(
+      rejectedDetailLines(
+        {
+          ...base,
+          detail: '400: The specified time range is empty.',
+          diff: [{ after: '4:30 PM', before: '3:00 PM', label: 'Time' }],
+        },
+        'Europe/Vienna',
+      ),
+    ).toEqual([
+      { after: '4:30 PM', before: '3:00 PM', label: 'Time' },
+      { after: 'It is back as Google has it.', before: null, label: 'Now' },
+      { after: 'Google did not accept the change as it was sent.', before: null, label: 'Why' },
+      {
+        after: '400: The specified time range is empty.',
+        before: null,
+        label: 'Google’s answer',
+      },
+      { after: 'Tue, Sep 22, 9:05 AM', before: null, label: 'Rejected' },
+    ]);
+  });
+
+  it('leaves out what it does not have', () => {
+    expect(
+      rejectedDetailLines({ ...base, cause: 'nested' }, 'Europe/Vienna').map((line) => line.label),
+    ).toEqual(['Now', 'Why', 'Rejected']);
+  });
+});

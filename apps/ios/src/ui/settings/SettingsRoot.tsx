@@ -1,4 +1,10 @@
-import { useAccounts, useMirrors, usePendingOps, useSyncStatus } from '@calendar/app-state';
+import {
+  useAccounts,
+  useMirrors,
+  usePendingOps,
+  useRejectedChanges,
+  useSyncStatus,
+} from '@calendar/app-state';
 import {
   type Account,
   EXPERIMENTAL_COPY,
@@ -60,7 +66,8 @@ export function SettingsRoot() {
   const router = useRouter();
   const { colors } = useTheme();
   const accounts = useAccounts();
-  const pendingOps = usePendingOps();
+  // The changes still waiting for Google, and the ones it turned down: one list holds both.
+  const unsynced = usePendingOps().length + useRejectedChanges().length;
   const mirrors = useMirrors();
   useSyncStatus();
   const { addAccount, busy, connecting, contacts, error } = useSettingsConnections();
@@ -80,10 +87,10 @@ export function SettingsRoot() {
             {error}
           </Footer>
         ) : null}
-        {pendingOps.length > 0 ? (
+        {unsynced > 0 ? (
           <Section>
             <NavRow
-              badge={pendingOps.length}
+              badge={unsynced}
               href="/settings/unsynced"
               leading={
                 <IconTile

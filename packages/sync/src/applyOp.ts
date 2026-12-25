@@ -4,12 +4,16 @@ import {
   type CopySource,
   EventRecord,
   errorMessage,
+  failureText,
   isMarkedFree,
   isOneOf,
   normalizeHexColor,
   PendingOp,
   placedTask,
   provisionalPosition,
+  REJECTED_KEEP_MAX,
+  REJECTED_KEEP_MS,
+  type RejectionCause,
   TaskRecord,
   withConsistentGeo,
 } from '@calendar/core';
@@ -18,6 +22,7 @@ import type {
   CalendarRepoShape,
   EventRepoShape,
   PendingOpRepoShape,
+  RejectedChangeRepoShape,
   TaskRepoShape,
 } from '@calendar/db';
 import {
@@ -56,6 +61,7 @@ import {
   restoreDropped,
   takeIntoDelete,
 } from './takenExceptions.ts';
+import type { OpDescription } from './pendingOpSummary.ts';
 import { makeApplyTaskOrder, readTaskOrder } from './taskOrder.ts';
 import {
   goneSourceText,
@@ -89,10 +95,15 @@ export interface ApplyOpDeps {
   readonly accountRepo: AccountRepoShape;
   readonly calendarRepo: CalendarRepoShape;
   readonly client: GoogleCalendarClientShape;
+  /**
+   * What a change is about and what it does (`describeOps`), read before
+   * a rejected one is taken back; nothing when it cannot be read.
+   */
+  readonly describeOp: (op: PendingOp) => Effect.Effect<OpDescription>;
   readonly eventRepo: EventRepoShape;
-  /** Broadcasts that a queued change was permanently rejected (DROPPED_NOTICE_KEY). */
-  readonly notifyDropped: Effect.Effect<void>;
   readonly pendingOpRepo: PendingOpRepoShape;
+  /** Where a change Google turned down for good is kept for the person to read. */
+  readonly rejectedChangeRepo: RejectedChangeRepoShape;
   /**
    * Makes an Apple source again, as it was when a move or a conversion
    * copied it toward Google: the copy will not land. Fails when EventKit
@@ -242,6 +253,23 @@ type CarriedField = (typeof CARRIED_FIELDS)[number];
 export interface ReleaseOptions {
   readonly revert?: boolean;
 }
+
+/** Why a change is given up for good, and Google's own words for it when it said any. */
+interface Rejection {
+  readonly cause: RejectionCause;
+  readonly detail?: string;
+}
+
+/** Google's answer to a write as a rejection: its status and message are the detail. */
+const refusal = (error: { readonly message: string; readonly status: number }): Rejection => ({
+  cause:
+    error.status >= 200 && error.status < 300
+      ? 'undecoded'
+      : error.status === 403
+        ? 'forbidden'
+        : 'refused',
+  detail: `${String(error.status)}: ${error.message}`,
+});
 
 /**
  * What an abandoned edit or RSVP puts back, over the row as it is now.
@@ -411,9 +439,10 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     accountRepo,
     calendarRepo,
     client,
+    describeOp,
     eventRepo,
-    notifyDropped,
     pendingOpRepo,
+    rejectedChangeRepo,
     restoreCopySource,
     taskRepo,
     tasksClient,
@@ -1965,13 +1994,19 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       }
     });
 
-  /** A rejection retrying cannot fix: say so, tell the UI, drop the op. */
+  /**
+   * A rejection retrying cannot fix: say so, drop the op and keep what it
+   * was for the person to read (`RejectedChange`), which is also what
+   * tells the UI. It is described first: taking it back removes the row
+   * and Google's copy the description compares.
+   */
   const drop = (
     op: PendingOp,
-    reason: string,
+    rejection: Rejection,
     options: ReleaseOptions = {},
   ): Effect.Effect<ApplyOutcome> =>
     Effect.gen(function* () {
+      const reason = rejection.detail ?? rejection.cause;
       // Replaced while this request was in flight: the replacement owns
       // the row now (and meets the same answer itself); nothing to put back.
       const queued = yield* Effect.orElseSucceed(pendingOpRepo.getById(op.id), () => op);
@@ -1991,11 +2026,35 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (queued === undefined) {
         return 'done' as const;
       }
+      const described = yield* describeOp(queued);
       yield* releaseRow(op, options);
       if (givenUp) {
         yield* Effect.ignore(transaction(dropUndrawn(op)));
       }
-      yield* Effect.ignore(notifyDropped);
+      const at = yield* Clock.currentTimeMillis;
+      yield* rejectedChangeRepo
+        .add(
+          {
+            ...described,
+            accountId: op.accountId,
+            at,
+            calendarId: op.calendarId,
+            cause: rejection.cause,
+            ...(rejection.detail === undefined ? {} : { detail: rejection.detail }),
+            eventId: op.eventId,
+            id: op.id,
+            kind: op.kind,
+            outcome: givenUp ? 'undone' : 'kept',
+          },
+          { keepFrom: at - REJECTED_KEEP_MS, keepMax: REJECTED_KEEP_MAX },
+        )
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning('rejected change not kept', {
+              cause: failureText(Cause.squash(cause)),
+            }),
+          ),
+        );
       return 'done' as const;
     });
 
@@ -2073,7 +2132,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       // row goes back to where Google last had it, and a task really
       // deleted there arrives as the list's tombstone.
       if (op.kind === 'reorderTask') {
-        return yield* drop(op, 'the task or its new neighbours are gone on Google');
+        return yield* drop(op, { cause: 'gone' });
       }
       // A create whose calendar or list is gone will not land: it goes as a
       // refused one does — its row, the subtasks and ops waiting on its
@@ -2480,7 +2539,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
                 op.kind === 'delete' ? gone(op) : Effect.succeed({ conflict: null }),
             ),
           )
-      : drop(op, 'changed on Google');
+      : drop(op, { cause: 'changedOnGoogle' });
 
   /**
    * The create of a series a this-and-following edit split off, before it
@@ -3086,7 +3145,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (!op.payload) {
         // Stored payload no longer decodes (a schema moved on): nothing
         // to send, and the user should know the edit is gone.
-        return yield* drop(op, 'stored payload unreadable');
+        return yield* drop(op, { cause: 'unreadable' });
       }
       // From here on Google may have the event even if the response
       // never arrives (its retry then answers 409, which counts as
@@ -3145,7 +3204,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     Effect.gen(function* () {
       const destination = op.targetTaskListId;
       if (!destination || !op.taskListId) {
-        return yield* drop(op, 'task move without a destination');
+        return yield* drop(op, { cause: 'noDestination' });
       }
       if (op.dispatchedAt === undefined && !(yield* stampIfQueued(op))) {
         return 'done' as const;
@@ -3176,7 +3235,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         const parent = yield* taskRepo.get(op.accountId, op.taskListId, op.taskParent);
         const subtasks = yield* taskRepo.listSubtasks(op.accountId, op.taskListId, op.eventId);
         if (parent?.parentId !== undefined || subtasks.length > 0) {
-          return yield* drop(op, 'it would nest the task more than one level deep');
+          return yield* drop(op, { cause: 'nested' });
         }
       }
       const response = yield* tasksClient.moveTask({
@@ -3224,7 +3283,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     Effect.gen(function* () {
       const destination = op.targetCalendarId;
       if (!destination) {
-        return yield* drop(op, 'move without a destination');
+        return yield* drop(op, { cause: 'noDestination' });
       }
       // Stamped before the request, in one transaction with the check
       // that it is still queued: a discard came first (nothing goes
@@ -3313,7 +3372,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (!op.payload) {
         // Stored payload no longer decodes (a schema moved on): nothing
         // to send, and the user should know the edit is gone.
-        return yield* drop(op, 'stored payload unreadable');
+        return yield* drop(op, { cause: 'unreadable' });
       }
       const response = yield* client.patchEvent({
         accountId: op.accountId,
@@ -3431,10 +3490,10 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
                 // and the next pull settles it.
                 Effect.andThen(
                   Effect.ignore(transaction(forgetDroppedBy(op))),
-                  drop(op, `${error.status}: ${error.message}`, { revert: false }),
+                  drop(op, refusal(error), { revert: false }),
                 )
               : error.status >= 400 && error.status < 500 && error.status !== 429
-                ? drop(op, `${error.status}: ${error.message}`)
+                ? drop(op, refusal(error))
                 : Effect.succeed(retry(`${error.status}: ${error.message}`)),
         // The scope vanished after the op was queued (consent revoked, or
         // the enable flag was stale): this push can never succeed, so
@@ -3448,7 +3507,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
             TASK_KINDS.has(op.kind)
               ? Effect.ignore(accountRepo.setTasksEnabled(op.accountId, false))
               : Effect.void,
-            drop(op, `insufficient scope: ${error.message}`),
+            drop(op, { cause: 'scope', detail: error.message }),
           ),
         NotFoundError: () => gone(op),
         // Keep the op; flag the account so the UI offers a reconnect and

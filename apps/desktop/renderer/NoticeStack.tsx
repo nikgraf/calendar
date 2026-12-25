@@ -1,14 +1,14 @@
 import {
-  DROPPED_NOTICE_TEXT,
   mutationNoticeText,
-  useBroadcastNotice,
   useMutationNotice,
+  useRejectedChangesRead,
+  useRejectedNotice,
 } from '@calendar/app-state';
-import { DROPPED_NOTICE_KEY } from '@calendar/db/keys';
+import { rejectedNoticeText, rejectionOutcome } from '@calendar/core';
 import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react';
-import { subscribeInvalidations } from './backend.ts';
 import { ConflictBanner } from './calendar/ConflictBanner.tsx';
 import { noticeArea, type Span } from './noticeArea.ts';
+import { Button } from './ui/Button.tsx';
 
 /** A toast's colors: a failure in the danger fill, information inverted against the canvas. */
 const TONE = {
@@ -54,21 +54,45 @@ function MutationNoticeToast() {
 
 /**
  * A queued change Google answered with a 4xx retrying cannot fix: the
- * queue dropped it. A 412 is not one of them — it parks the change
- * (ConflictBanner).
+ * queue took it back. Which one, where the item is now, and a button to
+ * what it was and why — the list in the sidebar's foot, where it stays.
+ * A 412 is not one of them — it parks the change (ConflictBanner).
  */
-function DroppedToast() {
-  const shown = useBroadcastNotice(subscribeInvalidations, DROPPED_NOTICE_KEY);
-  return shown === null ? null : (
-    <Toast key={shown} testId="dropped-toast" tone="neutral">
-      {DROPPED_NOTICE_TEXT}
+function RejectedToast({ onDetails }: { onDetails: (id?: string) => void }) {
+  const { hide, shown } = useRejectedNotice(useRejectedChangesRead());
+  if (shown === null) {
+    return null;
+  }
+  const [only] = shown.value;
+  const single = shown.value.length === 1 ? only : undefined;
+  // Keyed by the notice: another change rejected is new text for the region.
+  return (
+    <Toast key={shown.id} testId="rejected-toast" tone="neutral">
+      <div className="pointer-events-auto flex items-center gap-3 text-left">
+        <div className="min-w-0">
+          <div>{rejectedNoticeText(shown.value)}</div>
+          {single ? (
+            <div className="mt-0.5 text-xs opacity-80">{rejectionOutcome(single)}</div>
+          ) : null}
+        </div>
+        <Button
+          data-testid="rejected-toast-details"
+          onClick={() => {
+            hide();
+            onDetails(single?.id);
+          }}
+          size="sm"
+        >
+          Details
+        </Button>
+      </div>
     </Toast>
   );
 }
 
 /**
  * The window's notices as one column, anchored to the bottom of the box it
- * is placed in: a failed write on top, a change Google discarded under it,
+ * is placed in: a failed write on top, a change Google rejected under it,
  * the conflict banner at the foot. The banner holds the anchored edge
  * because it stays until answered — toasts come and go above it and never
  * move its buttons from under the pointer. Each kind holds one notice at a
@@ -84,18 +108,23 @@ function DroppedToast() {
  * Screen readers: each toast renders into a live region that is mounted
  * with the stack, empty — a region added together with its text is not
  * reliably read. A failed write is an alert (assertive: it answers what
- * the user just did); a discarded change is a status (polite: it comes
+ * the user just did); a rejected change is a status (polite: it comes
  * from sync, not from the last action), as is a new conflict, told by the
  * banner's own status region.
  */
 export function NoticeStack({
   conflicts = false,
-  dropped = false,
+  onRejectedDetails,
   placement,
 }: {
-  /** The conflict banner, and the dropped-change toast: the calendar window's, never Settings'. */
+  /** The conflict banner: the calendar window's, never Settings'. */
   conflicts?: boolean;
-  dropped?: boolean;
+  /**
+   * Opens the list of rejected changes, on one when the toast names it.
+   * With it the stack shows the rejected-change toast: the calendar
+   * window's too, since the list is in its sidebar.
+   */
+  onRejectedDetails?: (id?: string) => void;
   /** `column`: the bottom of the nearest positioned box; `window`: the bottom of the window. */
   placement: 'column' | 'window';
 }) {
@@ -114,7 +143,7 @@ export function NoticeStack({
         <MutationNoticeToast />
       </div>
       <div className="flex flex-col items-center" data-testid="notice-status" role="status">
-        {dropped ? <DroppedToast /> : null}
+        {onRejectedDetails ? <RejectedToast onDetails={onRejectedDetails} /> : null}
       </div>
       {conflicts ? <ConflictBanner /> : null}
     </div>

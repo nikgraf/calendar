@@ -460,15 +460,15 @@ describe('The notice stack', () => {
     await cdp.evaluate(($) => $.setValue('select[aria-label="Calendar"]', 'acc-e2e:cal-other'));
     await cdp.clickButtonWithText('Save');
     await cdp.waitUntil({ timeoutMs: 20_000 }, ($) =>
-      $.has('[data-testid="notice-status"] [data-testid="dropped-toast"]'),
+      $.has('[data-testid="notice-status"] [data-testid="rejected-toast"]'),
     );
     const complete = await cdp.locate(COMPLETE_WATER);
     await cdp.click(complete.x, complete.y);
     await cdp.waitUntil(($) => $.has('[data-testid="mutation-toast"]'));
 
-    expectStacked(await boxes(cdp, ['mutation-toast', 'dropped-toast', 'conflict-banner']), [
+    expectStacked(await boxes(cdp, ['mutation-toast', 'rejected-toast', 'conflict-banner']), [
       'mutation-toast',
-      'dropped-toast',
+      'rejected-toast',
       'conflict-banner',
     ]);
     const log = await regionLog(cdp);
@@ -477,7 +477,8 @@ describe('The notice stack', () => {
         (entry) =>
           entry.id === 'notice-status' &&
           !entry.first &&
-          entry.text === 'Google rejected a change and it was discarded.',
+          // Which change, where it is now, and the button to the rest.
+          entry.text === 'Google did not move “Move me”.It is back where it was.Details',
       ),
     ).toBe(true);
     expect(log.filter((entry) => entry.id === 'notice-status' && entry.first)).toHaveLength(1);

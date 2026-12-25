@@ -2,9 +2,17 @@ import {
   pendingOpLabel,
   useGuardedMutations,
   usePendingOps,
+  useRejectedChanges,
   useTimeZones,
 } from '@calendar/app-state';
-import { describeConflict, isParkedOp, type PendingOpSummary } from '@calendar/core';
+import {
+  describeConflict,
+  isParkedOp,
+  type PendingOpSummary,
+  rejectedDetailLines,
+  rejectionWhy,
+} from '@calendar/core';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { askConflict } from '../conflictAlert.ts';
 import { askLoss } from '../lossAlert.ts';
@@ -39,18 +47,30 @@ const detailLines = (op: PendingOpSummary, timeZone: string): ReadonlyArray<Deta
     : (op.diff ?? []);
 
 /**
- * The changes still waiting for Google. Tapping one opens what it does,
- * field by field, and the way to discard it — which puts the item back
- * as it was — or, for a conflict (Google changed the item too), the
- * choice between the two versions. The calendar's unsynced badge opens
- * Settings, where the list is the first row while there is one.
+ * The changes still waiting for Google, and under them the ones Google
+ * turned down for good. Tapping a waiting one opens what it does, field
+ * by field, and the way to discard it — which puts the item back as it
+ * was — or, for a conflict (Google changed the item too), the choice
+ * between the two versions. Tapping a rejected one opens what it would
+ * have changed, where the item is now and why; it stays until it is
+ * removed here, a month at most. The calendar's unsynced badge opens
+ * Settings, where the list is the first row while there is one, and the
+ * toast for a rejected change opens this page on it (`rejected`).
  */
 export function UnsyncedPage() {
   const { colors } = useTheme();
   const pendingOps = usePendingOps();
+  const rejected = useRejectedChanges();
   const guarded = useGuardedMutations();
   const { primary: timeZone } = useTimeZones();
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const { rejected: asked } = useLocalSearchParams<{ rejected?: string }>();
+  const [expandedId, setExpandedId] = useState<string | null>(asked ?? null);
+  // The toast asked for another change while the page was up: its row opens.
+  const [openedFor, setOpenedFor] = useState(asked);
+  if (asked !== openedFor) {
+    setOpenedFor(asked);
+    setExpandedId(asked ?? null);
+  }
 
   return (
     <SettingsPage testID="settings-page-unsynced">
@@ -133,11 +153,72 @@ export function UnsyncedPage() {
             ];
           })}
         </Section>
-      ) : (
+      ) : null}
+      {rejected.length > 0 ? (
+        <Section
+          footer="Google did not accept these changes, so they were taken back. Tap one to see what it was and why. They stay here for 30 days, or until you remove them."
+          header="Rejected by Google"
+        >
+          {rejected.flatMap((change) => {
+            const expanded = expandedId === change.id;
+            const row = (
+              <Row
+                accessibilityState={{ expanded }}
+                accessory={
+                  <Glyph
+                    name={expanded ? 'chevron.up' : 'chevron.down'}
+                    size={13}
+                    tintColor={colors['border-strong']}
+                    weight="semibold"
+                  />
+                }
+                key={change.id}
+                leading={<LeadingSymbol color={colors.danger} name="xmark.circle.fill" />}
+                onPress={() => setExpandedId(expanded ? null : change.id)}
+                subtitle={rejectionWhy(change.cause)}
+                testID={`rejected-change-${change.id}`}
+                title={pendingOpLabel({ ...change, attempts: 0 }).text}
+              />
+            );
+            if (!expanded) {
+              return [row];
+            }
+            return [
+              row,
+              <DetailLines
+                emptyText={NO_DETAILS}
+                key={`${change.id}-detail`}
+                lines={rejectedDetailLines(change, timeZone)}
+                testID={`rejected-change-detail-${change.id}`}
+              />,
+              <ActionRow
+                key={`${change.id}-remove`}
+                onPress={() => {
+                  setExpandedId(null);
+                  void guarded.dismissRejectedChanges({ id: change.id });
+                }}
+                testID={`rejected-remove-${change.id}`}
+                title="Remove from List"
+              />,
+            ];
+          })}
+          {rejected.length > 1 ? (
+            <ActionRow
+              onPress={() => {
+                setExpandedId(null);
+                void guarded.dismissRejectedChanges({});
+              }}
+              testID="rejected-remove-all"
+              title="Remove All"
+            />
+          ) : null}
+        </Section>
+      ) : null}
+      {pendingOps.length === 0 && rejected.length === 0 ? (
         <Footer testID="unsynced-empty">
           Nothing is waiting — every change has reached Google.
         </Footer>
-      )}
+      ) : null}
     </SettingsPage>
   );
 }

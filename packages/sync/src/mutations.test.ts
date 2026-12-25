@@ -17,10 +17,11 @@ import {
   EventRepo,
   forwardingReactivity,
   PendingOpRepo,
+  RejectedChangeRepo,
   reposLayer,
   runMigrations,
 } from '@calendar/db';
-import { DROPPED_NOTICE_KEY } from '@calendar/db/keys';
+import { REJECTED_KEY } from '@calendar/db/keys';
 import {
   ApiUnavailableError,
   ConflictError,
@@ -884,7 +885,7 @@ describe('EventMutations', () => {
     });
   });
 
-  it.effect('a permanent 4xx drops the op and broadcasts the dropped notice', () => {
+  it.effect('a permanent 4xx drops the op and keeps what it was for the person', () => {
     const client = stubClient({
       insertEvent: ({ event }) =>
         Effect.succeed({
@@ -913,11 +914,25 @@ describe('EventMutations', () => {
       });
       yield* mutations.processPendingOps;
 
-      // Dropped, not pinned in the queue — and the UI hears about it,
-      // where it used to vanish without a trace.
+      // Dropped, not pinned in the queue — and the UI hears which change
+      // it was and why, where it used to say only that there was one.
       const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops).toHaveLength(0);
-      expect(seen).toContain(DROPPED_NOTICE_KEY);
+      expect(seen).toContain(REJECTED_KEY);
+      const rejected = yield* (yield* RejectedChangeRepo).list;
+      expect(rejected).toMatchObject([
+        {
+          accountId: 'acc-1',
+          calendarId: 'cal-1',
+          cause: 'refused',
+          detail: '400: Invalid value for field',
+          diff: [{ after: 'Rejected edit', before: 'New event', label: 'Title' }],
+          eventId: record.id,
+          kind: 'update',
+          outcome: 'undone',
+          title: 'Rejected edit',
+        },
+      ]);
       // The row shows what Google has, not the edit it refused.
       const row = yield* rowOf(record.id);
       expect(row?.title).toBe('New event');
@@ -967,6 +982,15 @@ describe('EventMutations', () => {
       const row = yield* rowOf(record.id);
       expect(row?.title).toBe('Landed edit');
       expect(row?.syncStatus).toBe('synced');
+      // Said as what it is: the change is kept, only its answer was unreadable.
+      expect(yield* (yield* RejectedChangeRepo).list).toMatchObject([
+        {
+          cause: 'undecoded',
+          detail: '200: unexpected body',
+          outcome: 'kept',
+          title: 'Landed edit',
+        },
+      ]);
     }).pipe(Effect.provide(mutationsLayer(client)));
   });
 
@@ -984,6 +1008,10 @@ describe('EventMutations', () => {
       expect(yield* (yield* PendingOpRepo).listAll).toHaveLength(0);
       const events = yield* EventRepo;
       expect(yield* events.getById('acc-1', 'cal-1', record.id)).toBeNull();
+      // The event is gone from the calendar; what it held is still readable.
+      const [rejected] = yield* (yield* RejectedChangeRepo).list;
+      expect(rejected).toMatchObject({ cause: 'refused', kind: 'create', title: 'New event' });
+      expect(rejected?.diff?.map((line) => line.label)).toEqual(['Title', 'Time']);
     }).pipe(Effect.provide(mutationsLayer(client)));
   });
 
