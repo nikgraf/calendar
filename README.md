@@ -6,7 +6,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Running now
 
-- **004**: `editorModel.ts` (since 2026-12-25 19:14 UTC)
+Nothing.
 
 ## Pull requests waiting for you
 
