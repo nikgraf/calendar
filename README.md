@@ -7,7 +7,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **pr-531**: hook check for #531 (since 2026-12-25 14:20 UTC)
-- **pr-522**: hook check for #522 (since 2026-12-25 15:20 UTC)
 
 ## Pull requests waiting for you
 
