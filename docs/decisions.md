@@ -464,6 +464,14 @@ These choices still shape Solunivo. For how they work, see the
   typed before the first phrase follow it to either kind, and what the phrase
   gives goes over what the switch carried. Open: a place whose coordinates
   arrive after paging to another draft clears that draft's pin.
+- **The form fills what a first phrase leaves out** (2026-12-25, #544). A
+  title, place or repeat typed in a new event stays where the words give none;
+  the words' own win. The day and times are the phrase's or the slot's, as an
+  answer does not say which it assumed. A monthly weekday that is the form's own
+  day moves to the phrase's day. Rejected: a typed title over one the phrase
+  names. Open: "just once" or "no location" in a first phrase does not clear
+  what the form held, and a monthly weekday picked by hand moves too when it is
+  the form's own day.
 - **Model and code** (2026-12-08, #307, #407, #416, #421). The Assistant's
   on-device model interprets the request. Code reads the calendar, calculates
   dates and checks the result. Ask acts on one entry at a time and doesn't
