@@ -38,6 +38,7 @@ import {
   turnsOf,
   undoTurn,
   updateDraft,
+  withFormFields,
   withFormRule,
   withReadings,
 } from './draftThread.ts';
@@ -1559,6 +1560,49 @@ describe('withFormRule', () => {
   it('keeps the words’ own repeat over the form’s', () => {
     const daily = { ...plants, recurrence: { freq: 'daily' as const } };
     expect(withFormRule(daily, formWith({ freq: 'weekly' }))).toBe(daily);
+  });
+});
+
+describe('withFormFields', () => {
+  const held: FormSnapshot = {
+    item: {
+      kind: 'event',
+      prefill: {
+        date: '2026-08-28',
+        endTime: '10:00',
+        isAllDay: false,
+        location: 'Room 4',
+        recurrence: { freq: 'weekly' },
+        startTime: '09:00',
+        title: 'Dentist',
+      },
+    },
+  };
+  const slot = { date: '2026-08-31', endTime: '14:30', startTime: '14:00' };
+
+  it('keeps the title, place and repeat typed before a phrase that only finds a time', () => {
+    expect(withFormFields(slotItem(slot).prefill, held)).toEqual({
+      ...slotItem(slot).prefill,
+      location: 'Room 4',
+      recurrence: { freq: 'weekly' },
+      title: 'Dentist',
+    });
+    // A title typed in a new to-do's form too: the phrase makes an event of it.
+    const todo: FormSnapshot = {
+      item: { kind: 'task', prefill: { date: '2026-08-28', title: 'Dentist' } },
+    };
+    expect(withFormFields(slotItem(slot).prefill, todo)).toEqual(slotItem(slot, 'Dentist').prefill);
+  });
+
+  it('lets what the words give stand, and adds nothing from an empty form', () => {
+    const said = {
+      ...slotItem(slot, 'Checkup').prefill,
+      location: 'Graz',
+      recurrence: { freq: 'daily' as const },
+    };
+    expect(withFormFields(said, held)).toEqual(said);
+    expect(withFormFields(slotItem(slot).prefill, formWith())).toEqual(slotItem(slot).prefill);
+    expect(withFormFields(said, undefined)).toBe(said);
   });
 });
 

@@ -1096,8 +1096,10 @@ export const itemAtSlot = (item: QuickAddItem, slot: FreeSlot, title?: string): 
   };
 };
 
+type EventItem = Extract<QuickAddItem, { readonly kind: 'event' }>;
+
 /** A new event draft in a free slot, titled as the phrase said, if it said. */
-export const slotItem = (slot: FreeSlot, title?: string): QuickAddItem => ({
+export const slotItem = (slot: FreeSlot, title?: string): EventItem => ({
   kind: 'event',
   prefill: {
     date: slot.date,
@@ -1805,19 +1807,41 @@ export const firstDraftExtras = (
 const FORM_DRAFT_ID = 'form';
 
 /**
- * A first phrase's to-do with the repeat the form held before it, where
+ * A first phrase's item with the repeat the form held before it, where
  * the words gave none: a repeat picked by hand (on the event form or the
  * reminder form) stays with the draft the phrase makes, as the form's
  * other fields do. The words' own repeat is theirs.
  */
-export const withFormRule = (
-  prefill: QuickAddTaskPrefill,
+export const withFormRule = <P extends QuickAddItem['prefill']>(
+  prefill: P,
   form: FormSnapshot | undefined,
-): QuickAddTaskPrefill => {
+): P => {
   const held = form?.item.prefill.recurrence;
   return prefill.recurrence === undefined && held !== undefined
     ? { ...prefill, recurrence: held }
     : prefill;
+};
+
+/**
+ * A first phrase's event with what the form held before it and the words
+ * did not give: a title (a phrase that only asks for free time may name
+ * none), a place, a repeat (`withFormRule`). The day and the times are the
+ * phrase's: one that names no day is for the day on view.
+ */
+export const withFormFields = (
+  prefill: EventItem['prefill'],
+  form: FormSnapshot | undefined,
+): EventItem['prefill'] => {
+  if (form === undefined) {
+    return prefill;
+  }
+  const { item } = form;
+  const location = prefill.location ?? (item.kind === 'event' ? item.prefill.location : undefined);
+  return {
+    ...withFormRule(prefill, form),
+    ...(location === undefined ? {} : { location }),
+    title: prefill.title.trim() === '' ? item.prefill.title : prefill.title,
+  };
 };
 
 /**
@@ -2459,9 +2483,10 @@ export const useDraftThread = ({
   /**
    * A finder phrase: the free slots it finds, the best one as the draft.
    * With no draft yet a new event draft sits in it, titled as the phrase
-   * said (if it said); otherwise the focused draft moves there, its title
-   * kept and its own length searched for unless the phrase states one. The
-   * slots go with the draft for the form to offer; the next turn drops them.
+   * said (as the form, if it did not: `withFormFields`); otherwise the
+   * focused draft moves there, its title kept and its own length searched
+   * for unless the phrase states one. The slots go with the draft for the
+   * form to offer; the next turn drops them.
    * A note or notifications said with it (`readExtras`) go on the draft too.
    */
   const place = async (
@@ -2513,12 +2538,13 @@ export const useDraftThread = ({
         if (canStart === false) {
           return NOT_OPEN_YET;
         }
-        const extras = firstDraftExtras(read?.().extras, 'event');
-        const started = startThread([slotItem(best, result.title)], utterance, {
-          extras,
-          ...said,
-          slots: result.slots,
-        });
+        const form = read?.();
+        const found = slotItem(best, result.title);
+        const started = startThread(
+          [{ kind: 'event', prefill: withFormFields(found.prefill, form) }],
+          utterance,
+          { extras: firstDraftExtras(form?.extras, 'event'), ...said, slots: result.slots },
+        );
         setState(started);
         if (kept) {
           kept.landed = { after: started, before: current };
@@ -2653,7 +2679,7 @@ export const useDraftThread = ({
       [
         result.kind === 'task'
           ? { kind: 'task', prefill: todo ?? result.prefill }
-          : { kind: 'event', prefill: result.prefill },
+          : { kind: 'event', prefill: withFormFields(result.prefill, form) },
       ],
       text,
       {
