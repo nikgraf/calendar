@@ -735,6 +735,21 @@ describe('what ends hands-free', () => {
     expect(play.view()).toMatchObject({ busy: false, phrase: 'Dentist Lunch.', voice: 'idle' });
   });
 
+  it('words behind another phrase stay on show, and closing would lose them', () => {
+    const { play } = lostAndOpen();
+    // The lost one's own, still read.
+    expect(play.view()).toMatchObject({ held: true });
+    play.dispatch(quick(play, 'Tea'), ...TAP, { heard: heardAs('Tea.'), kind: 'finished' });
+    expect(play.view()).toMatchObject({ busy: false, held: true, pending: 'Tea.', phrase: '' });
+  });
+
+  it('each answer counts, one given before a render too: what waited hears of it', () => {
+    const { flight, play, read } = lostAndOpen();
+    const before = play.state().answers;
+    play.dispatch(read, answered(flight, 'No.'));
+    expect(play.state().answers).toBe(before + 1);
+  });
+
   it('a phrase refused with another behind it keeps its words in the field', () => {
     const { flight, play, read } = lostAndOpen();
     play.dispatch(quick(play, 'Tea'), paused(play), readAs(play, 'Tea.'), read);

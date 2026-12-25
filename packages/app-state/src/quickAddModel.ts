@@ -74,7 +74,7 @@ export const useQuickAddModel = ({
     }),
   );
   const { dispatch, level } = dictation;
-  const answered = state.sending === null;
+  const { answers } = state;
 
   useLayoutEffect(() => {
     dictation.follow({ dropPhrase, hold, onPhrase });
@@ -99,7 +99,7 @@ export const useQuickAddModel = ({
   // effects have run.
   useEffect(() => {
     void dispatch({ editKey, kind: 'form', off });
-  }, [answered, dispatch, editKey, hold, off]);
+  }, [answers, dispatch, editKey, hold, off]);
 
   useEffect(
     () => () => {

@@ -45,6 +45,12 @@ import {
  * reads one phrase at a time, in the order they were said (`sendNext`).
  */
 export interface DictationState {
+  /**
+   * How many answers the thread gave: a phrase that waited for one goes
+   * after the render that shows it (`useQuickAddModel`). Counted, since
+   * a phrase refused at once is sent and answered within one render.
+   */
+  readonly answers: number;
   /** Dictation is offered at all. */
   readonly available: boolean;
   /** A release that waits for its click (`micUp` → `wait`), until the next press. */
@@ -290,6 +296,7 @@ export const initialDictation = ({
   readonly editKey?: number | undefined;
   readonly initialText?: string | undefined;
 } = {}): DictationState => ({
+  answers: 0,
   available: false,
   click: null,
   editKey,
@@ -344,8 +351,13 @@ const voiceIn = (mic: Mic): VoiceState => {
   }
 };
 
-const liveIn = (mic: Mic): string =>
-  mic.kind === 'reading' ? mic.live : (listeningOf(mic)?.live ?? '');
+const liveIn = (mic: Mic): string => {
+  if (mic.kind === 'landing') {
+    const { stage } = mic.flight;
+    return stage.kind === 'waiting' ? stage.heard.text : '';
+  }
+  return mic.kind === 'reading' ? mic.live : (listeningOf(mic)?.live ?? '');
+};
 
 /** Whether words of the field or the editor may be sent now: none are being said or on their way (`maySay`). */
 const mayOffer = ({ mic, sending, strays }: DictationState): boolean =>
@@ -858,6 +870,7 @@ const onFinished = (state: DictationState, heard: Heard | undefined): DictationS
 const onAnswered = (state: DictationState, turn: Turn, error: string | null): DictationStep => {
   const answered = (emptied: boolean): DictationState => ({
     ...state,
+    answers: state.answers + 1,
     error: error ?? state.error,
     ...(error === null && emptied ? { own: false, phrase: '' } : {}),
     sending: null,
@@ -1116,10 +1129,13 @@ export const dictationView = (state: DictationState) => {
     /** A first word of the phrase being recorded was heard. */
     heard: listening !== undefined && wasHeard(listening.phrase),
     /**
-     * Words typed or dictated into the field and not sent yet: closing
+     * Words typed or dictated into the field, or on their way: closing
      * the editor would lose them (`editorUnsaved`).
      */
-    held: live.trim() !== '' || (phrase.trim() !== '' && phrase !== given),
+    held:
+      live.trim() !== '' ||
+      onTheirWay(state).length > 0 ||
+      (phrase.trim() !== '' && phrase !== given),
     /** The microphone is held down: it listens through any pause until let go of. */
     holding: press.kind === 'held',
     /**
