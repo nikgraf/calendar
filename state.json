@@ -15,13 +15,12 @@
     },
     "packages/app-state/src/threadEditor.ts": {
       "commits": [
-        "0f8600d973203b5746e2f0b02933cae9738465c9"
+        "0f8600d973203b5746e2f0b02933cae9738465c9",
+        "3fe74fab40725d0c28a5d676b62b70af300290b6"
       ],
       "date": "2026-12-25",
       "job": "001",
-      "notes": [
-        "With several drafts open: pick another calendar for one, make it a reminder, page to another draft and back, then make it an event again. It opens in the calendar the form last showed, not the picked one. Nothing else is lost, and the calendar is on the form before Save. A fix keeps the calendar (and, the other way round, the list) with the draft while it is of the other kind."
-      ],
+      "pr": 543,
       "report": "reports/001.md",
       "verdict": "fixed"
     },
@@ -164,7 +163,8 @@
   "prs": [
     522,
     531,
-    537
+    537,
+    543
   ],
   "running": {
     "001": {
