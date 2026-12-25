@@ -288,10 +288,11 @@ These choices still shape Solunivo. For how they work, see the
   keeps its end, its all-day days or its missing due date while the day and
   time stay as they were on the other form. A saved item finds what was typed
   on the other kind until its own form is edited, which carries it over again.
-  A repeat given to the event dates the to-do, since only a dated one repeats.
-  The last kind tapped wins over one still loading. Rejected: merging both
-  forms field by field; locking the kind control while a preview loads. Open:
-  “Convert to task” without any task list opens the event with no reason given.
+  A repeat given to the event dates the to-do, since only a dated one repeats;
+  one changed for all events goes along, not the stored one. The last kind
+  tapped wins over one still loading. Rejected: merging both forms field by
+  field; locking the kind control while a preview loads. Open: “Convert to
+  task” without any task list opens the event with no reason given.
 - **Closing an editor** (2026-12-07, #230, #232, #333, #417). Ask before
   discarding edits. On save, wait for the grid to catch up so the old event
   doesn't flash. A late save must never close a different editor.

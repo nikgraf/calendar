@@ -223,7 +223,7 @@ export const switchEditorMode = async ({
   readonly from: EditorMode;
   /** Both forms as they are once a question or a preview was answered: a turn may have landed meanwhile. */
   readonly latest: () => {
-    readonly eventModel: Pick<ReturnType<typeof useEventEditorModel>, 'values'>;
+    readonly eventModel: Pick<ReturnType<typeof useEventEditorModel>, 'changedRule' | 'values'>;
     readonly taskModel: Pick<ReturnType<typeof useTaskEditorModel>, 'values'>;
   };
   readonly next: ItemKind;
@@ -380,7 +380,10 @@ export const switchEditorMode = async ({
   if (named === undefined) {
     return false;
   }
-  const reading = () => JSON.stringify([latest().eventModel.values(), scope]);
+  // A rule changed for all events goes over the stored one. Wrapped, so one
+  // taken off reads as another form than an untouched one.
+  const changedRule = () => (scope === 'series' ? latest().eventModel.changedRule : undefined);
+  const reading = () => JSON.stringify([latest().eventModel.values(), changedRule(), scope]);
   if (carry.current?.source === reading()) {
     // Carried before and not edited since: the to-do form is as it was left,
     // and a refusal of what the event form held in between is answered.
@@ -408,10 +411,11 @@ export const switchEditorMode = async ({
   }
   eventModel.showError(null);
   const values = latest().eventModel.values();
+  const changed = changedRule();
   const carried = eventValuesToTaskValues(values, timeZone);
   taskModel.adopt({
     ...carried,
-    recurrence: preview.carriedRecurrence,
+    recurrence: changed ? changed.rule : preview.carriedRecurrence,
     url: carried.url ?? preview.carriedUrl,
   });
   taskModel.setConvertScope(scope);

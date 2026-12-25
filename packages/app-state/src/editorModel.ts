@@ -1559,6 +1559,12 @@ export const useEventEditorModel = ({
     attendeeStatus,
     /** A save or delete is running: Save and Delete are dimmed (a press does nothing). */
     busy: write.busy,
+    /**
+     * A stored event's repeat as edited, while it is another one than the
+     * series': `rule` is undefined once it was taken off. A conversion
+     * carries it (`switchEditorMode`).
+     */
+    changedRule: existing && ruleChanged ? { rule: repeatSpec() } : undefined,
     /** Popup offsets "calendar default" stands for on the picked calendar. */
     calendarDefaultReminders,
     calendarKey,
