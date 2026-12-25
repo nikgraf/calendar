@@ -3,7 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   addedRecords,
+  type ChangedFile,
+  checkedCode,
+  codeChanged,
   completeStatus,
+  hookFiles,
   missingParts,
   PLACEHOLDERS,
   type PullRequest,
@@ -55,8 +59,10 @@ const complete: PullRequest = {
     '- **Cancel asks first (iOS, Desktop).** Before, it dropped the draft.\n\nNothing visible: …',
   ),
   branch: 'todo/discard-confirm',
+  changedSinceCheck: [],
   decisionsAdded: [['- **Closing an edited editor asks first** (#333): …']],
   files: ['packages/core/src/editor.ts'],
+  hooks: { other: [], stateful: [] },
   number: 333,
 };
 
@@ -773,5 +779,292 @@ describe('verdictInputsChanged', () => {
       verdictInputsChanged(read, { ...read, labels: [...read.labels, { name: 'skip-pr-check' }] }),
     ).toBe(true);
     expect(verdictInputsChanged(read, { ...read, labels: [{ name: 'ios' }] })).toBe(true);
+  });
+});
+
+/** A changed file with this diff. */
+const changed = (filename: string, patch: string): ChangedFile => ({
+  changes: patch.split('\n').length,
+  filename,
+  patch,
+  status: 'modified',
+});
+
+describe('hookFiles', () => {
+  const hook = 'packages/app-state/src/askThread.ts';
+  const stateful = { other: [], stateful: [hook] };
+  const sorted = (patch: string, filename = hook) => hookFiles([changed(filename, patch)]);
+
+  it.each([
+    '+export const useAskThread = () => {',
+    '+export function useAskThread() {',
+    '+  const request = useRef<number | undefined>(undefined);',
+    '+  useEffect(() => {',
+    '+  const [current, save] = useSettingsEditor(stored, write);',
+    '+  if (searching.current === request.current) {',
+    '+    setFailed(false);',
+    '+    const answer = await ask(words);',
+    '+    void read().then(land);',
+    '+    timer = setTimeout(close, 6000);',
+    "-    dispatch({ kind: 'drop' });",
+  ])('finds state logic in "%s"', (line) => {
+    expect(sorted(`@@ -1 +1 @@\n${line}`)).toEqual(stateful);
+  });
+
+  it('leaves other code to be explained, and passes over comments and unchanged lines', () => {
+    const unchanged = '@@ -1 +1 @@ export const useAskThread = () => {\n   const a = await ask();';
+    expect(sorted(`${unchanged}\n+  // await the answer\n+   * \`useEffect(\` runs once.`)).toEqual(
+      {
+        other: [],
+        stateful: [],
+      },
+    );
+    for (const line of [
+      '+  <p className="font-bold">Ask your calendar</p>',
+      '-        animation.reverse();',
+      '+  const [open] = useState(false);',
+      "+import { useRef } from 'react';",
+    ]) {
+      expect(sorted(`${unchanged}\n${line}`)).toEqual({ other: [hook], stateful: [] });
+    }
+  });
+
+  it('reads the React code of both apps and the shared hooks, tests aside', () => {
+    const patch = '+  await save();';
+    const files = [
+      hook,
+      'apps/desktop/renderer/App.tsx',
+      'apps/ios/app/index.tsx',
+      'apps/ios/src/backend.ts',
+    ];
+    expect(hookFiles(files.map((file) => changed(file, patch)))).toEqual({
+      other: [],
+      stateful: files,
+    });
+    for (const file of [
+      'packages/app-state/src/askThread.test.ts',
+      'packages/sync/src/engine.ts',
+      'apps/desktop/main.ts',
+      'apps/desktop/e2e/ask.e2e.ts',
+      'apps/ios/src/bridge.d.ts',
+      'apps/ios/app/notes.md',
+    ]) {
+      expect(sorted(patch, file)).toEqual({ other: [], stateful: [] });
+    }
+  });
+
+  it('takes a text worded anew for words, not a changed kind or a moved line', () => {
+    const other = { other: [hook], stateful: [] };
+    expect(sorted("-  setError('It failed.');\n+  setError('It didn\u2019t work.');")).toEqual(
+      other,
+    );
+    expect(sorted('-  setError("It failed.");\n+  setError(\'Try again later.\');')).toEqual(other);
+    expect(sorted("-  dispatch({ kind: 'drop' });\n+  dispatch({ kind: 'undo' });")).toEqual(
+      stateful,
+    );
+    expect(sorted("-  setError('It failed.');\n+  setNote('It failed again.');")).toEqual(stateful);
+    expect(sorted("-  setError('It failed.');\n   close();\n+  setError('It failed.');")).toEqual(
+      stateful,
+    );
+    expect(sorted("+  setError('It failed.');")).toEqual(stateful);
+    // Wrapped onto lines of its own by the formatter.
+    expect(
+      sorted(
+        '-  <Button onPress={() => setOpen(true)} title="Open it" />\n+  <Button\n+    onPress={() => setOpen(true)}\n+    title="Open the calendar settings"\n+  />',
+      ),
+    ).toEqual(other);
+  });
+
+  it('reads a duration as code and a comment beside code as none', () => {
+    expect(sorted("-  await wait('5 seconds');\n+  await wait('50 seconds');")).toEqual(stateful);
+    expect(
+      sorted('-  const at = useRef(0); // owner\n+  const at = useRef(0); // who asked'),
+    ).toEqual({ other: [], stateful: [] });
+  });
+
+  it('sees state logic beside a text worded anew', () => {
+    const reworded = "-  setError('It failed.');\n+  setError('Try again later.');\n   close();\n";
+    for (const more of [
+      "+  if (offline) {\n+    setError('You are offline now.');\n+  }",
+      "-  if (offline) {\n-    setError('You are offline now.');\n-  }",
+    ]) {
+      expect(sorted(`${reworded}${more}`)).toEqual(stateful);
+    }
+    expect(
+      sorted("-  setError('It failed.');\n   await close();\n+  setError('Try again later.');"),
+    ).toEqual(stateful);
+  });
+
+  it('counts a diff GitHub left out and a file moved as it was, not one removed', () => {
+    expect(hookFiles([{ changes: 4000, filename: hook, status: 'modified' }])).toEqual(stateful);
+    for (const moved of [
+      { changes: 0, filename: hook, status: 'renamed' },
+      { ...changed(hook, '-// Then.\n+// Now.'), status: 'renamed' },
+    ]) {
+      expect(hookFiles([moved])).toEqual({ other: [hook], stateful: [] });
+    }
+    expect(hookFiles([{ ...changed(hook, '-  await save();'), status: 'removed' }])).toEqual({
+      other: [],
+      stateful: [],
+    });
+  });
+});
+
+/** What the check says of a body with this hook check, for a PR that changed these React files. */
+const missing = (
+  section: string,
+  hooks: Partial<PullRequest['hooks']>,
+  changedSinceCheck: PullRequest['changedSinceCheck'] = [],
+) =>
+  missingParts({
+    ...complete,
+    body: complete.body.replace('## After review (Claude', `${section}\n\n## After review (Claude`),
+    changedSinceCheck,
+    hooks: { other: [], stateful: [], ...hooks },
+  });
+
+/** What it says of changed state logic that no Checked line names. */
+const unchecked = (...files: ReadonlyArray<string>) => [
+  `State logic changed: "## Hook check" needs a **Checked** line naming ${files.join(', ')} (.agents/skills/verify-hook/SKILL.md).`,
+];
+
+/** What it says of other React files the section passes over. */
+const silent = (...files: ReadonlyArray<string>) => [
+  `React code changed: "## Hook check" needs a **Checked** line, or "**Not checked** \`file\`: <why>", naming ${files.join(', ')}.`,
+];
+
+describe('the hook check', () => {
+  const file = 'packages/app-state/src/askThread.ts';
+  const screen = 'apps/ios/src/ui/AskScreen.tsx';
+  const at = '**Checked at** `b89274da`';
+  const reviews = '**Against the reviews:** they found nothing more in this hook.';
+  const against = `${at}\n\n${reviews}`;
+  const checkedLine = '- **Checked** `useAskThread` (`askThread.ts`): holds at bounds.';
+
+  it('wants each file with changed state logic on a Checked line', () => {
+    const both = { stateful: [file, screen] };
+    expect(missing('', both)).toEqual(unchecked(file, screen));
+    expect(missing(`## Hook check\n\n${checkedLine}\n\n${against}`, both)).toEqual(
+      unchecked(screen),
+    );
+    expect(
+      missing(
+        `## Hook check\n\n- **Checked** \`askThread.ts\`, \`AskScreen.tsx\`: both.\n\n${against}`,
+        both,
+      ),
+    ).toEqual([]);
+  });
+
+  it('takes no reason instead of a check where state logic changed', () => {
+    expect(
+      missing('## Hook check\n\n- **Not checked** `askThread.ts`: a small change.', {
+        stateful: [file],
+      }),
+    ).toEqual(unchecked(file));
+  });
+
+  it('wants every other React file checked or explained', () => {
+    const other = { other: [screen] };
+    expect(missing('', other)).toEqual(silent(screen));
+    expect(missing('## Hook check\n\n- **Not checked** `AskScreen.tsx`:', other)).toEqual(
+      silent(screen),
+    );
+    expect(missing('## Hook check\n\nThe rest is copy.', other)).toEqual(silent(screen));
+    expect(
+      missing('## Hook check\n\n- **Not checked** `AskScreen.tsx`: only its words change.', other),
+    ).toEqual([]);
+    expect(
+      missing(`## Hook check\n\n- **Checked** \`AskScreen.tsx\`: holds.\n\n${against}`, other),
+    ).toEqual([]);
+  });
+
+  it('wants the path where two files share a name', () => {
+    const mac = 'apps/desktop/renderer/calendar/panel/useViewSwitch.ts';
+    const phone = 'apps/ios/src/ui/assistant/useViewSwitch.ts';
+    const both = { stateful: [mac, phone] };
+    expect(
+      missing(`## Hook check\n\n- **Checked** \`useViewSwitch.ts\`: holds.\n\n${against}`, both),
+    ).toEqual(unchecked(mac, phone));
+    expect(
+      missing(
+        `## Hook check\n\n- **Checked** \`${mac}\`: holds.\n- **Checked** \`${phone}\`: holds.\n\n${against}`,
+        both,
+      ),
+    ).toEqual([]);
+  });
+
+  it('wants the check held against the reviews', () => {
+    expect(missing(`## Hook check\n\n${checkedLine}\n\n${at}`, { stateful: [file] })).toEqual([
+      '"## Hook check" ends with "**Against the reviews:**": what the rounds found in checked code that the check missed, or nothing.',
+    ]);
+  });
+
+  it('wants the commit it ran on, with the checked code as it is now', () => {
+    const hooks = { stateful: [file] };
+    const section = `## Hook check\n\n${checkedLine}\n\n${against}`;
+    const unnamed = [
+      '"## Hook check" needs "**Checked at** `<commit>`": the pushed commit whose code the check last ran on.',
+    ];
+    expect(missing(section, hooks)).toEqual([]);
+    expect(missing(`## Hook check\n\n${checkedLine}\n\n${reviews}`, hooks)).toEqual(unnamed);
+    expect(missing(section.replace('b89274da', 'the last one'), hooks)).toEqual(unnamed);
+    expect(missing(section, hooks, 'no commit')).toEqual([
+      '"## Hook check" says it was checked at b89274da, which is no commit on GitHub: name the pushed one with that code.',
+    ]);
+    expect(missing(section, hooks, [file])).toEqual([
+      `Checked code changed after b89274da: run the hook check again on ${file} and name the new commit.`,
+    ]);
+  });
+
+  it('wants no commit where nothing was checked', () => {
+    expect(
+      missing('## Hook check\n\n- **Not checked** `AskScreen.tsx`: only its words change.', {
+        other: [screen],
+      }),
+    ).toEqual([]);
+  });
+
+  it('reads the commit and the checked files, not the explained ones', () => {
+    const hooks = { other: [screen], stateful: [file] };
+    const section = `## Hook check\n\n${checkedLine}\n- **Not checked** \`AskScreen.tsx\`: words.`;
+    expect(checkedCode(`${section}\n\n${against}`, hooks)).toEqual({
+      commit: 'b89274da',
+      files: [file],
+    });
+    expect(checkedCode(section, hooks)).toBeUndefined();
+    expect(checkedCode(`<!--\n${section}\n\n${against}\n-->`, hooks)).toBeUndefined();
+  });
+});
+
+describe('codeChanged', () => {
+  const code = "// Lands once.\nif (busy) {\n  setError('It failed.');\n}\n";
+
+  it('passes over comments, wording and line breaks', () => {
+    for (const same of [
+      code.replace('// Lands once.', '/**\n * Lands\n * twice.\n */'),
+      code.replace('It failed.', 'Try again later.'),
+      code.replace("setError('It failed.')", "setError(\n    'It failed.'\n  )"),
+    ]) {
+      expect(codeChanged(code, same)).toBe(false);
+    }
+  });
+
+  it('sees a changed duration, which is no wording', () => {
+    const waits = "Effect.timeout('5 seconds');";
+    expect(codeChanged(waits, waits.replace('5', '50'))).toBe(true);
+  });
+
+  it('passes over a comment beside code or in JSX, not a `//` inside a string', () => {
+    const line = 'const request = useRef(0);';
+    expect(codeChanged(`${line} // owner`, `${line} // who asked`)).toBe(false);
+    expect(codeChanged(line, `${line} /* it's "owned" */`)).toBe(false);
+    expect(codeChanged('<List />', '{/* Then. */}\n<List />')).toBe(false);
+    expect(codeChanged("open('https://a.test');", "open('https://b.test');")).toBe(true);
+    expect(codeChanged("join('//a');", "join('//b');")).toBe(true);
+  });
+
+  it('sees a changed condition and a line that moved', () => {
+    expect(codeChanged(code, code.replace('busy', '!busy'))).toBe(true);
+    expect(codeChanged('a();\nb();', 'b();\na();')).toBe(true);
   });
 });
