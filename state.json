@@ -170,14 +170,7 @@
     543,
     544
   ],
-  "running": {
-    "003": {
-      "files": [
-        "packages/app-state/src/draftThread.ts"
-      ],
-      "since": "2026-12-25T17:20:37.600Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
