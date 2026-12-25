@@ -2,10 +2,15 @@
   "files": {
     "packages/app-state/src/draftThread.ts": {
       "commits": [
-        "5604ce15d36ec446aaeed36f4a4ac4cbfae60051"
+        "0f8600d973203b5746e2f0b02933cae9738465c9"
       ],
-      "date": "2026-12-23",
-      "pr": 511,
+      "date": "2026-12-25",
+      "job": "003",
+      "notes": [
+        "With several drafts open, tell the Assistant to change one and press Save before it has answered: the draft is saved as it was, and the words are gone without a message. The fix is to answer in the field that the draft was already saved, so the words can be sent again.",
+        "Have free slots offered in the Assistant view, then change the primary time zone: the slots keep their old clock times, and picking one can put the event over something else. The time is on show before Save. The fix is to let the slots go on a new zone, with a message of its own."
+      ],
+      "report": "reports/003.md",
       "verdict": "fixed"
     },
     "packages/app-state/src/threadEditor.ts": {
