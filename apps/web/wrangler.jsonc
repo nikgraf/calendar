@@ -1,6 +1,6 @@
 // The website on Cloudflare: static files only, no Worker script.
-// .github/workflows/website.yml builds and deploys it; the first deploy
-// creates the Worker and connects the domain.
+// .github/workflows/website.yml builds and deploys it and connects the domain.
+// The Worker itself was made by hand (docs/distribution.md).
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "assets": { "directory": "./dist", "not_found_handling": "404-page" },
