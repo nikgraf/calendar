@@ -284,7 +284,7 @@ These choices still shape Solunivo. For how they work, see the
   back: that Save is a plain update. Rejected: sending the form to the backend,
   which only knows the store's part better (subtasks, alerts at a place). Open: a
   field cleared and not saved is still named.
-- **A look at another kind changes nothing** (2026-12-24, #531). A new item
+- **A look at another kind changes nothing** (2026-12-24, #531, #542). A new item
   keeps its end, its all-day days or its missing due date while the day and
   time stay as they were on the other form. A saved item finds what was typed
   on the other kind until its own form is edited, which carries it over again.
