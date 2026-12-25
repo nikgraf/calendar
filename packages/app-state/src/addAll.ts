@@ -260,3 +260,22 @@ export const planAddAll = (
   }
   return { kind: 'ready', writes };
 };
+
+/** Why "Add all" stopped, and the draft it stopped at. */
+export interface BatchStop {
+  readonly id: string;
+  readonly reason: string;
+}
+
+/** The reason to show: only while the draft it is about is in the thread. */
+export const batchErrorOf = (
+  stopped: BatchStop | null,
+  drafts: ReadonlyArray<Draft>,
+): string | null =>
+  stopped !== null && drafts.some((draft) => draft.id === stopped.id) ? stopped.reason : null;
+
+/** The stop once the form pages on from a draft: over for the one it is about, kept on the way to it. */
+export const stopAfterLeaving = (
+  stopped: BatchStop | null,
+  left: string | undefined,
+): BatchStop | null => (stopped?.id === left ? null : stopped);

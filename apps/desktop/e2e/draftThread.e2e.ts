@@ -85,6 +85,13 @@ const seed = {
       provider: 'google',
       title: 'Errands',
     }),
+    TaskListInfo.make({
+      accountId: 'acc-e2e',
+      id: 'list-house',
+      isVisible: true,
+      provider: 'google',
+      title: 'House',
+    }),
   ],
 };
 const reminders = {
@@ -531,6 +538,65 @@ describe('The draft thread', () => {
     expect(await cdp.evaluate(valueOf, START)).toBe('10:00');
     expect(await cdp.evaluate(valueOf, 'input[aria-label="End time"]')).toBe('11:00');
     expect(await cdp.evaluate(valueOf, 'input[aria-label="Location"]')).toBe('');
+    await leaveEditor(cdp);
+  });
+
+  it('gives a draft its own place, calendar and list back when it is of its first kind again', async () => {
+    const { cdp } = app;
+    const LOCATION = 'input[aria-label="Location"]';
+    const GROCERIES = `${APPLE_REMINDERS_ACCOUNT_ID}:ek-groceries`;
+    await cdp.evaluate(
+      paste,
+      ['Call Anna | +0 | 10:00-10:20', 'Workshop | +0 | 10:00-12:30 | Room 4'].join('\n'),
+    );
+    await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
+    await cdp.waitUntil(titleIs, TITLE, 'Call Anna');
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('draft-next');
+    await cdp.waitUntil(titleIs, TITLE, 'Workshop');
+    // The second goes to Yoga and is made a reminder, its place given up as asked.
+    await cdp.evaluate(setSelect, CALENDAR, 'acc-e2e:cal-yoga');
+    await cdp.waitUntil(($, field: string) => $.value(field) === 'acc-e2e:cal-yoga', CALENDAR);
+    await cdp.clickTestId('mode-reminder');
+    await cdp.waitUntil(asked);
+    await cdp.clickTestId('move-confirm-yes');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    expect(await cdp.evaluate(valueOf, LIST)).toBe(GROCERIES);
+
+    // The first goes to Work, is a task on the House list for a moment, and an event again.
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Call Anna');
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.evaluate(setSelect, CALENDAR, 'acc-e2e:cal-e2e');
+    await cdp.waitUntil(($, field: string) => $.value(field) === 'acc-e2e:cal-e2e', CALENDAR);
+    await cdp.clickTestId('mode-task');
+    await cdp.waitUntil(asked);
+    await cdp.clickTestId('move-confirm-yes');
+    await cdp.waitUntil(headingIs, 'New task');
+    await cdp.evaluate(setSelect, LIST, 'acc-e2e:list-house');
+    await cdp.waitUntil(($, field: string) => $.value(field) === 'acc-e2e:list-house', LIST);
+    await cdp.clickTestId('mode-event');
+    await cdp.waitUntil(headingIs, 'New event');
+
+    // The second is an event again: in Yoga and Room 4, not in the first one's.
+    await cdp.clickTestId('draft-next');
+    await cdp.waitUntil(titleIs, TITLE, 'Workshop');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    await cdp.clickTestId('mode-event');
+    await cdp.waitUntil(headingIs, 'New event');
+    expect(await cdp.evaluate(valueOf, CALENDAR)).toBe('acc-e2e:cal-yoga');
+    expect(await cdp.evaluate(valueOf, LOCATION)).toBe('Room 4');
+
+    // The first, made a task again, is on House, not on the second one's list.
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Call Anna');
+    await cdp.waitUntil(headingIs, 'New event');
+    expect(await cdp.evaluate(valueOf, CALENDAR)).toBe('acc-e2e:cal-e2e');
+    await cdp.clickTestId('mode-task');
+    await cdp.waitUntil(asked);
+    await cdp.clickTestId('move-confirm-yes');
+    await cdp.waitUntil(headingIs, 'New task');
+    expect(await cdp.evaluate(valueOf, LIST)).toBe('acc-e2e:list-house');
     await leaveEditor(cdp);
   });
 
@@ -1102,7 +1168,7 @@ describe('The draft thread', () => {
           (row) => `${row.dataset.kind ?? ''}:${row.textContent ?? ''}`,
         ),
       ),
-    ).toEqual(['heard:Work', 'heard:Yoga', 'heard:Errands', 'heard:Groceries']);
+    ).toEqual(['heard:Work', 'heard:Yoga', 'heard:Errands', 'heard:House', 'heard:Groceries']);
     // Back returns to the empty conversation; an example picked in the guide goes to the field and closes it.
     await cdp.evaluate(($) => {
       $.el<HTMLButtonElement>('[data-testid="assistant-guide-back"]')!.click();

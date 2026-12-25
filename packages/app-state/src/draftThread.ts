@@ -126,8 +126,18 @@ export interface DraftExtras {
   readonly description: string;
   /** Coordinates picked for the location text, while they still match it. */
   readonly geo?: GeoLocation | undefined;
-  /** A to-do's place as an event: the form shows it only once the draft is one again. */
-  readonly hiddenLocation?: string | undefined;
+  /**
+   * What the form of the other kind held for the draft: a to-do's calendar
+   * and place as an event, an event's list as a to-do. On show only once
+   * the draft is of that kind again.
+   */
+  readonly hidden?:
+    | {
+        readonly calendarKey?: string | undefined;
+        readonly listKey?: string | undefined;
+        readonly location?: string | undefined;
+      }
+    | undefined;
   /** The list picked for the draft (`accountId:listId`), when the form showed it as a to-do. */
   readonly listKey?: string | undefined;
   /** The location text kept as said: no place for it, none looked up (`keepLocationText`). */

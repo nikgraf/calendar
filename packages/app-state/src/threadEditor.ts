@@ -21,7 +21,14 @@ import {
 } from '@calendar/core';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { errorMessage } from './action.ts';
-import { draftCalendarKey, draftListKey, planAddAll } from './addAll.ts';
+import {
+  batchErrorOf,
+  type BatchStop,
+  draftCalendarKey,
+  draftListKey,
+  planAddAll,
+  stopAfterLeaving,
+} from './addAll.ts';
 import {
   type DraftFocusRequest,
   useDraftFocusRequest,
@@ -456,16 +463,6 @@ const defaultMinutesOf = (
     ?.defaultReminders?.filter((override) => override.method === 'popup')
     .map((override) => override.minutes);
 
-/** Why "Add all" stopped, and the draft it stopped at. */
-interface BatchStop {
-  readonly id: string;
-  readonly reason: string;
-}
-
-/** The reason is said only while the draft it is about is in the thread. */
-const batchErrorOf = (stopped: BatchStop | null, drafts: ReadonlyArray<Draft>): string | null =>
-  drafts.some((draft) => draft.id === stopped?.id) ? (stopped?.reason ?? null) : null;
-
 /**
  * The form's edits by hand, counted, and the step the ones the thread has
  * not read yet make: `take` hands it over once. A pick and the edits it
@@ -677,8 +674,8 @@ export const useThreadEditor = ({
   /**
    * What the form holds beyond the item: the event form's extras, and the
    * calendar picked for an event — or a to-do's list, notes, undated state
-   * and Reminders-only fields, with the place the hidden event form has
-   * for it (`showDraft` gives it back).
+   * and Reminders-only fields. What the form of the other kind has for the
+   * draft goes with it (`hidden`), and `showDraft` gives it back.
    */
   const todoExtras = () => ({
     listKey: taskModel.listKey,
@@ -689,8 +686,11 @@ export const useThreadEditor = ({
   const currentExtras = (): DraftExtras => ({
     ...eventModel.extras(),
     ...(mode === 'event'
-      ? { calendarKey: eventModel.calendarKey }
-      : { ...todoExtras(), hiddenLocation: eventModel.location }),
+      ? { calendarKey: eventModel.calendarKey, hidden: { listKey: taskModel.listKey } }
+      : {
+          ...todoExtras(),
+          hidden: { calendarKey: eventModel.calendarKey, location: eventModel.location },
+        }),
   });
   // The latest render's readers, for a turn that reads the form after an await.
   // The draft whose fields the form holds as rendered: set with the fields
@@ -831,15 +831,20 @@ export const useThreadEditor = ({
    * carries over from the draft that left, nothing is asked.
    */
   const showDraft = (draft: Draft) => {
-    const { extras, item } = draft;
+    const { item } = draft;
+    // The hidden form too: it still has what the draft that left was given.
+    const extras = draft.extras && {
+      ...draft.extras,
+      calendarKey: draft.extras.calendarKey ?? draft.extras.hidden?.calendarKey,
+      listKey: draft.extras.listKey ?? draft.extras.hidden?.listKey,
+    };
     undated.current = null;
     eventModel.restoreExtras(extras);
-    taskModel.setListKey(draftListKey(draft, taskLists, taskModel.listKey));
+    taskModel.setListKey(draftListKey({ ...draft, extras }, taskLists, taskModel.listKey));
     taskModel.restoreReminderFields(extras?.reminder, item.prefill);
     taskModel.setNotes(extras?.taskNotes ?? '');
     if (kinds.show(item).kind === 'task') {
-      // The hidden event form has the place of the draft that left.
-      eventModel.setLocation(extras?.hiddenLocation ?? '');
+      eventModel.setLocation(extras?.hidden?.location ?? '');
       if (extras?.undated) {
         taskModel.clearDueDate?.();
       }
@@ -1117,7 +1122,7 @@ export const useThreadEditor = ({
     if (index === focused || drafts[index] === undefined || !settled || applying) {
       return;
     }
-    setStopped(null);
+    setStopped(stopAfterLeaving(stopped, drafts[focused]?.id));
     thread.update(focused, currentItem(), currentExtras());
     thread.focus(index);
   };

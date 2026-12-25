@@ -1,9 +1,11 @@
 import { CalendarInfo, TaskListInfo } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  batchErrorOf,
   draftCalendarKey,
   draftListKey,
   planAddAll,
+  stopAfterLeaving,
   taskFromPrefill,
   todoPrefillError,
 } from './addAll.ts';
@@ -439,5 +441,31 @@ describe('taskFromPrefill', () => {
       taskListId: 'inbox',
       title: 'Milk',
     });
+  });
+});
+
+describe('why Add all stopped', () => {
+  const [first, second] = startThread([event('Standup'), event('Retro')], 'pasted').drafts;
+  const stopped = { id: second?.id ?? '', reason: 'The calendar refused it.' };
+
+  it('is said while its draft is there, and not once it was saved or removed', () => {
+    expect(
+      batchErrorOf(
+        stopped,
+        [first, second].filter((draft) => draft !== undefined),
+      ),
+    ).toBe('The calendar refused it.');
+    expect(
+      batchErrorOf(
+        stopped,
+        [first].filter((draft) => draft !== undefined),
+      ),
+    ).toBeNull();
+    expect(batchErrorOf(null, [])).toBeNull();
+  });
+
+  it('stays on the way to its draft, a write refused with another on show, and goes when that is left', () => {
+    expect(stopAfterLeaving(stopped, first?.id)).toBe(stopped);
+    expect(stopAfterLeaving(stopped, second?.id)).toBeNull();
   });
 });
