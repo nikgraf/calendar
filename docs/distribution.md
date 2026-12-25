@@ -225,6 +225,15 @@ starter and under the name `maytide-web`. Without it, our first deploy stopped
 at "No access to the specified resource", as if the token were wrong. The deploy
 then replaces the starter's content and connects the domain.
 
+Two redirects are set up only in Cloudflare, so no deploy restores them:
+
+- `www.maytide.app` redirects to `maytide.app`. The DNS record `www` is a proxied
+  `A` record to the placeholder `192.0.2.1`, because no server answers there. A
+  **Redirect Rule** sends `http*://www.maytide.app/*` to
+  `https://maytide.app/${2}` with status 301 and keeps the query string.
+- `http` redirects to `https`: **Always Use HTTPS** is on under **SSL/TLS → Edge
+  Certificates**. Without it the site also answered over plain `http`.
+
 Pull requests get no hosted preview, because their runs would need the deploy
 token. Use the local preview above.
 
@@ -233,8 +242,9 @@ and roll back. The next run of the workflow deploys `main` again.
 
 Web Analytics is switched on for the domain in Cloudflare, not in the code: the
 **Enable** setting makes Cloudflare add its script to every page. To check, look
-for `static.cloudflareinsights.com` in the live page. If it is ever switched off
-or replaced, change [PRIVACY.md](../PRIVACY.md) too.
+for `static.cloudflareinsights.com` in the live page in a browser; a plain `curl`
+gets the page without it. If it is ever switched off or replaced, change
+[PRIVACY.md](../PRIVACY.md) too.
 
 Leave browser caching at Cloudflare's default. A long-lived `Cache-Control` for
 `/assets/*` in a `_headers` file also covers files missing there, so a browser
