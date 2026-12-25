@@ -10,6 +10,7 @@ import { DownloadActions } from './components/DownloadActions.tsx';
 describe('built website', () => {
   let dist: string;
   let home: string;
+  let imprint: string;
   let notFound: string;
   let privacy: string;
 
@@ -19,8 +20,9 @@ describe('built website', () => {
       cwd: new URL('../', import.meta.url),
       env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
     });
-    [home, notFound, privacy] = await Promise.all([
+    [home, imprint, notFound, privacy] = await Promise.all([
       readFile(join(dist, 'index.html'), 'utf8'),
+      readFile(join(dist, 'imprint.html'), 'utf8'),
       readFile(join(dist, '404.html'), 'utf8'),
       readFile(join(dist, 'privacy.html'), 'utf8'),
     ]);
@@ -33,7 +35,7 @@ describe('built website', () => {
   });
 
   it('renders every route as a complete document with only the inline theme script', () => {
-    for (const html of [home, notFound, privacy]) {
+    for (const html of [home, imprint, notFound, privacy]) {
       expect(html).toMatch(/^<!doctype html><html lang="en">/i);
       expect(html).toMatch(/<link rel="stylesheet" href="\/assets\/[^"]+\.css">/);
       expect(html).toContain('name="viewport"');
@@ -52,7 +54,7 @@ describe('built website', () => {
   });
 
   it('preloads the same subset font that the page actually uses', async () => {
-    for (const html of [home, notFound, privacy]) {
+    for (const html of [home, imprint, notFound, privacy]) {
       const font = html.match(/<link rel="preload" as="font"[^>]+href="([^"]+\.woff2)"/)?.[1];
       expect(font).toMatch(/^\/assets\/InterVariable-[\da-f]{8}\.woff2$/);
       expect(html).toContain(`url(${font})`);
@@ -131,7 +133,7 @@ describe('built website', () => {
   });
 
   it('has a scheme switch in the footer on every page', () => {
-    for (const html of [home, notFound, privacy]) {
+    for (const html of [home, imprint, notFound, privacy]) {
       for (const choice of ['auto', 'light', 'dark']) {
         expect(html).toContain(`data-set-theme="${choice}"`);
       }
@@ -179,6 +181,28 @@ describe('built website', () => {
       expect(file.name).not.toMatch(/solunivo/i);
       const text = await readFile(join(file.parentPath, file.name), 'latin1');
       expect(/solunivo/i.test(text), file.name).toBe(false);
+    }
+  });
+
+  it('names the company in the footer of every page and links its imprint', () => {
+    for (const html of [home, imprint, notFound, privacy]) {
+      const footer = html.slice(html.indexOf('<footer'), html.indexOf('</footer>'));
+      expect(footer).toContain('a project of Naisho GmbH');
+      expect(footer).toMatch(/<a [^>]*href="\/imprint"[^>]*>Imprint<\/a>/);
+    }
+  });
+
+  it('gives the company address and registration on the imprint page', () => {
+    expect(imprint).toContain('<title>Imprint — Maytide</title>');
+    expect(imprint).toContain('<link rel="canonical" href="https://maytide.app/imprint">');
+    const article = imprint.slice(imprint.indexOf('<article'), imprint.indexOf('</article>'));
+    for (const detail of [
+      'Zollergasse 2/18',
+      'ATU77917747',
+      'FN 575621 b',
+      'Firmenbuchgericht: Handelsgericht Wien',
+    ]) {
+      expect(article).toContain(detail);
     }
   });
 

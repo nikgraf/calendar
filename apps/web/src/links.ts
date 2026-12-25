@@ -8,5 +8,6 @@ export const releases: { readonly iphone?: string; readonly mac?: string } = {};
 
 export const links = {
   download: '/#download',
+  imprint: '/imprint',
   privacy: '/privacy',
 } as const;
