@@ -57,14 +57,27 @@ Recheck that it is still queued before sending. Backoff can let later work
 run first, so explicitly block dependent operations. Wake them as soon as the
 operation they need leaves the queue.
 
-| Result                          | Action                                                                                                                                                    |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Success                         | Settle in a transaction. Never overwrite a newer pending edit. Advance later matching etags only if Google checked the previous etag.                     |
-| Lost response                   | Look for evidence that the write landed before sending again. A pull may provide the answer.                                                              |
-| `401`                           | Keep the queue. Mark the account `reauth_required`. Reconnect the same account to resume.                                                                 |
-| `412`                           | Fetch the current item and [compare changes](#412-conflict).                                                                                              |
-| Temporary failure or rate limit | Retry with exponential backoff from 30 seconds, capped at 30 minutes. A user-triggered sync can retry sooner.                                             |
-| Permanent rejection             | Undo the failed change, repair dependent work and broadcast `notice:dropped`. Do not retry a successful write just because its response failed to decode. |
+| Result                          | Action                                                                                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Success                         | Settle in a transaction. Never overwrite a newer pending edit. Advance later matching etags only if Google checked the previous etag.                                   |
+| Lost response                   | Look for evidence that the write landed before sending again. A pull may provide the answer.                                                                            |
+| `401`                           | Keep the queue. Mark the account `reauth_required`. Reconnect the same account to resume.                                                                               |
+| `412`                           | Fetch the current item and [compare changes](#412-conflict).                                                                                                            |
+| Temporary failure or rate limit | Retry with exponential backoff from 30 seconds, capped at 30 minutes. A user-triggered sync can retry sooner.                                                           |
+| Permanent rejection             | Undo the failed change, repair dependent work and [keep a record of it](#rejected-changes). Do not retry a successful write just because its response failed to decode. |
+
+<a id="rejected-changes"></a>**Rejected changes.** `drop` in `applyOp.ts` describes the change while its
+row is still as the person left it, then stores one `RejectedChange` through
+[RejectedChangeRepo](../packages/db/src/rejectedChangeRepo.ts): what it was
+(`title`, `kind`, `diff`), what became of the item (`outcome`), why (`cause`)
+and Google's answer (`detail`). The list is
+JSON in the `rejectedChanges` device setting, so it needs no migration: 30
+days, 100 entries at most, an account's entries go with the account, and each
+entry gets a time after the newest kept. Both apps read it with
+`useRejectedChanges`. `useRejectedNotice` shows a toast for entries newer than
+its first read, with Details leading to the same list: Settings › Unsynced
+Changes on the iPhone, the sidebar's unsynced list on the Mac. A screen that
+mounts while a toast is up does not show that toast; the list and its badge do.
 
 **Creates differ by provider.** Google events have client-generated IDs. On
 `409`, fetch that ID. A copy whose Google source waits to be deleted counts as

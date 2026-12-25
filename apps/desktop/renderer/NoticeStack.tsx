@@ -122,7 +122,7 @@ export function NoticeStack({
   /**
    * Opens the list of rejected changes, on one when the toast names it.
    * With it the stack shows the rejected-change toast: the calendar
-   * window's too, since the list is in its sidebar.
+   * window's, never Settings', since the list is in its sidebar.
    */
   onRejectedDetails?: (id?: string) => void;
   /** `column`: the bottom of the nearest positioned box; `window`: the bottom of the window. */
