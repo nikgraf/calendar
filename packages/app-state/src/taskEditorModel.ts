@@ -315,7 +315,8 @@ export const useTaskEditorModel = ({
     ...(timed ? { dueTime } : {}),
     notes: notes.trim(),
     priority,
-    recurrence: repeatSpec(),
+    // An undated reminder does not repeat: its hidden rule goes nowhere.
+    recurrence: dated ? repeatSpec() : undefined,
     recurrenceUnsupported,
     title: title.trim(),
     ...(url.trim() ? { url: url.trim() } : {}),
@@ -325,15 +326,22 @@ export const useTaskEditorModel = ({
    * Takes an event's fields over (a create-mode flip or a conversion).
    * The Reminders-only ones are set whatever list is selected, like the
    * rest of the state, so a later flip to a Reminders list finds them.
+   * With `keepDue` the due day and time stay, or stay away: the event
+   * came from here, and its day and time are still the same.
    */
-  const adopt = (next: TaskConvertValues) => {
+  const adopt = (
+    next: TaskConvertValues,
+    { keepDue = false }: { readonly keepDue?: boolean } = {},
+  ) => {
     setCarried(next);
     setTitle(next.title);
     setNotes(next.notes);
-    setDueDate(next.dueDate);
-    setDated(true);
-    setTimed(next.dueTime !== undefined);
-    setDueTime(next.dueTime ?? '09:00');
+    if (!keepDue) {
+      setDueDate(next.dueDate);
+      setDated(true);
+      setTimed(next.dueTime !== undefined);
+      setDueTime(next.dueTime ?? '09:00');
+    }
     setAlarm(next.alarms[0]);
     setExtraAlarms(next.alarms.slice(1));
     setUrl(next.url ?? '');

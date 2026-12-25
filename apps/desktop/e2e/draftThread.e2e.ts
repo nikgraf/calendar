@@ -506,6 +506,32 @@ describe('The draft thread', () => {
       });
   });
 
+  it('gives a to-do draft made an event its own hour, not the times another draft left in the form', async () => {
+    const { cdp } = app;
+    // Drafts at one start come in the order of their titles.
+    await cdp.evaluate(
+      paste,
+      ['Call Anna | +0 | 10:00-10:20', 'Workshop | +0 | 10:00-12:30'].join('\n'),
+    );
+    await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
+    await cdp.waitUntil(titleIs, TITLE, 'Call Anna');
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('mode-reminder');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    // The hidden event form now holds the other draft, at the same start.
+    await cdp.clickTestId('draft-next');
+    await cdp.waitUntil(titleIs, TITLE, 'Workshop');
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Call Anna');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    await cdp.clickTestId('mode-event');
+    await cdp.waitUntil(headingIs, 'New event');
+    expect(await cdp.evaluate(valueOf, START)).toBe('10:00');
+    expect(await cdp.evaluate(valueOf, 'input[aria-label="End time"]')).toBe('11:00');
+    await leaveEditor(cdp);
+  });
+
   it('keeps the drafts where they are while a kind switch asks its question', async () => {
     const { cdp } = app;
     await cdp.evaluate(

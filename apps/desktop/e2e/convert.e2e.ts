@@ -297,6 +297,111 @@ describe('Converting between events and tasks', () => {
     );
   });
 
+  it('keeps what one kind cannot hold through a look at the other', async () => {
+    const { cdp } = app;
+    const times = ($: PageKit) =>
+      [...document.querySelectorAll<HTMLInputElement>('input[type="time"]')]
+        .map((input) => input.value)
+        .concat($.has('[data-testid="move-confirm"]') ? ['asked'] : []);
+    const button = await cdp.locate('[aria-label="New event"]');
+    await cdp.click(button.x, button.y);
+    await cdp.waitUntil(heading, 'New event');
+    await cdp.showEditorView('form');
+    await cdp.evaluate(($) => $.setValue('input[type="time"]', '10:00'));
+    await cdp.evaluate(($) => $.setValue('input[aria-label="End time"]', '12:30'));
+    expect(await cdp.evaluate(times)).toEqual(['10:00', '12:30']);
+    // A reminder has no end; the event still has its own.
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'New reminder');
+    await cdp.evaluate(($, title: string) => $.setValue(title, 'Workshop'), TITLE);
+    await clickTestId('mode-event');
+    await cdp.waitUntil(heading, 'New event');
+    expect(await cdp.evaluate(times)).toEqual(['10:00', '12:30']);
+    expect(
+      await cdp.evaluate(($, title: string) => $.el<HTMLInputElement>(title)!.value, TITLE),
+    ).toBe('Workshop');
+    // A time changed on the reminder does move the event.
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'New reminder');
+    await cdp.evaluate(($) => $.setValue('input[aria-label="Due time"]', '15:00'));
+    await clickTestId('mode-event');
+    await cdp.waitUntil(heading, 'New event');
+    expect((await cdp.evaluate(times))[0]).toBe('15:00');
+    await cdp.clickButtonWithText('Cancel');
+    await cdp.answerDiscard(true);
+    await cdp.waitUntil(
+      (_: PageKit, text: string) => !document.body.textContent.includes(text),
+      'New event',
+    );
+  });
+
+  it('leaves a to-do without a due date so through a look at the event, until that repeats', async () => {
+    const { cdp } = app;
+    const REPEAT = 'select[aria-label="Repeat"]';
+    const undated = ($: PageKit) => $.has('[data-testid="task-no-due-date"]');
+    const repeatWeekly = async () => {
+      await cdp.evaluate(($, repeat: string) => {
+        const select = $.el<HTMLSelectElement>(repeat)!;
+        select.value = 'weekly';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }, REPEAT);
+      await cdp.waitUntil(($, repeat: string) => $.value(repeat) === 'weekly', REPEAT);
+    };
+    const button = await cdp.locate('[aria-label="New event"]');
+    await cdp.click(button.x, button.y);
+    await cdp.waitUntil(heading, 'New event');
+    await cdp.showEditorView('form');
+    await cdp.evaluate(($, title: string) => $.setValue(title, 'Someday'), TITLE);
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'New reminder');
+    // A repeat goes with the due date, and does not come back on the event.
+    await repeatWeekly();
+    await clickTestId('task-due-none');
+    await cdp.waitUntil(undated);
+    await clickTestId('mode-event');
+    await cdp.waitUntil(heading, 'New event');
+    expect(await cdp.evaluate(($, repeat: string) => $.value(repeat), REPEAT)).toBe('none');
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'New reminder');
+    expect(await cdp.evaluate(undated)).toBe(true);
+    // Only a dated reminder repeats: the rule brings the event's day with it.
+    await clickTestId('mode-event');
+    await cdp.waitUntil(heading, 'New event');
+    await repeatWeekly();
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'New reminder');
+    expect(await cdp.evaluate(undated)).toBe(false);
+    expect(await cdp.evaluate(($, repeat: string) => $.value(repeat), REPEAT)).toBe('weekly');
+    await cdp.clickButtonWithText('Cancel');
+    await cdp.answerDiscard(true);
+    await cdp.waitUntil(
+      (_: PageKit, text: string) => !document.body.textContent.includes(text),
+      'New reminder',
+    );
+  });
+
+  it('keeps what was typed on a converted event through a look at the event', async () => {
+    const { cdp } = app;
+    const NOTES = 'textarea[placeholder="Add notes"]';
+    await cdp.openEditor('[title^="Plain event"]');
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'Convert to reminder');
+    await cdp.evaluate(($, notes: string) => $.setValue(notes, 'Bring the plans'), NOTES);
+    await clickTestId('mode-event');
+    await cdp.waitUntil(heading, 'Edit event');
+    await clickTestId('mode-reminder');
+    await cdp.waitUntil(heading, 'Convert to reminder');
+    expect(
+      await cdp.evaluate(($, notes: string) => $.el<HTMLTextAreaElement>(notes)!.value, NOTES),
+    ).toBe('Bring the plans');
+    await cdp.clickButtonWithText('Cancel');
+    await cdp.answerDiscard(true);
+    await cdp.waitUntil(
+      (_: PageKit, text: string) => !document.body.textContent.includes(text),
+      'Convert to reminder',
+    );
+  });
+
   it('converts an event into a reminder without asking when nothing is lost', async () => {
     const { cdp } = app;
     await cdp.openEditor('[title^="Plain event"]');

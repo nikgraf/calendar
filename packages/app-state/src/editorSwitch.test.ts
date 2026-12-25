@@ -10,7 +10,7 @@ import {
 } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import type { useEventEditorModel } from './editorModel.ts';
-import { switchEditorMode } from './editorSwitch.ts';
+import { type LastCarry, newestSwitch, switchEditorMode } from './editorSwitch.ts';
 import type { useTaskEditorModel } from './taskEditorModel.ts';
 
 const list = (accountId: string, id: string) =>
@@ -64,6 +64,7 @@ const eventModel = {
 const switchTo = (next: 'event' | 'reminder' | 'task', from: 'event' | 'todo', listKey: string) => {
   const { model, picked } = taskModel(listKey);
   return switchEditorMode({
+    carry: { current: null },
     confirm: () => Promise.resolve(true),
     eventModel,
     from,
@@ -71,6 +72,7 @@ const switchTo = (next: 'event' | 'reminder' | 'task', from: 'event' | 'todo', l
     next,
     previewEventToTask: () => Promise.reject(new Error('not an existing event')),
     sourceKind: 'new',
+    stands: () => true,
     taskModel: model,
     timeZone: 'UTC',
   }).then((switched) => ({ picked, switched }));
@@ -108,6 +110,7 @@ describe('switchEditorMode', () => {
       const asked: Array<string> = [];
       const { model, picked } = taskModel(listKey);
       const switched = await switchEditorMode({
+        carry: { current: null },
         confirm: ({ summary }) => {
           asked.push(summary);
           return Promise.resolve(false);
@@ -118,6 +121,7 @@ describe('switchEditorMode', () => {
         next,
         previewEventToTask: () => Promise.reject(new Error('unused')),
         sourceKind: 'new',
+        stands: () => true,
         taskModel: model,
         timeZone: 'UTC',
       });
@@ -130,6 +134,7 @@ describe('switchEditorMode', () => {
   it('cannot switch to a kind without a list', async () => {
     const { model } = taskModel('google-a:inbox');
     const switched = await switchEditorMode({
+      carry: { current: null },
       confirm: () => Promise.resolve(true),
       eventModel,
       from: 'todo',
@@ -137,6 +142,7 @@ describe('switchEditorMode', () => {
       next: 'reminder',
       previewEventToTask: () => Promise.reject(new Error('unused')),
       sourceKind: 'new',
+      stands: () => true,
       taskModel: { ...model, offeredLists: lists.slice(1) },
       timeZone: 'UTC',
     });
@@ -153,6 +159,7 @@ describe('switchEditorMode while its question is open', () => {
     const values = { ...eventModel.values(), attendees: [{ email: 'anna@example.com' }] };
     let now = values;
     const switched = await switchEditorMode({
+      carry: { current: null },
       confirm: () => {
         now = { ...values, date: '2026-10-13' };
         return Promise.resolve(true);
@@ -163,6 +170,7 @@ describe('switchEditorMode while its question is open', () => {
       next: 'task',
       previewEventToTask: () => Promise.reject(new Error('unused')),
       sourceKind: 'new',
+      stands: () => true,
       taskModel: { ...model, adopt: (next) => adopted.push(next) },
       timeZone: 'UTC',
     });
@@ -177,6 +185,7 @@ describe('switchEditorMode while its question is open', () => {
       const asked: Array<string> = [];
       let now = values;
       const switched = await switchEditorMode({
+        carry: { current: null },
         confirm: ({ summary }) => {
           asked.push(summary);
           now = { ...values, attendees: [{ email: 'anna@example.com' }] };
@@ -188,6 +197,7 @@ describe('switchEditorMode while its question is open', () => {
         next: 'task',
         previewEventToTask: () => Promise.reject(new Error('unused')),
         sourceKind: 'new',
+        stands: () => true,
         taskModel: model,
         timeZone: 'UTC',
       });
@@ -207,6 +217,7 @@ describe('switchEditorMode while its question is open', () => {
     const asked: Array<string> = [];
     let now: ReturnType<typeof eventModel.values> = values;
     const switched = await switchEditorMode({
+      carry: { current: null },
       confirm: ({ summary }) => {
         asked.push(summary);
         now = { ...values, location: 'Room 4' };
@@ -218,6 +229,7 @@ describe('switchEditorMode while its question is open', () => {
       next: 'task',
       previewEventToTask: () => Promise.reject(new Error('unused')),
       sourceKind: 'new',
+      stands: () => true,
       taskModel: model,
       timeZone: 'UTC',
     });
@@ -234,6 +246,7 @@ describe('switchEditorMode while its question is open', () => {
     const asked: Array<string> = [];
     let now = values;
     const switched = await switchEditorMode({
+      carry: { current: null },
       confirm: ({ summary }) => {
         asked.push(summary);
         now = { ...values, dueTime: '15:00' };
@@ -245,6 +258,7 @@ describe('switchEditorMode while its question is open', () => {
       next: 'task',
       previewEventToTask: () => Promise.reject(new Error('unused')),
       sourceKind: 'new',
+      stands: () => true,
       taskModel: { ...model, values: () => values },
       timeZone: 'UTC',
     });
@@ -261,6 +275,7 @@ describe('switchEditorMode while its question is open', () => {
     const values: TaskConvertValues = { ...model.values(), priority: 'high' };
     let now = values;
     const switched = await switchEditorMode({
+      carry: { current: null },
       confirm: () => {
         now = { ...values, dueDate: '2026-10-13' };
         return Promise.resolve(true);
@@ -271,6 +286,7 @@ describe('switchEditorMode while its question is open', () => {
       next: 'event',
       previewEventToTask: () => Promise.reject(new Error('unused')),
       sourceKind: 'new',
+      stands: () => true,
       taskModel: { ...model, values: () => values },
       timeZone: 'UTC',
     });
@@ -283,13 +299,15 @@ describe('switchEditorMode on a saved item with fields typed and not saved', () 
   const base = {
     next: 'task',
     previewEventToTask: () => Promise.reject(new Error('unused')),
+    stands: () => true,
     timeZone: 'UTC',
   } as const;
 
-  /** A saved Google task shown as a reminder, holding `values`, switched back to Task; the answer is no. */
+  /** A saved Google task shown as a reminder, holding `values`, switched back to Task; the answer is no, or a yes a newer switch overtook. */
   const switchBack = async (
     values: Partial<TaskConvertValues>,
     from: 'event' | 'todo' = 'todo',
+    overtaken = false,
   ) => {
     const asked: Array<string> = [];
     const { model, picked } = taskModel('apple-reminders:reminders');
@@ -308,14 +326,16 @@ describe('switchEditorMode on a saved item with fields typed and not saved', () 
     } as typeof model;
     const switched = await switchEditorMode({
       ...base,
+      carry: { current: null },
       confirm: ({ summary }) => {
         asked.push(summary);
-        return Promise.resolve(false);
+        return Promise.resolve(overtaken);
       },
       eventModel,
       from,
       latest: () => ({ eventModel, taskModel: form }),
       sourceKind: 'task',
+      stands: () => !overtaken,
       taskModel: form,
     });
     return { asked, picked, switched };
@@ -336,12 +356,21 @@ describe('switchEditorMode on a saved item with fields typed and not saved', () 
     expect(await switchBack({})).toEqual({ asked: [], picked: ['google-a:inbox'], switched: true });
   });
 
+  it('a yes to that question no longer counts once another kind was tapped', async () => {
+    expect(await switchBack({ priority: 'high' }, 'event', true)).toEqual({
+      asked: ['Switching to a task drops the priority.'],
+      picked: [],
+      switched: false,
+    });
+  });
+
   it('hands the to-do form to the event a saved to-do becomes, for Save to ask', async () => {
     const handed: Array<TaskConvertValues> = [];
     const { model } = taskModel('apple-reminders:reminders');
     const values: TaskConvertValues = { ...model.values(), priority: 'high' };
     await switchEditorMode({
       ...base,
+      carry: { current: null },
       confirm: () => Promise.reject(new Error('a saved to-do asks on Save')),
       eventModel: {
         ...eventModel,
@@ -377,6 +406,7 @@ describe('switchEditorMode on a saved item with fields typed and not saved', () 
     } as unknown as Form;
     await switchEditorMode({
       ...base,
+      carry: { current: null },
       confirm: () => Promise.reject(new Error('a saved event asks on Save')),
       eventModel: form,
       from: 'event',
@@ -435,6 +465,7 @@ describe('switchEditorMode on an occurrence of a series', () => {
       },
     } as Form;
     const switched = await switchEditorMode({
+      carry: { current: null },
       confirm: () => Promise.reject(new Error('an existing event asks on Save')),
       eventModel: form,
       from: 'event',
@@ -460,6 +491,7 @@ describe('switchEditorMode on an occurrence of a series', () => {
         });
       },
       sourceKind: 'event',
+      stands: () => true,
       taskModel: {
         ...model,
         adopt: (next: TaskConvertValues) => adopted.push(next),
@@ -538,5 +570,260 @@ describe('switchEditorMode on an occurrence of a series', () => {
 
   it('a switch that goes through takes an earlier refusal off the event form', async () => {
     expect((await convertAt('instance')).shown).toEqual([null]);
+  });
+});
+
+const due = (values: Partial<TaskConvertValues>): TaskConvertValues => ({
+  alarms: [],
+  completed: false,
+  dueDate: '2026-10-10',
+  notes: '',
+  title: 'x',
+  ...values,
+});
+
+describe('switchEditorMode there and back', () => {
+  const plain = eventModel.values();
+
+  /** Two mounted forms with values to edit, and what each switch told them to take. */
+  const editor = (sourceKind: 'event' | 'new' | 'task') => {
+    const { model } = taskModel('apple-reminders:reminders');
+    const now = { event: plain, todo: due({}) };
+    const took: Array<string> = [];
+    const carry: { current: LastCarry } = { current: null };
+    let previews = 0;
+    let refused: Error | undefined;
+    const shown: Array<string | null> = [];
+    const eventForm = {
+      ...eventModel,
+      adopt: (_: unknown, options?: { readonly keepTimes?: boolean }) => {
+        took.push(options?.keepTimes ? 'event, its times kept' : 'event');
+      },
+      existing:
+        sourceKind === 'event'
+          ? { accountId: 'google-a', calendarId: 'cal', id: 'evt' }
+          : undefined,
+      scope: 'series',
+      setTaskForm: () => undefined,
+      showError: (message: string | null) => {
+        shown.push(message);
+      },
+      values: () => now.event,
+    } as unknown as Form;
+    const todoForm = {
+      ...model,
+      adopt: (_: unknown, options?: { readonly keepDue?: boolean }) => {
+        took.push(options?.keepDue ? 'to-do, its due day kept' : 'to-do');
+      },
+      setConvertScope: () => undefined,
+      setEventForm: () => undefined,
+      values: () => now.todo,
+    } as unknown as ReturnType<typeof useTaskEditorModel>;
+    const flip = (next: 'event' | 'reminder', stands: () => boolean = () => true) =>
+      switchEditorMode({
+        carry,
+        confirm: () => Promise.resolve(true),
+        eventModel: eventForm,
+        from: next === 'event' ? 'todo' : 'event',
+        latest: () => ({ eventModel: eventForm, taskModel: todoForm }),
+        next,
+        previewEventToTask: () => {
+          previews += 1;
+          if (refused) {
+            return Promise.reject(refused);
+          }
+          return Promise.resolve({
+            loss: {
+              attendees: 0,
+              dueTime: false,
+              location: false,
+              modifiedOccurrences: 0,
+              privateMark: false,
+              recurrence: false,
+              reminders: 0,
+            },
+          });
+        },
+        sourceKind,
+        stands,
+        taskModel: todoForm,
+        timeZone: 'UTC',
+      });
+    const refuse = (error: Error | undefined) => {
+      refused = error;
+    };
+    return { carry, flip, now, previews: () => previews, refuse, shown, took };
+  };
+
+  it('keeps a new event’s times while the to-do’s day and time stay', async () => {
+    const { flip, now, took } = editor('new');
+    now.event = { ...plain, endTime: '12:00', startTime: '10:00', timeChosen: true };
+    await flip('reminder');
+    now.todo = due({ dueTime: '10:00', title: 'Workshop' });
+    await flip('event');
+    expect(took).toEqual(['to-do', 'event, its times kept']);
+  });
+
+  it('takes the to-do’s day and time once either was changed there', async () => {
+    for (const changed of [{ dueTime: '15:00' }, { dueDate: '2026-10-11', dueTime: '10:00' }, {}]) {
+      const { flip, now, took } = editor('new');
+      now.event = { ...plain, endTime: '12:00', startTime: '10:00', timeChosen: true };
+      await flip('reminder');
+      now.todo = due(changed);
+      await flip('event');
+      expect(took).toEqual(['to-do', 'event']);
+    }
+  });
+
+  it('keeps a new to-do without a due day so, unless the event was given a day or time', async () => {
+    const { flip, now, took } = editor('new');
+    await flip('event');
+    await flip('reminder');
+    await flip('event');
+    now.event = { ...plain, date: '2026-10-12' };
+    await flip('reminder');
+    expect(took).toEqual(['event', 'to-do, its due day kept', 'event, its times kept', 'to-do']);
+  });
+
+  it('gives a to-do without a due day the event’s day once the event repeats', async () => {
+    const { flip, now, took } = editor('new');
+    await flip('event');
+    now.event = { ...plain, recurrence: ['RRULE:FREQ=WEEKLY'] };
+    await flip('reminder');
+    expect(took).toEqual(['event', 'to-do']);
+  });
+
+  it('carries whole again once another draft took the forms', async () => {
+    const { carry, flip, took } = editor('new');
+    await flip('event');
+    carry.current = null;
+    await flip('reminder');
+    expect(took).toEqual(['event', 'to-do']);
+  });
+
+  it('finds what was typed on a converted event’s to-do, and carries an edit since', async () => {
+    const { flip, now, previews, took } = editor('event');
+    await flip('reminder');
+    now.todo = due({ notes: 'bring wine' });
+    await flip('event');
+    expect(await flip('reminder')).toBe(true);
+    expect(took).toEqual(['to-do']);
+    expect(previews()).toBe(1);
+    await flip('event');
+    now.event = { ...plain, title: 'Late dinner' };
+    await flip('reminder');
+    expect(took).toEqual(['to-do', 'to-do']);
+    expect(previews()).toBe(2);
+  });
+
+  it('takes a refusal off the event form once its edit is undone', async () => {
+    const { flip, now, refuse, shown } = editor('event');
+    await flip('reminder');
+    await flip('event');
+    now.event = { ...plain, title: 'Late dinner' };
+    refuse(new Error('This event can no longer be found.'));
+    expect(await flip('reminder')).toBe(false);
+    now.event = plain;
+    expect(await flip('reminder')).toBe(true);
+    expect(shown).toEqual([null, 'This event can no longer be found.', null]);
+  });
+
+  it('finds what was typed on a stored to-do’s event, and carries an edit since', async () => {
+    const { flip, now, took } = editor('task');
+    await flip('event');
+    now.event = { ...plain, description: 'Room 4' };
+    await flip('reminder');
+    expect(await flip('event')).toBe(true);
+    expect(took).toEqual(['event']);
+    await flip('reminder');
+    now.todo = due({ title: 'Call Anna' });
+    await flip('event');
+    expect(took).toEqual(['event', 'event']);
+  });
+
+  it('a preview answered after another choice changes nothing', async () => {
+    const { carry, flip, took } = editor('event');
+    expect(await flip('reminder', () => false)).toBe(false);
+    expect(took).toEqual([]);
+    expect(carry.current).toBeNull();
+  });
+
+  it('a question answered after another choice changes nothing', async () => {
+    const { flip, now, took } = editor('new');
+    now.event = { ...plain, location: 'Room 4' };
+    expect(await flip('reminder', () => false)).toBe(false);
+    expect(took).toEqual([]);
+  });
+});
+
+/** Switches that wait for `answer`, and whether each still stood by then. */
+const waiting = () => {
+  const answers: Array<() => void> = [];
+  const run = (stands: () => boolean) =>
+    new Promise<boolean>((resolve) => {
+      answers.push(() => resolve(stands()));
+    });
+  return { answer: (index: number) => answers[index]?.(), run, started: () => answers.length };
+};
+
+describe('newestSwitch', () => {
+  it('joins a switch already on its way to the same kind', async () => {
+    const { answer, run, started } = waiting();
+    const switches = newestSwitch();
+    const first = switches.ask({ next: 'task', scope: 'series', shown: 'event' }, run);
+    const second = switches.ask({ next: 'task', scope: 'series', shown: 'event' }, run);
+    expect(started()).toBe(1);
+    answer(0);
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    // Settled: the next one is a switch of its own.
+    void switches.ask({ next: 'task', scope: 'series', shown: 'event' }, run);
+    expect(started()).toBe(2);
+  });
+
+  it('gives way to another kind, to the kind on show, and to another draft', async () => {
+    const { answer, run } = waiting();
+    const switches = newestSwitch();
+    const older = switches.ask({ next: 'task', scope: 'series', shown: 'event' }, run);
+    const newer = switches.ask({ next: 'reminder', scope: 'series', shown: 'event' }, run);
+    answer(0);
+    expect(await older).toBe(false);
+    answer(1);
+    expect(await newer).toBe(true);
+
+    const left = switches.ask({ next: 'task', scope: 'series', shown: 'event' }, run);
+    expect(await switches.ask({ next: 'event', scope: 'series', shown: 'event' }, run)).toBe(true);
+    answer(2);
+    expect(await left).toBe(false);
+
+    const dropped = switches.ask({ next: 'task', scope: 'series', shown: 'event' }, run);
+    switches.drop();
+    answer(3);
+    expect(await dropped).toBe(false);
+  });
+
+  it('makes a switch of its own at another scope: the older one would convert the whole series', async () => {
+    const { answer, run, started } = waiting();
+    const switches = newestSwitch();
+    const series = switches.ask({ next: 'reminder', scope: 'series', shown: 'event' }, run);
+    const instance = switches.ask({ next: 'reminder', scope: 'instance', shown: 'event' }, run);
+    expect(started()).toBe(2);
+    answer(1);
+    expect(await instance).toBe(true);
+    answer(0);
+    expect(await series).toBe(false);
+  });
+
+  it('asks anew after a switch that failed', async () => {
+    const switches = newestSwitch();
+    await expect(
+      switches.ask({ next: 'task', scope: 'series', shown: 'event' }, () =>
+        Promise.reject(new Error('lost')),
+      ),
+    ).rejects.toThrow('lost');
+    expect(
+      await switches.ask({ next: 'task', scope: 'series', shown: 'event' }, () =>
+        Promise.resolve(true),
+      ),
+    ).toBe(true);
   });
 });

@@ -955,18 +955,27 @@ export const useEventEditorModel = ({
     };
   };
 
-  /** Takes a task's fields over (a create-mode flip or a conversion); guests, location and a copy's mark stay. */
-  const adopt = (next: EventConvertValues) => {
+  /**
+   * Takes a task's fields over (a create-mode flip or a conversion); guests,
+   * location and a copy's mark stay, and with `keepTimes` the days and
+   * times: the task came from here, and its day and time are still the same.
+   */
+  const adopt = (
+    next: EventConvertValues,
+    { keepTimes = false }: { readonly keepTimes?: boolean } = {},
+  ) => {
     setTitle(next.title);
-    setIsAllDay(next.isAllDay);
-    setDate(next.date);
-    // A task has one day.
-    setEndDate(next.date);
-    spanDays.current = 0;
-    setStartTime(next.startTime);
-    setEndTime(next.endTime);
-    setTimeChosen(next.timeChosen);
-    setAssumedTime(false);
+    if (!keepTimes) {
+      setIsAllDay(next.isAllDay);
+      setDate(next.date);
+      // A task has one day.
+      setEndDate(next.date);
+      spanDays.current = 0;
+      setStartTime(next.startTime);
+      setEndTime(next.endTime);
+      setTimeChosen(next.timeChosen);
+      setAssumedTime(false);
+    }
     updateReminders(next.reminders);
     // A task's rule comes as the form holds it; lines are parsed back only
     // when that is all there is.
