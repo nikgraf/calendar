@@ -29,6 +29,7 @@ atoms and RPC see [Effect notes](effect-v4-notes.md).
 ## Navigation and sheets
 
 - Push a nested Settings route from outside its stack with `{ withAnchor: true }` to keep Back. `usePathname` can lag a push by a render. Track a requested navigation until it arrives.
+- To return to the calendar from outside, call `router.dismissTo('/')`. From a route over the tabs (the editor, Settings), `router.navigate('/')` pushes a second copy of the tabs, and the next `router.back()` removes that copy instead of the sheet.
 - Wait for a discard guard to clear before calling `router.back()`. A route can unmount before UIKit finishes dismissing its sheet. Let `EditorHost.tsx` delay the next presentation.
 - A transparent header can give a scroll view a negative resting offset. A forced scroll to zero may cover short content. Clamp to the adjusted bounds and wait for the new content size before scrolling.
 

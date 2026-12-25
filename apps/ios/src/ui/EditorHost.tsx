@@ -508,7 +508,12 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
       // An invitation's opens its day on the calendar, with the card on it
       // and the day around it in view.
       setSheet(NONE);
-      router.navigate('/');
+      // Back to the calendar under whatever is up: `navigate` would push a
+      // second one over it. It takes the editor's route along, so the host
+      // must not pop that again.
+      popping.current = routeMounted.current;
+      presented.current = false;
+      router.dismissTo('/');
       requestInvitation({ answerEventId, event });
     });
   });
