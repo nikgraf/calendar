@@ -41,7 +41,7 @@ const canonical = new URL(pathname, Astro.site);
     <style is:inline set:html={fontFace}></style>
   </head>
   <body>
-    <div class="flex min-h-full flex-col bg-canvas text-base leading-normal text-ink">
+    <div class="flex min-h-dvh flex-col bg-canvas text-base leading-normal text-ink">
       <a class="skip-link" href="#main">Skip to content</a>
       <Nav />
       <main class="flex-1" id="main"><slot /></main>

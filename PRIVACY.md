@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: December 24, 2026_
+_Last updated: December 25, 2026_
 
 Maytide has no server of its own. The app talks directly from your device to Google and Apple.
 We do not collect, sell, share or transfer your personal data. The app has no
@@ -124,5 +124,8 @@ in exports or backups. Delete those separately. On Mac, deleting the app alone
 leaves its data folder in `~/Library/Application Support/`.
 
 ## Contact
+
+We are Naisho GmbH, Zollergasse 2/18, 1070 Vienna, Austria. We are responsible for
+any personal data we process, as the controller under the GDPR.
 
 Questions? Email [naisho.calendar.dev@gmail.com](mailto:naisho.calendar.dev@gmail.com).
