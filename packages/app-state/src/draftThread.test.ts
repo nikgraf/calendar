@@ -1121,6 +1121,54 @@ describe('landingOf', () => {
     expect(draftNow(left, fresh, two.drafts[0]!).item).toBe(todo);
   });
 
+  it('keeps what was done by hand to every draft words are said to, not only the one on show', () => {
+    // "both": the second draft was opened, renamed or made a to-do while the words were read.
+    const sent = startThread([dinner, planning], 'x', { id: ids() });
+    const changes = [
+      {
+        id: 'd1',
+        item: { kind: 'event' as const, prefill: { ...dinner.prefill, date: '2026-08-31' } },
+      },
+      {
+        id: 'd2',
+        item: { kind: 'event' as const, prefill: { ...planning.prefill, date: '2026-08-31' } },
+      },
+    ];
+    const landing = {
+      changes,
+      sent: sent.drafts,
+      submitted: { item: dinner, shown: 'd1' },
+      targetId: 'd1',
+    };
+    const paged = focusDraft(sent, 1);
+    const renamed = {
+      kind: 'event' as const,
+      prefill: { ...planning.prefill, title: 'Planning (edited)' },
+    };
+    const after = landRefinement(paged, {
+      ...landing,
+      fresh: { item: renamed, shown: 'd2' },
+      utterance: 'both on the 31st',
+    });
+    expect(after.drafts.map((draft) => draft.item.prefill)).toMatchObject([
+      { date: '2026-08-31', title: dinner.prefill.title },
+      { date: '2026-08-31', title: 'Planning (edited)' },
+    ]);
+    const switched = {
+      kind: 'task' as const,
+      prefill: { date: planning.prefill.date, title: 'Planning' },
+    };
+    const turned = { ...landing, fresh: { item: switched, shown: 'd2' } };
+    expect(landRefinement(paged, { ...turned, utterance: 'both' }).drafts[1]?.item).toMatchObject({
+      kind: 'task',
+      prefill: { date: '2026-08-31', title: 'Planning' },
+    });
+    // Also once the draft that was on show is gone.
+    expect(
+      landRefinement(removeDraft(sent, 0), { ...turned, utterance: 'both' }).drafts[0]?.item,
+    ).toMatchObject({ kind: 'task', prefill: { date: '2026-08-31' } });
+  });
+
   it('keeps guests and the calendar said while the kind stays', () => {
     const { changes } = landingOf(started, {
       changes: [change],

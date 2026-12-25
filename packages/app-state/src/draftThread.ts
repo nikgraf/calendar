@@ -126,6 +126,8 @@ export interface DraftExtras {
   readonly description: string;
   /** Coordinates picked for the location text, while they still match it. */
   readonly geo?: GeoLocation | undefined;
+  /** A to-do's place as an event: the form shows it only once the draft is one again. */
+  readonly hiddenLocation?: string | undefined;
   /** The list picked for the draft (`accountId:listId`), when the form showed it as a to-do. */
   readonly listKey?: string | undefined;
   /** The location text kept as said: no place for it, none looked up (`keepLocationText`). */
@@ -1239,6 +1241,8 @@ interface Landing {
   readonly changes: ReadonlyArray<DraftChange>;
   /** The form now, if it was read. */
   readonly fresh?: FormSnapshot | undefined;
+  /** Every draft as the turn was sent, for words said to more than the target ("both"). */
+  readonly sent?: ReadonlyArray<Draft> | undefined;
   /** The form when the turn was sent, if it was read. */
   readonly submitted?: FormSnapshot | undefined;
   readonly targetId: string | undefined;
@@ -1246,28 +1250,34 @@ interface Landing {
 
 /**
  * A turn's changes as they land: the thread with the form as it is now
- * folded in, and the target's item merged onto it (`mergeRefinement`).
- * Where its kind was switched by hand meanwhile, guests, a place and a
+ * folded in, and each changed draft's item merged onto it as it is by
+ * then (`mergeRefinement`), told from the item the turn was sent with:
+ * words said to every draft keep what was done by hand to each meanwhile.
+ * Where a draft's kind was switched by hand, guests, a place and a
  * calendar or list were said of the kind it no longer is, and are left out.
  */
 export const landingOf = (
   state: DraftThreadState,
-  { changes, fresh, submitted, targetId }: Landing,
+  { changes, fresh, sent = [], submitted, targetId }: Landing,
 ): { readonly base: DraftThreadState; readonly changes: ReadonlyArray<DraftChange> } => {
-  const index = state.drafts.findIndex((draft) => draft.id === targetId);
-  const base = fresh === undefined || index === -1 ? undefined : foldShown(state, fresh);
-  const current = base?.drafts[index]?.item;
-  if (submitted === undefined || base === undefined || current === undefined) {
+  const here = changes.some((change) => state.drafts.some((draft) => draft.id === change.id));
+  if (fresh === undefined || submitted === undefined || !here) {
     return { base: state, changes };
   }
+  const base = foldShown(state, fresh);
   return {
     base,
     changes: changes.map((change) => {
-      if (change.id !== targetId) {
+      const before =
+        change.id === targetId
+          ? submitted.item
+          : sent.find((draft) => draft.id === change.id)?.item;
+      const current = base.drafts.find((draft) => draft.id === change.id)?.item;
+      if (before === undefined || current === undefined) {
         return change;
       }
-      const item = mergeRefinement(current, submitted.item, change.item);
-      if (current.kind === submitted.item.kind) {
+      const item = mergeRefinement(current, before, change.item);
+      if (current.kind === before.kind) {
         return { ...change, item };
       }
       const { container: _container, guests: _guests, place: _place, ...rest } = change;
@@ -2407,7 +2417,7 @@ export const useDraftThread = ({
       // What the item cannot hold is said, and nothing of the turn lands.
       const refused = landingRefusal(
         latestState.current,
-        { changes, fresh, submitted, targetId: focusedId },
+        { changes, fresh, sent: current.drafts, submitted, targetId: focusedId },
         refuse,
       );
       if (refused !== undefined) {
@@ -2418,6 +2428,7 @@ export const useDraftThread = ({
         changes,
         fresh,
         id: () => turnId,
+        sent: current.drafts,
         submitted,
         targetId: focusedId,
         utterance,

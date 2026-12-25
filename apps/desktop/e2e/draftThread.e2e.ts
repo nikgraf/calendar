@@ -115,6 +115,7 @@ const saveIsOff = ($: PageKit) => $.button('Save')?.disabled === true;
 const marked = ($: PageKit, selector: string) => $.el(selector)?.dataset.marked === '';
 const position = ($: PageKit) => $.text('[data-testid="draft-position"]');
 const titleIs = ($: PageKit, title: string, want: string) => $.value(title) === want;
+const retitle = ($: PageKit, title: string) => $.setValue('input[placeholder="Title"]', title);
 const headingIs = ($: PageKit, text: string) => $.text('[data-testid="editor-title"]') === text;
 const valueOf = ($: PageKit, selector: string) => $.value(selector);
 const CALENDAR = 'select[aria-label="Calendar"]';
@@ -506,12 +507,12 @@ describe('The draft thread', () => {
       });
   });
 
-  it('gives a to-do draft made an event its own hour, not the times another draft left in the form', async () => {
+  it('gives a to-do draft made an event its own hour and place, not what another draft left in the form', async () => {
     const { cdp } = app;
     // Drafts at one start come in the order of their titles.
     await cdp.evaluate(
       paste,
-      ['Call Anna | +0 | 10:00-10:20', 'Workshop | +0 | 10:00-12:30'].join('\n'),
+      ['Call Anna | +0 | 10:00-10:20', 'Workshop | +0 | 10:00-12:30 | Room 4'].join('\n'),
     );
     await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
     await cdp.waitUntil(titleIs, TITLE, 'Call Anna');
@@ -529,6 +530,51 @@ describe('The draft thread', () => {
     await cdp.waitUntil(headingIs, 'New event');
     expect(await cdp.evaluate(valueOf, START)).toBe('10:00');
     expect(await cdp.evaluate(valueOf, 'input[aria-label="End time"]')).toBe('11:00');
+    expect(await cdp.evaluate(valueOf, 'input[aria-label="Location"]')).toBe('');
+    await leaveEditor(cdp);
+  });
+
+  it('says why Add all stopped only while the draft it stopped at is there and not left since', async () => {
+    const { cdp } = app;
+    const nextIsOn = ($: PageKit) =>
+      $.el<HTMLButtonElement>('[data-testid="draft-next"]')?.disabled === false;
+    await cdp.evaluate(
+      paste,
+      ['Breakfast | +0 | 08:00-08:30', 'Lunch | +0 | 12:00-13:00'].join('\n'),
+    );
+    await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('draft-next');
+    await cdp.waitUntil(titleIs, TITLE, 'Lunch');
+    await cdp.evaluate(retitle, '');
+    await cdp.waitUntil(titleIs, TITLE, '');
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Breakfast');
+
+    // The second has no title: it takes the form, with the reason.
+    await cdp.clickTestId('draft-add-all');
+    await cdp.waitUntil(($) => $.has('[data-testid="draft-batch-error"]'));
+    expect(await cdp.evaluate(position)).toBe('2 of 2');
+    // Named, and left for the other: nothing is wrong any more.
+    await cdp.evaluate(retitle, 'Brunch');
+    await cdp.waitUntil(titleIs, TITLE, 'Brunch');
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Breakfast');
+    expect(await cdp.evaluate(($) => $.has('[data-testid="draft-batch-error"]'))).toBe(false);
+
+    // Removed instead of named, the reason goes with it.
+    await cdp.waitUntil(nextIsOn);
+    await cdp.clickTestId('draft-next');
+    await cdp.waitUntil(titleIs, TITLE, 'Brunch');
+    await cdp.evaluate(retitle, '');
+    await cdp.waitUntil(titleIs, TITLE, '');
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Breakfast');
+    await cdp.clickTestId('draft-add-all');
+    await cdp.waitUntil(($) => $.has('[data-testid="draft-batch-error"]'));
+    await cdp.clickTestId('draft-remove');
+    await cdp.waitUntil(titleIs, TITLE, 'Breakfast');
+    expect(await cdp.evaluate(($) => $.has('[data-testid="draft-batch-error"]'))).toBe(false);
     await leaveEditor(cdp);
   });
 
