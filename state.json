@@ -135,6 +135,15 @@
       "date": "2026-12-24",
       "pr": 523,
       "verdict": "correct"
+    },
+    "packages/app-state/src/search.ts": {
+      "commits": [
+        "0f8600d973203b5746e2f0b02933cae9738465c9"
+      ],
+      "date": "2026-12-25",
+      "job": "pr-522",
+      "report": "reports/pr-522.md",
+      "verdict": "correct"
     }
   },
   "last": 0,

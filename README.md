@@ -1,6 +1,6 @@
 # Hook checks
 
-**15 of 184 files with React state are checked at their current version.** Updated 2026-12-25 15:20 UTC.
+**16 of 184 files with React state are checked at their current version.** Updated 2026-12-25 15:22 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -17,7 +17,7 @@ None.
 
 None.
 
-## Checked (15)
+## Checked (16)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -34,10 +34,11 @@ None.
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
+| `packages/app-state/src/search.ts` | [correct](reports/pr-522.md) | 2026-12-25 | `0f8600d9` |  |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 
-## Still to check (169), riskiest first
+## Still to check (168), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
@@ -90,7 +91,6 @@ None.
 | `apps/desktop/renderer/calendar/useLaneDrag.ts` | 18 |  |
 | `apps/ios/src/ui/RouteFade.tsx` | 18 |  |
 | `packages/app-state/src/draftAtoms.ts` | 18 |  |
-| `packages/app-state/src/search.ts` | 18 |  |
 | `apps/desktop/renderer/CaptureHint.tsx` | 17 |  |
 | `apps/desktop/renderer/PrivacySection.tsx` | 17 |  |
 | `apps/ios/src/ui/assistant/AssistantBar.tsx` | 17 |  |
