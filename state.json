@@ -155,7 +155,7 @@
       "verdict": "correct"
     }
   },
-  "last": 2,
+  "last": 3,
   "prs": [
     522,
     531,
@@ -167,6 +167,12 @@
         "packages/app-state/src/threadEditor.ts"
       ],
       "since": "2026-12-25T16:20:29.051Z"
+    },
+    "003": {
+      "files": [
+        "packages/app-state/src/draftThread.ts"
+      ],
+      "since": "2026-12-25T17:20:37.600Z"
     }
   },
   "stalled": [],
