@@ -29,15 +29,16 @@
     },
     "packages/app-state/src/editorModel.ts": {
       "commits": [
-        "0f8600d973203b5746e2f0b02933cae9738465c9"
+        "54c788755eac0e7d5ed532d053a402d0939becfa"
       ],
       "date": "2026-12-25",
-      "job": "002",
+      "job": "004",
       "notes": [
-        "Pick a place from the suggestions and press Save before Apple Maps has answered: the event is saved with the right location text but without the exact map pin, so the map later goes by the text. A fix would make Save wait briefly for the answer, with a limit for a slow or missing connection.",
-        "Answer an invitation when the app cannot store the answer: an error shows, but the reply you pressed stays marked as if it were given. Pressing it again retries. The fix is to go back to the stored reply when the last answer fails."
+        "Pick a place from the suggestions and press Save, or page to another draft and back, before Apple Maps has answered: the event keeps the right location text but not the exact map pin, so the map later goes by the text. A fix would make Save wait briefly for the answer, with a limit for a slow or missing connection, and hand a late answer to the draft it was picked for.",
+        "Answer an invitation when the app cannot store the answer: an error shows, but the reply you pressed stays marked as if it were given. Pressing it again retries. The fix is to go back to the stored reply when the last answer fails.",
+        "Make a repeating event all-day, give it another last day and move it to another calendar, all in one Save for all events. If only the move fails, the rest is already saved, and pressing Save again is refused with “An all-day repeating event moves one occurrence at a time”. Nothing is lost: close the editor and move the event from there. The fix is to compare with what the first Save wrote."
       ],
-      "report": "reports/002.md",
+      "report": "reports/004.md",
       "verdict": "rare bug"
     },
     "packages/app-state/src/taskEditorModel.ts": {
