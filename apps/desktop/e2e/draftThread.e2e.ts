@@ -578,6 +578,35 @@ describe('The draft thread', () => {
     expect(await cdp.evaluate(card, 'notes')).toBe('door code 4711');
   });
 
+  it('keeps the title, place and repeat typed before a first phrase that gives none', async () => {
+    const { cdp } = app;
+    const place = 'input[aria-label="Location"]';
+    const fill = async () => {
+      await cdp.evaluate(commandN);
+      await cdp.waitUntil(headingIs, 'New event');
+      await cdp.showEditorView('form');
+      await cdp.type(TITLE, 'Dentist');
+      await cdp.type(place, 'Room 4');
+      await cdp.evaluate(setSelect, REPEAT, 'weekly');
+      await cdp.waitUntil(($, repeat: string) => $.value(repeat) === 'weekly', REPEAT);
+      await cdp.showEditorView('assistant');
+    };
+    const held = ($: PageKit, where: string, repeat: string) =>
+      $.value(where) === 'Room 4' && $.value(repeat) === 'weekly';
+    // Words that only ask for free time name nothing.
+    await fill();
+    await cdp.say('find a free hour tomorrow');
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-card-time"]'));
+    await cdp.waitUntil(titleIs, TITLE, 'Dentist');
+    await cdp.waitUntil(held, place, REPEAT);
+    await leaveEditor(cdp);
+    // An event's words always name it; the place and the repeat stay.
+    await fill();
+    await cdp.say('Checkup | +2 | 10:00-11:00');
+    await cdp.waitUntil(titleIs, TITLE, 'Checkup');
+    await cdp.waitUntil(held, place, REPEAT);
+  });
+
   it('takes the note and notification a first phrase gives an event made of a new to-do', async () => {
     const { cdp } = app;
     const open = async () => {

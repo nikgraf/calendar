@@ -202,6 +202,27 @@ export const repeatSpecFrom = (
 };
 
 /**
+ * A form's rule for another day than the form's: "monthly on the last
+ * Friday" that named the form's own day names the new one's. Any other
+ * weekday was picked, and stays. The rule does not tell one picked by hand
+ * that happens to be the form's own day: that one moves too.
+ */
+export const ruleOnDay = <Rule extends RepeatSeed>(
+  rule: Rule,
+  { from, to }: { readonly from: string; readonly to: string },
+): Rule => {
+  const [only, ...more] = rule.byDay ?? [];
+  const untouched = seedRepeatFields(undefined);
+  const own = shownOrdinal(untouched, from);
+  return rule.freq === 'monthly' &&
+    more.length === 0 &&
+    only?.ordinal === own.ordinal &&
+    only.weekday === own.weekday
+    ? { ...rule, byDay: [shownOrdinal(untouched, to)] }
+    : rule;
+};
+
+/**
  * The fields for `rule`: `typed` where they make that rule from `anchorIso`
  * (an invalid number kept as typed, weekdays that follow the date), else
  * the rule's own. A to-do's rule lives in its item, which a turn changes;

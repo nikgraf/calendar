@@ -1124,8 +1124,8 @@ export const useEventEditorModel = ({
   /**
    * Takes a parsed phrase over the fields a phrase can say: the title,
    * the day, the times or all-day, the location and the repeat rule —
-   * all of them, since the phrase is the whole understanding (a phrase
-   * without a place clears one typed before). The calendar, guests,
+   * all of them, since the thread's draft is the whole understanding (what
+   * the form held and a first phrase left out is in it: `withFormFields`). The calendar, guests,
    * notes and notifications are not a phrase's to change.
    */
   const applyPrefill = (next: EventEditorPrefill) => {
