@@ -163,12 +163,6 @@
         "packages/app-state/src/threadEditor.ts"
       ],
       "since": "2026-12-25T16:20:29.051Z"
-    },
-    "002": {
-      "files": [
-        "packages/app-state/src/editorModel.ts"
-      ],
-      "since": "2026-12-25T16:20:45.217Z"
     }
   },
   "stalled": [],
