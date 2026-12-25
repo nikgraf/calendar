@@ -146,13 +146,20 @@
       "verdict": "correct"
     }
   },
-  "last": 0,
+  "last": 1,
   "prs": [
     522,
     531,
     537
   ],
-  "running": {},
+  "running": {
+    "001": {
+      "files": [
+        "packages/app-state/src/threadEditor.ts"
+      ],
+      "since": "2026-12-25T16:20:29.051Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
