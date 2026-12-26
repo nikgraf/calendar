@@ -332,6 +332,8 @@ describe('Calendar mirrors while an answer is slow (fixture EventKit)', () => {
       ($, title: string) => $.setValue('[data-testid="mirror-new-calendar-title"]', title),
       `${made} again`,
     );
+    // The calendar of the dialog that was left is not picked.
+    expect(await cdp.evaluate(($) => $.value('[data-testid="mirror-destination"]'))).toBe('');
     await cdp.clickTestId('mirror-new-calendar-create');
     await cdp.waitUntil(
       ($, key: string) => $.value('[data-testid="mirror-destination"]') === key,
