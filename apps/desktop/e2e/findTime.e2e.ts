@@ -173,6 +173,20 @@ describe('Find a time when what it asked for changes', () => {
     await cdp.waitUntil(($, phrase: string) => !$.el<HTMLInputElement>(phrase)!.disabled, PHRASE);
   });
 
+  it('asks nothing on the Return that ends an input method’s composition', async () => {
+    const { cdp } = app;
+    await cdp.openEditor('[title^="Daily sync"]');
+    await cdp.clickTestId('find-time');
+    await cdp.waitUntil(($, phrase: string) => $.has(phrase), PHRASE);
+    await cdp.evaluate(($, phrase: string) => $.el(phrase)!.focus(), PHRASE);
+    await cdp.send('Input.imeSetComposition', { selectionEnd: 4, selectionStart: 4, text: 'find' });
+    await cdp.pressEnter();
+    // Asked, the field would wait for the answer the server holds back.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await cdp.evaluate(reading, PHRASE)).toBe(false);
+    expect(ollama.waiting.length).toBe(0);
+  });
+
   it('drops the slots on show when the time zone changes, and searches in the new one', async () => {
     const { cdp } = app;
     await searchFromOccurrence();
