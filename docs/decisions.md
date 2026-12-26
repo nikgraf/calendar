@@ -354,8 +354,7 @@ These choices still shape Solunivo. For how they work, see the
   the last event could cut a 31st short or lose the picked day. A pick on
   screen now stops a coasting trackpad like every other jump, and a rebuilt
   list says its weeks itself. Rejected: no report at a glide's end, which
-  leaves the title to a scroll event that may not come. Open: a real
-  trackpad's momentum may not be cancelable (only simulated input was tried).
+  leaves the title to a scroll event that may not come.
 - **Going somewhere ends a swipe on Mac** (2026-12-24, #530). Today, the arrows
   or a picked day in the week, day and two-day views stop the days, momentum
   included, until the trackpad has been quiet for 150 ms, as in the month view.

@@ -98,6 +98,7 @@ app can read the mode, not set it.
 - A page cannot read the Mac's accent color. CSS `AccentColor` and the default focus ring are Chromium's own fixed blue (`#0075FF`) and orange (`#E59700`). Read `systemPreferences.getAccentColor()` and `getColor('keyboard-focus-indicator')` in main, and again on `nativeTheme`'s `updated`, which also fires for a new accent color. `accent-color-changed` does not fire on macOS, and `getColor` kept answering with the light appearance's color after `themeSource` went dark (Electron 45 probe), so the dark one is looked up. See [systemColors.ts](../apps/desktop/electron/systemColors.ts).
 - Tailwind's `transition-colors` covers `outline-color`: a focus ring fades in from the text color unless the unfocused element already holds the ring's color.
 - Test notification actions in a signed app. Keep the notification object alive until the user answers or closes it. `details.actionIndex` identifies the action.
+- A page can refuse a trackpad scroll only at its first event. Once that one scrolls, Chromium sends the rest, momentum included, as not cancelable, and `preventDefault` does nothing. Set `overflow: hidden` on the scroller until the stream is quiet instead; `scrollTop` still moves it. Wheel events sent through CDP or `sendInputEvent` carry no phases and stay cancelable, so a test that uses them misses this (`monthView.e2e.ts` ignores the refusal itself).
 
 ### Updates
 
