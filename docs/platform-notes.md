@@ -87,7 +87,7 @@ app can read the mode, not set it.
 - Chain `app.whenReady()` rather than awaiting it at module level. Keep the Swift helper's main thread in `RunLoop.main.run()` for EventKit notifications. Read standard input off that thread.
 - For a sign-in Google "didn't renew" or "didn't accept (invalid_client)", check the [desktop OAuth client](../README.md#set-up-google-sign-in) before asking the user to reconnect.
 - If token access hangs, look for a Keychain prompt. Only the user should answer it. `safeStorage` needs a ready app and access to the key. A test's `--use-mock-keychain` key changes at each launch.
-- Handle wake and unlock via `powerMonitor`. A timer can run late after sleep. In tests, advancing system time alone does not advance `performance.now()`.
+- Handle wake and unlock via `powerMonitor`. A timer can run late after sleep: Chromium's do not count it, so wait for a time of day in a window with `atClockTime` or `watchToday` (`wallClock.ts`), which look at the clock once a minute. In tests, advancing system time alone does not advance `performance.now()`.
 
 ### Windows and input
 

@@ -13,6 +13,7 @@ import { AsyncResult } from 'effect/reactivity';
 import { useEffect, useState } from 'react';
 import { searchKey } from './atoms.ts';
 import { useBackendAtoms } from './hooks.ts';
+import { atClockTime } from './wallClock.ts';
 
 /** Keystroke → search debounce: one backend call per pause in typing. */
 export const SEARCH_DEBOUNCE_MS = 200;
@@ -34,9 +35,6 @@ export interface SearchState {
 }
 
 const BLANK_KEY = searchQueryKey({ terms: [] });
-
-/** The longest delay a timer keeps (about 24.8 days): a longer one would fire at once. */
-const MAX_TIMER_MS = 2 ** 31 - 1;
 
 const IDLE: SearchState = {
   failed: false,
@@ -80,11 +78,7 @@ export const useSearch = (query: SearchQuery, timeZone: string): SearchState => 
       answer === null
         ? undefined
         : searchResultsExpireAt(answer, Date.now(), engineZoneId(timeZone));
-    if (expiresAt === undefined) {
-      return undefined;
-    }
-    const timer = setTimeout(refresh, Math.min(Math.max(expiresAt - Date.now(), 0), MAX_TIMER_MS));
-    return () => clearTimeout(timer);
+    return expiresAt === undefined ? undefined : atClockTime(expiresAt, refresh);
   }, [answer, refresh, timeZone]);
   const [shown, setShown] = useState<SearchResults | null>(null);
   // Render-phase state adjustment (the React "derive from props" pattern):
