@@ -210,14 +210,7 @@
     546,
     547
   ],
-  "running": {
-    "007": {
-      "files": [
-        "apps/ios/src/ui/MonthGrid.tsx"
-      ],
-      "since": "2026-12-26T02:14:30.323Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
