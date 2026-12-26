@@ -131,10 +131,16 @@
     },
     "apps/desktop/renderer/calendar/useMonthScroll.ts": {
       "commits": [
-        "d6728049aab78932af4e8067ee1253712e924835"
+        "54c788755eac0e7d5ed532d053a402d0939becfa"
       ],
-      "date": "2026-12-24",
-      "pr": 526,
+      "date": "2026-12-26",
+      "job": "006",
+      "notes": [
+        "In a window too short for six weeks (about 480 px high or less), the month view opens on the month's first week, so a day late in the month, today included, can be below the edge until you press Today. From reading the code. The fix is to open as Today does, one call.",
+        "In such a short window, change its height and then save a new event in a week the change hid or uncovered: the list may not move to it, or moves without need. From reading the code. The fix is to say the weeks on screen after a resize too.",
+        "Save a new event for another month while the list is still scrolling, and a scroll lands in the same few milliseconds: the list can go to the month scrolled past instead. The event is saved. Seen in the model only. The fix is to commit the day and the jump in one step."
+      ],
+      "report": "reports/006.md",
       "verdict": "fixed"
     },
     "apps/desktop/renderer/calendar/panel/useViewSwitch.ts": {
