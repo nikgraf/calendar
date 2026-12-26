@@ -204,6 +204,15 @@
       ],
       "report": "reports/007.md",
       "verdict": "rare bug"
+    },
+    "packages/app-state/src/hooks.ts": {
+      "commits": [
+        "54c788755eac0e7d5ed532d053a402d0939becfa"
+      ],
+      "date": "2026-12-26",
+      "job": "009",
+      "report": "reports/009.md",
+      "verdict": "fixed"
     }
   },
   "last": 9,
