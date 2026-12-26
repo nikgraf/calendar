@@ -312,14 +312,7 @@
     553,
     554
   ],
-  "running": {
-    "015": {
-      "files": [
-        "apps/desktop/renderer/ui/SlidingColumn.tsx"
-      ],
-      "since": "2026-12-26T17:15:20.759Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
