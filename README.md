@@ -1,6 +1,6 @@
 # Hook checks
 
-**40 of 185 files with React state are checked at their current version.** Updated 2026-12-26 23:16 UTC.
+**42 of 185 files with React state are checked at their current version.** Updated 2026-12-26 23:40 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -43,8 +43,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `BirthdayReminderList.tsx`: ⌘R while a reminder time is half typed saves the time and closes the window instead of reloading it. Opening the window again helps. The fix would have to tell a reload from a close, which the page cannot. ([report](reports/017.md))
 - `BirthdayReminderList.tsx`: Logging out or restarting the Mac while a time is half typed probably stops the logout once (from reading, not run). Nothing is lost. The fix is to save each typed time in the main process instead of holding the window. ([report](reports/017.md))
 - `EditorPanel.tsx`: With a model server chosen that does not respond and no model of the Mac's own, press ⌘N and type to the Assistant within about four seconds of starting the app: when the check gives up, the editor jumps to Form in the middle of the sentence. What was typed is still under the Assistant tab, and closing asks first; keys pressed after the jump are lost. The fix is one condition: stay on the Assistant, which says why it cannot answer, when its field holds words. The field turns off either way. ([report](reports/019.md))
+- `AgentsSection.tsx`: Change an agent's access when the app cannot save it (a full disk, say): the message shows, but the menu keeps the new choice until the access editor is opened again, so it can show less access than the agent has. The fix is to take the edit back when its save fails, a few lines. ([report](reports/021.md))
 
-## Checked (40)
+## Checked (42)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -74,6 +75,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/BirthdayReminderList.tsx` | [fixed](reports/017.md) | 2026-12-26 | `6563035d` | [#557](https://github.com/nikgraf/calendar/pull/557) |
 | `apps/desktop/renderer/MirrorsSection.tsx` | [fixed](reports/018.md) | 2026-12-26 | `cb668642` | [#558](https://github.com/nikgraf/calendar/pull/558) |
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | [rare bug](reports/019.md) | 2026-12-26 | `2666be81` |  |
+| `apps/desktop/renderer/agents/AgentsSection.tsx` | [fixed](reports/021.md) | 2026-12-26 | `2666be81` |  |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
@@ -87,14 +89,14 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
+| `apps/desktop/renderer/agents/CommandLinkLine.tsx` | [correct](reports/021.md) | 2026-12-26 | `2666be81` |  |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 
-## Still to check (145), riskiest first
+## Still to check (143), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
 | `apps/desktop/renderer/calendar/WeekView.tsx` | 36 |  |
-| `apps/desktop/renderer/agents/AgentsSection.tsx` | 35 |  |
 | `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | 34 |  |
 | `apps/desktop/renderer/ai/assistantModel.ts` | 33 |  |
 | `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | 32 |  |
@@ -208,7 +210,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/AdvancedPage.tsx` | 4 |  |
 | `apps/ios/src/ui/settings/NotificationsPage.tsx` | 4 |  |
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | 4 |  |
-| `apps/desktop/renderer/agents/CommandLinkLine.tsx` | 3 |  |
 | `apps/desktop/renderer/agents/useAgentsState.ts` | 3 |  |
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | 3 |  |
 | `apps/desktop/renderer/calendar/sidebar/UpdateCard.tsx` | 3 |  |

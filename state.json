@@ -347,6 +347,27 @@
       ],
       "report": "reports/019.md",
       "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/agents/AgentsSection.tsx": {
+      "commits": [
+        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d"
+      ],
+      "date": "2026-12-26",
+      "job": "021",
+      "notes": [
+        "Change an agent's access when the app cannot save it (a full disk, say): the message shows, but the menu keeps the new choice until the access editor is opened again, so it can show less access than the agent has. The fix is to take the edit back when its save fails, a few lines."
+      ],
+      "report": "reports/021.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/agents/CommandLinkLine.tsx": {
+      "commits": [
+        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d"
+      ],
+      "date": "2026-12-26",
+      "job": "021",
+      "report": "reports/021.md",
+      "verdict": "correct"
     }
   },
   "last": 21,
