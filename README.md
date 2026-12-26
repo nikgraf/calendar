@@ -1,6 +1,6 @@
 # Hook checks
 
-**37 of 185 files with React state are checked at their current version.** Updated 2026-12-26 21:29 UTC.
+**38 of 185 files with React state are checked at their current version.** Updated 2026-12-26 21:30 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -38,8 +38,10 @@ None.
 - `SlidingColumn.tsx`: Open Today, the panel or the sidebar and close it again in the very moment its slide ends (about a sixtieth of a second, a quarter of a second after the first click): the column slides shut empty instead of with its content. Nothing is lost. The same happens when it closes while the window is hidden and the window then shows again. For the first, the fix is one condition: ignore the end of a slide when another one is already on its way. ([report](reports/015.md))
 - `DayTimeline.tsx`: Today (or a tapped day or view) pressed within about 0.2 s of releasing a swipe, while it settles, ends one page past it. Pressing again helps; nothing is lost. Fix: pass the count of jumps to the timeline, as the Mac does since #530, and drop a swipe's late page change. ([report](reports/016.md))
 - `DayTimeline.tsx`: From reading, not run: after Show day the invitation stays shown, so going to Month or Agenda and opening another day opens the grid at the invitation's hour instead of 7:30. Fix: let go of it when the view changes, in CalendarScreen.tsx. ([report](reports/016.md))
+- `BirthdayReminderList.tsx`: ⌘R while a reminder time is half typed saves the time and closes the window instead of reloading it. Opening the window again helps. The fix would have to tell a reload from a close, which the page cannot. ([report](reports/017.md))
+- `BirthdayReminderList.tsx`: Logging out or restarting the Mac while a time is half typed probably stops the logout once (from reading, not run). Nothing is lost. The fix is to save each typed time in the main process instead of holding the window. ([report](reports/017.md))
 
-## Checked (37)
+## Checked (38)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -66,6 +68,7 @@ None.
 | `apps/desktop/renderer/ui/SlidingColumn.tsx` | [rare bug](reports/015.md) | 2026-12-26 | `2d6766ef` |  |
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
 | `apps/ios/src/ui/DayTimeline.tsx` | [fixed](reports/016.md) | 2026-12-26 | `473e814d` | [#556](https://github.com/nikgraf/calendar/pull/556) |
+| `apps/desktop/renderer/BirthdayReminderList.tsx` | [fixed](reports/017.md) | 2026-12-26 | `2666be81` |  |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
@@ -81,11 +84,10 @@ None.
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 
-## Still to check (148), riskiest first
+## Still to check (147), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/BirthdayReminderList.tsx` | 41 |  |
 | `apps/desktop/renderer/MirrorsSection.tsx` | 41 |  |
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | 40 |  |
 | `apps/desktop/renderer/calendar/WeekView.tsx` | 36 |  |
