@@ -327,13 +327,12 @@
     },
     "apps/desktop/renderer/MirrorsSection.tsx": {
       "commits": [
-        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d"
+        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d",
+        "cb668642958a9fa8cf5c770845288b8bd44edc8a"
       ],
       "date": "2026-12-26",
       "job": "018",
-      "notes": [
-        "Move a mirror to another calendar, press Cancel while the save is still out, and the save fails: no message, and the mirror stays as it was. Editing it again helps. The fix is to keep the editor until the save has answered, or a notice of its own."
-      ],
+      "pr": 558,
       "report": "reports/018.md",
       "verdict": "fixed"
     }
@@ -354,7 +353,8 @@
     553,
     554,
     556,
-    557
+    557,
+    558
   ],
   "running": {
     "018": {
