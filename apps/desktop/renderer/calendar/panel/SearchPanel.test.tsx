@@ -1,4 +1,4 @@
-import type { SearchState, useSearchField } from '@calendar/app-state';
+import type { SearchFieldState, SearchState, useSearchField } from '@calendar/app-state';
 import { EventRecord, EventSearchHit, searchQueryKey, type SearchResults } from '@calendar/core';
 import type { KeyboardEvent, ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -27,6 +27,8 @@ vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
   useEffect: (run: () => void, deps: ReadonlyArray<unknown>) => state.effects.push({ deps, run }),
   useEffectEvent: (callback: () => void) => callback,
+  useLayoutEffect: (run: () => void, deps: ReadonlyArray<unknown>) =>
+    state.effects.push({ deps, run }),
   useRef: (initial: unknown) => (state.refs[state.refsRead++] ??= { current: initial }),
   useState: () => [state.walked, (next: unknown) => (state.walked = next)],
 }));
@@ -86,13 +88,23 @@ const found = (word: string): SearchState => ({
   stale: false,
 });
 
+const onAsk = vi.fn();
 const onOpenEvent = vi.fn();
 const nothing = () => {};
+
+let fieldState: SearchFieldState;
+/** Any change to the field, as `useSearchField` makes it: a new state, also for the same words. */
+const change = (text: string) => {
+  fieldState = { labels: new Map(), query: { terms: [text] }, text, version: 0 };
+};
 
 /** Draws the panel, `text` in its field, and runs the effects whose inputs changed. */
 const draw = (search: SearchState, text = search.query.terms.join(' ')): string => {
   state.effects = [];
   state.refsRead = 0;
+  if (fieldState.text !== text) {
+    change(text);
+  }
   const field: ReturnType<typeof useSearchField> = {
     clear: nothing,
     exactly: nothing,
@@ -101,7 +113,7 @@ const draw = (search: SearchState, text = search.query.terms.join(' ')): string 
     setQuery: nothing,
     setText: nothing,
     showQuery: nothing,
-    state: { labels: new Map(), query: { terms: [text] }, text, version: 0 },
+    state: fieldState,
     take: nothing,
     today: '2026-12-23',
   };
@@ -110,7 +122,7 @@ const draw = (search: SearchState, text = search.query.terms.join(' ')): string 
       calendars={[]}
       field={field}
       focusSignal={0}
-      onAsk={nothing}
+      onAsk={onAsk}
       onClose={nothing}
       onOpenEvent={onOpenEvent}
       onOpenTask={nothing}
@@ -147,9 +159,11 @@ const press = (search: SearchState, keys: ReadonlyArray<string>, text?: string) 
 const dentistFailed: SearchState = { ...found('dentist'), failed: true, stale: true };
 
 beforeEach(() => {
+  change('');
   state.ranWith = [];
   state.refs = [];
   state.walked = null;
+  onAsk.mockClear();
   onOpenEvent.mockClear();
   vi.stubGlobal('document', { getElementById: () => null });
 });
@@ -210,4 +224,89 @@ it('still waits when the search before the words typed fails meanwhile', () => {
   draw({ ...found('lunch'), results: null, stale: true });
   draw(found('lunch'));
   expect(onOpenEvent).toHaveBeenCalledExactlyOnceWith(lunch);
+});
+
+// An arrow pressed right after the last letter: Ask, then the answer comes.
+it('keeps the row walked to when the results come in', () => {
+  press({ ...found('lunch'), results: null, stale: true }, ['ArrowDown']);
+  press(found('lunch'), ['ArrowDown', 'Enter']);
+  expect(onAsk).not.toHaveBeenCalled();
+  expect(onOpenEvent).toHaveBeenCalledExactlyOnceWith(lunch);
+});
+
+it('keeps the row walked to when a sync lists another above it', () => {
+  press(found('lunch'), ['ArrowDown', 'ArrowDown']);
+  const added = EventSearchHit.make({ event: event('new', 'Lunch talk'), repeating: false });
+  const upcoming = { hits: [added, ...results.upcoming.hits], total: 3 };
+  press({ ...found('lunch'), results: { ...results, upcoming } }, ['Enter']);
+  expect(onOpenEvent).toHaveBeenCalledExactlyOnceWith(lunch);
+});
+
+// Walked to Ask, typed on, and deleted back to the same words.
+it('starts again from the field once it changed, also back to the same words', () => {
+  press(found('lunch'), ['ArrowDown']);
+  draw({ ...found('lunch'), stale: true }, 'lunch a');
+  press(found('lunch'), ['Enter']);
+  expect(onAsk).not.toHaveBeenCalled();
+  expect(onOpenEvent).toHaveBeenCalledExactlyOnceWith(lunch);
+});
+
+it('opens nothing by itself when a filter changed after Enter', () => {
+  press({ ...found('lunch'), results: null, stale: true }, ['Enter']);
+  change('lunch');
+  draw({ ...found('lunch'), results: null, stale: true });
+  draw(found('lunch'));
+  expect(onOpenEvent).not.toHaveBeenCalled();
+});
+
+/** Lunch's results with a series at their end, `id` the occurrence that stands for it. */
+const withStandup = (id: string): SearchState => {
+  const standup = EventRecord.make({
+    ...event(id, 'Lunch standup'),
+    recurringEventId: 'standup',
+  });
+  const hits = [...results.upcoming.hits, EventSearchHit.make({ event: standup, repeating: true })];
+  return { ...found('lunch'), results: { ...results, upcoming: { hits, total: 3 } } };
+};
+
+// Its next occurrence is over: the one after it stands for the series now.
+it('keeps a series walked to when another occurrence stands for it', () => {
+  press(withStandup('standup__1'), ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown']);
+  press(withStandup('standup__2'), ['Enter']);
+  expect(onOpenEvent).toHaveBeenCalledOnce();
+  expect(onOpenEvent.mock.lastCall?.[0]).toMatchObject({ id: 'standup__2' });
+});
+
+it('opens nothing by itself when a row was walked to after Enter', () => {
+  press({ ...found('lunch'), results: null, stale: true }, ['Enter', 'ArrowDown']);
+  draw(found('lunch'));
+  expect(onOpenEvent).not.toHaveBeenCalled();
+});
+
+it('still opens the top result when an arrow after Enter reached no row', () => {
+  press({ ...found('lunch'), results: null, stale: true }, ['Enter', 'ArrowUp']);
+  draw(found('lunch'));
+  expect(onOpenEvent).toHaveBeenCalledExactlyOnceWith(lunch);
+});
+
+// The list shows its first 100 px; each row is 40 px high.
+it('scrolls to the row walked to when an answer moves it out of view', () => {
+  const list = { getBoundingClientRect: () => ({ bottom: 100, top: 0 }), scrollTop: 0 };
+  state.refs = [{ current: null }, { current: list }];
+  vi.stubGlobal('document', {
+    getElementById: (id: string) => {
+      const top = Number(id.split('-').at(-1)) * 40 - list.scrollTop;
+      return { getBoundingClientRect: () => ({ bottom: top + 40, top }) };
+    },
+  });
+  press(found('lunch'), ['ArrowDown', 'ArrowDown']);
+  draw(found('lunch'));
+  expect(list.scrollTop).toBe(0);
+  const added = ['1', '2', '3'].map((id) =>
+    EventSearchHit.make({ event: event(id, 'Lunch talk'), repeating: false }),
+  );
+  const upcoming = { hits: [...added, ...results.upcoming.hits], total: 5 };
+  draw({ ...found('lunch'), results: { ...results, upcoming } });
+  // The row is the fifth now: 160 to 200 px.
+  expect(list.scrollTop).toBe(100);
 });
