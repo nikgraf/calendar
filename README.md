@@ -1,6 +1,6 @@
 # Hook checks
 
-**32 of 185 files with React state are checked at their current version.** Updated 2026-12-26 10:29 UTC.
+**32 of 185 files with React state are checked at their current version.** Updated 2026-12-26 10:52 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#552](https://github.com/nikgraf/calendar/pull/552) The Assistant's answer leaves the keyboard alone in the form (draft)
 - [#551](https://github.com/nikgraf/calendar/pull/551) Ask's microphone turns off when the Assistant stops being available (draft)
 - [#546](https://github.com/nikgraf/calendar/pull/546) Save goes on to the event you clicked, and Ask keeps its thread
 
@@ -52,7 +53,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/AskScreen.tsx` | [fixed](reports/010.md) | 2026-12-26 | `9d46893b` | [#551](https://github.com/nikgraf/calendar/pull/551) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | fixed | 2026-12-24 | `136aca94` | [#521](https://github.com/nikgraf/calendar/pull/521) |
-| `apps/ios/src/ui/EventEditSheet.tsx` | [fixed](reports/011.md) | 2026-12-26 | `92a46e7b` |  |
+| `apps/ios/src/ui/EventEditSheet.tsx` | [fixed](reports/011.md) | 2026-12-26 | `8d1828dc` | [#552](https://github.com/nikgraf/calendar/pull/552) |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | correct | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |

@@ -233,10 +233,12 @@
     },
     "apps/ios/src/ui/EventEditSheet.tsx": {
       "commits": [
-        "92a46e7b121b40dbb38ee46f12d8fa84629d58b0"
+        "92a46e7b121b40dbb38ee46f12d8fa84629d58b0",
+        "8d1828dcb332c18183d96b0a9350e2fc4589f5cf"
       ],
       "date": "2026-12-26",
       "job": "011",
+      "pr": 552,
       "report": "reports/011.md",
       "verdict": "fixed"
     }
@@ -252,7 +254,8 @@
     547,
     549,
     550,
-    551
+    551,
+    552
   ],
   "running": {
     "011": {
