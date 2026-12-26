@@ -257,13 +257,15 @@
     },
     "apps/desktop/renderer/calendar/panel/SearchPanel.tsx": {
       "commits": [
-        "92a46e7b121b40dbb38ee46f12d8fa84629d58b0"
+        "92a46e7b121b40dbb38ee46f12d8fa84629d58b0",
+        "9f6fd7788330888d2eace42ba59173d89e52ca4b"
       ],
       "date": "2026-12-26",
       "job": "013",
       "notes": [
         "Scroll the results, type on, and open a result or Ask within a fifth of a second: back in the search, the new results start scrolled partway down. Scrolling up helps. The fix is to reset the kept scroll where the search lives, not in the panel."
       ],
+      "pr": 553,
       "report": "reports/013.md",
       "verdict": "fixed"
     }
@@ -280,7 +282,8 @@
     549,
     550,
     551,
-    552
+    552,
+    553
   ],
   "running": {
     "013": {
