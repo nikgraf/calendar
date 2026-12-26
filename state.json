@@ -335,6 +335,18 @@
       "pr": 558,
       "report": "reports/018.md",
       "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/panel/EditorPanel.tsx": {
+      "commits": [
+        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d"
+      ],
+      "date": "2026-12-26",
+      "job": "019",
+      "notes": [
+        "With a model server chosen that does not respond and no model of the Mac's own, press ⌘N and type to the Assistant within about four seconds of starting the app: when the check gives up, the editor jumps to Form in the middle of the sentence. What was typed is still under the Assistant tab, and closing asks first; keys pressed after the jump are lost. The fix is one condition: stay on the Assistant, which says why it cannot answer, when its field holds words. The field turns off either way."
+      ],
+      "report": "reports/019.md",
+      "verdict": "rare bug"
     }
   },
   "last": 19,
