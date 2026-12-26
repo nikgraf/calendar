@@ -312,7 +312,8 @@
     },
     "apps/desktop/renderer/BirthdayReminderList.tsx": {
       "commits": [
-        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d"
+        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d",
+        "6563035d1d09faa0df69df8c4a16ac0fd50138ea"
       ],
       "date": "2026-12-26",
       "job": "017",
@@ -320,6 +321,7 @@
         "⌘R while a reminder time is half typed saves the time and closes the window instead of reloading it. Opening the window again helps. The fix would have to tell a reload from a close, which the page cannot.",
         "Logging out or restarting the Mac while a time is half typed probably stops the logout once (from reading, not run). Nothing is lost. The fix is to save each typed time in the main process instead of holding the window."
       ],
+      "pr": 557,
       "report": "reports/017.md",
       "verdict": "fixed"
     }
@@ -339,7 +341,8 @@
     552,
     553,
     554,
-    556
+    556,
+    557
   ],
   "running": {
     "017": {
