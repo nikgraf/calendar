@@ -253,7 +253,7 @@ function MirrorEditor({
 }: {
   initial: MirrorDraft;
   mirrors: ReadonlyArray<MirrorView>;
-  /** Closes this editor, and no other: a save it was left with calls this late. */
+  /** Closes this editor, and no other: its save can answer after its mirror was deleted. */
   onClose: () => void;
 }) {
   const mutations = useBackendMutations();
@@ -562,14 +562,17 @@ function MirrorEditor({
       {saving.error ? <p className="mt-2 text-sm text-danger">{saving.error}</p> : null}
       <div className="mt-3 flex items-center justify-end gap-2">
         {issue ? <span className="flex-1 text-xs text-ink-secondary">{issue}</span> : null}
-        <Button onClick={onClose}>Cancel</Button>
+        {/* Off with the form: it could not take the save back, and Edit would open on what is stored before it. */}
+        <Button disabled={saving.busy} onClick={onClose}>
+          Cancel
+        </Button>
         <Button
           data-testid="mirror-save"
           disabled={issue !== undefined || saving.busy}
           onClick={() => void save()}
           variant="primary"
         >
-          Save
+          {saving.busy ? 'Saving…' : 'Save'}
         </Button>
       </div>
       {newCalendar ? (

@@ -340,33 +340,16 @@ describe('Calendar mirrors while an answer is slow (fixture EventKit)', () => {
     expect(await name()).toBe('Neighbours and friends');
   });
 
-  it('takes no changes while a save is out, which would close over them', async () => {
+  it('takes no changes and stays open while a save is out', async () => {
     const to = await moveRelatives();
     expect(
       await cdp.evaluate(($) => $.el('[data-testid="mirror-name"]')?.matches(':disabled')),
     ).toBe(true);
+    // Left now, the mirror would open again on the calendar it is leaving.
+    expect(await cdp.evaluate(($) => $.button('Cancel')?.matches(':disabled'))).toBe(true);
     app.holdEventKitWrites(false);
     await cdp.waitUntil(($) => !$.has('[data-testid="mirror-editor"]'));
     await movedTo(to);
-  });
-
-  it("leaves the next mirror's editor open when the last one's save answers", async () => {
-    const to = await moveRelatives();
-    await cdp.evaluate(($) =>
-      $.all<HTMLButtonElement>('[data-testid="mirror-editor"] button')
-        .find((button) => button.textContent === 'Cancel')
-        ?.click(),
-    );
-    await cdp.waitUntil(($) => !$.has('[data-testid="mirror-editor"]'));
-    await edit('trainers');
-    await cdp.waitUntil(($) => $.value('[data-testid="mirror-name"]') === 'Trainers');
-    await setName('Trainers and players');
-
-    app.holdEventKitWrites(false);
-    await movedTo(to);
-    // Asked after the save, so its answer is behind the save's.
-    await switchOff('relatives');
-    expect(await name()).toBe('Trainers and players');
   });
 
   it("keeps an open editor's changes when another mirror's Edit is pressed", async () => {
