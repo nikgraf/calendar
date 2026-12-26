@@ -297,6 +297,49 @@ describe('Converting between events and tasks', () => {
     );
   });
 
+  it('refuses a day the calendar does not have, and a repeat whose end day was emptied', async () => {
+    const { cdp } = app;
+    const refusal = ($: PageKit) => $.text('[data-testid="form-error"]');
+    const button = await cdp.locate('[aria-label="New event"]');
+    await cdp.click(button.x, button.y);
+    await cdp.waitUntil(heading, 'New event');
+    await cdp.showEditorView('form');
+    await cdp.evaluate(($, title: string) => $.setValue(title, 'Impossible day'), TITLE);
+    await cdp.evaluate(($) => $.setValue('select[aria-label="Repeat"]', 'weekly'));
+    await cdp.evaluate(($) => $.setValue('select[aria-label="Repeat ends"]', 'on'));
+    await cdp.evaluate(($) => $.setValue('input[aria-label="Repeat until"]', ''));
+    // The fields sit far down the form: the reason, at its top, comes into view.
+    await cdp.evaluate(($) => {
+      const form = $.el('[data-testid="editor-form"]')!;
+      form.scrollTop = form.scrollHeight;
+    });
+    expect(
+      await cdp.evaluate(($) => $.el('[data-testid="editor-form"]')!.scrollTop),
+    ).toBeGreaterThan(0);
+    await cdp.clickButtonWithText('Save');
+    expect(await cdp.waitForValue(refusal)).toBe('Choose the day the repeat ends.');
+    await cdp.waitUntil(($) => $.el('[data-testid="editor-form"]')!.scrollTop === 0);
+    await cdp.evaluate(($) => $.setValue('select[aria-label="Repeat"]', 'none'));
+    await clickTestId('mode-task');
+    await cdp.waitUntil(heading, 'New task');
+    const novemberEnd = `${isoToday.slice(0, 4)}-11-31`;
+    await cdp.evaluate(
+      ($, day: string) => $.setValue('input[aria-label="Due date"]', day),
+      novemberEnd,
+    );
+    await cdp.clickButtonWithText('Save');
+    expect(await cdp.waitForValue(refusal)).toBe('That due date is not valid.');
+    expect((await readTasks(app.userDataDir)).some((task) => task.title === 'Impossible day')).toBe(
+      false,
+    );
+    await cdp.clickButtonWithText('Cancel');
+    await cdp.answerDiscard(true);
+    await cdp.waitUntil(
+      (_: PageKit, text: string) => !document.body.textContent.includes(text),
+      'New task',
+    );
+  });
+
   it('keeps what one kind cannot hold through a look at the other', async () => {
     const { cdp } = app;
     const times = ($: PageKit) =>

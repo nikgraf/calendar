@@ -1,5 +1,6 @@
 import {
   sameByDay,
+  Temporal,
   type TaskListInfo,
   type TaskPriority,
   type TaskProvider,
@@ -23,6 +24,23 @@ export const offeredTaskLists = (
     (list) =>
       !list.readOnly || (existing?.listId === list.id && existing.accountId === list.accountId),
   );
+
+/**
+ * Why Save refuses a to-do's due day as typed, or undefined. The Mac's
+ * field for a Google task is plain text: a day the month does not have
+ * ("2027-11-31") was saved, and the calendar could not draw the task.
+ */
+export const dueDateError = (date: string): string | undefined => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return 'A due date is required.';
+  }
+  try {
+    Temporal.PlainDate.from(date);
+    return undefined;
+  } catch {
+    return 'That due date is not valid.';
+  }
+};
 
 /** The editor's fields in their submitted form (trimmed, timed-or-not resolved). */
 export interface TaskEditorValues {

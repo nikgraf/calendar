@@ -6,6 +6,7 @@ import {
   recurrenceKeyOn,
   repeatChangedSince,
   repeatDisplaySpec,
+  repeatEndError,
   repeatNumberError,
   repeatSpecFrom,
   ruleOnDay,
@@ -31,6 +32,16 @@ describe('parseRepeatNumber', () => {
     expect(parseRepeatNumber('0')).toBe(1);
     expect(parseRepeatNumber('-4')).toBe(1);
     expect(parseRepeatNumber('3.5')).toBe(3);
+  });
+});
+
+describe('repeatEndError', () => {
+  it('asks for the day a repeat ends on only while the repeat has one', () => {
+    const emptied = { ...seedRepeatFields({ freq: 'weekly' }), ends: 'on' as const };
+    expect(repeatEndError(emptied)).toBe('Choose the day the repeat ends.');
+    expect(repeatEndError({ ...emptied, until: '2027-03-01' })).toBeUndefined();
+    expect(repeatEndError({ ...emptied, ends: 'never' })).toBeUndefined();
+    expect(repeatEndError({ ...emptied, repeat: 'none' })).toBeUndefined();
   });
 });
 

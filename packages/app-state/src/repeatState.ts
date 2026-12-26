@@ -1,10 +1,12 @@
 import {
   type ByDay,
+  byDayError,
   type MonthlyOrdinal,
   monthlyOrdinalOf,
   type RecurrenceFrequency,
   type RecurrenceRuleSpec,
   recurrenceLabel,
+  repeatUntilError,
   sortWeekdays,
   type TaskRecurrence,
   type Weekday,
@@ -199,6 +201,30 @@ export const repeatSpecFrom = (
     interval: parseRepeatNumber(fields.interval),
     ...(fields.ends === 'on' && fields.until ? { untilDate: fields.until } : {}),
   };
+};
+
+/**
+ * Why a repeat that ends "on date" is refused, or undefined: its day was
+ * emptied. The rule the fields make has no end then, and would be saved
+ * as one that repeats for good.
+ */
+export const repeatEndError = (fields: RepeatFields): string | undefined =>
+  fields.repeat !== 'none' && fields.ends === 'on' && fields.until === ''
+    ? 'Choose the day the repeat ends.'
+    : undefined;
+
+/** Save's checks of a reminder's repeat fields, numbers as typed, from its first day. */
+export const repeatFieldsError = (fields: RepeatFields, anchorIso: string): string | undefined => {
+  const spec = repeatSpecFrom(fields, anchorIso);
+  return spec === undefined
+    ? undefined
+    : (repeatNumberError(fields.interval, 'The repeat interval') ??
+        (fields.ends === 'after'
+          ? repeatNumberError(fields.count, 'The occurrence count')
+          : undefined) ??
+        byDayError(spec) ??
+        repeatEndError(fields) ??
+        repeatUntilError(spec, anchorIso));
 };
 
 /**
