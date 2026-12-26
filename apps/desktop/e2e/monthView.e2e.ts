@@ -274,7 +274,15 @@ describe('the month view', () => {
       $.el(`[data-testid="${id}"]`)?.click();
       return new Promise<ReadonlyArray<ReturnType<typeof wheel>>>((resolve) => {
         // Once React has drawn the pick.
-        setTimeout(() => resolve([before, wheel()]), 0);
+        setTimeout(() => {
+          const after = wheel();
+          // What the flick still scrolls before the browser stops it.
+          const row = $.el('[data-testid="month-grid"] [data-week]');
+          if (scroller && row) {
+            scroller.scrollTop += 0.6 * row.getBoundingClientRect().height;
+          }
+          resolve([before, after]);
+        }, 0);
       });
     }, `mini-day-${picked.toString()}`);
     expect(stopped).toEqual([
@@ -285,8 +293,12 @@ describe('the month view', () => {
     expect(await newEventDay()).toBe(picked.toString());
   });
 
-  it('scrolls again as soon as the flick before a jump is over', async () => {
+  it('scrolls again as soon as the flick before a jump is over', async ({ onTestFinished }) => {
+    // The jump lands at once: nothing but the hold keeps it in place.
+    await app.cdp.reducedMotion('reduce');
+    onTestFinished(() => app.cdp.reducedMotion());
     await showThisMonth();
+    const next = today.with({ day: 1 }).add({ months: 1 });
     // The stream's last event came 60 ms ago, so 90 of the 150 quiet ones
     // that end it are left. Both timers run in the page: the list's is due
     // before this one, however slow the machine.
@@ -298,9 +310,18 @@ describe('the month view', () => {
       $.el('[data-testid="nav-next"]')?.click();
       return new Promise<string | undefined>((resolve) => {
         setTimeout(() => resolve(scroller?.style.overflowY), 110);
+        // What the flick still scrolls before the browser stops it, once
+        // React has drawn the jump.
+        setTimeout(() => {
+          const row = $.el('[data-testid="month-grid"] [data-week]');
+          if (scroller && row) {
+            scroller.scrollTop += 0.6 * row.getBoundingClientRect().height;
+          }
+        }, 0);
       });
     });
     expect(overflow).toBe('');
+    await resting(firstWeek(next), monthTitle(next));
   });
 
   it('stays on the month an arrow picked while a flick coasts on', async ({ onTestFinished }) => {
