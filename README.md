@@ -1,6 +1,6 @@
 # Hook checks
 
-**23 of 184 files with React state are checked at their current version.** Updated 2026-12-26 03:14 UTC.
+**24 of 184 files with React state are checked at their current version.** Updated 2026-12-26 03:41 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -21,6 +21,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `editorModel.ts`: Pick a place from the suggestions and press Save, or page to another draft and back, before Apple Maps has answered: the event keeps the right location text but not the exact map pin, so the map later goes by the text. A fix would make Save wait briefly for the answer, with a limit for a slow or missing connection, and hand a late answer to the draft it was picked for. ([report](reports/004.md))
 - `editorModel.ts`: Answer an invitation when the app cannot store the answer: an error shows, but the reply you pressed stays marked as if it were given. Pressing it again retries. The fix is to go back to the stored reply when the last answer fails. ([report](reports/004.md))
 - `editorModel.ts`: Make a repeating event all-day, give it another last day and move it to another calendar, all in one Save for all events. If only the move fails, the rest is already saved, and pressing Save again is refused with “An all-day repeating event moves one occurrence at a time”. Nothing is lost: close the editor and move the event from there. The fix is to compare with what the first Save wrote. ([report](reports/004.md))
+- `taskEditorModel.ts`: An event draft whose repeat end day is emptied and that is then paged away from is kept as a repeat without an end, and "Add all" would write it so. Coming back shows "Never". The fix is to keep the typed repeat fields per event draft, as to-do drafts do. ([report](reports/008.md))
 - `useMonthScroll.ts`: In a window too short for six weeks (about 480 px high or less), the month view opens on the month's first week, so a day late in the month, today included, can be below the edge until you press Today. From reading the code. The fix is to open as Today does, one call. ([report](reports/006.md))
 - `useMonthScroll.ts`: In such a short window, change its height and then save a new event in a week the change hid or uncovered: the list may not move to it, or moves without need. From reading the code. The fix is to say the weeks on screen after a resize too. ([report](reports/006.md))
 - `useMonthScroll.ts`: Save a new event for another month while the list is still scrolling, and a scroll lands in the same few milliseconds: the list can go to the month scrolled past instead. The event is saved. Seen in the model only. The fix is to commit the day and the jump in one step. ([report](reports/006.md))
@@ -30,7 +31,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `MonthGrid.tsx`: Press the next arrow and the previous one (or Today) almost at once, before the list has begun to move. The second press is lost and the view ends on the next month; pressing again helps. The fix is to not take the list for being there already while a scroll is on its way, and it also has to cover iOS ignoring a scroll to where the list still is. ([report](reports/007.md))
 - `MonthGrid.tsx`: Flick the month and tap Show day on the invitation card while the list still coasts, for a day already on screen. The list coasts on, and if it reaches another month the shown day is lost; tapping again helps. The fix is to stop the list on its week when the day is on screen. ([report](reports/007.md))
 
-## Checked (23)
+## Checked (24)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -42,6 +43,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/CalendarApp.tsx` | [fixed](reports/005.md) | 2026-12-25 | `889049ff` | [#546](https://github.com/nikgraf/calendar/pull/546) |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `2a8373f6` | [#547](https://github.com/nikgraf/calendar/pull/547) |
 | `apps/ios/src/ui/MonthGrid.tsx` | [rare bug](reports/007.md) | 2026-12-26 | `54c78875` |  |
+| `packages/app-state/src/taskEditorModel.ts` | [fixed](reports/008.md) | 2026-12-26 | `54c78875` |  |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | fixed | 2026-12-24 | `a7cc7236` | [#528](https://github.com/nikgraf/calendar/pull/528) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
@@ -58,11 +60,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 
-## Still to check (161), riskiest first
+## Still to check (160), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `packages/app-state/src/taskEditorModel.ts` | 69 | changed since 2026-12-24 |
 | `packages/app-state/src/hooks.ts` | 68 |  |
 | `apps/ios/src/ui/AskScreen.tsx` | 63 |  |
 | `apps/ios/src/ui/EventEditSheet.tsx` | 49 |  |

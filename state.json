@@ -43,10 +43,14 @@
     },
     "packages/app-state/src/taskEditorModel.ts": {
       "commits": [
-        "104bf41c5a37d54e7c129ea4afed977d767db20f"
+        "54c788755eac0e7d5ed532d053a402d0939becfa"
       ],
-      "date": "2026-12-24",
-      "pr": 529,
+      "date": "2026-12-26",
+      "job": "008",
+      "notes": [
+        "An event draft whose repeat end day is emptied and that is then paged away from is kept as a repeat without an end, and \"Add all\" would write it so. Coming back shows \"Never\". The fix is to keep the typed repeat fields per event draft, as to-do drafts do."
+      ],
+      "report": "reports/008.md",
       "verdict": "fixed"
     },
     "packages/app-state/src/findTimeModel.ts": {
