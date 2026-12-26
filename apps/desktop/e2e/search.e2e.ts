@@ -377,6 +377,35 @@ describe('Search', () => {
     await cdp.waitUntil(($) => $.el('[data-testid="panel"]')?.dataset.panelKind === 'search');
   });
 
+  it('keeps the row walked to when its results come in, and starts again once the words changed', async () => {
+    const { cdp } = app;
+    await search('harbour');
+    const askLit = ($: PageKit) =>
+      $.el('[data-testid="search-ask"]')?.getAttribute('aria-selected') === 'true';
+    // ↓ at once, inside the debounce: on Ask, and still there with the results.
+    await cdp.evaluate(($, input: string) => $.el<HTMLInputElement>(input)!.select(), INPUT);
+    await cdp.type(INPUT, 'harbour lunch');
+    await press('ArrowDown');
+    await cdp.waitUntil(
+      ($) => $.text('[data-testid="search-title"]') === 'Harbour lunch at the pier',
+    );
+    await cdp.waitUntil(settled);
+    expect(await cdp.evaluate(askLit)).toBe(true);
+    // Typed on and deleted back to the same words: nothing is walked to.
+    await cdp.type(INPUT, 'x');
+    await cdp.waitUntil(fieldIs, INPUT, 'harbour lunchx');
+    await press('Backspace');
+    await cdp.waitUntil(fieldIs, INPUT, 'harbour lunch');
+    await cdp.waitUntil(settled);
+    expect(await cdp.evaluate(askLit)).toBe(false);
+    await cdp.pressEnter();
+    await cdp.waitUntil(
+      ($) => $.text('[data-testid="inspector-title"]') === 'Harbour lunch at the pier',
+    );
+    await cdp.clickTestId('inspector-back');
+    await cdp.waitUntil(($) => $.el('[data-testid="panel"]')?.dataset.panelKind === 'search');
+  });
+
   it('offers a calendar the words name: ↑↓ walk Ask, the offer and the results as one list, ↩ takes it as a token', async () => {
     const { cdp } = app;
     await search('harbour wor');

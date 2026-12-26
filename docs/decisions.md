@@ -401,6 +401,11 @@ These choices still shape Solunivo. For how they work, see the
   edit: a list that could not be refreshed may be wrong. Rejected: keeping the
   results under the message, which reads as an answer to the new words. Open:
   a failed search is not tried again until the words or the data change.
+- **The highlight in the Mac's search belongs to a row** (2026-12-26, #553),
+  not to a place in the list: new results keep it on that row, a series counts
+  as one, and any change to the field drops it. Before, every new answer
+  cleared it, which lost an arrow pressed right after typing. Rejected: only
+  dropping it on each keystroke, which leaves that and a sync that moves it.
 - **A sync pass that changed nothing tells nobody** (2026-12-17, #485).
   Writes a pass repeats (calendar and task lists, pulled tasks, Reminders
   snapshots, stale-row deletes) notify only when a row changed, so search

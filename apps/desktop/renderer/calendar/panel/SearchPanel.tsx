@@ -1,4 +1,5 @@
 import {
+  type SearchFieldState,
   type SearchFieldSuggestion,
   searchFieldSuggestions,
   type SearchState,
@@ -61,6 +62,22 @@ type Row =
   | { readonly hit: EventSearchHit; readonly kind: 'event' }
   | { readonly kind: 'suggestion'; readonly suggestion: SearchFieldSuggestion }
   | { readonly kind: 'task'; readonly task: TaskRecord };
+
+/** What a row is, wherever the next answer lists it: a series, whichever occurrence stands for it. */
+const rowId = (row: Row): string => {
+  switch (row.kind) {
+    case 'ask':
+      return 'ask';
+    case 'event': {
+      const { accountId, calendarId, id, recurringEventId } = row.hit.event;
+      return `event:${accountId}:${calendarId}:${recurringEventId ?? id}`;
+    }
+    case 'suggestion':
+      return row.suggestion.id;
+    case 'task':
+      return `task:${row.task.accountId}:${row.task.listId}:${row.task.id}`;
+  }
+};
 
 /** One group of rows under its heading; a cut-short group says so. */
 function RowGroup({
@@ -240,13 +257,16 @@ export function SearchPanel({
   ];
   const firstResult = rows.findIndex((row) => row.kind === 'event' || row.kind === 'task');
 
-  // The row the arrows walked to, for the text and results it was walked
-  // over: a new word or a new answer starts again from the field.
-  const listing = `${text}|${search.key}|${String(search.stale)}`;
-  const [walked, setWalked] = useState<{ readonly index: number; readonly listing: string } | null>(
-    null,
-  );
-  const highlight = walked?.listing === listing && walked.index < rows.length ? walked.index : null;
+  // The row the arrows walked to: it stays with that row when an answer or
+  // a sync moves it. Any change to the field starts again from the field,
+  // also one that comes back to the same words: its state is then a new one.
+  const [walked, setWalked] = useState<{
+    readonly field: SearchFieldState;
+    readonly id: string;
+  } | null>(null);
+  const walkedIndex =
+    walked?.field === field.state ? rows.findIndex((row) => rowId(row) === walked.id) : -1;
+  const highlight = walkedIndex === -1 ? null : walkedIndex;
 
   const reveal = (index: number) => {
     const list = listRef.current;
@@ -262,6 +282,15 @@ export function SearchPanel({
       list.scrollTop += box.bottom - shown.bottom;
     }
   };
+
+  // An answer or a sync that moves the row walked to brings it into view:
+  // Enter opens it. After the scroll to a new query's top, above.
+  const revealWalked = useEffectEvent(() => {
+    if (highlight !== null) {
+      reveal(highlight);
+    }
+  });
+  useLayoutEffect(() => revealWalked(), [highlight, search.key]);
 
   const openEvent = onOpenEvent;
   const openTask = onOpenTask;
@@ -279,9 +308,10 @@ export function SearchPanel({
 
   // Enter pressed while the results still answer an earlier text (the
   // debounce, the lookup) opens the top result of what was typed once its
-  // results are in; typing on cancels it, and so does a failure of those
-  // words: a sync may run the search again much later.
-  const enterWaits = useRef(false);
+  // results are in. It waits for the field as it was then: typing on or a
+  // changed filter cancels it, and so do an arrow, which picks a row, and a
+  // failure of those words: a sync may run the search again much later.
+  const enterWaits = useRef<SearchFieldState | null>(null);
   const openWaited = useEffectEvent(() => {
     const top = rows[firstResult];
     if (top !== undefined) {
@@ -289,13 +319,13 @@ export function SearchPanel({
     }
   });
   useEffect(() => {
-    if (failedAsTyped) {
-      enterWaits.current = false;
-    } else if (enterWaits.current && !search.stale) {
-      enterWaits.current = false;
+    if (failedAsTyped || enterWaits.current !== field.state) {
+      enterWaits.current = null;
+    } else if (!search.stale) {
+      enterWaits.current = null;
       openWaited();
     }
-  }, [failedAsTyped, search.results, search.stale]);
+  }, [failedAsTyped, field.state, search.results, search.stale]);
 
   const onKey = (key: KeyboardEvent<HTMLInputElement>) => {
     if (key.nativeEvent.isComposing) {
@@ -309,8 +339,10 @@ export function SearchPanel({
           : highlight === null || highlight === 0
             ? null
             : highlight - 1;
-      setWalked(next === null || next < 0 ? null : { index: next, listing });
-      if (next !== null && next >= 0) {
+      const row = next === null ? undefined : rows[next];
+      setWalked(row === undefined ? null : { field: field.state, id: rowId(row) });
+      if (next !== null && row !== undefined) {
+        enterWaits.current = null;
         reveal(next);
       }
     } else if (key.key === 'Enter' && key.metaKey) {
@@ -325,7 +357,7 @@ export function SearchPanel({
       if (walkedTo !== undefined) {
         act(walkedTo);
       } else if (search.stale && !failedAsTyped) {
-        enterWaits.current = true;
+        enterWaits.current = field.state;
       } else if (top !== undefined) {
         act(top);
       }
@@ -469,10 +501,7 @@ export function SearchPanel({
               autoComplete="off"
               className="min-w-24 flex-1 bg-transparent py-0.5 text-sm text-ink outline-none placeholder:text-ink-secondary"
               data-testid="search-input"
-              onChange={(event) => {
-                enterWaits.current = false;
-                field.setText(event.target.value);
-              }}
+              onChange={(event) => field.setText(event.target.value)}
               onKeyDown={onKey}
               placeholder={hasSearchFilters(query) ? '' : 'Search events and tasks'}
               ref={inputRef}
