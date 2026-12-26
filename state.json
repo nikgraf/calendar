@@ -131,7 +131,8 @@
     },
     "apps/desktop/renderer/calendar/useMonthScroll.ts": {
       "commits": [
-        "54c788755eac0e7d5ed532d053a402d0939becfa"
+        "54c788755eac0e7d5ed532d053a402d0939becfa",
+        "2a8373f6f43c36dbc417f6fbfb16fac5c7e6fb9c"
       ],
       "date": "2026-12-26",
       "job": "006",
@@ -140,6 +141,7 @@
         "In such a short window, change its height and then save a new event in a week the change hid or uncovered: the list may not move to it, or moves without need. From reading the code. The fix is to say the weeks on screen after a resize too.",
         "Save a new event for another month while the list is still scrolling, and a scroll lands in the same few milliseconds: the list can go to the month scrolled past instead. The event is saved. Seen in the model only. The fix is to commit the day and the jump in one step."
       ],
+      "pr": 547,
       "report": "reports/006.md",
       "verdict": "fixed"
     },
@@ -191,7 +193,8 @@
     537,
     543,
     544,
-    546
+    546,
+    547
   ],
   "running": {
     "006": {

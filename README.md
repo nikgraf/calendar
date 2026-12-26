@@ -1,6 +1,6 @@
 # Hook checks
 
-**22 of 184 files with React state are checked at their current version.** Updated 2026-12-26 00:50 UTC.
+**22 of 184 files with React state are checked at their current version.** Updated 2026-12-26 01:10 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#547](https://github.com/nikgraf/calendar/pull/547) Going to a day stops a flick that still coasts in the Mac's month view (draft)
 - [#546](https://github.com/nikgraf/calendar/pull/546) Save goes on to the event you clicked, and Ask keeps its thread (draft)
 
 ## Rare bugs and open questions, your call
@@ -36,7 +37,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/EditorHost.tsx` | fixed | 2026-12-24 | `c60b20ad` | [#536](https://github.com/nikgraf/calendar/pull/536) |
 | `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#543](https://github.com/nikgraf/calendar/pull/543) |
 | `apps/desktop/renderer/calendar/CalendarApp.tsx` | [fixed](reports/005.md) | 2026-12-25 | `889049ff` | [#546](https://github.com/nikgraf/calendar/pull/546) |
-| `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `54c78875` |  |
+| `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `2a8373f6` | [#547](https://github.com/nikgraf/calendar/pull/547) |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | fixed | 2026-12-24 | `a7cc7236` | [#528](https://github.com/nikgraf/calendar/pull/528) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
