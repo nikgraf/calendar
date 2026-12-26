@@ -179,6 +179,8 @@ export function AskScreen() {
   const demo = !ready && params.lesson === '1' && q === LESSON_ASK_QUESTION;
   const host = useEditorHost();
   // Another tab in front keeps this screen mounted: the microphone ends with it.
+  // A model server that stops answering puts a notice in the bar's place, and
+  // the microphone's stop button goes with the bar: it ends then too.
   const focused = useIsFocused();
   // Whether this screen is what the person looks at: not once it was left,
   // another tab came in front, or a row's sheet opened over it.
@@ -204,7 +206,7 @@ export function AskScreen() {
     dropPhrase: thread.drop,
     // Hands-free waits for the question on its way, as typing does.
     hold: thread.pending !== null,
-    off: !focused,
+    off: !focused || !ready,
     onPhrase: thread.ask,
     speech,
   });
