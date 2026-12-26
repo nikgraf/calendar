@@ -324,7 +324,6 @@ export function SearchPanel({
     }
     if (key.key === 'ArrowDown' || key.key === 'ArrowUp') {
       key.preventDefault();
-      enterWaits.current = null;
       const next =
         key.key === 'ArrowDown'
           ? Math.min((highlight ?? -1) + 1, rows.length - 1)
@@ -334,6 +333,7 @@ export function SearchPanel({
       const row = next === null ? undefined : rows[next];
       setWalked(row === undefined ? null : { field: field.state, id: rowId(row) });
       if (next !== null && row !== undefined) {
+        enterWaits.current = null;
         reveal(next);
       }
     } else if (key.key === 'Enter' && key.metaKey) {

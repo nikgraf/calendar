@@ -280,3 +280,9 @@ it('opens nothing by itself when a row was walked to after Enter', () => {
   draw(found('lunch'));
   expect(onOpenEvent).not.toHaveBeenCalled();
 });
+
+it('still opens the top result when an arrow after Enter reached no row', () => {
+  press({ ...found('lunch'), results: null, stale: true }, ['Enter', 'ArrowUp']);
+  draw(found('lunch'));
+  expect(onOpenEvent).toHaveBeenCalledExactlyOnceWith(lunch);
+});
