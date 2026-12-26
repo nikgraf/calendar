@@ -9,11 +9,6 @@ nodeLinker: hoisted
 # non-registry (git/url) subdeps are blocked for fresh resolutions.
 minimumReleaseAge: 2880 # 2 days
 trustPolicy: no-downgrade
-# Legacy transitive pins that predate their packages' provenance — they
-# register as trust downgrades without being ones. Audit when bumped.
-trustPolicyExclude:
-  - semver@6.3.1
-  - '@octokit/endpoint@9.0.6'
 blockExoticSubdeps: true
 
 catalog:
@@ -37,12 +32,6 @@ catalog:
   vite-plus: 1.11.1
   vitest: 5.1.2
 
-onlyBuiltDependencies:
-  - '@swc/core'
-  - '@tailwindcss/oxide'
-  - electron
-  - unrs-resolver
-
 overrides:
   # The react-dom pnpm installs for Expo's optional web peer
   # (@expo/metro-runtime) would otherwise be the newest, past the 19.3 hold.
@@ -53,7 +42,6 @@ overrides:
 allowBuilds:
   # Optional native tracing inside eas-cli; the JS stub fallback is fine.
   dtrace-provider: false
-  msgpackr-extract: false
   # Pulled in by eas-cli; its postinstall only prints a notice.
   protobufjs: false
   # Its postinstall downloads prebuilt llama.cpp binaries from a GitHub
