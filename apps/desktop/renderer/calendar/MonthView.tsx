@@ -368,9 +368,10 @@ export function MonthView({
         ))}
       </div>
       {/* Scrolls natively, then settles on a week; only the rows near the
-          viewport are drawn, each where it sits in the whole list. */}
+          viewport are drawn, each where it sits in the whole list. The
+          scroll bar keeps its room when a jump stops a coasting trackpad. */}
       <div
-        className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
+        className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] [scrollbar-gutter:stable]"
         data-testid="month-scroller"
         ref={scrollerRef}
       >

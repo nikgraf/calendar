@@ -97,10 +97,12 @@ export const useMonthScroll = ({
     let frame: number | null = null;
     let settleTimer: ReturnType<typeof setTimeout> | null = null;
     let lastWheelMs = Number.NEGATIVE_INFINITY;
-    // A trackpad stream running when a jump began (a flick still coasting):
-    // its events are swallowed until it ends, or its momentum would take
-    // the list back from the jump.
-    let swallowing = false;
+    // A trackpad stream running when a jump began (a flick still coasting)
+    // is swallowed until it goes quiet, or its momentum would take the list
+    // back from the jump: set while it is. A page can refuse a trackpad
+    // stream only at its first event, so the list also stops scrolling
+    // natively meanwhile (`scrollTop` still moves it).
+    let swallowTimer: ReturnType<typeof setTimeout> | null = null;
     // Where the running glide ends, in rows (a resize keeps its target).
     let glideToRows = 0;
     // The scroll bar's thumb is held: the list does not settle under it.
@@ -143,6 +145,18 @@ export const useMonthScroll = ({
       };
       frame = requestAnimationFrame(step);
     };
+    const endSwallow = (scroller: HTMLElement) => {
+      if (swallowTimer !== null) {
+        clearTimeout(swallowTimer);
+        swallowTimer = null;
+        scroller.style.overflowY = '';
+      }
+    };
+    const swallow = (scroller: HTMLElement) => {
+      endSwallow(scroller);
+      scroller.style.overflowY = 'hidden';
+      swallowTimer = setTimeout(() => endSwallow(scroller), WHEEL_GAP_MS);
+    };
     /** The list scrolled: report it unless a glide moved it, and settle once it rests. */
     const scrolled = (scroller: HTMLElement) => {
       if (frame !== null) {
@@ -178,12 +192,23 @@ export const useMonthScroll = ({
         }
         scrolled(scroller);
       },
+      /** The view was sent to a day: a trackpad stream still coasting is swallowed until it ends. */
+      jumped: (scroller: HTMLElement) => {
+        if (performance.now() - lastWheelMs < WHEEL_GAP_MS) {
+          swallow(scroller);
+        } else {
+          endSwallow(scroller);
+        }
+      },
       /**
-       * The view was sent to a day: a trackpad stream still coasting is
-       * swallowed until it ends, or its momentum would carry the list on.
+       * Keeps the list on `row` while a swallowed stream may still move it:
+       * a frame or two pass before the browser stops scrolling it.
        */
-      jumped: () => {
-        swallowing = performance.now() - lastWheelMs < WHEEL_GAP_MS;
+      keepOn: (scroller: HTMLElement, row: number) => {
+        if (swallowTimer !== null && frame === null) {
+          const end = scroller.scrollHeight - scroller.clientHeight;
+          glide(scroller, Math.min(row * latest.current.rowHeight, end), SETTLE_MS);
+        }
       },
       /** Where the list will rest, in rows: a glide's end while one runs. */
       restingRows: (scroller: HTMLElement) => (frame !== null ? glideToRows : rowsNow(scroller)),
@@ -196,19 +221,25 @@ export const useMonthScroll = ({
       },
       scrolled,
       stop,
+      /** The list goes away. */
+      stopAll: (scroller: HTMLElement) => {
+        stop();
+        endSwallow(scroller);
+      },
       /** Another input took over: the list follows it, reports and settles. */
       takeOver: (scroller: HTMLElement) => {
         stop();
         scrolled(scroller);
       },
       /** A wheel event: whether it continues a stream to swallow. */
-      wheel: (timeMs: number): 'swallow' | 'take' => {
+      wheel: (scroller: HTMLElement, timeMs: number): 'swallow' | 'take' => {
         const gap = timeMs - lastWheelMs;
         lastWheelMs = timeMs;
-        if (swallowing && gap < WHEEL_GAP_MS) {
+        if (swallowTimer !== null && gap < WHEEL_GAP_MS) {
+          swallow(scroller);
           return 'swallow';
         }
-        swallowing = false;
+        endSwallow(scroller);
         return 'take';
       },
     };
@@ -220,6 +251,7 @@ export const useMonthScroll = ({
     if (scroller && rowHeight > 0) {
       motion.resized();
       scroller.scrollTop = position.current * rowHeight;
+      motion.keepOn(scroller, Math.round(position.current));
     }
   }, [base, motion, rowHeight]);
 
@@ -239,7 +271,10 @@ export const useMonthScroll = ({
       // December's last row stays Jan 1, for a new event too). A stream
       // still coasting would carry it off: it ends here.
       inView.current = monthAtScroll(base, resting).toString();
-      motion.jumped();
+      if (measured) {
+        motion.jumped(scroller);
+        motion.keepOn(scroller, Math.round(resting));
+      }
       return;
     }
     inView.current = monthAtScroll(
@@ -247,7 +282,9 @@ export const useMonthScroll = ({
       target.row,
     ).toString();
     motion.stop();
-    motion.jumped();
+    if (scroller) {
+      motion.jumped(scroller);
+    }
     if (target.kind === 'rebuild' || !scroller || rowHeight === 0) {
       position.current = target.row;
       setTopRow(target.row);
@@ -266,6 +303,7 @@ export const useMonthScroll = ({
       position.current = offset / rowHeight;
       setTopRow(Math.floor(position.current));
       scroller.scrollTop = offset;
+      motion.keepOn(scroller, target.row);
       return;
     }
     motion.glide(scroller, offset, Math.abs(offset - scroller.scrollTop) / rowHeight);
@@ -310,7 +348,7 @@ export const useMonthScroll = ({
     // The trackpad takes over from the list's own motion, unless it is a
     // stream that was coasting when a jump began.
     const onWheel = (event: WheelEvent) => {
-      if (motion.wheel(event.timeStamp) === 'swallow') {
+      if (motion.wheel(scroller, event.timeStamp) === 'swallow') {
         event.preventDefault();
       } else {
         motion.takeOver(scroller);
@@ -342,7 +380,7 @@ export const useMonthScroll = ({
       scroller.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp, true);
       window.removeEventListener('pointercancel', onPointerUp, true);
-      motion.stop();
+      motion.stopAll(scroller);
     };
   }, [latest, motion, onWeeksLatest]);
 

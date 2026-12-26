@@ -281,6 +281,58 @@ describe('the month view', () => {
     expect(await newEventDay()).toBe(picked.toString());
   });
 
+  it('stays on the month an arrow picked while a flick coasts on', async ({ onTestFinished }) => {
+    await showThisMonth();
+    const next = today.with({ day: 1 }).add({ months: 1 });
+    // A trackpad's momentum, as Chromium sends it: only a stream's first
+    // event can be refused, so a refusal here changes nothing. Scripted
+    // events keep the stream going, real ones below scroll the list.
+    await app.cdp.evaluate(($) => {
+      const scroller = $.el('[data-testid="month-scroller"]');
+      const ignoreRefusal = (event: Event) => {
+        event.preventDefault = () => {};
+      };
+      window.addEventListener('wheel', ignoreRefusal, true);
+      const stream = setInterval(
+        () => scroller?.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 1 })),
+        16,
+      );
+      window.addEventListener(
+        'e2e-flick-over',
+        () => {
+          clearInterval(stream);
+          window.removeEventListener('wheel', ignoreRefusal, true);
+        },
+        { once: true },
+      );
+    });
+    const flickOver = () =>
+      app.cdp.evaluate(() => {
+        window.dispatchEvent(new Event('e2e-flick-over'));
+        // Past the quiet that ends a stream, and the settle after it.
+        return new Promise<void>((resolve) => {
+          setTimeout(resolve, 500);
+        });
+      });
+    onTestFinished(flickOver);
+    await app.cdp.clickTestId('nav-next');
+    await resting(firstWeek(next), monthTitle(next));
+    const box = await app.cdp.locate('[data-testid="month-scroller"]');
+    for (let step = 0; step < 4; step += 1) {
+      await app.cdp.wheel(box.x, box.y, 0, 120);
+    }
+    await flickOver();
+    await resting(firstWeek(next), monthTitle(next));
+    // The next flick scrolls the list again.
+    await app.cdp.wheel(box.x, box.y, 0, 120);
+    await expect
+      .poll(async () => {
+        const state = await listState(app);
+        return state.offRow < 1 && state.topWeek !== firstWeek(next);
+      })
+      .toBe(true);
+  });
+
   it('keeps a day picked before the list has said how far it scrolled', async ({
     onTestFinished,
   }) => {
