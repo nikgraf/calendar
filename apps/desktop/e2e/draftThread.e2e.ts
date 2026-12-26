@@ -710,6 +710,15 @@ describe('The draft thread', () => {
     await cdp.waitUntil(titleIs, TITLE, 'Sport');
     expect(await cdp.evaluate(valueOf, ENDS)).toBe('on');
     expect(await cdp.evaluate(valueOf, UNTIL)).toBe('');
+
+    // A turn that leaves the repeat alone leaves the emptied day too.
+    await cdp.showEditorView('assistant');
+    await cdp.say('| | 14:00-15:00');
+    await cdp.waitUntil(blockAt, '14:00');
+    await cdp.showEditorView('form');
+    await cdp.waitUntil(($, field: string) => $.value(field) === '14:00', START);
+    expect(await cdp.evaluate(valueOf, ENDS)).toBe('on');
+    expect(await cdp.evaluate(valueOf, UNTIL)).toBe('');
     await leaveEditor(cdp);
   });
 

@@ -849,14 +849,13 @@ export const useThreadEditor = ({
     taskModel.setListKey(draftListKey({ ...draft, extras }, taskLists, taskModel.listKey));
     taskModel.restoreReminderFields(extras?.reminder, item.prefill);
     taskModel.setNotes(extras?.taskNotes ?? '');
-    const { kind: shownAs } = kinds.show(item);
-    if (item.kind === 'event') {
+    const as = kinds.show(item);
+    if (as.kind === 'event') {
       // As typed for this draft, never as the one that left had it.
       eventModel.restoreRepeatFields(
-        repeatFieldsFor(item.prefill.recurrence, extras?.repeat, item.prefill.date),
+        repeatFieldsFor(as.prefill.recurrence, extras?.repeat, as.prefill.date),
       );
-    }
-    if (shownAs === 'task') {
+    } else {
       eventModel.setLocation(extras?.hidden?.location ?? '');
       if (extras?.undated) {
         taskModel.clearDueDate?.();
