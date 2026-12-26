@@ -27,6 +27,8 @@ vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
   useEffect: (run: () => void, deps: ReadonlyArray<unknown>) => state.effects.push({ deps, run }),
   useEffectEvent: (callback: () => void) => callback,
+  useLayoutEffect: (run: () => void, deps: ReadonlyArray<unknown>) =>
+    state.effects.push({ deps, run }),
   useRef: (initial: unknown) => (state.refs[state.refsRead++] ??= { current: initial }),
   useState: () => [state.walked, (next: unknown) => (state.walked = next)],
 }));
@@ -285,4 +287,26 @@ it('still opens the top result when an arrow after Enter reached no row', () => 
   press({ ...found('lunch'), results: null, stale: true }, ['Enter', 'ArrowUp']);
   draw(found('lunch'));
   expect(onOpenEvent).toHaveBeenCalledExactlyOnceWith(lunch);
+});
+
+// The list shows its first 100 px; each row is 40 px high.
+it('scrolls to the row walked to when an answer moves it out of view', () => {
+  const list = { getBoundingClientRect: () => ({ bottom: 100, top: 0 }), scrollTop: 0 };
+  state.refs = [{ current: null }, { current: list }];
+  vi.stubGlobal('document', {
+    getElementById: (id: string) => {
+      const top = Number(id.split('-').at(-1)) * 40 - list.scrollTop;
+      return { getBoundingClientRect: () => ({ bottom: top + 40, top }) };
+    },
+  });
+  press(found('lunch'), ['ArrowDown', 'ArrowDown']);
+  draw(found('lunch'));
+  expect(list.scrollTop).toBe(0);
+  const added = ['1', '2', '3'].map((id) =>
+    EventSearchHit.make({ event: event(id, 'Lunch talk'), repeating: false }),
+  );
+  const upcoming = { hits: [...added, ...results.upcoming.hits], total: 5 };
+  draw({ ...found('lunch'), results: { ...results, upcoming } });
+  // The row is the fifth now: 160 to 200 px.
+  expect(list.scrollTop).toBe(100);
 });

@@ -283,6 +283,15 @@ export function SearchPanel({
     }
   };
 
+  // An answer or a sync that moves the row walked to brings it into view:
+  // Enter opens it. After the scroll to a new query's top, above.
+  const revealWalked = useEffectEvent(() => {
+    if (highlight !== null) {
+      reveal(highlight);
+    }
+  });
+  useLayoutEffect(() => revealWalked(), [highlight, search.key]);
+
   const openEvent = onOpenEvent;
   const openTask = onOpenTask;
   const act = (row: Row) => {
