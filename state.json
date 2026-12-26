@@ -357,12 +357,6 @@
     557
   ],
   "running": {
-    "017": {
-      "files": [
-        "apps/desktop/renderer/BirthdayReminderList.tsx"
-      ],
-      "since": "2026-12-26T21:16:10.551Z"
-    },
     "018": {
       "files": [
         "apps/desktop/renderer/MirrorsSection.tsx"
