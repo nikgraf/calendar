@@ -75,7 +75,8 @@ export function FindTimeFields({ model }: { model: ReturnType<typeof useEventEdi
             disabled={finder.busy}
             onChange={(input) => finder.setPhrase(input.target.value)}
             onKeyDown={(key) => {
-              if (key.key === 'Enter') {
+              // Return that ends an input method's composition is not a send.
+              if (key.key === 'Enter' && !key.nativeEvent.isComposing) {
                 key.preventDefault();
                 void finder.readPhrase();
               }

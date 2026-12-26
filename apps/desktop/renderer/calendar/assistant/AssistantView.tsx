@@ -22,6 +22,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -215,7 +216,7 @@ export function AssistantView({
   readonly editor: ReturnType<typeof useThreadEditor>;
   /** ⌘K focuses the field: bumped per press. */
   readonly focusSignal: number;
-  /** What the field holds on open, selected (the Create lesson's phrase, or words it sends itself: `said`). */
+  /** What the field holds on open, selected to type over (the Create lesson's phrase, or words it sends itself: `said`). */
   readonly initialText?: string | undefined;
   /** A caveat about the drafts (the pasted text was cut short). */
   readonly note?: string | undefined;
@@ -233,18 +234,20 @@ export function AssistantView({
   const { assistant, drafts, labels, previewing, steps } = editor;
   const inputRef = useRef<HTMLInputElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
+  const unavailable = availability.status !== null && availability.status !== 'ready';
   const quick = useQuickAddModel({
     dropPhrase: editor.dropPhrase,
     editKey,
     hold: editor.applying,
     initialText,
-    // An older step on show: nothing is listened for, and listening ends.
-    off: previewing,
+    // An older step on show: nothing is listened for, and listening ends. So
+    // it does as a model server stops answering: the microphone's stop button
+    // goes with the model.
+    off: previewing || unavailable,
     onPhrase,
     speech: desktopSpeech,
   });
   useSaidOnOpen({ editor, said, send: (words) => quick.submit(words) });
-  const unavailable = availability.status !== null && availability.status !== 'ready';
   const { busy, give, held } = quick;
   // The demo's next phrase in the field once the last one is taken (the
   // first comes with the lesson's seed): the editor's words, not the person's.
@@ -260,10 +263,21 @@ export function AssistantView({
   // Focused on open and on ⌘K — not while the model is missing, when the
   // form's title is the first thing to type into (the demo's phrase is,
   // Return sends it).
+  const takeFocus = useEffectEvent(() => {
+    const input = inputRef.current;
+    input?.focus();
+    // The editor's own words are there to type over. The person's are not: a
+    // look at the form and back, and the next key would replace them. It goes
+    // on after them (a field back from `display: none` has its caret in front).
+    if (held) {
+      input?.setSelectionRange(input.value.length, input.value.length);
+    } else {
+      input?.select();
+    }
+  });
   useEffect(() => {
     if (active && answers) {
-      inputRef.current?.focus();
-      inputRef.current?.select();
+      takeFocus();
     }
   }, [active, answers, focusSignal]);
 
@@ -301,6 +315,11 @@ export function AssistantView({
   // "What can I say?": the guide in the conversation's place, until a
   // phrase is on its way or an example is picked.
   const [guide, setGuide] = useState(false);
+  if (guide && saying) {
+    // Closed while rendering, not only covered: back after a phrase that
+    // failed, it would take the focus from the field that holds the words.
+    setGuide(false);
+  }
   // Back goes back to the button it came from, once the empty conversation is there again.
   const guideLink = useRef<HTMLButtonElement>(null);
   const backToLink = useRef(false);
@@ -749,7 +768,8 @@ function AssistantInput({
               setPhrase(input.target.value);
             }}
             onKeyDown={(key) => {
-              if (key.key === 'Enter') {
+              // Return that ends an input method's composition is not a send.
+              if (key.key === 'Enter' && !key.nativeEvent.isComposing) {
                 key.preventDefault();
                 if (!busy) {
                   void submit();
