@@ -338,7 +338,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 18,
+  "last": 19,
   "prs": [
     522,
     531,
@@ -362,6 +362,12 @@
         "apps/desktop/renderer/MirrorsSection.tsx"
       ],
       "since": "2026-12-26T21:30:34.411Z"
+    },
+    "019": {
+      "files": [
+        "apps/desktop/renderer/calendar/panel/EditorPanel.tsx"
+      ],
+      "since": "2026-12-26T22:16:11.696Z"
     }
   },
   "stalled": [],
