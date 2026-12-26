@@ -284,7 +284,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 14,
+  "last": 15,
   "prs": [
     522,
     531,
@@ -300,7 +300,14 @@
     553,
     554
   ],
-  "running": {},
+  "running": {
+    "015": {
+      "files": [
+        "apps/desktop/renderer/ui/SlidingColumn.tsx"
+      ],
+      "since": "2026-12-26T17:15:20.759Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
