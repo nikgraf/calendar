@@ -63,14 +63,14 @@ type Row =
   | { readonly kind: 'suggestion'; readonly suggestion: SearchFieldSuggestion }
   | { readonly kind: 'task'; readonly task: TaskRecord };
 
-/** What a row is, wherever the next answer lists it. */
+/** What a row is, wherever the next answer lists it: a series, whichever occurrence stands for it. */
 const rowId = (row: Row): string => {
   switch (row.kind) {
     case 'ask':
       return 'ask';
     case 'event': {
-      const { accountId, calendarId, id } = row.hit.event;
-      return `event:${accountId}:${calendarId}:${id}`;
+      const { accountId, calendarId, id, recurringEventId } = row.hit.event;
+      return `event:${accountId}:${calendarId}:${recurringEventId ?? id}`;
     }
     case 'suggestion':
       return row.suggestion.id;
@@ -300,8 +300,8 @@ export function SearchPanel({
   // Enter pressed while the results still answer an earlier text (the
   // debounce, the lookup) opens the top result of what was typed once its
   // results are in. It waits for the field as it was then: typing on or a
-  // changed filter cancels it, and so does a failure of those words: a sync
-  // may run the search again much later.
+  // changed filter cancels it, and so do an arrow, which picks a row, and a
+  // failure of those words: a sync may run the search again much later.
   const enterWaits = useRef<SearchFieldState | null>(null);
   const openWaited = useEffectEvent(() => {
     const top = rows[firstResult];
@@ -324,6 +324,7 @@ export function SearchPanel({
     }
     if (key.key === 'ArrowDown' || key.key === 'ArrowUp') {
       key.preventDefault();
+      enterWaits.current = null;
       const next =
         key.key === 'ArrowDown'
           ? Math.min((highlight ?? -1) + 1, rows.length - 1)

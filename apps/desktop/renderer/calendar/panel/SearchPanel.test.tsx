@@ -256,3 +256,27 @@ it('opens nothing by itself when a filter changed after Enter', () => {
   draw(found('lunch'));
   expect(onOpenEvent).not.toHaveBeenCalled();
 });
+
+/** Lunch's results with a series at their end, `id` the occurrence that stands for it. */
+const withStandup = (id: string): SearchState => {
+  const standup = EventRecord.make({
+    ...event(id, 'Lunch standup'),
+    recurringEventId: 'standup',
+  });
+  const hits = [...results.upcoming.hits, EventSearchHit.make({ event: standup, repeating: true })];
+  return { ...found('lunch'), results: { ...results, upcoming: { hits, total: 3 } } };
+};
+
+// Its next occurrence is over: the one after it stands for the series now.
+it('keeps a series walked to when another occurrence stands for it', () => {
+  press(withStandup('standup__1'), ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown']);
+  press(withStandup('standup__2'), ['Enter']);
+  expect(onOpenEvent).toHaveBeenCalledOnce();
+  expect(onOpenEvent.mock.lastCall?.[0]).toMatchObject({ id: 'standup__2' });
+});
+
+it('opens nothing by itself when a row was walked to after Enter', () => {
+  press({ ...found('lunch'), results: null, stale: true }, ['Enter', 'ArrowDown']);
+  draw(found('lunch'));
+  expect(onOpenEvent).not.toHaveBeenCalled();
+});
