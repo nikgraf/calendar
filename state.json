@@ -285,14 +285,7 @@
     552,
     553
   ],
-  "running": {
-    "013": {
-      "files": [
-        "apps/desktop/renderer/calendar/panel/SearchPanel.tsx"
-      ],
-      "since": "2026-12-26T13:15:12.789Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
