@@ -245,14 +245,7 @@
     550,
     551
   ],
-  "running": {
-    "010": {
-      "files": [
-        "apps/ios/src/ui/AskScreen.tsx"
-      ],
-      "since": "2026-12-26T08:15:03.172Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
