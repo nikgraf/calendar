@@ -1,6 +1,6 @@
 # Hook checks
 
-**38 of 185 files with React state are checked at their current version.** Updated 2026-12-26 21:39 UTC.
+**39 of 185 files with React state are checked at their current version.** Updated 2026-12-26 21:52 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -41,8 +41,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `DayTimeline.tsx`: From reading, not run: after Show day the invitation stays shown, so going to Month or Agenda and opening another day opens the grid at the invitation's hour instead of 7:30. Fix: let go of it when the view changes, in CalendarScreen.tsx. ([report](reports/016.md))
 - `BirthdayReminderList.tsx`: ⌘R while a reminder time is half typed saves the time and closes the window instead of reloading it. Opening the window again helps. The fix would have to tell a reload from a close, which the page cannot. ([report](reports/017.md))
 - `BirthdayReminderList.tsx`: Logging out or restarting the Mac while a time is half typed probably stops the logout once (from reading, not run). Nothing is lost. The fix is to save each typed time in the main process instead of holding the window. ([report](reports/017.md))
+- `MirrorsSection.tsx`: Move a mirror to another calendar, press Cancel while the save is still out, and the save fails: no message, and the mirror stays as it was. Editing it again helps. The fix is to keep the editor until the save has answered, or a notice of its own. ([report](reports/018.md))
 
-## Checked (38)
+## Checked (39)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -70,6 +71,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
 | `apps/ios/src/ui/DayTimeline.tsx` | [fixed](reports/016.md) | 2026-12-26 | `473e814d` | [#556](https://github.com/nikgraf/calendar/pull/556) |
 | `apps/desktop/renderer/BirthdayReminderList.tsx` | [fixed](reports/017.md) | 2026-12-26 | `6563035d` | [#557](https://github.com/nikgraf/calendar/pull/557) |
+| `apps/desktop/renderer/MirrorsSection.tsx` | [fixed](reports/018.md) | 2026-12-26 | `2666be81` |  |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
@@ -85,11 +87,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 
-## Still to check (147), riskiest first
+## Still to check (146), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/MirrorsSection.tsx` | 41 |  |
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | 40 |  |
 | `apps/desktop/renderer/calendar/WeekView.tsx` | 36 |  |
 | `apps/desktop/renderer/agents/AgentsSection.tsx` | 35 |  |
