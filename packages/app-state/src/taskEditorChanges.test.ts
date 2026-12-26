@@ -1,6 +1,7 @@
 import { TaskListInfo, TaskRecord } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  dueDateError,
   offeredTaskLists,
   openedTaskValues,
   taskEditorChanges,
@@ -33,6 +34,17 @@ const reminderIn = (listId: string) =>
     title: 'Dentist',
     updatedAt: 1,
   });
+
+describe('dueDateError', () => {
+  it('takes only a day the calendar has', () => {
+    expect(dueDateError('2028-02-29')).toBeUndefined();
+    expect(dueDateError('2027-02-29')).toBe('That due date is not valid.');
+    expect(dueDateError('2027-11-31')).toBe('That due date is not valid.');
+    expect(dueDateError('2027-13-01')).toBe('That due date is not valid.');
+    expect(dueDateError('')).toBe('A due date is required.');
+    expect(dueDateError('2027-1-4')).toBe('A due date is required.');
+  });
+});
 
 describe('offeredTaskLists', () => {
   it('creating offers every writable list of every provider', () => {

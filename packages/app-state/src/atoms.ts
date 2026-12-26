@@ -7,6 +7,7 @@ import {
   EVENTS_KEY,
   LOCATION_GEO_KEY,
   OPS_KEY,
+  REJECTED_KEY,
   SETTINGS_DOCUMENT_KEYS,
   SYNC_STATE_KEY,
   TASKLISTS_KEY,
@@ -126,6 +127,7 @@ export interface BackendAtoms {
   readonly overdueTasks: ReturnType<typeof buildAtoms>['overdueTasks'];
   readonly pendingOps: ReturnType<typeof buildAtoms>['pendingOps'];
   readonly placesSearch: ReturnType<typeof buildAtoms>['placesSearch'];
+  readonly rejectedChanges: ReturnType<typeof buildAtoms>['rejectedChanges'];
   readonly search: ReturnType<typeof buildAtoms>['search'];
   /** What Export writes, re-read only when something it holds changes: the settings code's source. */
   readonly settingsDocument: ReturnType<typeof buildAtoms>['settingsDocument'];
@@ -162,6 +164,7 @@ const MUTATION_REACTIVITY = {
   deleteTask: [TASKS_KEY],
   // A discard puts the row back as it was: events, tasks or a calendar's color.
   discardPendingOp: [CALENDARS_KEY, EVENTS_KEY, OPS_KEY, TASKS_KEY],
+  dismissRejectedChanges: [REJECTED_KEY],
   // Reads the document; changes nothing.
   exportSettings: [],
   importSettings: [
@@ -322,6 +325,16 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
       }),
     )
     .pipe(reactive([OPS_KEY]));
+
+  // What Google turned down for good and the person has not taken off yet.
+  const rejectedChanges = runtime
+    .atom(
+      Effect.gen(function* () {
+        const backend = yield* AppBackend;
+        return yield* backend.listRejectedChanges(undefined);
+      }),
+    )
+    .pipe(reactive([REJECTED_KEY]));
 
   // Bounded LRU instead of Atom.family: the family memoizes per key
   // forever, so months of navigation would accumulate range atoms. The cap
@@ -695,6 +708,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
     overdueTasks,
     pendingOps,
     placesSearch,
+    rejectedChanges,
     search,
     settingsDocument,
     syncStatus,

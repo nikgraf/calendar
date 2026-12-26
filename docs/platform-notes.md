@@ -87,7 +87,7 @@ app can read the mode, not set it.
 - Chain `app.whenReady()` rather than awaiting it at module level. Keep the Swift helper's main thread in `RunLoop.main.run()` for EventKit notifications. Read standard input off that thread.
 - For a sign-in Google "didn't renew" or "didn't accept (invalid_client)", check the [desktop OAuth client](../README.md#set-up-google-sign-in) before asking the user to reconnect.
 - If token access hangs, look for a Keychain prompt. Only the user should answer it. `safeStorage` needs a ready app and access to the key. A test's `--use-mock-keychain` key changes at each launch.
-- Handle wake and unlock via `powerMonitor`. A timer can run late after sleep. In tests, advancing system time alone does not advance `performance.now()`.
+- Handle wake and unlock via `powerMonitor`. A timer can run late after sleep: Chromium's do not count it, so wait for a time of day in a window with `atClockTime` or `watchToday` (`wallClock.ts`), which look at the clock once a minute. In tests, advancing system time alone does not advance `performance.now()`.
 
 ### Windows and input
 
@@ -98,6 +98,7 @@ app can read the mode, not set it.
 - A page cannot read the Mac's accent color. CSS `AccentColor` and the default focus ring are Chromium's own fixed blue (`#0075FF`) and orange (`#E59700`). Read `systemPreferences.getAccentColor()` and `getColor('keyboard-focus-indicator')` in main, and again on `nativeTheme`'s `updated`, which also fires for a new accent color. `accent-color-changed` does not fire on macOS, and `getColor` kept answering with the light appearance's color after `themeSource` went dark (Electron 45 probe), so the dark one is looked up. See [systemColors.ts](../apps/desktop/electron/systemColors.ts).
 - Tailwind's `transition-colors` covers `outline-color`: a focus ring fades in from the text color unless the unfocused element already holds the ring's color.
 - Test notification actions in a signed app. Keep the notification object alive until the user answers or closes it. `details.actionIndex` identifies the action.
+- A page can refuse a trackpad scroll only at its first event. Once that one scrolls, Chromium sends the rest, momentum included, as not cancelable, and `preventDefault` does nothing. Set `overflow: hidden` on the scroller until the stream is quiet instead; `scrollTop` still moves it. Wheel events sent through CDP or `sendInputEvent` carry no phases and stay cancelable, so a test that uses them misses this (`monthView.e2e.ts` ignores the refusal itself).
 
 ### Updates
 

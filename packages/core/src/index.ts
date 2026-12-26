@@ -30,6 +30,7 @@ export * from './editor/shiftTimes.ts';
 export * from './editor/itemKinds.ts';
 export * from './editor/moveLoss.ts';
 export * from './editor/pendingChange.ts';
+export * from './editor/rejectedChange.ts';
 export * from './editor/seriesEditLoss.ts';
 export * from './editor/taskMoveLoss.ts';
 export * from './editor/writable.ts';

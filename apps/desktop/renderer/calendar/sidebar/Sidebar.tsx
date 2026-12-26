@@ -3,6 +3,7 @@ import { CalendarList } from './CalendarList.tsx';
 import { GettingStartedCard } from './GettingStartedCard.tsx';
 import { MiniMonth } from './MiniMonth.tsx';
 import { SyncFooter } from './SyncFooter.tsx';
+import type { UnsyncedList } from './unsyncedList.ts';
 
 /** The left column: a month at a glance, the Getting started card while it is needed, the calendars and lists, and sync. */
 export function Sidebar({
@@ -14,6 +15,7 @@ export function Sidebar({
   onOpenSetup,
   onPickDay,
   today,
+  unsyncedList,
   visible,
 }: {
   accounts: ReadonlyArray<Account>;
@@ -26,6 +28,8 @@ export function Sidebar({
   onOpenSetup: () => void;
   onPickDay: (date: Temporal.PlainDate) => void;
   today: Temporal.PlainDate;
+  /** The sync footer's list, as the window keeps it. */
+  unsyncedList: UnsyncedList;
   /** The main view's first and last day, highlighted in the month; null in the month view. */
   visible: { readonly end: Temporal.PlainDate; readonly start: Temporal.PlainDate } | null;
 }) {
@@ -43,7 +47,7 @@ export function Sidebar({
       />
       <GettingStartedCard onOpenLesson={onOpenLesson} onOpenSetup={onOpenSetup} />
       <CalendarList accounts={accounts} calendars={calendars} />
-      <SyncFooter onManageAccounts={onManageAccounts} />
+      <SyncFooter list={unsyncedList} onManageAccounts={onManageAccounts} />
     </aside>
   );
 }

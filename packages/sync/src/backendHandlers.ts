@@ -14,8 +14,6 @@ import {
   type BackendPayload,
   type BackendSuccess,
   birthdaysInRange,
-  pendingOpDiff,
-  type TaskRecord,
   contactsNamed,
   rankContacts,
   withPeopleMet,
@@ -31,6 +29,7 @@ import {
   EventRepo,
   LocationGeoRepo,
   PendingOpRepo,
+  RejectedChangeRepo,
   SyncStateRepo,
   TaskRepo,
 } from '@calendar/db';
@@ -53,7 +52,6 @@ import {
   readEventNotificationSettings,
   readNewEventSettings,
   readOnboarding,
-  readPrimaryTimeZone,
   readTaskNotificationSettings,
   readTimeZoneSettings,
   readViewPreferences,
@@ -62,6 +60,7 @@ import {
   writeViewPreferences,
 } from './deviceSettings.ts';
 import { NotificationSink } from './notificationSink.ts';
+import { describeOps } from './pendingOpSummary.ts';
 import {
   applyBirthdayReminderOverride,
   applyBirthdayReminderSettings,
@@ -118,6 +117,7 @@ export type CommonBackendServices =
   | NotificationSink
   | PendingOpRepo
   | PlatformSettings
+  | RejectedChangeRepo
   | RemindersClient
   | SearchIndex
   | SyncEngine
@@ -298,6 +298,11 @@ export const commonBackendHandlers = {
       yield* mutations.discardPendingOp(opId, { confirmSourceLoss });
     }),
 
+  dismissRejectedChanges: ({ id }) =>
+    Effect.gen(function* () {
+      yield* (yield* RejectedChangeRepo).remove(id);
+    }),
+
   exportSettings: () => buildSettingsDocument,
 
   getBirthdayReminderOverrides: () => readBirthdayReminderOverrides,
@@ -397,93 +402,35 @@ export const commonBackendHandlers = {
 
   listPendingOps: () =>
     Effect.gen(function* () {
-      const pendingOps = yield* PendingOpRepo;
-      const taskRepo = yield* TaskRepo;
-      const ops = yield* pendingOps.listAll;
-      // A task op carries no payload: its subject is the title it sets, or
-      // the local row's — for a queued move, the row already in the target.
-      // Without one the list showed Google's task id.
-      const titles = yield* Effect.forEach(
-        ops,
-        (op) =>
-          op.payload !== undefined || op.taskTitle !== undefined || op.taskListId === undefined
-            ? Effect.succeed(op.payload?.title ?? op.taskTitle)
-            : Effect.map(
-                taskRepo.get(op.accountId, op.targetTaskListId ?? op.taskListId, op.eventId),
-                (task) => task?.title,
-              ),
-        { concurrency: 1 },
-      );
-      // The diff is computed here, not shipped as records: the list is
-      // re-read on every drain step, and the UIs only render lines.
-      const calendars = yield* (yield* CalendarRepo).list();
-      const taskLists = yield* taskRepo.listLists();
-      const timeZone = yield* readPrimaryTimeZone;
-      // Google's copy of each held task: what a task change is shown against.
-      const copies = new Map<string, TaskRecord>();
-      for (const accountId of new Set(
-        ops.filter((op) => op.taskListId !== undefined).map((op) => op.accountId),
-      )) {
-        for (const copy of yield* taskRepo.listCopies(accountId)) {
-          copies.set(`${accountId}:${copy.id}`, copy);
-        }
-      }
-      // The tasks a reorder names: its old and new parent, the sibling it follows.
-      const named = new Map<string, string>();
-      for (const op of ops) {
-        const listId = op.taskListId;
-        if (op.kind !== 'reorderTask' || listId === undefined) {
-          continue;
-        }
-        const before = copies.get(`${op.accountId}:${op.eventId}`)?.parentId;
-        for (const id of [op.taskParent, op.taskPrevious, before]) {
-          const key = id === undefined ? undefined : `${op.accountId}:${listId}:${id}`;
-          if (id !== undefined && key !== undefined && !named.has(key)) {
-            const task = yield* taskRepo.get(op.accountId, listId, id);
-            if (task) {
-              named.set(key, task.title);
-            }
-          }
-        }
-      }
-      const context = {
-        calendarName: (accountId: string, calendarId: string) =>
-          calendars.find(
-            (calendar) => calendar.accountId === accountId && calendar.id === calendarId,
-          )?.summary,
-        taskBefore: (accountId: string, taskId: string) => copies.get(`${accountId}:${taskId}`),
-        taskListName: (accountId: string, taskListId: string) =>
-          taskLists.find((list) => list.accountId === accountId && list.id === taskListId)?.title,
-        taskTitle: (accountId: string, taskListId: string, taskId: string) =>
-          named.get(`${accountId}:${taskListId}:${taskId}`),
-        timeZone,
-      };
-      return ops.map((op, index) => {
-        const diff = pendingOpDiff(op, context);
-        return {
-          accountId: op.accountId,
-          attempts: op.attempts,
-          calendarId: op.calendarId,
-          createdAt: op.createdAt,
-          eventId: op.eventId,
-          id: op.id,
-          kind: op.kind,
-          nextAttemptAt: op.nextAttemptAt,
-          ...(op.conflictAt === undefined
-            ? {}
-            : {
-                conflict: {
-                  at: op.conflictAt,
-                  ...(op.payload === undefined ? {} : { mine: ownVersion(op) ?? op.payload }),
-                  theirs: op.beforePayload ?? null,
-                },
-              }),
-          ...(diff === undefined ? {} : { diff }),
-          ...(op.discarded === true ? { discarded: true } : {}),
-          ...(op.lastError === undefined ? {} : { lastError: op.lastError }),
-          ...(titles[index] === undefined ? {} : { title: titles[index] }),
-        };
-      });
+      const ops = yield* (yield* PendingOpRepo).listAll;
+      const described = yield* describeOps(ops);
+      return ops.map((op, index) => ({
+        accountId: op.accountId,
+        attempts: op.attempts,
+        calendarId: op.calendarId,
+        createdAt: op.createdAt,
+        eventId: op.eventId,
+        id: op.id,
+        kind: op.kind,
+        nextAttemptAt: op.nextAttemptAt,
+        ...(op.conflictAt === undefined
+          ? {}
+          : {
+              conflict: {
+                at: op.conflictAt,
+                ...(op.payload === undefined ? {} : { mine: ownVersion(op) ?? op.payload }),
+                theirs: op.beforePayload ?? null,
+              },
+            }),
+        ...described[index],
+        ...(op.discarded === true ? { discarded: true } : {}),
+        ...(op.lastError === undefined ? {} : { lastError: op.lastError }),
+      }));
+    }),
+
+  listRejectedChanges: () =>
+    Effect.gen(function* () {
+      return yield* (yield* RejectedChangeRepo).list;
     }),
 
   listSyncStatus: () =>
@@ -573,6 +520,8 @@ export const commonBackendHandlers = {
         yield* (yield* TokenManager).removeTokens(accountId);
       }
       yield* accountRepo.remove(accountId);
+      // What Google turned down for it names items that are no longer here.
+      yield* (yield* RejectedChangeRepo).removeForAccount(accountId);
       if (account) {
         // Preferences an import parked for it would otherwise keep the
         // account in the exported document.

@@ -77,7 +77,7 @@ import {
 } from './hooks.ts';
 import { useLatest } from './latest.ts';
 import { useOneWrite } from './oneWrite.ts';
-import { useRepeatState } from './repeatState.ts';
+import { repeatEndError, useRepeatState } from './repeatState.ts';
 import { formEventLoss } from './taskFormLoss.ts';
 import { keepTyping, withTypedGuest } from './typedGuest.ts';
 import type { CreatedItem } from './createdItem.ts';
@@ -1140,7 +1140,7 @@ export const useEventEditorModel = ({
     setAssumedTime(next.assumedTime === true);
     setLocation(next.location ?? '');
     setGivenLocation(next.location ?? '');
-    repeatState.resetRepeat(next.recurrence);
+    repeatState.takeRule(next.recurrence, next.date);
     setError(null);
   };
 
@@ -1237,6 +1237,7 @@ export const useEventEditorModel = ({
     spec: TaskRecurrence | undefined,
   ): string | undefined =>
     validateEventDraft(fields, timeZone) ??
+    repeatEndError(repeatState.repeatFields) ??
     // The rule is checked when it is being written: a new event's, or a
     // changed one. An unchanged series rule is not re-sent, and its UNTIL
     // must not pin an occurrence that is being moved past the series end.

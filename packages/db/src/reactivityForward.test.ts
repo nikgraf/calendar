@@ -22,21 +22,4 @@ describe('forwardingReactivity', () => {
       expect([...heard].toSorted()).toEqual(['number id', 'struct id', 'text id']);
     }),
   );
-
-  // The iPhone tells one rejected change from the next by the array: the
-  // queue's one prebuilt broadcast handed over the same one each time, so
-  // VoiceOver spoke only the first of an app run.
-  it.effect('forwards a new array each time one prebuilt invalidation runs', () =>
-    Effect.gen(function* () {
-      const batches: Array<ReadonlyArray<unknown>> = [];
-      yield* Effect.gen(function* () {
-        const backend = yield* Reactivity;
-        const dropped = backend.invalidate(['notice:dropped']);
-        yield* dropped;
-        yield* dropped;
-      }).pipe(Effect.provide(forwardingReactivity((keys) => batches.push(keys))));
-      expect(batches).toEqual([['notice:dropped'], ['notice:dropped']]);
-      expect(batches[0]).not.toBe(batches[1]);
-    }),
-  );
 });

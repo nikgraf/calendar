@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { pendingOpLabel } from './pendingOpLabel.ts';
+import { accountBadge, pendingOpLabel, unsyncedLabel } from './pendingOpLabel.ts';
 
 const op = {
   attempts: 0,
@@ -12,6 +12,10 @@ describe('pendingOpLabel', () => {
   it('names the subject by its title, the id only when there is none', () => {
     expect(pendingOpLabel({ ...op, title: 'Pay rent' }).text).toBe('Task · Pay rent');
     expect(pendingOpLabel(op).text).toBe('Task · N3oyb0ljT3l3VjRqYk1vMw');
+    // A color change is about its calendar: by name, else by its id.
+    const color = { ...op, calendarId: 'cal-1', kind: 'calendarColor' as const };
+    expect(pendingOpLabel({ ...color, title: 'Family' }).text).toBe('Color · Family');
+    expect(pendingOpLabel(color).text).toBe('Color · cal-1');
   });
 
   it('says why a retried op failed, on one capped line', () => {
@@ -54,5 +58,35 @@ describe('pendingOpLabel', () => {
     const parked = pendingOpLabel({ ...op, attempts: 1, conflict: {}, lastError: '412' });
     expect(parked.reason).toBeNull();
     expect(parked.retry).toBe('changed on Google — choose a version');
+  });
+});
+
+describe('unsyncedLabel', () => {
+  it('says what the list holds: waiting, rejected, or both', () => {
+    expect(unsyncedLabel(0, 0)).toBeNull();
+    expect(unsyncedLabel(1, 0)).toBe('1 unsynced change');
+    expect(unsyncedLabel(3, 0)).toBe('3 unsynced changes');
+    expect(unsyncedLabel(0, 1)).toBe('1 rejected change');
+    expect(unsyncedLabel(0, 2)).toBe('2 rejected changes');
+    expect(unsyncedLabel(2, 1)).toBe('2 unsynced, 1 rejected');
+  });
+});
+
+describe('accountBadge', () => {
+  it('counts what waits and what was rejected while something waits', () => {
+    expect(accountBadge(2, 1, false)).toEqual({ count: 3, kind: 'waiting' });
+    expect(accountBadge(1, 0, true)).toEqual({ count: 1, kind: 'waiting' });
+  });
+
+  // A rejected change is kept for a month: counted first, it hid the
+  // only sign on the tabs that an account is signed out.
+  it('shows the sign-in dot over a count of rejected changes alone', () => {
+    expect(accountBadge(0, 2, true)).toEqual({ kind: 'dot' });
+    expect(accountBadge(0, 0, true)).toEqual({ kind: 'dot' });
+  });
+
+  it('counts the rejected ones when nothing else is to say', () => {
+    expect(accountBadge(0, 2, false)).toEqual({ count: 2, kind: 'rejected' });
+    expect(accountBadge(0, 0, false)).toBeNull();
   });
 });

@@ -21,6 +21,7 @@ import type {
   PendingOpSummary,
   PlaceMap,
   PlaceSuggestion,
+  RejectedChange,
   TaskListInfo,
   TaskRecord,
   TimeZoneSettings,
@@ -32,7 +33,6 @@ import {
   canonicalBirthdayReminders,
   findBirthdayOverride,
   isCalendarWritable,
-  msUntilNextMidnight,
   placeMapLayout,
   resolveTimeZones,
   TaskNotificationSettings,
@@ -68,6 +68,7 @@ import {
   pendingOverride,
 } from './birthdayOverrideSaves.ts';
 import { settingsEditorView } from './settingsEditor.ts';
+import { watchToday } from './wallClock.ts';
 
 const AtomsContext = createContext<BackendAtoms | null>(null);
 
@@ -122,6 +123,19 @@ export const usePendingOps = (): ReadonlyArray<PendingOpSummary> =>
  */
 export const usePendingOpsRead = (): ReadonlyArray<PendingOpSummary> | 'failed' | 'loading' =>
   pendingOpsRead(useAtomValue(useBackendAtoms().pendingOps));
+
+/**
+ * The changes Google turned down for good that are still kept, newest
+ * first. Undefined until a read succeeded: the toast that tells of a new
+ * one reads "nothing kept yet" apart from "not read yet"
+ * (`useRejectedNotice`). A refresh keeps the last list.
+ */
+export const useRejectedChangesRead = (): ReadonlyArray<RejectedChange> | undefined =>
+  Option.getOrUndefined(AsyncResult.value(useAtomValue(useBackendAtoms().rejectedChanges)));
+
+/** The kept rejected changes for a list: empty until they are read. */
+export const useRejectedChanges = (): ReadonlyArray<RejectedChange> =>
+  unwrapList(useAtomValue(useBackendAtoms().rejectedChanges));
 
 /**
  * The invitations awaiting the user's reply on shown calendars (Google's
@@ -488,21 +502,14 @@ export const useOverdueTasksStable = (before: string): ReadonlyArray<TaskRecord>
 };
 
 /**
- * Today's ISO date in `timeZone`, re-read at the next local midnight (one
- * timer, not a minute tick — the grid must not re-render every minute).
+ * Today's ISO date in `timeZone`, looked at again at midnight and once a
+ * minute (`watchToday`). React drops a day that is the one it has, so the
+ * grid does not re-render every minute.
  */
 export const useToday = (timeZone: string): string => {
   const [today, setToday] = useState(() => Temporal.Now.plainDateISO(timeZone).toString());
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const arm = () => {
-      // Also runs at once: a zone change (travel) may already be a new day.
-      setToday(Temporal.Now.plainDateISO(timeZone).toString());
-      timer = setTimeout(arm, msUntilNextMidnight(timeZone, Date.now()));
-    };
-    arm();
-    return () => clearTimeout(timer);
-  }, [timeZone]);
+  // Also looks at once: a zone change (travel) may already be a new day.
+  useEffect(() => watchToday(timeZone, setToday), [timeZone]);
   return today;
 };
 
@@ -859,6 +866,7 @@ export const useBackendMutations = () => {
       deleteRecurring: set('deleteRecurring'),
       deleteTask: set('deleteTask'),
       discardPendingOp: set('discardPendingOp'),
+      dismissRejectedChanges: set('dismissRejectedChanges'),
       exportSettings: set('exportSettings'),
       importSettings: set('importSettings'),
       moveEvent: set('moveEvent'),

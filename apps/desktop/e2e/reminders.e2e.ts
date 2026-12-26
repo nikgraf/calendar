@@ -713,6 +713,28 @@ describe('Reminder repeat rules with weekdays', () => {
     }
   });
 
+  it('asks for the end day of a repeat that ends on one, rather than saving it endless', async () => {
+    const { cdp } = app;
+    const until = localIsoDaysAgo(-60);
+    const setUntil = (day: string) =>
+      cdp.evaluate(
+        ($, value: string) => $.setValue('input[aria-label="Repeat until"]', value),
+        day,
+      );
+    await openChip('ek-rem-weekends');
+    await setSelect('Repeat ends', 'on');
+    await setUntil('');
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(() =>
+      document.body.textContent.includes('Choose the day the repeat ends.'),
+    );
+    await setUntil(until);
+    await cdp.clickButtonWithText('Save');
+    await expect
+      .poll(() => taskById('ek-rem-weekends'), POLL)
+      .toMatchObject({ recurrence: { freq: 'weekly', untilDate: until } });
+  });
+
   it('turns a one-off into "the 2nd Tuesday of the month"', async () => {
     const { cdp } = app;
     await openChip('ek-rem-milk');

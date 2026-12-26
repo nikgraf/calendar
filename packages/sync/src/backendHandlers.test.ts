@@ -21,7 +21,9 @@ import {
   AccountRepo,
   CalendarRepo,
   DeviceSettingsRepo,
+  EventRepo,
   PendingOpRepo,
+  RejectedChangeRepo,
   reposLayer,
   runMigrations,
   TaskRepo,
@@ -518,7 +520,25 @@ describe('listPendingOps', () => {
             targetCalendarId: 'cal-2',
           }),
         );
-        const diffs = Object.fromEntries((yield* listPendingOps).map((op) => [op.id, op.diff]));
+        yield* queue.enqueue(
+          PendingOp.make({
+            ...base,
+            colorHex: '#ff0000',
+            createdAt: 4,
+            eventId: '__calendar_color__',
+            id: 'color',
+            kind: 'calendarColor',
+          }),
+        );
+        // A queued move's row is already in the calendar it moves to.
+        yield* (yield* EventRepo).upsertMany([
+          EventRecord.make({ ...eventRow('Standup'), calendarId: 'cal-2' }),
+        ]);
+        const listed = yield* listPendingOps;
+        // A move and a color change carry no title: the row's, the calendar's.
+        expect(listed.find((op) => op.id === 'move')?.title).toBe('Standup');
+        expect(listed.find((op) => op.id === 'color')?.title).toBe('Work');
+        const diffs = Object.fromEntries(listed.map((op) => [op.id, op.diff]));
         expect(diffs['edit']).toEqual([
           { after: 'Standup (moved)', before: 'Standup', label: 'Title' },
         ]);
@@ -584,10 +604,37 @@ describe('removeAccount', () => {
     const removed: Array<string> = [];
     return Effect.gen(function* () {
       yield* (yield* AccountRepo).upsert(googleAccount);
+      yield* (yield* AccountRepo).upsert(
+        Account.make({ ...googleAccount, email: 'other@example.com', id: 'acc-2' }),
+      );
+      const rejected = yield* RejectedChangeRepo;
+      for (const [id, accountId] of [
+        ['mine', 'acc-1'],
+        ['theirs', 'acc-2'],
+      ] as const) {
+        yield* rejected.add(
+          {
+            accountId,
+            at: 1,
+            calendarId: 'cal-1',
+            cause: 'refused',
+            eventId: 'evt-1',
+            id,
+            kind: 'update',
+          },
+          { keepFrom: 0, keepMax: 10 },
+        );
+      }
       yield* commonBackendHandlers.removeAccount({ accountId: 'acc-1' });
       // The manager waits for a refresh in flight; a direct store removal would not.
       expect(removed).toEqual(['acc-1']);
-      expect(yield* (yield* AccountRepo).list).toEqual([]);
+      expect((yield* (yield* AccountRepo).list).map((kept) => kept.id)).toEqual(['acc-2']);
+      // What Google turned down for it goes too; another account's stays.
+      expect((yield* commonBackendHandlers.listRejectedChanges()).map((kept) => kept.id)).toEqual([
+        'theirs',
+      ]);
+      yield* commonBackendHandlers.dismissRejectedChanges({ id: 'theirs' });
+      expect(yield* commonBackendHandlers.listRejectedChanges()).toEqual([]);
     }).pipe(
       Effect.provide([
         queueLayer,

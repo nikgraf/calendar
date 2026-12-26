@@ -248,6 +248,37 @@ describe('planAddAll', () => {
     ).toMatchObject({ index: 1, reason: 'A title and calendar are required.' });
   });
 
+  it('stops at an event whose repeat ends on a day the form had emptied', () => {
+    const context = { calendars, defaults, taskLists, timeZone: TZ };
+    const weekly = { ...seedRepeatFields({ freq: 'weekly' }), ends: 'on' as const };
+    const sport: QuickAddItem = {
+      kind: 'event',
+      prefill: {
+        date: '2026-08-28',
+        endTime: '10:00',
+        isAllDay: false,
+        // What the form's prefill holds of "On" without a day: no end at all.
+        recurrence: { freq: 'weekly', interval: 1 },
+        startTime: '09:00',
+        title: 'Sport',
+      },
+    };
+    expect(planAddAll(thread([event('Ok')], [sport, { repeat: weekly }]), context)).toEqual({
+      index: 1,
+      kind: 'blocked',
+      reason: 'Choose the day the repeat ends.',
+    });
+    // Meant to have no end, or given another rule by a turn since: written.
+    for (const repeat of [
+      { ...weekly, ends: 'never' as const },
+      { ...weekly, repeat: 'daily' as const },
+    ]) {
+      expect(planAddAll(thread([event('Ok')], [sport, { repeat }]), context)).toMatchObject({
+        kind: 'ready',
+      });
+    }
+  });
+
   it('stops at a draft whose calendar or list went away, rather than moving it unasked', () => {
     // Review: a reminder falling back to a Google list lost its time and priority silently.
     const context = { calendars, defaults, taskLists, timeZone: TZ };
@@ -302,6 +333,13 @@ describe('todoPrefillError', () => {
     expect(todoPrefillError({ date: '', title: 'Milk' }, reminders)).toBe(
       'A due date is required.',
     );
+    // The Mac's field for a Google task's day is typed: a day the month does not have.
+    expect(
+      todoPrefillError(
+        { date: '2027-11-31', title: 'Milk' },
+        { listKey: 'acc:inbox', provider: 'google' },
+      ),
+    ).toBe('That due date is not valid.');
     // Undated: the placeholder day is not checked.
     expect(
       todoPrefillError(
@@ -342,6 +380,14 @@ describe('todoPrefillError', () => {
         extras: held({ reminder: { ...reminderOf({}), repeat: zero } }),
       }),
     ).toBe('The repeat interval must be a whole number between 1 and 999.');
+    // An end day emptied in the field: written, the reminder would repeat for good.
+    const noEnd = { ...seedRepeatFields({ freq: 'daily' }), ends: 'on' as const };
+    expect(
+      todoPrefillError(todo('Milk', undefined, { freq: 'daily' }).prefill, {
+        ...reminders,
+        extras: held({ reminder: { ...reminderOf({}), repeat: noEnd } }),
+      }),
+    ).toBe('Choose the day the repeat ends.');
     // Fields typed for a rule a turn has changed since are not the item's: its own is checked.
     expect(
       todoPrefillError(todo('Milk', undefined, { freq: 'weekly' }).prefill, {

@@ -71,7 +71,13 @@ import type { EventEditorPrefill } from './editorModel.ts';
 import { useLatest } from './latest.ts';
 import { type OtherReading, otherReadings, type ReadingOutcome } from './otherReadings.ts';
 import { convertQuickAddItem, type QuickAddItem } from './quickAddItem.ts';
-import { recurrenceKey, recurrenceKeyOn, ruleOnDay, seedRepeatFields } from './repeatState.ts';
+import {
+  recurrenceKey,
+  recurrenceKeyOn,
+  type RepeatFields,
+  ruleOnDay,
+  seedRepeatFields,
+} from './repeatState.ts';
 import {
   beginTurn,
   EMPTY_TRACE,
@@ -146,6 +152,12 @@ export interface DraftExtras {
   readonly reminder?: ReminderFields | undefined;
   /** The notifications as edited; undefined while untouched (the calendar's default). */
   readonly reminders: EventReminders | undefined;
+  /**
+   * An event's repeat fields as typed, when the form showed the draft as
+   * one: its item's rule cannot tell an end day that was emptied from no
+   * end. They count while they make that rule (`repeatFieldsFor`).
+   */
+  readonly repeat?: RepeatFields | undefined;
   /** A to-do's notes, when the form showed the draft as one. */
   readonly taskNotes?: string | undefined;
   /** A to-do whose due day the form let go of: its stored day is a placeholder. */
@@ -814,6 +826,30 @@ const datedBy = (draft: Draft, change: DraftChange): Pick<Draft, 'extras'> | und
     : undefined;
 };
 
+/**
+ * The repeat fields typed for a draft go once a turn gives it another
+ * rule: kept, an end day that was emptied came back with the next rule
+ * that reads like the one it was typed for. An answer that leaves the
+ * rule carries it as the draft wrote it (`refinedItem`), on any day.
+ */
+const withOwnRepeat = (before: Draft, after: Draft): Draft => {
+  const { extras, item } = after;
+  const rule = item.prefill.recurrence;
+  if (
+    extras === undefined ||
+    recurrenceKey(before.item.prefill.recurrence) === recurrenceKey(rule)
+  ) {
+    return after;
+  }
+  const { repeat: _typed, ...kept } = extras;
+  return {
+    ...after,
+    extras: kept.reminder
+      ? { ...kept, reminder: { ...kept.reminder, repeat: seedRepeatFields(rule) } }
+      : kept,
+  };
+};
+
 /** What a turn that changed nothing said of its draft (a limit it met), as a sentence: "At most 5 notifications.". */
 const noteOf = (said: ReadonlyArray<string>): string | undefined => {
   const text = said.join(', ');
@@ -912,7 +948,10 @@ export const refineThread = (
     const noted = withNotes(guested.draft, change.notes);
     const reminded = withReminders(noted.draft, change.reminders);
     const contained = withContainer(reminded.draft, change.container);
-    const next = { ...reminded, draft: withAsked(draft, contained.draft) };
+    const next = {
+      ...reminded,
+      draft: withOwnRepeat(draft, withAsked(draft, contained.draft)),
+    };
     // A to-do dated on the day it already read ("today" said of one shown
     // on today): no field of the item moved, and yet it is due now.
     const due =

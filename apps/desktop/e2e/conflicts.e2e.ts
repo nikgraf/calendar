@@ -460,27 +460,116 @@ describe('The notice stack', () => {
     await cdp.evaluate(($) => $.setValue('select[aria-label="Calendar"]', 'acc-e2e:cal-other'));
     await cdp.clickButtonWithText('Save');
     await cdp.waitUntil({ timeoutMs: 20_000 }, ($) =>
-      $.has('[data-testid="notice-status"] [data-testid="dropped-toast"]'),
+      $.has('[data-testid="notice-status"] [data-testid="rejected-toast"]'),
     );
     const complete = await cdp.locate(COMPLETE_WATER);
     await cdp.click(complete.x, complete.y);
     await cdp.waitUntil(($) => $.has('[data-testid="mutation-toast"]'));
 
-    expectStacked(await boxes(cdp, ['mutation-toast', 'dropped-toast', 'conflict-banner']), [
+    expectStacked(await boxes(cdp, ['mutation-toast', 'rejected-toast', 'conflict-banner']), [
       'mutation-toast',
-      'dropped-toast',
+      'rejected-toast',
       'conflict-banner',
     ]);
     const log = await regionLog(cdp);
+    // Which change, where it is now, and the button to the rest.
     expect(
-      log.some(
-        (entry) =>
-          entry.id === 'notice-status' &&
-          !entry.first &&
-          entry.text === 'Google rejected a change and it was discarded.',
-      ),
-    ).toBe(true);
+      log
+        .filter((entry) => entry.id === 'notice-status' && !entry.first)
+        .map((entry) => entry.text),
+    ).toEqual(['Google did not move “Move me”.It is back where it was.Details']);
     expect(log.filter((entry) => entry.id === 'notice-status' && entry.first)).toHaveLength(1);
+  });
+});
+
+// Details marks the notice as pressed for the whole window, and the test
+// takes the change off the list: an app per attempt, so a retry starts
+// with a rejection of its own and not with a button that never comes back.
+describe('A rejected change’s Details', () => {
+  let app: App;
+  beforeEach(async () => {
+    app = await launchApp(noticesSeed, {
+      google: { fixture: noticesFixture },
+      window: { height: 681, width: 1024 },
+    });
+  }, 60_000);
+  afterEach(async (context) => {
+    if (context.task.result?.state === 'fail') {
+      await app.dump(context.task.name);
+    }
+    await app.stop();
+  });
+
+  it('opens what was rejected from the toast’s button, in a sidebar that was hidden, where it stays until removed', async () => {
+    const { cdp } = app;
+    // Counted beside the rejected change below.
+    await cdp.waitUntil(($) =>
+      $.text('[data-testid="conflict-banner"]').includes('Budget review (mine)'),
+    );
+    // The sidebar is hidden first: Details brings it back, its list open.
+    const toggle = await cdp.locate('[data-testid="sidebar-toggle"]');
+    await cdp.click(toggle.x, toggle.y);
+    await cdp.waitUntil(($) => !$.has('[data-testid="sidebar"]'));
+    // The rejection is made here, so its toast is new when Details is pressed.
+    await cdp.openEditor('[title^="Move me"]');
+    await cdp.evaluate(($) => $.setValue('select[aria-label="Calendar"]', 'acc-e2e:cal-other'));
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil({ timeoutMs: 20_000 }, ($) => $.has('[data-testid="rejected-toast"]'));
+    await cdp.clickButtonWithText('Details');
+    await cdp.waitUntil(($) => $.has('[data-testid="rejected-change-detail"]'));
+    const read = () =>
+      cdp.evaluate(($) =>
+        JSON.stringify({
+          detail: $.text('[data-testid="rejected-change-detail"]'),
+          list: $.text('[data-testid="unsynced-list"]'),
+          toast: $.has('[data-testid="rejected-toast"]'),
+          toggle: $.text('[data-testid="unsynced-toggle"]'),
+        }),
+      );
+    const opened = JSON.parse(await read()) as Record<string, string | boolean>;
+    // The list is short and the change is its last row: it is scrolled up
+    // to the list's top, or as far as its lines and its button need.
+    const place = JSON.parse(
+      await cdp.evaluate(($) => {
+        const box = (selector: string) => $.el(selector)?.getBoundingClientRect();
+        const list = box('[data-testid="unsynced-list"]');
+        const row = box('[data-testid^="rejected-change-"][aria-expanded="true"]');
+        const remove = box('[data-testid="rejected-change-remove"]');
+        return JSON.stringify(
+          list && row && remove
+            ? { below: remove.bottom - list.bottom, fromTop: row.top - list.top }
+            : null,
+        );
+      }),
+    ) as { below: number; fromTop: number } | null;
+    expect(place).not.toBeNull();
+    expect(
+      place!.fromTop >= -1 && (place!.fromTop <= 1 || place!.below <= 1),
+      JSON.stringify(place),
+    ).toBe(true);
+    // Its button was pressed: the toast has said what it had to.
+    expect(opened['toast']).toBe(false);
+    // Counted beside the parked change, and listed under its own heading.
+    expect(opened['toggle']).toBe('1 unsynced, 1 rejected');
+    expect(opened['list']).toContain('Rejected changes');
+    expect(opened['list']).toContain('Move · Move me');
+    // What it would have done, where the event is now, and why.
+    for (const part of [
+      'Calendar',
+      'Work',
+      'Other',
+      'It is back where it was.',
+      'Google says this account may not make this change.',
+      // Google's own words, read out of its error body.
+      '403: Forbidden (forbiddenForNonOrganizer)',
+    ]) {
+      expect(opened['detail']).toContain(part);
+    }
+    await cdp.clickButtonWithText('Remove from list');
+    await cdp.waitUntil(($) => !$.has('[data-testid^="rejected-change-"]'));
+    expect((JSON.parse(await read()) as Record<string, unknown>)['toggle']).toBe(
+      '1 unsynced change',
+    );
   });
 });
 

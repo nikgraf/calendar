@@ -1,10 +1,8 @@
 import type { QuickAddTaskPrefill } from '@calendar/ai';
 import {
   appendLink,
-  byDayError,
   type CalendarInfo,
   type EventDraft,
-  repeatUntilError,
   type TaskDraft,
   type TaskListInfo,
   taskListKeyOf,
@@ -15,11 +13,11 @@ import type { Draft, DraftExtras, DraftThreadState } from './draftThread.ts';
 import { writableCalendarKey } from './editorModel.ts';
 import {
   type RepeatFields,
+  repeatFieldsError,
   repeatFieldsFor,
-  repeatNumberError,
   repeatSpecFrom,
 } from './repeatState.ts';
-import { offeredTaskLists } from './taskEditorChanges.ts';
+import { dueDateError, offeredTaskLists } from './taskEditorChanges.ts';
 
 /**
  * "Add all": every draft beside the focused one written as it stands —
@@ -64,21 +62,7 @@ export type NewTask = Omit<TaskDraft, 'dueDate'> & {
   readonly taskListId: string;
 };
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
-
-/** Save's checks of a reminder's repeat fields, numbers as typed, from its first day. */
-const repeatError = (fields: RepeatFields, date: string): string | undefined => {
-  const spec = repeatSpecFrom(fields, date);
-  return spec === undefined
-    ? undefined
-    : (repeatNumberError(fields.interval, 'The repeat interval') ??
-        (fields.ends === 'after'
-          ? repeatNumberError(fields.count, 'The occurrence count')
-          : undefined) ??
-        byDayError(spec) ??
-        repeatUntilError(spec, date));
-};
 
 /**
  * A to-do draft's repeat as the form would hold it: its item's rule,
@@ -111,8 +95,9 @@ export const todoPrefillError = (
     return 'A title and task list are required.';
   }
   const dated = extras?.undated !== true;
-  if (dated && !DATE_RE.test(prefill.date)) {
-    return 'A due date is required.';
+  const dayError = dated ? dueDateError(prefill.date) : undefined;
+  if (dayError !== undefined) {
+    return dayError;
   }
   if (provider !== 'apple') {
     return undefined;
@@ -125,7 +110,7 @@ export const todoPrefillError = (
     return 'The URL is not valid.';
   }
   // An undated reminder does not repeat: its rule is not written, nor checked.
-  return dated ? repeatError(ruleFields(prefill, extras), prefill.date) : undefined;
+  return dated ? repeatFieldsError(ruleFields(prefill, extras), prefill.date) : undefined;
 };
 
 /**
@@ -220,7 +205,7 @@ export const planAddAll = (
       if (calendarKey !== '' && writableCalendarKey(calendars, calendarKey, '') !== calendarKey) {
         return { index, kind: 'blocked', reason: GONE_CALENDAR };
       }
-      const reason = prefillError(item.prefill, { calendarKey, timeZone });
+      const reason = prefillError(item.prefill, { calendarKey, repeat: extras?.repeat, timeZone });
       if (reason !== undefined) {
         return { index, kind: 'blocked', reason };
       }

@@ -21,7 +21,13 @@ import {
 import type { QuickAddTaskPrefill } from '@calendar/ai';
 import { type Draft, type DraftExtras, isAtSlot } from './draftThread.ts';
 import type { EventEditorPrefill } from './editorModel.ts';
-import { repeatSpecFrom, seedRepeatFields } from './repeatState.ts';
+import {
+  repeatEndError,
+  type RepeatFields,
+  repeatFieldsFor,
+  repeatSpecFrom,
+  seedRepeatFields,
+} from './repeatState.ts';
 
 /**
  * What the calendar draws for the thread's drafts: each event draft as a
@@ -356,14 +362,21 @@ export const draftBox = (
  */
 export const prefillError = (
   prefill: EventEditorPrefill,
-  { calendarKey, timeZone }: { calendarKey: string; timeZone: string },
+  {
+    calendarKey,
+    repeat,
+    timeZone,
+  }: { calendarKey: string; repeat?: RepeatFields | undefined; timeZone: string },
 ): string | undefined => {
   const invalid = validateEventDraft({ ...prefill, calendarKey }, timeZone);
   if (invalid) {
     return invalid;
   }
-  const spec = repeatSpecFrom(seedRepeatFields(prefill.recurrence), prefill.date);
-  return spec ? (byDayError(spec) ?? repeatUntilError(spec, prefill.date)) : undefined;
+  const fields = repeatFieldsFor(prefill.recurrence, repeat, prefill.date);
+  const spec = repeatSpecFrom(fields, prefill.date);
+  return spec
+    ? (repeatEndError(fields) ?? byDayError(spec) ?? repeatUntilError(spec, prefill.date))
+    : undefined;
 };
 
 /**

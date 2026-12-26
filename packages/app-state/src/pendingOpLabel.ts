@@ -67,5 +67,49 @@ export const pendingOpLabel = (op: {
         : op.attempts > 0
           ? `retrying (${String(op.attempts)}×)`
           : null,
-  text: `${KIND_LABEL[op.kind]} · ${op.kind === 'calendarColor' ? op.calendarId : (op.title ?? op.eventId)}`,
+  text: `${KIND_LABEL[op.kind]} · ${op.title ?? (op.kind === 'calendarColor' ? op.calendarId : op.eventId)}`,
 });
+
+const counted = (count: number, noun: string): string =>
+  `${String(count)} ${noun} ${count === 1 ? 'change' : 'changes'}`;
+
+/**
+ * What the way into the unsynced-changes list says it holds: the changes
+ * still waiting for Google, the ones it turned down for good, or both —
+ * "2 unsynced changes", "1 rejected change", "2 unsynced, 1 rejected".
+ * Null when there is nothing to open it for.
+ */
+export const unsyncedLabel = (waiting: number, rejected: number): string | null => {
+  if (waiting > 0 && rejected > 0) {
+    return `${String(waiting)} unsynced, ${String(rejected)} rejected`;
+  }
+  if (waiting > 0) {
+    return counted(waiting, 'unsynced');
+  }
+  return rejected > 0 ? counted(rejected, 'rejected') : null;
+};
+
+/**
+ * What the iPhone's account button wears: the number of unsynced changes
+ * while some still wait, as before there was a list of rejected ones;
+ * else a dot when an account must sign in again; else the number of
+ * rejected changes still kept. The dot is the tabs' only sign of a
+ * signed-out account, and a kept rejection can stay a month: it never
+ * hides the dot.
+ */
+export const accountBadge = (
+  waiting: number,
+  rejected: number,
+  signInNeeded: boolean,
+):
+  | { readonly count: number; readonly kind: 'rejected' | 'waiting' }
+  | { readonly kind: 'dot' }
+  | null => {
+  if (waiting > 0) {
+    return { count: waiting + rejected, kind: 'waiting' };
+  }
+  if (signInNeeded) {
+    return { kind: 'dot' };
+  }
+  return rejected > 0 ? { count: rejected, kind: 'rejected' } : null;
+};

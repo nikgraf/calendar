@@ -1,3 +1,4 @@
+import { FormError } from './FormError.tsx';
 import type { useTaskEditorModel } from '@calendar/app-state';
 import type { TaskRecord } from '@calendar/core';
 import { TaskDoneToggle } from './TaskDoneToggle.tsx';
@@ -27,14 +28,7 @@ export function TaskEditorForm({
   const notesFlash = useFieldFlash<HTMLTextAreaElement>('notes');
   return (
     <div className="flex flex-col gap-4">
-      {taskModel.error ? (
-        <p
-          className="select-text rounded-control bg-fill p-2 text-sm text-danger"
-          data-testid="form-error"
-        >
-          {taskModel.error}
-        </p>
-      ) : null}
+      <FormError message={taskModel.error} />
       <div className="flex flex-col gap-2">
         <input
           autoFocus={!task}
