@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "scheme": [
       "maytide",
-      "com.googleusercontent.apps.930599242270-8u8i4aqpc4hc93ga3vn1g9lsfor4t3o0"
+      "com.googleusercontent.apps.426564754331-l7kok7rbcas3tq9kqnl2jltifnll6ot1"
     ],
     "userInterfaceStyle": "automatic",
     "experiments": {
@@ -18,7 +18,7 @@
     "updates": {
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0,
-      "url": "https://u.expo.dev/a4112fca-bb35-4553-a6c2-0b425ca98e98"
+      "url": "https://u.expo.dev/06ff4439-c244-44d3-aad6-30e5cd4ed748"
     },
     "ios": {
       "bundleIdentifier": "app.maytide",
@@ -54,9 +54,9 @@
       "./plugins/withLocalNotificationsOnly.cjs"
     ],
     "extra": {
-      "googleIosClientId": "930599242270-8u8i4aqpc4hc93ga3vn1g9lsfor4t3o0.apps.googleusercontent.com",
+      "googleIosClientId": "426564754331-l7kok7rbcas3tq9kqnl2jltifnll6ot1.apps.googleusercontent.com",
       "eas": {
-        "projectId": "a4112fca-bb35-4553-a6c2-0b425ca98e98"
+        "projectId": "06ff4439-c244-44d3-aad6-30e5cd4ed748"
       }
     },
     "owner": "naisho-gmbh",

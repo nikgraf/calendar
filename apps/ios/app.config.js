@@ -26,7 +26,7 @@
 
 /** The iOS OAuth client registered for `app.maytide.dev`. */
 const DEV_GOOGLE_IOS_CLIENT_ID =
-  '930599242270-9nm0noj40jiamnc6ettbj36gdei0adis.apps.googleusercontent.com';
+  '426564754331-42qcordnvm6486k0ehm7rdcn1a31tip4.apps.googleusercontent.com';
 
 /** @returns {'development' | 'production'} */
 const variant = () => {
