@@ -497,21 +497,29 @@ export function DayTimeline({
   // day: its start an hour below the top of the grid, or as near as the
   // day's end allows. That place is the code's: it stays under the lane as
   // the days' lane fills in.
-  const revealed = useSharedValue<number | null>(null);
-  const revealFrom = useSharedValue(0);
+  // Counted: with Reduce Motion a glide is over in the frame it began, and
+  // only the count tells it from the one before.
+  const revealed = useSharedValue<{
+    readonly count: number;
+    readonly from: number;
+    readonly minute: number;
+  } | null>(null);
   const revealProgress = useSharedValue(1);
   useEffect(() => {
     if (revealMinute !== undefined) {
       scheduleOnUI(() => {
         'worklet';
         setShared(anchored, false);
-        setShared(revealed, revealMinute);
-        setShared(revealFrom, scrollY.value);
+        setShared(revealed, {
+          count: (revealed.value?.count ?? 0) + 1,
+          from: scrollY.value,
+          minute: revealMinute,
+        });
         setShared(revealProgress, 0);
         setShared(revealProgress, withTiming(1, { duration: REVEAL_MS }));
       });
     }
-  }, [anchored, revealed, revealFrom, revealKey, revealMinute, revealProgress, scrollY]);
+  }, [anchored, revealed, revealKey, revealMinute, revealProgress, scrollY]);
   // The glide there, frame by frame: the grid's height changes with the
   // reveal (the new day's lane, a shorter invitation card, a view that just
   // opened) and is told only afterwards. A native animated scroll keeps the
@@ -525,17 +533,19 @@ export function DayTimeline({
       if (anchored.value || revealed.value === null || viewportHeight.value === 0) {
         return null;
       }
+      const { count, from, minute } = revealed.value;
       const progress = revealProgress.value;
-      const to = revealOffset(revealed.value, viewportHeight.value);
-      return { progress, y: revealFrom.value + (to - revealFrom.value) * progress };
+      const to = revealOffset(minute, viewportHeight.value);
+      return { count, progress, y: from + (to - from) * progress };
     },
     (now, previous) => {
-      if (now === null || (now.y === previous?.y && now.progress === previous.progress)) {
+      if (now === null) {
         return;
       }
-      const gliding = previous === null || now.progress !== previous.progress;
+      const gliding =
+        previous === null || now.count !== previous.count || now.progress !== previous.progress;
       // Native offsets are rounded to the screen's pixels.
-      if (gliding || Math.abs(scrollY.value - previous.y) < 1) {
+      if (gliding || (now.y !== previous.y && Math.abs(scrollY.value - previous.y) < 1)) {
         scrollTo(scrollRef, 0, now.y, false);
         setShared(scrollY, now.y);
       }

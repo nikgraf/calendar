@@ -12,8 +12,46 @@ const grid = vi.hoisted(
     y: number;
   } => ({ onScroll: () => {}, ref: { current: null }, y: 0 }),
 );
-/** The UI thread's reactions, each run as Reanimated does: with what it prepared last time. */
-const reactions = vi.hoisted(() => [] as Array<() => void>);
+/** The UI thread: shared values and reactions outlive a render, by the order of their hooks. */
+const ui = vi.hoisted(() => {
+  /** A shared value: a timing takes it halfway in one frame and to its end in the next. */
+  class Shared {
+    glide: { readonly from: number; half: boolean; readonly to: number } | null = null;
+    now: unknown;
+    constructor(value: unknown) {
+      this.now = value;
+    }
+    get value() {
+      return this.now;
+    }
+    set value(next: unknown) {
+      const to =
+        typeof next === 'object' && next !== null && 'timingTo' in next
+          ? Number(next.timingTo)
+          : null;
+      this.glide =
+        to === null || ui.reduceMotion ? null : { from: Number(this.now), half: true, to };
+      if (this.glide === null) {
+        this.now = to ?? next;
+      }
+    }
+    step() {
+      if (this.glide !== null) {
+        const { from, half, to } = this.glide;
+        this.now = half ? (from + to) / 2 : to;
+        this.glide = half ? { from, half: false, to } : null;
+      }
+    }
+  }
+  const ui = {
+    hook: 0,
+    reactions: [] as Array<{ previous: unknown; run: () => void }>,
+    reduceMotion: false,
+    Shared,
+    values: [] as Array<Shared>,
+  };
+  return ui;
+});
 
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react')>()),
@@ -44,12 +82,13 @@ vi.mock('react-native-reanimated', () => ({
     grid.y = y;
   },
   useAnimatedReaction: <T,>(prepare: () => T, react: (now: T, previous: T | null) => void) => {
-    let previous: T | null = null;
-    reactions.push(() => {
+    const at = ui.hook++;
+    const reaction = (ui.reactions[at] ??= { previous: null, run: () => {} });
+    reaction.run = () => {
       const now = prepare();
-      react(now, previous);
-      previous = now;
-    });
+      react(now, reaction.previous as T | null);
+      reaction.previous = now;
+    };
   },
   useAnimatedRef: () => grid.ref,
   useAnimatedScrollHandler: (handlers: Pick<typeof grid, 'onScroll'>) => {
@@ -58,9 +97,11 @@ vi.mock('react-native-reanimated', () => ({
   },
   useAnimatedStyle: () => ({}),
   useDerivedValue: () => ({ value: 0 }),
-  useSharedValue: <T,>(value: T) => ({ value }),
-  // A glide is over at once here: these tests are about where it ends.
-  withTiming: <T,>(value: T) => value,
+  useSharedValue: (value: unknown) => {
+    const at = ui.hook++;
+    return (ui.values[at] ??= new ui.Shared(value));
+  },
+  withTiming: (to: number) => ({ timingTo: to }),
 }));
 vi.mock('react-native-worklets', () => ({
   scheduleOnRN: () => {},
@@ -113,14 +154,23 @@ const nothing = () => {};
 const call = (props: Props | undefined, name: string, event?: unknown) =>
   (props?.[name] as ((event: unknown) => void) | undefined)?.(event);
 
-const frame = () => {
-  for (const reaction of reactions) {
-    reaction();
+const react = () => {
+  for (const reaction of Object.values(ui.reactions)) {
+    reaction.run();
   }
 };
 
-/** The day view opened on a revealed minute, before its grid is laid out. */
-const mount = (revealMinute: number) => {
+const frame = () => {
+  for (const value of Object.values(ui.values)) {
+    value.step();
+  }
+  react();
+};
+
+/** The day view drawn with a revealed minute: opened first, then drawn again. */
+const reveal = (revealMinute: number, revealKey = 'invitation') => {
+  effects.length = 0;
+  ui.hook = 0;
   const timeline = DayTimeline({
     birthdays: none,
     buffer: 1,
@@ -140,7 +190,7 @@ const mount = (revealMinute: number) => {
     onTaskPress: nothing,
     onToggleTask: nothing,
     overdue: none,
-    revealKey: 'invitation',
+    revealKey,
     revealMinute,
     secondaryZones: none,
     selected: DAYS[0],
@@ -153,16 +203,21 @@ const mount = (revealMinute: number) => {
   for (const effect of effects) {
     effect();
   }
-  frame();
+  react();
   return {
     layout: (height: number) => {
       call(scroller, 'onLayout', { nativeEvent: { layout: { height } } });
-      frame();
+      react();
     },
     /** The grid scrolls, by the person's finger or by VoiceOver. */
     scroll: (y: number) => {
       grid.y = y;
       grid.onScroll({ contentOffset: { y } });
+      react();
+    },
+    /** The glide runs to its end. */
+    settle: () => {
+      frame();
       frame();
     },
     touch: () => call(root, 'onTouchStart'),
@@ -170,8 +225,9 @@ const mount = (revealMinute: number) => {
 };
 
 beforeEach(() => {
-  effects.length = 0;
-  reactions.length = 0;
+  ui.reactions.length = 0;
+  ui.reduceMotion = false;
+  ui.values.length = 0;
   grid.y = 0;
   grid.ref.current = {
     scrollTo: ({ y }: { readonly y: number }) => {
@@ -182,23 +238,35 @@ beforeEach(() => {
 
 describe('an evening hour revealed in the day grid', () => {
   it('stops at midnight in a view that just opened', () => {
-    const { layout } = mount(19 * 60);
+    const { layout, settle } = reveal(19 * 60);
     layout(500);
+    settle();
     expect(grid.y).toBe(END - 500);
   });
 
   it('follows a grid that gets taller or shorter', () => {
-    const { layout } = mount(19 * 60);
+    const { layout, settle } = reveal(19 * 60);
     layout(500);
+    settle();
     layout(560);
     expect(grid.y).toBe(END - 560);
     layout(480);
     expect(grid.y).toBe(END - 480);
   });
 
-  it('leaves the grid alone once the person has touched it', () => {
-    const { layout, scroll, touch } = mount(19 * 60);
+  it('glides on when the grid was pulled back on the way', () => {
+    const { layout, scroll, settle } = reveal(19 * 60);
     layout(500);
+    frame();
+    scroll(300);
+    settle();
+    expect(grid.y).toBe(END - 500);
+  });
+
+  it('leaves the grid alone once the person has touched it', () => {
+    const { layout, scroll, settle, touch } = reveal(19 * 60);
+    layout(500);
+    settle();
     touch();
     layout(560);
     expect(grid.y).toBe(END - 500);
@@ -208,11 +276,25 @@ describe('an evening hour revealed in the day grid', () => {
   });
 
   it('leaves the grid where VoiceOver scrolled it, without a touch', () => {
-    const { layout, scroll } = mount(19 * 60);
+    const { layout, scroll, settle } = reveal(19 * 60);
     layout(500);
+    settle();
     scroll(300);
     layout(480);
     layout(560);
     expect(grid.y).toBe(300);
+  });
+
+  it.each([false, true])('shows the next hour after such a scroll (Reduce Motion: %s)', (on) => {
+    ui.reduceMotion = on;
+    const { layout, scroll, settle } = reveal(19 * 60);
+    layout(500);
+    settle();
+    scroll(0);
+    reveal(9 * 60, 'another').settle();
+    expect(grid.y).toBe(8 * HOUR_HEIGHT);
+    scroll(0);
+    reveal(9 * 60, 'the same hour on another day').settle();
+    expect(grid.y).toBe(8 * HOUR_HEIGHT);
   });
 });
