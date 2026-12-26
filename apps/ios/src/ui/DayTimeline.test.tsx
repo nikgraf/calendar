@@ -4,11 +4,14 @@ import { HOUR_HEIGHT } from './timelineLayout.ts';
 
 /** The effects the render left, in order. */
 const effects = vi.hoisted(() => [] as Array<() => void>);
-/** The grid's native side: where it was last sent. */
-const grid = vi.hoisted((): { readonly ref: { current: unknown }; y: number } => ({
-  ref: { current: null },
-  y: 0,
-}));
+/** The grid's native side: where it stands, and whom it tells. */
+const grid = vi.hoisted(
+  (): {
+    onScroll: (event: { readonly contentOffset: { readonly y: number } }) => void;
+    readonly ref: { current: unknown };
+    y: number;
+  } => ({ onScroll: () => {}, ref: { current: null }, y: 0 }),
+);
 /** The UI thread's reactions, each run as Reanimated does: with what it prepared last time. */
 const reactions = vi.hoisted(() => [] as Array<() => void>);
 
@@ -49,7 +52,10 @@ vi.mock('react-native-reanimated', () => ({
     });
   },
   useAnimatedRef: () => grid.ref,
-  useAnimatedScrollHandler: () => ({}),
+  useAnimatedScrollHandler: (handlers: Pick<typeof grid, 'onScroll'>) => {
+    grid.onScroll = handlers.onScroll;
+    return handlers;
+  },
   useAnimatedStyle: () => ({}),
   useDerivedValue: () => ({ value: 0 }),
   useSharedValue: <T,>(value: T) => ({ value }),
@@ -153,6 +159,12 @@ const mount = (revealMinute: number) => {
       call(scroller, 'onLayout', { nativeEvent: { layout: { height } } });
       frame();
     },
+    /** The grid scrolls, by the person's finger or by VoiceOver. */
+    scroll: (y: number) => {
+      grid.y = y;
+      grid.onScroll({ contentOffset: { y } });
+      frame();
+    },
     touch: () => call(root, 'onTouchStart'),
   };
 };
@@ -185,11 +197,21 @@ describe('an evening hour revealed in the day grid', () => {
   });
 
   it('leaves the grid alone once the person has touched it', () => {
-    const { layout, touch } = mount(9 * 60);
+    const { layout, scroll, touch } = mount(19 * 60);
     layout(500);
-    expect(grid.y).toBe(8 * HOUR_HEIGHT);
     touch();
-    grid.y = 300;
+    layout(560);
+    expect(grid.y).toBe(END - 500);
+    scroll(300);
+    layout(480);
+    expect(grid.y).toBe(300);
+  });
+
+  it('leaves the grid where VoiceOver scrolled it, without a touch', () => {
+    const { layout, scroll } = mount(19 * 60);
+    layout(500);
+    scroll(300);
+    layout(480);
     layout(560);
     expect(grid.y).toBe(300);
   });

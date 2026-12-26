@@ -518,7 +518,8 @@ export function DayTimeline({
   // end it was given, past midnight for an evening hour, and a second one
   // sent to correct it starts over. Each frame sets the place again, as a
   // grid that got taller may have pulled its offset back meanwhile. After
-  // the glide only a new place does, so VoiceOver's own scrolls stay.
+  // the glide a new height moves a grid that is still where this left it:
+  // VoiceOver scrolls without a touch, and its place stays.
   useAnimatedReaction(
     () => {
       if (anchored.value || revealed.value === null || viewportHeight.value === 0) {
@@ -529,7 +530,12 @@ export function DayTimeline({
       return { progress, y: revealFrom.value + (to - revealFrom.value) * progress };
     },
     (now, previous) => {
-      if (now !== null && (now.y !== previous?.y || now.progress !== previous.progress)) {
+      if (now === null || (now.y === previous?.y && now.progress === previous.progress)) {
+        return;
+      }
+      const gliding = previous === null || now.progress !== previous.progress;
+      // Native offsets are rounded to the screen's pixels.
+      if (gliding || Math.abs(scrollY.value - previous.y) < 1) {
         scrollTo(scrollRef, 0, now.y, false);
         setShared(scrollY, now.y);
       }
