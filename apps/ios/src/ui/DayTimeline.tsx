@@ -68,7 +68,13 @@ import { useLaneDraft } from './useLaneDraft.ts';
 import { useTaskDrag } from './useTaskDrag.ts';
 import { WeekStripCell } from './WeekStrip.tsx';
 import { ZoneCities } from './ZoneCities.tsx';
-import { ALL_DAY_ROW_HEIGHT, EDGE_INSET, gutterWidth, HOUR_HEIGHT } from './timelineLayout.ts';
+import {
+  ALL_DAY_ROW_HEIGHT,
+  EDGE_INSET,
+  gutterWidth,
+  HOUR_HEIGHT,
+  revealOffset,
+} from './timelineLayout.ts';
 
 /**
  * Writes a shared value from a worklet or callback. Going through a helper
@@ -82,6 +88,9 @@ const setShared = <A,>(shared: SharedValue<A>, value: A) => {
 
 /** How much of the first chip below a scrolling lane's edge shows: half of its 20 pt. */
 const LANE_PEEK = 10;
+
+/** How long the grid takes to glide to a revealed hour. */
+const REVEAL_MS = 300;
 
 /**
  * The horizontal pan that pages the strip by whole columns. Not compiled:
@@ -481,20 +490,67 @@ export function DayTimeline({
   // While it was the person, the grid holds still as the lane changes
   // (`laneHeightNow` below).
   const anchored = useSharedValue(false);
-  // A draft the editor focused (made, moved, paged to): its start an hour
-  // below the top of the grid. That place is the code's: it stays under
-  // the lane as the days' lane fills in.
+  // Kept on the UI thread: a drag reads it in the same frame the edge
+  // scroll moved the grid.
+  const scrollY = useSharedValue(7.5 * HOUR_HEIGHT);
+  // A draft the editor focused (made, moved, paged to) or an invitation's
+  // day: its start an hour below the top of the grid, or as near as the
+  // day's end allows. That place is the code's: it stays under the lane as
+  // the days' lane fills in.
+  // Counted: with Reduce Motion a glide is over in the frame it began, and
+  // only the count tells it from the one before.
+  const revealed = useSharedValue<{
+    readonly count: number;
+    readonly from: number;
+    readonly minute: number;
+  } | null>(null);
+  const revealProgress = useSharedValue(1);
   useEffect(() => {
     if (revealMinute !== undefined) {
-      setShared(anchored, false);
-      const end = 24 * HOUR_HEIGHT - viewportHeight.value;
-      const y = (revealMinute / 60 - 1) * HOUR_HEIGHT;
-      scrollRef.current?.scrollTo({
-        animated: true,
-        y: Math.max(0, viewportHeight.value > 0 ? Math.min(y, end) : y),
+      scheduleOnUI(() => {
+        'worklet';
+        setShared(anchored, false);
+        setShared(revealed, {
+          count: (revealed.value?.count ?? 0) + 1,
+          from: scrollY.value,
+          minute: revealMinute,
+        });
+        setShared(revealProgress, 0);
+        setShared(revealProgress, withTiming(1, { duration: REVEAL_MS }));
       });
     }
-  }, [anchored, revealKey, revealMinute, scrollRef, viewportHeight]);
+  }, [anchored, revealed, revealKey, revealMinute, revealProgress, scrollY]);
+  // The glide there, frame by frame: the grid's height changes with the
+  // reveal (the new day's lane, a shorter invitation card, a view that just
+  // opened) and is told only afterwards. A native animated scroll keeps the
+  // end it was given, past midnight for an evening hour, and a second one
+  // sent to correct it starts over. Each frame sets the place again, as a
+  // grid that got taller may have pulled its offset back meanwhile. After
+  // the glide a new height moves a grid that is still where this left it:
+  // VoiceOver scrolls without a touch, and its place stays.
+  useAnimatedReaction(
+    () => {
+      if (anchored.value || revealed.value === null || viewportHeight.value === 0) {
+        return null;
+      }
+      const { count, from, minute } = revealed.value;
+      const progress = revealProgress.value;
+      const to = revealOffset(minute, viewportHeight.value);
+      return { count, progress, y: from + (to - from) * progress };
+    },
+    (now, previous) => {
+      if (now === null) {
+        return;
+      }
+      const gliding =
+        previous === null || now.count !== previous.count || now.progress !== previous.progress;
+      // Native offsets are rounded to the screen's pixels.
+      if (gliding || (now.y !== previous.y && Math.abs(scrollY.value - previous.y) < 1)) {
+        scrollTo(scrollRef, 0, now.y, false);
+        setShared(scrollY, now.y);
+      }
+    },
+  );
 
   // Geometry the task drag judges drops against; measured, never rendered.
   // (The chip drags and this swipe are exclusive in the gesture arena: a
@@ -503,9 +559,6 @@ export function DayTimeline({
   const containerY = useSharedValue(0);
   const containerHeight = useSharedValue(0);
   const laneTop = useSharedValue(0);
-  // Kept on the UI thread: a drag reads it in the same frame the edge
-  // scroll moved the grid.
-  const scrollY = useSharedValue(7.5 * HOUR_HEIGHT);
   const onScroll = useAnimatedScrollHandler({
     onBeginDrag: () => {
       setShared(anchored, true);

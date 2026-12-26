@@ -6,6 +6,7 @@ import {
   heldHeadZ,
   HOUR_HEIGHT,
   layerZ,
+  revealOffset,
 } from './timelineLayout.ts';
 
 const minutes = (count: number) => count / (24 * 60);
@@ -92,5 +93,13 @@ describe('heldHeadWidth', () => {
   it('is never narrower than at the start or wider than the column leaves', () => {
     expect(heldHeadWidth('Lunch', { most: 300, rest: 200 }, 1)).toBe(200);
     expect(heldHeadWidth('Prototype session and demos', { most: 120, rest: 60 }, 1)).toBe(120);
+  });
+});
+
+describe('revealOffset', () => {
+  it('shows a minute an hour below the top, inside the day', () => {
+    expect(revealOffset(9 * 60, 500)).toBe(8 * HOUR_HEIGHT);
+    expect(revealOffset(30, 500)).toBe(0);
+    expect(revealOffset(23 * 60, 500)).toBe(24 * HOUR_HEIGHT - 500);
   });
 });

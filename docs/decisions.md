@@ -358,6 +358,14 @@ These choices still shape Solunivo. For how they work, see the
 - **All-day events** (2026-12-11, #456). Size the all-day area for the visible
   dates. Adjust the scroll position as its height changes so the same hour
   stays under the user's finger.
+- **A revealed hour on the iPhone** (2026-12-26, #556). The day grid glides to
+  it on the UI thread and follows the grid's height until the person touches
+  it, so an evening hour stops at midnight. The height changes with the reveal
+  and is known only afterwards. Rejected: a native animated scroll, which keeps
+  the end it was given, and sending a second one, which got stuck on the
+  simulator. A place VoiceOver scrolled to stays. Open: Today pressed as a swipe
+  settles lands one page further, and a shown invitation keeps its hour when
+  another day is opened from Month or Agenda.
 - **A repeating event switches between all-day and timed** (2026-12-16, #473).
   One occurrence or the series. A series keeps its days in its own zone, so
   its rule stays true, and its end is rewritten (no provider retypes `UNTIL`).
