@@ -1,6 +1,6 @@
 # Hook checks
 
-**22 of 184 files with React state are checked at their current version.** Updated 2026-12-26 02:14 UTC.
+**23 of 184 files with React state are checked at their current version.** Updated 2026-12-26 02:25 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -26,8 +26,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `useMonthScroll.ts`: Save a new event for another month while the list is still scrolling, and a scroll lands in the same few milliseconds: the list can go to the month scrolled past instead. The event is saved. Seen in the model only. The fix is to commit the day and the jump in one step. ([report](reports/006.md))
 - `CalendarApp.tsx`: Rare, from reading the code: press Save, leave the editor before the write has answered, and the write is refused. The changes are gone without a message. The fix would keep the editor's words until the write is through. ([report](reports/005.md))
 - `CalendarApp.tsx`: Rare: change a to-do, click its own row, press Save, then Discard Changes before the editor closes. It reopens with its old values, and moving it to another list from there writes them back. The fix is new state that hides the question once a save starts. ([report](reports/005.md))
+- `MonthGrid.tsx`: Start the app in the month view on one of a month's last days with an invitation waiting. The list is placed for today first and the invitation card arrives after it, so on most iPhones today's week can end up mostly below the edge until a small scroll or Today. The fix would place the list again when its height changes before anyone has scrolled. ([report](reports/007.md))
+- `MonthGrid.tsx`: Press the next arrow and the previous one (or Today) almost at once, before the list has begun to move. The second press is lost and the view ends on the next month; pressing again helps. The fix is to not take the list for being there already while a scroll is on its way, and it also has to cover iOS ignoring a scroll to where the list still is. ([report](reports/007.md))
+- `MonthGrid.tsx`: Flick the month and tap Show day on the invitation card while the list still coasts, for a day already on screen. The list coasts on, and if it reaches another month the shown day is lost; tapping again helps. The fix is to stop the list on its week when the day is on screen. ([report](reports/007.md))
 
-## Checked (22)
+## Checked (23)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -38,6 +41,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#543](https://github.com/nikgraf/calendar/pull/543) |
 | `apps/desktop/renderer/calendar/CalendarApp.tsx` | [fixed](reports/005.md) | 2026-12-25 | `889049ff` | [#546](https://github.com/nikgraf/calendar/pull/546) |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `2a8373f6` | [#547](https://github.com/nikgraf/calendar/pull/547) |
+| `apps/ios/src/ui/MonthGrid.tsx` | [rare bug](reports/007.md) | 2026-12-26 | `54c78875` |  |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | fixed | 2026-12-24 | `a7cc7236` | [#528](https://github.com/nikgraf/calendar/pull/528) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
@@ -54,11 +58,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 
-## Still to check (162), riskiest first
+## Still to check (161), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/MonthGrid.tsx` | 69 |  |
 | `packages/app-state/src/taskEditorModel.ts` | 69 | changed since 2026-12-24 |
 | `packages/app-state/src/hooks.ts` | 68 |  |
 | `apps/ios/src/ui/AskScreen.tsx` | 63 |  |

@@ -184,6 +184,20 @@
       "pr": 546,
       "report": "reports/005.md",
       "verdict": "fixed"
+    },
+    "apps/ios/src/ui/MonthGrid.tsx": {
+      "commits": [
+        "54c788755eac0e7d5ed532d053a402d0939becfa"
+      ],
+      "date": "2026-12-26",
+      "job": "007",
+      "notes": [
+        "Start the app in the month view on one of a month's last days with an invitation waiting. The list is placed for today first and the invitation card arrives after it, so on most iPhones today's week can end up mostly below the edge until a small scroll or Today. The fix would place the list again when its height changes before anyone has scrolled.",
+        "Press the next arrow and the previous one (or Today) almost at once, before the list has begun to move. The second press is lost and the view ends on the next month; pressing again helps. The fix is to not take the list for being there already while a scroll is on its way, and it also has to cover iOS ignoring a scroll to where the list still is.",
+        "Flick the month and tap Show day on the invitation card while the list still coasts, for a day already on screen. The list coasts on, and if it reaches another month the shown day is lost; tapping again helps. The fix is to stop the list on its week when the day is on screen."
+      ],
+      "report": "reports/007.md",
+      "verdict": "rare bug"
     }
   },
   "last": 7,
