@@ -294,6 +294,13 @@ These choices still shape Solunivo. For how they work, see the
   loading. Rejected: merging both forms field by field; locking the kind
   control while a preview loads. Open: “Convert to task” without any task list
   opens the event with no reason given.
+- **What Save can't keep, it refuses by name** (2026-12-25, #549). A due day the
+  month does not have, and a repeat that ends on a date whose date was cleared,
+  stop Save and “Add all” with the reason. The first was stored and could not be
+  drawn; the second became an endless repeat without a word. Rejected: filling in
+  a day or going back to “Never”, which guess. A draft keeps its typed repeat
+  until a phrase gives it another rule. Open: tasks already saved with such a day
+  are not repaired, and an event with an emptied end shows “Never” as a reminder.
 - **Closing an editor** (2026-12-07, #230, #232, #333, #417). Ask before
   discarding edits. On save, wait for the grid to catch up so the old event
   doesn't flash. A late save must never close a different editor.
