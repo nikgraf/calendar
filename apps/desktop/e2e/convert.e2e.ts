@@ -308,8 +308,17 @@ describe('Converting between events and tasks', () => {
     await cdp.evaluate(($) => $.setValue('select[aria-label="Repeat"]', 'weekly'));
     await cdp.evaluate(($) => $.setValue('select[aria-label="Repeat ends"]', 'on'));
     await cdp.evaluate(($) => $.setValue('input[aria-label="Repeat until"]', ''));
+    // The fields sit far down the form: the reason, at its top, comes into view.
+    await cdp.evaluate(($) => {
+      const form = $.el('[data-testid="editor-form"]')!;
+      form.scrollTop = form.scrollHeight;
+    });
+    expect(
+      await cdp.evaluate(($) => $.el('[data-testid="editor-form"]')!.scrollTop),
+    ).toBeGreaterThan(0);
     await cdp.clickButtonWithText('Save');
     expect(await cdp.waitForValue(refusal)).toBe('Choose the day the repeat ends.');
+    await cdp.waitUntil(($) => $.el('[data-testid="editor-form"]')!.scrollTop === 0);
     await cdp.evaluate(($) => $.setValue('select[aria-label="Repeat"]', 'none'));
     await clickTestId('mode-task');
     await cdp.waitUntil(heading, 'New task');

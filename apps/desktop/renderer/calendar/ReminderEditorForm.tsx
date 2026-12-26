@@ -1,3 +1,4 @@
+import { FormError } from './FormError.tsx';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
 import {
   REMINDER_PRIORITY_OPTIONS,
@@ -38,11 +39,7 @@ export function ReminderEditorForm({
   const placeNote = reminderLocationAlarmsNote(task?.locationAlarms);
   return (
     <fieldset className="flex flex-col gap-4" disabled={taskModel.readOnly}>
-      {taskModel.error ? (
-        <p className="select-text rounded-control bg-fill p-2 text-sm text-danger">
-          {taskModel.error}
-        </p>
-      ) : null}
+      <FormError message={taskModel.error} />
       {taskModel.readOnly ? (
         <p
           className="rounded-control bg-fill p-2 text-sm text-ink-secondary"
