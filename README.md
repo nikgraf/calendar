@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **017**: `BirthdayReminderList.tsx` (since 2026-12-26 21:16 UTC)
+- **018**: `MirrorsSection.tsx` (since 2026-12-26 21:30 UTC)
 
 ## Pull requests waiting for you
 

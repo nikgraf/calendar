@@ -324,7 +324,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 17,
+  "last": 18,
   "prs": [
     522,
     531,
@@ -347,6 +347,12 @@
         "apps/desktop/renderer/BirthdayReminderList.tsx"
       ],
       "since": "2026-12-26T21:16:10.551Z"
+    },
+    "018": {
+      "files": [
+        "apps/desktop/renderer/MirrorsSection.tsx"
+      ],
+      "since": "2026-12-26T21:30:34.411Z"
     }
   },
   "stalled": [],
