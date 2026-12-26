@@ -1,6 +1,6 @@
 # Hook checks
 
-**26 of 184 files with React state are checked at their current version.** Updated 2026-12-26 08:33 UTC.
+**31 of 185 files with React state are checked at their current version.** Updated 2026-12-26 09:15 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -12,9 +12,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 - [#551](https://github.com/nikgraf/calendar/pull/551) Ask's microphone turns off when the Assistant stops being available (draft)
 - [#550](https://github.com/nikgraf/calendar/pull/550) Today is the right day after the Mac slept past midnight (draft)
-- [#549](https://github.com/nikgraf/calendar/pull/549) Save refuses a day that does not exist and a repeat without its end day (draft)
-- [#547](https://github.com/nikgraf/calendar/pull/547) Going to a day stops a flick that still coasts in the Mac's month view (draft)
-- [#546](https://github.com/nikgraf/calendar/pull/546) Save goes on to the event you clicked, and Ask keeps its thread (draft)
+- [#546](https://github.com/nikgraf/calendar/pull/546) Save goes on to the event you clicked, and Ask keeps its thread
 
 ## Rare bugs and open questions, your call
 
@@ -36,38 +34,43 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `AskScreen.tsx`: In the Ask lesson, with a short screen or the keyboard up, Skip or opening the row takes the banner away and the answer's first line can end up under the header. A small scroll shows it. The fix is to follow the answer's new place when the layout moves it. ([report](reports/010.md))
 - `AskScreen.tsx`: Ask a follow-up, go to the Calendar tab and open the Ask lesson before the answer is in: once the lesson is answered, the old question shows as "Looking…" until its own answer comes. Nothing is lost. The fix is to tell the bar that its question was let go of. ([report](reports/010.md))
 
-## Checked (26)
+## Checked (31)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
-| `packages/app-state/src/threadEditor.ts` | [fixed](reports/001.md) | 2026-12-25 | `3fe74fab` | [#543](https://github.com/nikgraf/calendar/pull/543) |
+| `packages/app-state/src/threadEditor.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/useEventDrag.ts` | fixed | 2026-12-24 | `65709618` | [#527](https://github.com/nikgraf/calendar/pull/527) |
-| `packages/app-state/src/editorModel.ts` | [rare bug](reports/004.md) | 2026-12-25 | `54c78875` |  |
-| `apps/ios/src/ui/EditorHost.tsx` | fixed | 2026-12-24 | `c60b20ad` | [#536](https://github.com/nikgraf/calendar/pull/536) |
-| `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#543](https://github.com/nikgraf/calendar/pull/543) |
-| `apps/desktop/renderer/calendar/CalendarApp.tsx` | [fixed](reports/005.md) | 2026-12-25 | `889049ff` | [#546](https://github.com/nikgraf/calendar/pull/546) |
+| `packages/app-state/src/editorModel.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
+| `apps/ios/src/ui/EditorHost.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
+| `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
+| `apps/desktop/renderer/calendar/CalendarApp.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `2a8373f6` | [#547](https://github.com/nikgraf/calendar/pull/547) |
 | `apps/ios/src/ui/MonthGrid.tsx` | [rare bug](reports/007.md) | 2026-12-26 | `54c78875` |  |
 | `packages/app-state/src/taskEditorModel.ts` | [fixed](reports/008.md) | 2026-12-26 | `87964f5c` | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
-| `packages/app-state/src/hooks.ts` | [fixed](reports/009.md) | 2026-12-26 | `5d86e6d2` | [#550](https://github.com/nikgraf/calendar/pull/550) |
+| `packages/app-state/src/hooks.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | fixed | 2026-12-24 | `a7cc7236` | [#528](https://github.com/nikgraf/calendar/pull/528) |
 | `apps/ios/src/ui/AskScreen.tsx` | [fixed](reports/010.md) | 2026-12-26 | `9d46893b` | [#551](https://github.com/nikgraf/calendar/pull/551) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | fixed | 2026-12-24 | `136aca94` | [#521](https://github.com/nikgraf/calendar/pull/521) |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | correct | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
-| `packages/app-state/src/notices.ts` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
+| `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
 | `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `packages/app-state/src/search.ts` | [correct](reports/pr-522.md) | 2026-12-25 | `0f8600d9` |  |
-| `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
+| `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
+| `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
+| `apps/ios/src/ui/settings/UnsyncedPage.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
+| `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
+| `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
+| `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 
-## Still to check (158), riskiest first
+## Still to check (154), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
@@ -148,7 +151,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/action.ts` | 10 |  |
 | `packages/app-state/src/calendarNavigation.ts` | 10 |  |
 | `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | 9 |  |
-| `apps/desktop/renderer/NoticeStack.tsx` | 9 |  |
 | `apps/ios/src/ui/discardGuard.tsx` | 9 |  |
 | `packages/app-state/src/invitations.ts` | 9 |  |
 | `apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx` | 8 |  |
@@ -165,7 +167,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/BirthdayRemindersSection.tsx` | 7 |  |
 | `apps/desktop/renderer/Dialog.tsx` | 7 |  |
 | `apps/ios/src/ui/settingsCode/CodeScanner.tsx` | 7 |  |
-| `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | 6 |  |
 | `apps/desktop/renderer/calendar/gridAnchor.ts` | 5 |  |
 | `apps/desktop/renderer/TimeZonesSection.tsx` | 5 |  |
 | `apps/ios/src/ui/assistant/SwitchCapsule.tsx` | 5 |  |
@@ -196,9 +197,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/searchHandoff.ts` | 4 |  |
 | `apps/ios/src/ui/settings/AdvancedPage.tsx` | 4 |  |
 | `apps/ios/src/ui/settings/NotificationsPage.tsx` | 4 |  |
-| `apps/ios/src/ui/settings/UnsyncedPage.tsx` | 4 |  |
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | 4 |  |
-| `packages/app-state/src/repeatState.ts` | 4 |  |
 | `apps/desktop/renderer/agents/CommandLinkLine.tsx` | 3 |  |
 | `apps/desktop/renderer/agents/useAgentsState.ts` | 3 |  |
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | 3 |  |
