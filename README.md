@@ -1,6 +1,6 @@
 # Hook checks
 
-**26 of 184 files with React state are checked at their current version.** Updated 2026-12-26 08:27 UTC.
+**26 of 184 files with React state are checked at their current version.** Updated 2026-12-26 08:33 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#551](https://github.com/nikgraf/calendar/pull/551) Ask's microphone turns off when the Assistant stops being available (draft)
 - [#550](https://github.com/nikgraf/calendar/pull/550) Today is the right day after the Mac slept past midnight (draft)
 - [#549](https://github.com/nikgraf/calendar/pull/549) Save refuses a day that does not exist and a repeat without its end day (draft)
 - [#547](https://github.com/nikgraf/calendar/pull/547) Going to a day stops a flick that still coasts in the Mac's month view (draft)
@@ -51,7 +52,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
 | `packages/app-state/src/hooks.ts` | [fixed](reports/009.md) | 2026-12-26 | `5d86e6d2` | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | fixed | 2026-12-24 | `a7cc7236` | [#528](https://github.com/nikgraf/calendar/pull/528) |
-| `apps/ios/src/ui/AskScreen.tsx` | [fixed](reports/010.md) | 2026-12-26 | `54c78875` |  |
+| `apps/ios/src/ui/AskScreen.tsx` | [fixed](reports/010.md) | 2026-12-26 | `9d46893b` | [#551](https://github.com/nikgraf/calendar/pull/551) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | fixed | 2026-12-24 | `136aca94` | [#521](https://github.com/nikgraf/calendar/pull/521) |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | correct | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
