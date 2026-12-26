@@ -829,15 +829,15 @@ const datedBy = (draft: Draft, change: DraftChange): Pick<Draft, 'extras'> | und
 /**
  * The repeat fields typed for a draft go once a turn gives it another
  * rule: kept, an end day that was emptied came back with the next rule
- * that reads like the one it was typed for.
+ * that reads like the one it was typed for. An answer that leaves the
+ * rule carries it as the draft wrote it (`refinedItem`), on any day.
  */
 const withOwnRepeat = (before: Draft, after: Draft): Draft => {
   const { extras, item } = after;
   const rule = item.prefill.recurrence;
   if (
     extras === undefined ||
-    recurrenceKeyOn(before.item.prefill.recurrence, before.item.prefill.date) ===
-      recurrenceKeyOn(rule, item.prefill.date)
+    recurrenceKey(before.item.prefill.recurrence) === recurrenceKey(rule)
   ) {
     return after;
   }

@@ -2821,6 +2821,27 @@ describe('a to-do’s alerts', () => {
     expect(todo2?.extras?.reminder).toEqual({ ...fields, repeat: seedRepeatFields(weekly) });
   });
 
+  it('keeps the repeat typed for a draft when a turn only moves its day', () => {
+    // Review (Codex): a rule that names Monday read as another one on Tuesday.
+    const recurrence = { byDay: [{ weekday: 'MO' }], freq: 'weekly', interval: 1 } as const;
+    const plants = (date: string): QuickAddItem => ({
+      kind: 'task',
+      prefill: { date, recurrence, title: 'Plants' },
+    });
+    const emptied = { ...seedRepeatFields(recurrence), ends: 'on' as const };
+    const fields = { alarms: [-10], repeat: emptied, url: '' };
+    const extras = { attendees: [], description: '', reminder: fields, reminders: undefined };
+    const said = (from: string) => {
+      const id = ids();
+      const started = startThread([plants(from)], 'x', { extras, id });
+      return refineThread(started, 'x', [{ id: 'd1', item: plants('2026-09-01') }], id).drafts[0];
+    };
+    expect(said('2026-08-31')?.extras?.reminder?.repeat).toEqual(emptied);
+    // The form's day was emptied while the model answered.
+    expect(said('')?.extras?.reminder?.repeat).toEqual(emptied);
+    expect(said('')?.item.prefill.date).toBe('2026-09-01');
+  });
+
   it('shows a reader a to-do’s own alerts, never a calendar’s default', () => {
     const fields = { alarms: [-10, 30], repeat: seedRepeatFields(undefined), url: '' };
     const turn = turnDraftOf(
