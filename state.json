@@ -282,6 +282,18 @@
       "pr": 554,
       "report": "reports/014.md",
       "verdict": "fixed"
+    },
+    "apps/desktop/renderer/ui/SlidingColumn.tsx": {
+      "commits": [
+        "2d6766efe5897961d3e0e8272f473ffb36f65d4d"
+      ],
+      "date": "2026-12-26",
+      "job": "015",
+      "notes": [
+        "Open Today, the panel or the sidebar and close it again in the very moment its slide ends (about a sixtieth of a second, a quarter of a second after the first click): the column slides shut empty instead of with its content. Nothing is lost. The same happens when it closes while the window is hidden and the window then shows again. For the first, the fix is one condition: ignore the end of a slide when another one is already on its way."
+      ],
+      "report": "reports/015.md",
+      "verdict": "rare bug"
     }
   },
   "last": 15,

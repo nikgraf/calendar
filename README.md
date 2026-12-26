@@ -1,6 +1,6 @@
 # Hook checks
 
-**35 of 185 files with React state are checked at their current version.** Updated 2026-12-26 17:15 UTC.
+**36 of 185 files with React state are checked at their current version.** Updated 2026-12-26 17:29 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -36,8 +36,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `useViewSwitch.ts`: From reading, not run: a saved event is open on the Assistant and a sync makes its calendar read-only. The Assistant goes and the form in its place stays invisible, so the editor is empty below its header until it is closed and opened again. The fix is to snap to the form, or show it at full opacity, when the Assistant goes. ([report](reports/012.md))
 - `SearchPanel.tsx`: Scroll the results, type on, and open a result or Ask within a fifth of a second: back in the search, the new results start scrolled partway down. Scrolling up helps. The fix is to reset the kept scroll where the search lives, not in the panel. ([report](reports/013.md))
 - `AssistantView.tsx`: Escape that cancels a Japanese or Chinese conversion also leaves the editor (it asks first when there are changes). The fix is a guard in the window's own Escape handler and in the other fields that read Return. ([report](reports/014.md))
+- `SlidingColumn.tsx`: Open Today, the panel or the sidebar and close it again in the very moment its slide ends (about a sixtieth of a second, a quarter of a second after the first click): the column slides shut empty instead of with its content. Nothing is lost. The same happens when it closes while the window is hidden and the window then shows again. For the first, the fix is one condition: ignore the end of a slide when another one is already on its way. ([report](reports/015.md))
 
-## Checked (35)
+## Checked (36)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -61,6 +62,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | [fixed](reports/013.md) | 2026-12-26 | `9f6fd778` | [#553](https://github.com/nikgraf/calendar/pull/553) |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | correct | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | [fixed](reports/014.md) | 2026-12-26 | `200bc2ca` | [#554](https://github.com/nikgraf/calendar/pull/554) |
+| `apps/desktop/renderer/ui/SlidingColumn.tsx` | [rare bug](reports/015.md) | 2026-12-26 | `2d6766ef` |  |
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
@@ -77,11 +79,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 
-## Still to check (150), riskiest first
+## Still to check (149), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/ui/SlidingColumn.tsx` | 44 |  |
 | `apps/ios/src/ui/DayTimeline.tsx` | 44 |  |
 | `apps/desktop/renderer/BirthdayReminderList.tsx` | 41 |  |
 | `apps/desktop/renderer/MirrorsSection.tsx` | 41 |  |
