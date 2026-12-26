@@ -24,7 +24,7 @@ export default function SearchLayout() {
         headerTransparent: true,
       }}
     >
-      <Stack.Screen name="index" options={{ headerLargeTitle: true, title: 'Search' }} />
+      <Stack.Screen name="index" options={{ headerLargeTitleEnabled: true, title: 'Search' }} />
       <Stack.Screen name="ask" options={{ title: 'Ask' }} />
     </Stack>
   );
