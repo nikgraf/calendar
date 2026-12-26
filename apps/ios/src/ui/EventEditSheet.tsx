@@ -31,7 +31,6 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'rea
 import {
   AccessibilityInfo,
   Alert,
-  Keyboard,
   Modal,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -322,6 +321,7 @@ function EditorForm({
   birthday,
   editor,
   flipped,
+  holds,
   sourceKind,
   task,
   timeZone,
@@ -331,6 +331,8 @@ function EditorForm({
   readonly editor: Editor;
   /** Mounted by a switch from the Assistant: the keyboard must not rise under the motion. */
   readonly flipped: boolean;
+  /** Closing would lose something: an unsaved change, or words to the Assistant not taken yet. */
+  readonly holds: boolean;
   readonly sourceKind: EditorSourceKind;
   readonly task: TaskRecord | undefined;
   readonly timeZone: string;
@@ -372,9 +374,9 @@ function EditorForm({
             accessibilityState={{ checked: done }}
             disabled={busy}
             leading={<TaskCheck checked={done} size="list" />}
-            // Anything not saved yet is asked about, as Cancel asks
-            // (`unsaved`): an edit by hand, a phrase to the Assistant.
-            onPress={() => void toggleCompletion(editor.unsaved ? confirmDiscard : undefined)}
+            // Anything not saved yet is asked about, as Cancel asks: an edit
+            // by hand, a phrase to the Assistant, also one still on its way.
+            onPress={() => void toggleCompletion(holds ? confirmDiscard : undefined)}
             testID="task-editor-completion"
             title={completionTitle}
           />
@@ -916,8 +918,10 @@ export function EventEditSheet({
       const message = await onPhrase(text, heard);
       if (message === undefined) {
         lesson.done();
-        // Taken: the keyboard goes, so the answer is what shows.
-        Keyboard.dismiss();
+        // Taken: the field closes and its keyboard goes, so the answer is what
+        // shows. Only this field's: by now the person may be typing in the
+        // form, or in another screen once the editor closed.
+        setTyping(false);
       }
       return message;
     },
@@ -978,6 +982,7 @@ export function EventEditSheet({
       birthday={birthday}
       editor={editor}
       flipped={switcher.flipped}
+      holds={editor.unsaved || quick.held}
       sourceKind={sourceKind}
       task={task}
       timeZone={timeZone}
