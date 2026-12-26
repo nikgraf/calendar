@@ -186,7 +186,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 6,
+  "last": 7,
   "prs": [
     522,
     531,
@@ -196,7 +196,14 @@
     546,
     547
   ],
-  "running": {},
+  "running": {
+    "007": {
+      "files": [
+        "apps/ios/src/ui/MonthGrid.tsx"
+      ],
+      "since": "2026-12-26T02:14:30.323Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
