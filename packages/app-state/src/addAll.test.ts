@@ -302,6 +302,13 @@ describe('todoPrefillError', () => {
     expect(todoPrefillError({ date: '', title: 'Milk' }, reminders)).toBe(
       'A due date is required.',
     );
+    // The Mac's field for a Google task's day is typed: a day the month does not have.
+    expect(
+      todoPrefillError(
+        { date: '2027-11-31', title: 'Milk' },
+        { listKey: 'acc:inbox', provider: 'google' },
+      ),
+    ).toBe('That due date is not valid.');
     // Undated: the placeholder day is not checked.
     expect(
       todoPrefillError(
@@ -342,6 +349,14 @@ describe('todoPrefillError', () => {
         extras: held({ reminder: { ...reminderOf({}), repeat: zero } }),
       }),
     ).toBe('The repeat interval must be a whole number between 1 and 999.');
+    // An end day emptied in the field: written, the reminder would repeat for good.
+    const noEnd = { ...seedRepeatFields({ freq: 'daily' }), ends: 'on' as const };
+    expect(
+      todoPrefillError(todo('Milk', undefined, { freq: 'daily' }).prefill, {
+        ...reminders,
+        extras: held({ reminder: { ...reminderOf({}), repeat: noEnd } }),
+      }),
+    ).toBe('Choose the day the repeat ends.');
     // Fields typed for a rule a turn has changed since are not the item's: its own is checked.
     expect(
       todoPrefillError(todo('Milk', undefined, { freq: 'weekly' }).prefill, {
