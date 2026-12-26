@@ -310,9 +310,14 @@ These choices still shape Solunivo. For how they work, see the
   a day or going back to “Never”, which guess. A draft keeps its typed repeat
   until a phrase gives it another rule. Open: tasks already saved with such a day
   are not repaired, and an event with an emptied end shows “Never” as a reminder.
-- **Closing an editor** (2026-12-07, #230, #232, #333, #417). Ask before
+- **Closing an editor** (2026-12-25, #230, #232, #333, #417, #546). Ask before
   discarding edits. On save, wait for the grid to catch up so the old event
-  doesn't flash. A late save must never close a different editor.
+  doesn't flash. A late save must never close a different editor. On the Mac, a
+  save made while the question stands goes on to what was asked for, as Discard
+  does, but not to the item just written or its series: that row is from before
+  the save. Rejected: closing and dropping the request, which lost pasted
+  events. Open: Keep Editing drops pasted events, and Discard pressed while a
+  save runs can reopen the same to-do on its old values.
 - **Deleting asks in a popover at the source, on Mac** (2026-12-23, #476, #515).
   The Delete key asks beside the selected event's block, the Delete button above
   itself. A second click in place can't delete: when the side panel moved the
