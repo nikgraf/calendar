@@ -13,6 +13,15 @@ export const EDGE_INSET = 8;
 /** One all-day chip row: a 20-pt chip plus the 4-pt gap below it. */
 export const ALL_DAY_ROW_HEIGHT = 24;
 
+/**
+ * The grid's offset that shows `minute` an hour below the top of a grid
+ * `viewport` points tall, or as near as the day's ends allow.
+ */
+export const revealOffset = (minute: number, viewport: number): number => {
+  'worklet';
+  return Math.max(0, Math.min((minute / 60 - 1) * HOUR_HEIGHT, 24 * HOUR_HEIGHT - viewport));
+};
+
 export const pxToMinutes = (px: number): number => (px / HOUR_HEIGHT) * 60;
 
 /** Hold this long on empty space before a drag draws a new event instead of scrolling. */
