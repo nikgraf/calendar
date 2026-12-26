@@ -77,6 +77,21 @@ export const taskListOverride = (
   )?.level;
 
 /**
+ * The levels to offer for one calendar or list. One the provider keeps
+ * read-only can never be written to, so the writing levels are left out,
+ * bar the one it was given while it could be (`kept`): that grant still
+ * reads, and a select without it would show the default instead.
+ */
+export const offeredLevels = <Level extends CalendarLevel>(
+  levels: ReadonlyArray<Level>,
+  writable: boolean,
+  kept: Level | undefined,
+): ReadonlyArray<Level> =>
+  writable
+    ? levels
+    : levels.filter((level) => (level !== 'ask' && level !== 'write') || level === kept);
+
+/**
  * The edit that turned `base` into `edited`, made on `onto` instead: the
  * defaults, switches and overrides it changed take its values, and the
  * rest keeps `onto`'s. A grant the editor never saw (one an approval
