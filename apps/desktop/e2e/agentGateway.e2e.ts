@@ -938,9 +938,12 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
       // Putting one away slides the next one's Done under the pointer: a
       // double click must not put that one away too.
       const third = await add(typo);
+      // Every one of them: the panel that stays has to disarm again.
       const doneIsOn = () =>
-        cdp.waitUntil(
-          ($) => $.el<HTMLButtonElement>('[data-testid="agent-token-done"]')?.disabled === false,
+        cdp.waitUntil(($) =>
+          $.all<HTMLButtonElement>('[data-testid="agent-token-done"]').every(
+            (button) => !button.disabled,
+          ),
         );
       await doneIsOn();
       await click(cdp, '[data-testid="agent-token-done"]');
