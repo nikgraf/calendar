@@ -155,7 +155,9 @@ export const useMonthScroll = ({
     const swallow = (scroller: HTMLElement) => {
       endSwallow(scroller);
       scroller.style.overflowY = 'hidden';
-      swallowTimer = setTimeout(() => endSwallow(scroller), WHEEL_GAP_MS);
+      // Until the gap `wheel` ends the stream at: past it, a new scroll must move the list.
+      const quietMs = performance.now() - lastWheelMs;
+      swallowTimer = setTimeout(() => endSwallow(scroller), WHEEL_GAP_MS - quietMs);
     };
     /** The list scrolled: report it unless a glide moved it, and settle once it rests. */
     const scrolled = (scroller: HTMLElement) => {

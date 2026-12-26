@@ -260,25 +260,47 @@ describe('the month view', () => {
     await showThisMonth();
     const picked = Temporal.PlainDate.from(firstWeek(today)).add({ days: 8 });
     // In one task, so the stream has no gap that would end it. Events a
-    // script sends scroll nothing: what counts is whether the page
-    // refuses the one after the pick.
-    const refused = await app.cdp.evaluate(($, id: string) => {
+    // script sends scroll nothing: what counts is whether the list stops
+    // scrolling by hand after the pick, and refuses the next event (which
+    // alone does not stop a trackpad's momentum).
+    const stopped = await app.cdp.evaluate(($, id: string) => {
       const scroller = $.el('[data-testid="month-scroller"]');
       const wheel = () => {
         const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 40 });
         scroller?.dispatchEvent(event);
-        return event.defaultPrevented;
+        return [event.defaultPrevented, scroller?.style.overflowY];
       };
       const before = wheel();
       $.el(`[data-testid="${id}"]`)?.click();
-      return new Promise<ReadonlyArray<boolean>>((resolve) => {
+      return new Promise<ReadonlyArray<ReturnType<typeof wheel>>>((resolve) => {
         // Once React has drawn the pick.
         setTimeout(() => resolve([before, wheel()]), 0);
       });
     }, `mini-day-${picked.toString()}`);
-    expect(refused).toEqual([false, true]);
+    expect(stopped).toEqual([
+      [false, ''],
+      [true, 'hidden'],
+    ]);
     await resting(firstWeek(today), monthTitle(picked));
     expect(await newEventDay()).toBe(picked.toString());
+  });
+
+  it('scrolls again as soon as the flick before a jump is over', async () => {
+    await showThisMonth();
+    // The stream's last event came 60 ms ago, so 90 of the 150 quiet ones
+    // that end it are left. Both timers run in the page: the list's is due
+    // before this one, however slow the machine.
+    const overflow = await app.cdp.evaluate(($) => {
+      const scroller = $.el('[data-testid="month-scroller"]');
+      const last = new WheelEvent('wheel', { bubbles: true, deltaY: 1 });
+      Object.defineProperty(last, 'timeStamp', { value: performance.now() - 60 });
+      scroller?.dispatchEvent(last);
+      $.el('[data-testid="nav-next"]')?.click();
+      return new Promise<string | undefined>((resolve) => {
+        setTimeout(() => resolve(scroller?.style.overflowY), 110);
+      });
+    });
+    expect(overflow).toBe('');
   });
 
   it('stays on the month an arrow picked while a flick coasts on', async ({ onTestFinished }) => {
@@ -293,10 +315,18 @@ describe('the month view', () => {
         event.preventDefault = () => {};
       };
       window.addEventListener('wheel', ignoreRefusal, true);
-      const stream = setInterval(
-        () => scroller?.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 1 })),
-        16,
-      );
+      // One event every 16 ms by its own time, as the system stamps them:
+      // a busy page gets them late, but the stream has no gap.
+      let at = performance.now();
+      const send = () => {
+        for (; at <= performance.now(); at += 16) {
+          const event = new WheelEvent('wheel', { bubbles: true, deltaY: 1 });
+          Object.defineProperty(event, 'timeStamp', { value: at });
+          scroller?.dispatchEvent(event);
+        }
+      };
+      send();
+      const stream = setInterval(send, 16);
       window.addEventListener(
         'e2e-flick-over',
         () => {
