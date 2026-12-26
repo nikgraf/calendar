@@ -328,14 +328,7 @@
     554,
     556
   ],
-  "running": {
-    "016": {
-      "files": [
-        "apps/ios/src/ui/DayTimeline.tsx"
-      ],
-      "since": "2026-12-26T18:15:30.458Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
