@@ -270,14 +270,7 @@
     551,
     552
   ],
-  "running": {
-    "012": {
-      "files": [
-        "apps/ios/src/ui/assistant/useViewSwitch.ts"
-      ],
-      "since": "2026-12-26T12:15:04.118Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
