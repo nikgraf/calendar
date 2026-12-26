@@ -268,6 +268,15 @@
       "pr": 553,
       "report": "reports/013.md",
       "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/assistant/AssistantView.tsx": {
+      "commits": [
+        "2d6766efe5897961d3e0e8272f473ffb36f65d4d"
+      ],
+      "date": "2026-12-26",
+      "job": "014",
+      "report": "reports/014.md",
+      "verdict": "fixed"
     }
   },
   "last": 14,
