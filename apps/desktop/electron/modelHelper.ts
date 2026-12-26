@@ -85,7 +85,8 @@ export const registerModelHelper = () => {
     // (no binary, a crash) is read here.
     modelHelperStatus: () =>
       attempt(async () => {
-        if (fixture) {
+        // A file for the microphone needs no binary either.
+        if (fixture || microphoneFixture) {
           return { helper: true };
         }
         try {

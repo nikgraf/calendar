@@ -1295,6 +1295,53 @@ describe('The draft thread', () => {
     await leaveEditor(cdp);
   });
 
+  it('closes the guide as a phrase is sent: one turned down leaves the focus with its words', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.clickButtonWithText('What can I say?');
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-guide"]'));
+    // Typed with the guide open, and turned down (the fixture's to-do with no title).
+    await cdp.say('todo:');
+    await cdp.waitUntil(
+      ($) => $.text('[data-testid="quick-add-status"]') === 'Nothing to schedule was understood.',
+    );
+    // The next keys go on with the words, not to the guide's Back.
+    expect(await cdp.evaluate(($) => $.has('[data-testid="assistant-guide"]'))).toBe(false);
+    await cdp.send('Input.insertText', { text: ' Buy stamps' });
+    expect(await cdp.evaluate(valueOf, INPUT)).toBe('todo: Buy stamps');
+    await leaveEditor(cdp);
+  });
+
+  it('keeps words typed and not sent through a look at the form: the next key adds to them', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.type(INPUT, 'Lunch with Sarah');
+    await cdp.showEditorView('form');
+    await cdp.showEditorView('assistant');
+    await cdp.waitUntil(($, input: string) => document.activeElement === $.el(input), INPUT);
+    await cdp.send('Input.insertText', { text: ' tomorrow' });
+    expect(await cdp.evaluate(valueOf, INPUT)).toBe('Lunch with Sarah tomorrow');
+    await leaveEditor(cdp);
+  });
+
+  it('sends nothing on the Return that ends an input method’s composition', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.evaluate(($, input: string) => $.el(input)!.focus(), INPUT);
+    await cdp.send('Input.imeSetComposition', { selectionEnd: 4, selectionStart: 4, text: 'todo' });
+    await cdp.pressEnter();
+    await cdp.send('Input.insertText', { text: 'todo:' });
+    // Sent, the words would have left the field, or a line would say why not.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await cdp.evaluate(($) => $.count('[data-testid="assistant-said"]'))).toBe(0);
+    expect(await cdp.evaluate(valueOf, INPUT)).toBe('todo:');
+    expect(await cdp.evaluate(($) => $.text('[data-testid="quick-add-status"]'))).toBe('');
+    await leaveEditor(cdp);
+  });
+
   it('starts new events and the Assistant’s drafts in the default calendar Settings › Calendar picks', async () => {
     const { cdp } = app;
     const PICKER = '[data-testid="default-calendar-select"]';

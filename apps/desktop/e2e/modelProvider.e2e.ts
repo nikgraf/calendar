@@ -700,6 +700,48 @@ describe('A model server', () => {
   });
 });
 
+describe('A model server that stops answering while dictation is on', () => {
+  it('ends the microphone, whose stop button goes with the model', async () => {
+    const ollama = await fakeOllama();
+    const app = await launchApp(seed, {
+      microphone: { phrases: ['Dinner | +2 | 19:00-20:00'], readMs: 1000 },
+      modelProvider: {
+        baseUrl: `http://127.0.0.1:${String(ollama.port)}`,
+        kind: 'ollama',
+        model: MODEL,
+      },
+    });
+    try {
+      const { cdp } = app;
+      const add = await cdp.locate('button[aria-label="New event"]');
+      await cdp.click(add.x, add.y);
+      await cdp.clickTestId('quick-add-mic');
+      await cdp.waitUntil(
+        ($) => $.el('[data-testid="quick-add-mic"]')?.dataset.listening !== undefined,
+      );
+      // The model goes from the server, and the window comes to the front: it is checked again.
+      ollama.tags = [];
+      await cdp.evaluate(focusWindow);
+      await cdp.waitUntil(($) => $.has('[data-testid="assistant-model-notice"]'));
+      expect(await cdp.evaluate(($) => $.has('[data-testid="quick-add-mic"]'))).toBe(false);
+      // Whatever was being said as it went, the line soon says nothing of listening, and no more is heard.
+      await cdp.waitUntil(($) => $.text('[data-testid="quick-add-status"]') === '');
+      // Back again: a microphone to press, not one that listened on.
+      ollama.tags = [`${MODEL}:latest`];
+      await cdp.evaluate(focusWindow);
+      await cdp.waitUntil(($) => $.has('[data-testid="quick-add-mic"]'));
+      expect(
+        await cdp.evaluate(($) =>
+          $.el('[data-testid="quick-add-mic"]')?.getAttribute('aria-pressed'),
+        ),
+      ).toBe('false');
+    } finally {
+      await app.stop();
+      ollama.server.close();
+    }
+  }, 90_000);
+});
+
 // The server chosen does not answer (nothing listens on port 1), and the
 // own model is here (the fixture, ready, `assistantModel: 'fixture'`):
 // the own model answers in the server's place, and a note says so.
