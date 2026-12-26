@@ -243,7 +243,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 11,
+  "last": 12,
   "prs": [
     522,
     531,
@@ -257,7 +257,14 @@
     551,
     552
   ],
-  "running": {},
+  "running": {
+    "012": {
+      "files": [
+        "apps/ios/src/ui/assistant/useViewSwitch.ts"
+      ],
+      "since": "2026-12-26T12:15:04.118Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
