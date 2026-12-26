@@ -368,14 +368,7 @@
     557,
     558
   ],
-  "running": {
-    "018": {
-      "files": [
-        "apps/desktop/renderer/MirrorsSection.tsx"
-      ],
-      "since": "2026-12-26T21:30:34.411Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
