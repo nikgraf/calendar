@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   next: 0,
   onPhrase: undefined as QuickAddModelOptions['onPhrase'] | undefined,
   refusal: undefined as string | undefined,
+  sendSaid: undefined as ((words: string) => Promise<void>) | undefined,
+  submit: vi.fn(() => Promise.resolve()),
   unsaved: false,
 }));
 vi.mock('react', async (original) => ({
@@ -48,9 +50,11 @@ vi.mock('@calendar/app-state', async () => ({
   useMarkLesson: () => () => Promise.resolve(),
   useQuickAddModel: ({ onPhrase }: QuickAddModelOptions) => {
     state.onPhrase = onPhrase;
-    return { held: state.held };
+    return { held: state.held, submit: state.submit };
   },
-  useSaidOnOpen: () => {},
+  useSaidOnOpen: ({ send }: { readonly send: (words: string) => Promise<void> }) => {
+    state.sendSaid = send;
+  },
   useThreadEditor: () => ({
     assistant: 'saved',
     drafts: [],
@@ -178,6 +182,7 @@ beforeEach(() => {
   state.dismissKeyboard.mockClear();
   state.held = false;
   state.refusal = undefined;
+  state.submit.mockClear();
   state.unsaved = false;
 });
 
@@ -203,6 +208,15 @@ it('leaves the keyboard to whatever is typed into when a phrase is taken', async
   draw('form');
   await state.onPhrase?.('move it to Friday');
   expect(state.dismissKeyboard).not.toHaveBeenCalled();
+});
+
+// Ask's field keeps the focus under the sheet: its keyboard would stay up over it.
+it("lets go of Ask's keyboard as the editor says the words it came with", async () => {
+  draw('assistant');
+  expect(state.dismissKeyboard).not.toHaveBeenCalled();
+  await state.sendSaid?.('move it to 3');
+  expect(state.dismissKeyboard).toHaveBeenCalledOnce();
+  expect(state.submit).toHaveBeenCalledExactlyOnceWith('move it to 3');
 });
 
 const completeWith = ({ held, unsaved }: { readonly held: boolean; readonly unsaved: boolean }) => {

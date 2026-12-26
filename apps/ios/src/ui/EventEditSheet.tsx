@@ -31,6 +31,7 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'rea
 import {
   AccessibilityInfo,
   Alert,
+  Keyboard,
   Modal,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -928,7 +929,15 @@ export function EventEditSheet({
     speech,
   });
   // An act from an Ask answer: its words are said once the draft is here.
-  useSaidOnOpen({ editor, said: seed.said, send: (words) => quick.submit(words) });
+  // Ask's field kept the focus under the sheet: its keyboard goes.
+  useSaidOnOpen({
+    editor,
+    said: seed.said,
+    send: (words) => {
+      Keyboard.dismiss();
+      return quick.submit(words);
+    },
+  });
   const barDemo = useDemoBar({
     demo,
     formOnly: status === 'unsupported',

@@ -259,8 +259,8 @@ const CHANGE_WORDS: FieldWords = { label: 'Describe a change', placeholder: 'Typ
  * square where the microphone was (a tap now stops), and a halo behind it
  * swells with what the microphone picks up (`MicHalo`). Type swaps
  * the bar for a field with a send button, riding above the keyboard; the
- * field giving up the focus (the keyboard dismissed, a phrase taken)
- * brings the bar back, its words kept. The focus, not the keyboard: on
+ * field giving up the focus (the keyboard dismissed) brings the bar back,
+ * its words kept; the editor closes it once a phrase is taken. The focus, not the keyboard: on
  * the iOS 27 simulator XCTest's typing hides the keyboard under a field
  * that still has it. Form goes to the fields, on the
  * same draft. What it is doing, and why a phrase failed, is a line above
@@ -368,7 +368,7 @@ export function AssistantBar({
             accessibilityLabel={field.label}
             autoFocus
             editable={!busy}
-            // The keyboard dismissed, or the phrase taken: back to the bar.
+            // The keyboard dismissed: back to the bar.
             onBlur={() => onTyping(false)}
             onChangeText={(text) => {
               // Typed into while dictating: the user took over.
