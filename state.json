@@ -196,14 +196,7 @@
     546,
     547
   ],
-  "running": {
-    "006": {
-      "files": [
-        "apps/desktop/renderer/calendar/useMonthScroll.ts"
-      ],
-      "since": "2026-12-26T00:14:21.007Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
