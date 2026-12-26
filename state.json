@@ -217,14 +217,7 @@
     547,
     549
   ],
-  "running": {
-    "008": {
-      "files": [
-        "packages/app-state/src/taskEditorModel.ts"
-      ],
-      "since": "2026-12-26T03:14:37.299Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
