@@ -21,7 +21,7 @@
     "brand:check": "node scripts/brand/build.mjs --check"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.76.0",
+    "@effect/tsgo": "0.79.0",
     "@nkzw/oxlint-config": "^2.0.1",
     "@types/node": "^26.6.12",
     "fflate": "0.8.4",

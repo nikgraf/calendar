@@ -42,9 +42,13 @@ const canonical = new URL(pathname, Astro.site);
   </head>
   <body>
     <div class="flex min-h-dvh flex-col bg-canvas text-base leading-normal text-ink">
-      <a class="skip-link" href="#main">Skip to content</a>
+      <a class="skip-link" href="#main">
+        Skip to content
+      </a>
       <Nav />
-      <main class="flex-1" id="main"><slot /></main>
+      <main class="flex-1" id="main">
+        <slot />
+      </main>
       <Footer />
     </div>
   </body>
