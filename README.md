@@ -1,6 +1,6 @@
 # Hook checks
 
-**31 of 185 files with React state are checked at their current version.** Updated 2026-12-26 10:14 UTC.
+**32 of 185 files with React state are checked at their current version.** Updated 2026-12-26 10:29 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -33,7 +33,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `AskScreen.tsx`: In the Ask lesson, with a short screen or the keyboard up, Skip or opening the row takes the banner away and the answer's first line can end up under the header. A small scroll shows it. The fix is to follow the answer's new place when the layout moves it. ([report](reports/010.md))
 - `AskScreen.tsx`: Ask a follow-up, go to the Calendar tab and open the Ask lesson before the answer is in: once the lesson is answered, the old question shows as "Looking…" until its own answer comes. Nothing is lost. The fix is to tell the bar that its question was let go of. ([report](reports/010.md))
 
-## Checked (31)
+## Checked (32)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -52,6 +52,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/AskScreen.tsx` | [fixed](reports/010.md) | 2026-12-26 | `9d46893b` | [#551](https://github.com/nikgraf/calendar/pull/551) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | fixed | 2026-12-24 | `136aca94` | [#521](https://github.com/nikgraf/calendar/pull/521) |
+| `apps/ios/src/ui/EventEditSheet.tsx` | [fixed](reports/011.md) | 2026-12-26 | `92a46e7b` |  |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | correct | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -69,11 +70,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 
-## Still to check (154), riskiest first
+## Still to check (153), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/EventEditSheet.tsx` | 49 |  |
 | `apps/ios/src/ui/assistant/useViewSwitch.ts` | 48 |  |
 | `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | 47 |  |
 | `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | 45 |  |

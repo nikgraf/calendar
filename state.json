@@ -230,6 +230,15 @@
       "pr": 551,
       "report": "reports/010.md",
       "verdict": "fixed"
+    },
+    "apps/ios/src/ui/EventEditSheet.tsx": {
+      "commits": [
+        "92a46e7b121b40dbb38ee46f12d8fa84629d58b0"
+      ],
+      "date": "2026-12-26",
+      "job": "011",
+      "report": "reports/011.md",
+      "verdict": "fixed"
     }
   },
   "last": 11,
