@@ -241,6 +241,19 @@
       "pr": 552,
       "report": "reports/011.md",
       "verdict": "fixed"
+    },
+    "apps/ios/src/ui/assistant/useViewSwitch.ts": {
+      "commits": [
+        "92a46e7b121b40dbb38ee46f12d8fa84629d58b0"
+      ],
+      "date": "2026-12-26",
+      "job": "012",
+      "notes": [
+        "Tap the way back in the instant a switch between Assistant and Form ends, before the screen has caught up: the form then folds or rises by a small fixed step instead of from the card's title. It still ends in the right view and nothing is lost. The fix is to measure whenever no run is under way, one condition in `flip`.",
+        "From reading, not run: a saved event is open on the Assistant and a sync makes its calendar read-only. The Assistant goes and the form in its place stays invisible, so the editor is empty below its header until it is closed and opened again. The fix is to snap to the form, or show it at full opacity, when the Assistant goes."
+      ],
+      "report": "reports/012.md",
+      "verdict": "rare bug"
     }
   },
   "last": 12,
