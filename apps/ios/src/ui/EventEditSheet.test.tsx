@@ -4,6 +4,7 @@ import { TaskRecord, Temporal } from '@calendar/core';
 import { beforeEach, expect, it, vi } from 'vite-plus/test';
 
 const state = vi.hoisted(() => ({
+  busy: false,
   /** `useState`'s values, by the order of the calls: they outlive a render. */
   cells: [] as Array<unknown>,
   completed: vi.fn(),
@@ -50,7 +51,7 @@ vi.mock('@calendar/app-state', async () => ({
   useMarkLesson: () => () => Promise.resolve(),
   useQuickAddModel: ({ onPhrase }: QuickAddModelOptions) => {
     state.onPhrase = onPhrase;
-    return { held: state.held, submit: state.submit };
+    return { busy: state.busy, held: state.held, submit: state.submit };
   },
   useSaidOnOpen: ({ send }: { readonly send: (words: string) => Promise<void> }) => {
     state.sendSaid = send;
@@ -177,6 +178,7 @@ const draw = (opensOn: 'assistant' | 'form') => {
 const bar = () => find(draw('assistant'), (type) => type === 'AssistantBar');
 
 beforeEach(() => {
+  state.busy = false;
   state.cells = [];
   state.completed.mockClear();
   state.dismissKeyboard.mockClear();
@@ -219,20 +221,30 @@ it("lets go of Ask's keyboard as the editor says the words it came with", async 
   expect(state.submit).toHaveBeenCalledExactlyOnceWith('move it to 3');
 });
 
-const completeWith = ({ held, unsaved }: { readonly held: boolean; readonly unsaved: boolean }) => {
+const completeWith = ({
+  busy = false,
+  held = false,
+  unsaved = false,
+}: {
+  readonly busy?: boolean;
+  readonly held?: boolean;
+  readonly unsaved?: boolean;
+}) => {
+  state.busy = busy;
   state.held = held;
   state.unsaved = unsaved;
   find(draw('form'), (_, { testID }) => testID === 'task-editor-completion')?.onPress?.();
 };
 
 it('marks a to-do as done without a question when nothing is held', () => {
-  completeWith({ held: false, unsaved: false });
+  completeWith({});
   expect(state.completed).toHaveBeenCalledExactlyOnceWith(undefined);
 });
 
 it.each([
-  ['an edit is unsaved', { held: false, unsaved: true }],
-  ['words to the Assistant are on their way', { held: true, unsaved: false }],
+  ['an edit is unsaved', { unsaved: true }],
+  ['words to the Assistant are held', { held: true }],
+  ['the words Ask opened the editor with are read', { busy: true }],
 ])('asks before a to-do is marked as done while %s', (_, holds) => {
   completeWith(holds);
   expect(state.completed).toHaveBeenCalledExactlyOnceWith(expect.any(Function));

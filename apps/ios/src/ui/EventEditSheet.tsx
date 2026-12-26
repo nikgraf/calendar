@@ -991,7 +991,8 @@ export function EventEditSheet({
       birthday={birthday}
       editor={editor}
       flipped={switcher.flipped}
-      holds={editor.unsaved || quick.held}
+      // Read words too (`busy`): the ones Ask opened the editor with are not the field's own (`held`).
+      holds={editor.unsaved || quick.held || quick.busy}
       sourceKind={sourceKind}
       task={task}
       timeZone={timeZone}
