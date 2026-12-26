@@ -21,7 +21,7 @@ const HELPER = join(
   'helper',
   '.build',
   'release',
-  'solunivo-model-helper',
+  'maytide-model-helper',
 );
 
 /** One stdio request to a fresh helper — another process, like Calendar.app. */
@@ -129,7 +129,7 @@ describe.skipIf(!REAL)('Apple Calendar through the real helper', () => {
   it('shows an event created outside the app, edits and deletes it in EventKit', async (context) => {
     const { cdp } = app;
     const attempt = context.task.result?.retryCount ?? 0;
-    const title = `Solunivo ci event ${String(attempt + 1)}`;
+    const title = `Maytide ci event ${String(attempt + 1)}`;
     const edited = `${title} edited`;
     // The grid's block of either title: `<title> · 10:00 AM`.
     const block = (of: string) => `[title^=${JSON.stringify(`${of} ·`)}]`;
@@ -177,7 +177,7 @@ describe.skipIf(!REAL)('Apple Calendar through the real helper', () => {
   // one place they are read on a Mac (docs/google-sync-and-testing.md →
   // Apple Calendar; the iOS side was probed on the simulator).
   it('writes an occurrence changed on its own by its series and slot, at any distance', async (context) => {
-    const title = `Solunivo ci series ${String((context.task.result?.retryCount ?? 0) + 1)}`;
+    const title = `Maytide ci series ${String((context.task.result?.retryCount ?? 0) + 1)}`;
     const writable = (await readCalendars(app.userDataDir)).find(
       (calendar) => calendar.accessRole === 'owner',
     );

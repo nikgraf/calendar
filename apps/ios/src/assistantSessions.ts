@@ -151,7 +151,7 @@ export const sessionSink: SessionSink = {
     app: { platform: 'iPhone', version: appVersion() },
     model: modelFixture
       ? 'fixture'
-      : `solunivo-assistant-${assistantModelManifest(process.env['EXPO_PUBLIC_ASSISTANT_MODEL']).version}`,
+      : `maytide-assistant-${assistantModelManifest(process.env['EXPO_PUBLIC_ASSISTANT_MODEL']).version}`,
   }),
   keep: (session) => assistantSessions.keep(session),
   on: () => assistantSessions.get().on,

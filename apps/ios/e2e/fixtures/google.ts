@@ -71,7 +71,7 @@ export const googleFixture: GoogleFixture = {
   accounts: [
     {
       contactsEnabled: true,
-      email: 'fixture@solunivo.test',
+      email: 'fixture@maytide.test',
       id: 'fixture-google',
       tasksEnabled: true,
     },
@@ -116,9 +116,9 @@ export const googleFixture: GoogleFixture = {
         end: { dateTime: weeksOut(-3, 10) },
         extendedProperties: {
           private: {
-            'solunivo.geo': '48.2105,16.3655',
-            'solunivo.geoName': 'Café Central',
-            'solunivo.geoSource': 'Café Central',
+            'maytide.geo': '48.2105,16.3655',
+            'maytide.geoName': 'Café Central',
+            'maytide.geoSource': 'Café Central',
           },
         },
         id: 'fixture-coffee',

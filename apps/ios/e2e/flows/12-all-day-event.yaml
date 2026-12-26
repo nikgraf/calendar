@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: An all-day event chip opens its editor
 tags:
   - ci
@@ -87,7 +87,7 @@ tags:
           file: ../common/type-text.yaml
           env:
             FIELD: 'event-title'
-            TEXT: 'Solunivo e2e all-day to delete'
+            TEXT: 'Maytide e2e all-day to delete'
       - tapOn:
           id: 'event-save'
       - extendedWaitUntil:
@@ -97,7 +97,7 @@ tags:
       # plain View — visible, but a tap did nothing on the phone.
       - assertVisible:
           id: 'all-day-event-chip'
-      - tapOn: 'Solunivo e2e all-day to delete'
+      - tapOn: 'Maytide e2e all-day to delete'
       - runFlow: ../common/open-event-editor.yaml
       # Clean up, so repeated runs don't pile up in a real calendar.
       # Delete is the form's last card: scroll it into reach.
@@ -111,7 +111,7 @@ tags:
       # The confirmation alert (deleteQuestion).
       - tapOn: 'Delete'
       - extendedWaitUntil:
-          notVisible: 'Solunivo e2e all-day to delete'
+          notVisible: 'Maytide e2e all-day to delete'
           timeout: 20000
       - evalScript: ${output.sheetClosed = true}
 - assertTrue:

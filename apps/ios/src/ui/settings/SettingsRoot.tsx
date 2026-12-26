@@ -209,7 +209,7 @@ export function SettingsRoot() {
         <Section
           footer={
             <Footer testID="settings-version">
-              {`Solunivo ${Constants.expoConfig?.version ?? ''}`.trim()}
+              {`Maytide ${Constants.expoConfig?.version ?? ''}`.trim()}
             </Footer>
           }
           header={EXPERIMENTAL_COPY.label}

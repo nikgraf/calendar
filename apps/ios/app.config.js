@@ -1,10 +1,10 @@
 /**
  * Two variants of the app that install side by side (docs/distribution.md):
  *
- * - production (`com.solunivo.app`): TestFlight and the App Store. This is
+ * - production (`app.maytide`): TestFlight and the App Store. This is
  *   `app.json` as written, and the default — a release job that forgets
  *   `APP_VARIANT` can never ship the dev identity.
- * - development (`com.solunivo.app.dev`): the dev client, for a device and
+ * - development (`app.maytide.dev`): the dev client, for a device and
  *   for the simulator CI drives. Selected with `APP_VARIANT=development`,
  *   which the two development profiles in `eas.json`, the `start`/`ios`/
  *   `prebuild` scripts and the iOS e2e jobs set.
@@ -24,7 +24,7 @@
  * the dev launcher's first request after a launch past its 10 s budget.
  */
 
-/** The iOS OAuth client registered for `com.solunivo.app.dev`. */
+/** The iOS OAuth client registered for `app.maytide.dev`. */
 const DEV_GOOGLE_IOS_CLIENT_ID =
   '930599242270-9nm0noj40jiamnc6ettbj36gdei0adis.apps.googleusercontent.com';
 
@@ -72,7 +72,7 @@ module.exports = ({ config }) => {
     return {
       ...base,
       // expo-dev-client is applied automatically and registers
-      // `exp+solunivo://` in every build. The production app has no dev
+      // `exp+maytide://` in every build. The production app has no dev
       // launcher to answer it, and next to the dev variant it would
       // compete for the links Expo CLI opens. llama.rn's pod compiles from
       // source, and FluidAudio comes pinned from git (see the plugins).
@@ -90,10 +90,10 @@ module.exports = ({ config }) => {
     extra: { ...config.extra, googleIosClientId: DEV_GOOGLE_IOS_CLIENT_ID },
     ios: {
       ...config.ios,
-      bundleIdentifier: 'com.solunivo.app.dev',
+      bundleIdentifier: 'app.maytide.dev',
       icon: './assets/icon-dev.png',
     },
-    name: 'Solunivo Dev',
+    name: 'Maytide Dev',
     // llama.rn's pod compiles from source in both variants, and FluidAudio
     // comes pinned from git in both (see the plugins). Listed first: the
     // local notifications plugin has to stay last.
@@ -102,6 +102,6 @@ module.exports = ({ config }) => {
       './plugins/withFluidAudioPod.cjs',
       ...(config.plugins ?? []),
     ],
-    scheme: ['solunivo-dev', reversedClientId(DEV_GOOGLE_IOS_CLIENT_ID)],
+    scheme: ['maytide-dev', reversedClientId(DEV_GOOGLE_IOS_CLIENT_ID)],
   };
 };

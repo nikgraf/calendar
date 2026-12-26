@@ -5,13 +5,13 @@ const VARIANTS = require('./electron/variants.json');
 
 /**
  * Which packaged app this build is (`electron/variantNames.ts`):
- * `production` (Solunivo.app) unless SOLUNIVO_VARIANT says `beta`
- * (Solunivo Beta.app, CI's build of every push to main). The two differ in
+ * `production` (Maytide.app) unless MAYTIDE_VARIANT says `beta`
+ * (Maytide Beta.app, CI's build of every push to main). The two differ in
  * bundle id, name and icon, and run side by side.
  */
-const VARIANT = process.env.SOLUNIVO_VARIANT ?? 'production';
+const VARIANT = process.env.MAYTIDE_VARIANT ?? 'production';
 if (VARIANT !== 'production' && VARIANT !== 'beta') {
-  throw new Error(`SOLUNIVO_VARIANT must be production or beta, not ${VARIANT}`);
+  throw new Error(`MAYTIDE_VARIANT must be production or beta, not ${VARIANT}`);
 }
 const { bundleId, icon, productName } = VARIANTS[VARIANT];
 
@@ -37,12 +37,12 @@ module.exports = {
     packageAfterCopy: async (_config, buildPath) => {
       // Electron names the app, and with it the profile folder in
       // Application Support, after `productName`; the app reads which
-      // variant it is from `solunivoVariant` (electron/variant.ts).
+      // variant it is from `maytideVariant` (electron/variant.ts).
       const packageJsonPath = join(buildPath, 'package.json');
       const packageJson = JSON.parse(await readFile(packageJsonPath, 'utf8'));
       await writeFile(
         packageJsonPath,
-        `${JSON.stringify({ ...packageJson, productName, solunivoVariant: VARIANT }, null, 2)}\n`,
+        `${JSON.stringify({ ...packageJson, maytideVariant: VARIANT, productName }, null, 2)}\n`,
       );
       const rootModules = join(__dirname, '../../node_modules');
       for (const name of RUNTIME_PACKAGES) {
@@ -77,22 +77,22 @@ module.exports = {
     // runs the Assistant's own model for electron/assistantModel/; osx-sign
     // signs it under the hardened runtime with an empty entitlements list
     // (optionsForFile below): it needs neither JIT nor any device.
-    // solunivo-cli is the agent relay's wrapper script (a sealed resource,
+    // maytide-cli is the agent relay's wrapper script (a sealed resource,
     // not a Mach-O: nothing to sign). It execs the app's own binary with
     // ELECTRON_RUN_AS_NODE, so the RunAsNode fuse must stay enabled.
     // THIRD_PARTY_NOTICES.md carries the licence texts of what the app ships
     // and downloads (llama.cpp, FluidAudio, the models: the About panel
     // credits them).
     extraResource: [
-      'helper/.build/release/solunivo-model-helper',
+      'helper/.build/release/maytide-model-helper',
       'llama/.build/llama-server',
-      'resources/solunivo-cli',
+      'resources/maytide-cli',
       '../../THIRD_PARTY_NOTICES.md',
     ],
     // CFBundleVersion; CI sets the short commit SHA so testers can identify
     // builds. Undefined locally — packager skips it.
     buildVersion: process.env.BUILD_VERSION,
-    executableName: 'solunivo',
+    executableName: 'maytide',
     extendInfo: {
       // The app needs macOS 27 (the helper is built for it: helper/
       // Package.swift). Finder enforces this key with the system's own
@@ -102,30 +102,30 @@ module.exports = {
       // Mandatory under the hardened runtime: without it the first camera
       // access ends the process instead of asking.
       NSCameraUsageDescription:
-        'Solunivo reads the setup code your iPhone shows. The image stays on this Mac.',
+        'Maytide reads the setup code your iPhone shows. The image stays on this Mac.',
       NSMicrophoneUsageDescription:
-        'Solunivo uses the microphone to turn what you say into an event. ' +
+        'Maytide uses the microphone to turn what you say into an event. ' +
         'Audio is transcribed on your device and never uploaded.',
       // The helper child does the EventKit/Contacts work, but TCC
       // attributes its prompt to the responsible app when launched from
       // the bundle.
       NSCalendarsFullAccessUsageDescription:
-        'Solunivo shows the calendars from your Calendar app next to your ' +
+        'Maytide shows the calendars from your Calendar app next to your ' +
         'Google calendars and lets you edit their events here. Nothing ' +
         'leaves your Mac.',
       NSCalendarsUsageDescription:
-        'Solunivo shows the calendars from your Calendar app next to your ' +
+        'Maytide shows the calendars from your Calendar app next to your ' +
         'Google calendars and lets you edit their events here. Nothing ' +
         'leaves your Mac.',
       NSContactsUsageDescription:
-        'Solunivo suggests people from your Contacts when you invite ' +
+        'Maytide suggests people from your Contacts when you invite ' +
         'someone to an event and shows their birthdays in your calendar. ' +
         'Nothing leaves your Mac.',
       NSRemindersFullAccessUsageDescription:
-        'Solunivo shows your Reminders next to your calendar and lets you ' +
+        'Maytide shows your Reminders next to your calendar and lets you ' +
         'edit them here. Nothing leaves your Mac.',
       NSRemindersUsageDescription:
-        'Solunivo shows your Reminders next to your calendar and lets you ' +
+        'Maytide shows your Reminders next to your calendar and lets you ' +
         'edit them here. Nothing leaves your Mac.',
     },
     ignore: [
@@ -169,7 +169,7 @@ module.exports = {
             // plist (JIT, camera, microphone, …), which `{}` would give it.
             optionsForFile: (filePath) =>
               filePath.endsWith(`/${productName}.app`) ||
-              filePath.endsWith('/Contents/Resources/solunivo-model-helper')
+              filePath.endsWith('/Contents/Resources/maytide-model-helper')
                 ? { entitlements: join(__dirname, 'entitlements.mac.plist') }
                 : filePath.endsWith('/Contents/Resources/llama-server')
                   ? { entitlements: [] }

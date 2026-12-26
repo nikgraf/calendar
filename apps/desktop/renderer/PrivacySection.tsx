@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { PrivacyState } from './backend.ts';
 
 /**
- * Settings › Screen Sharing: whether Solunivo's windows show up in screen
+ * Settings › Screen Sharing: whether Maytide's windows show up in screen
  * sharing, recordings and screenshots, backed by the main-process window
  * state. Hidden or Visible is the setting; while Hidden, a button shows
  * the windows for 10 minutes (and hides them again early), since a pause
@@ -43,7 +43,7 @@ export function PrivacySection() {
   return (
     <section className="rounded-popover bg-surface-subtle p-4">
       <p className="text-sm text-ink-secondary">
-        Hide Solunivo&rsquo;s windows from screen sharing and recordings. They stay visible on your
+        Hide Maytide&rsquo;s windows from screen sharing and recordings. They stay visible on your
         own display.
       </p>
       <SegmentedControl

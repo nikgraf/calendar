@@ -54,7 +54,7 @@ import { type AgentSocketServer, startAgentSocketServer } from './socketServer.t
  *
  * The socket only exists while at least one agent does. Like the settings
  * file, the e2e harness points CALENDAR_AGENT_SOCKET under its temp
- * profile: a run must never listen in a developer's ~/.solunivo.
+ * profile: a run must never listen in a developer's ~/.maytide.
  */
 
 const CALLS_PER_MINUTE = 120;
@@ -73,7 +73,7 @@ const log = (message: string, detail?: unknown): void =>
  */
 const relayCommand = (): AgentsState['command'] =>
   app.isPackaged
-    ? { args: [], command: join(process.resourcesPath, 'solunivo-cli'), name: APP_NAMES.command }
+    ? { args: [], command: join(process.resourcesPath, 'maytide-cli'), name: APP_NAMES.command }
     : {
         args: [fileURLToPath(new URL('cli.mjs', import.meta.url))],
         command: 'node',
@@ -81,7 +81,7 @@ const relayCommand = (): AgentsState['command'] =>
       };
 
 /**
- * Where the `solunivo` command goes and what it links to. A run from
+ * Where the `maytide` command goes and what it links to. A run from
  * source has no bundled wrapper and offers nothing, unless
  * CALENDAR_COMMAND_DIR points it somewhere (the e2e harness: its temp
  * profile, linking the checkout's wrapper).
@@ -92,7 +92,7 @@ const commandPlace = (): CommandPlace | undefined => {
     return {
       dir: dir ?? DEFAULT_COMMAND_DIR,
       name: APP_NAMES.command,
-      wrapper: join(process.resourcesPath, 'solunivo-cli'),
+      wrapper: join(process.resourcesPath, 'maytide-cli'),
     };
   }
   return dir === undefined
@@ -100,7 +100,7 @@ const commandPlace = (): CommandPlace | undefined => {
     : {
         dir,
         name: APP_NAMES.command,
-        wrapper: fileURLToPath(new URL('../resources/solunivo-cli', import.meta.url)),
+        wrapper: fileURLToPath(new URL('../resources/maytide-cli', import.meta.url)),
       };
 };
 
@@ -186,7 +186,7 @@ export const startAgentHost = (backend: BackendHost) => {
         );
       } catch (error) {
         log('tool call failed', failureText(error));
-        return { error: { code: 'Failed', message: 'Solunivo could not run this.' }, ok: false };
+        return { error: { code: 'Failed', message: 'Maytide could not run this.' }, ok: false };
       }
     };
 

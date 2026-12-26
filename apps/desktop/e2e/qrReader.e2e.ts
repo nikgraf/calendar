@@ -19,7 +19,7 @@ const HELPER = join(
   'helper',
   '.build',
   'release',
-  'solunivo-model-helper',
+  'maytide-model-helper',
 );
 
 /** One stdio request to the helper, the way the app itself talks to it. */

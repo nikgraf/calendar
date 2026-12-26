@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: The Reminders form shows its extra fields and round-trips create, edits, a repeat rule and delete
 tags:
   - ci
@@ -21,7 +21,7 @@ tags:
 - evalScript: ${output.connectedReminders = false}
 - runFlow:
     when:
-      visible: 'fixture@solunivo.test'
+      visible: 'fixture@maytide.test'
       notVisible:
         id: 'mode-reminder'
     commands:
@@ -70,7 +70,7 @@ tags:
           file: ../common/type-text.yaml
           env:
             FIELD: 'task-title'
-            TEXT: 'Solunivo e2e reminder to delete'
+            TEXT: 'Maytide e2e reminder to delete'
       # The title's keyboard covers the lower rows: the List card's header
       # dismisses it first.
       - runFlow:
@@ -115,7 +115,7 @@ tags:
       # Timed reminders live in the time grid. Their compact title keeps the
       # priority marker while the due time is exposed by the body label.
       - extendedWaitUntil:
-          visible: 'Solunivo e2e reminder to delete, due .*'
+          visible: 'Maytide e2e reminder to delete, due .*'
           timeout: 10000
       # Two task lists now (the Google one and Reminders), so the Tasks tab
       # offers its list filter: the Reminders chip keeps the reminder and
@@ -127,7 +127,7 @@ tags:
       - assertVisible:
           text: 'Reminders'
           selected: true
-      - assertVisible: '.*Solunivo e2e reminder to delete.*'
+      - assertVisible: '.*Maytide e2e reminder to delete.*'
       - assertNotVisible: 'Fixture task.*'
       - tapOn: 'Calendar'
       - assertVisible:
@@ -142,17 +142,17 @@ tags:
           commands:
             - swipe:
                 from:
-                  text: 'Solunivo e2e reminder to delete, due .*'
+                  text: 'Maytide e2e reminder to delete, due .*'
                 direction: DOWN
                 duration: 3000
             - extendedWaitUntil:
-                notVisible: 'Solunivo e2e reminder to delete, due .*'
+                notVisible: 'Maytide e2e reminder to delete, due .*'
                 timeout: 10000
             - extendedWaitUntil:
-                visible: 'Solunivo e2e reminder to delete, due (1[0-2]|[1-9]):(00|15|30|45) (AM|PM)'
+                visible: 'Maytide e2e reminder to delete, due (1[0-2]|[1-9]):(00|15|30|45) (AM|PM)'
                 timeout: 10000
             - copyTextFrom:
-                text: 'Solunivo e2e reminder to delete, due .*'
+                text: 'Maytide e2e reminder to delete, due .*'
             - evalScript: ${output.movedReminderLabel = maestro.copiedText}
             - assertTrue:
                 condition: ${/due (9:(15|30|45)|1[01]:(00|15|30|45)) AM$|due (1[0-2]|[1-9]):(00|15|30|45) PM$/.test(output.movedReminderLabel)}
@@ -188,7 +188,7 @@ tags:
                 notVisible: 'Edit Reminder'
                 timeout: 10000
             - assertVisible: '${output.movedReminderLabel}'
-      - tapOn: 'Solunivo e2e reminder to delete, due .*'
+      - tapOn: 'Maytide e2e reminder to delete, due .*'
       - runFlow: ../common/open-task-editor.yaml
       - assertVisible: 'Edit Reminder'
       - waitForAnimationToEnd:
@@ -198,13 +198,13 @@ tags:
       - tapOn:
           id: 'task-editor-completion'
       - extendedWaitUntil:
-          visible: 'Reopen reminder Solunivo e2e reminder to delete'
+          visible: 'Reopen reminder Maytide e2e reminder to delete'
           timeout: 10000
-      - tapOn: 'Reopen reminder Solunivo e2e reminder to delete'
+      - tapOn: 'Reopen reminder Maytide e2e reminder to delete'
       - extendedWaitUntil:
-          visible: 'Complete reminder Solunivo e2e reminder to delete'
+          visible: 'Complete reminder Maytide e2e reminder to delete'
           timeout: 10000
-      - tapOn: 'Solunivo e2e reminder to delete, due .*'
+      - tapOn: 'Maytide e2e reminder to delete, due .*'
       - runFlow: ../common/open-task-editor.yaml
       - assertVisible: 'Edit Reminder'
       # Removing the time moves the same reminder into the all-day lane.
@@ -217,11 +217,11 @@ tags:
       - tapOn:
           id: 'event-save'
       - extendedWaitUntil:
-          notVisible: 'Solunivo e2e reminder to delete, due .*'
+          notVisible: 'Maytide e2e reminder to delete, due .*'
           timeout: 10000
-      - assertVisible: '!!! Solunivo e2e reminder to delete'
+      - assertVisible: '!!! Maytide e2e reminder to delete'
       # Adding the time back returns it to the time grid.
-      - tapOn: '!!! Solunivo e2e reminder to delete'
+      - tapOn: '!!! Maytide e2e reminder to delete'
       - runFlow: ../common/open-task-editor.yaml
       - assertVisible: 'Edit Reminder'
       - waitForAnimationToEnd:
@@ -239,13 +239,13 @@ tags:
           timeout: 10000
       - scrollUntilVisible:
           element:
-            text: 'Solunivo e2e reminder to delete, due .*'
+            text: 'Maytide e2e reminder to delete, due .*'
           direction: UP
           timeout: 10000
       - extendedWaitUntil:
-          visible: 'Solunivo e2e reminder to delete, due .*'
+          visible: 'Maytide e2e reminder to delete, due .*'
           timeout: 10000
-      - tapOn: 'Solunivo e2e reminder to delete, due .*'
+      - tapOn: 'Maytide e2e reminder to delete, due .*'
       - runFlow: ../common/open-task-editor.yaml
       - assertVisible: 'Edit Reminder'
       - waitForAnimationToEnd:
@@ -314,9 +314,9 @@ tags:
           timeout: 10000
       # Still due today; the label now ends in ", repeats".
       - extendedWaitUntil:
-          visible: 'Solunivo e2e reminder to delete, due .*'
+          visible: 'Maytide e2e reminder to delete, due .*'
           timeout: 10000
-      - tapOn: 'Solunivo e2e reminder to delete, due .*'
+      - tapOn: 'Maytide e2e reminder to delete, due .*'
       - runFlow: ../common/open-task-editor.yaml
       - assertVisible: 'Edit Reminder'
       - waitForAnimationToEnd:
@@ -348,7 +348,7 @@ tags:
       # The write-through removes the mirror row, so a broken
       # reminders.delete would leave the block on screen.
       - extendedWaitUntil:
-          notVisible: '.*Solunivo e2e reminder to delete.*'
+          notVisible: '.*Maytide e2e reminder to delete.*'
           timeout: 10000
       # Undo the connection this flow made, like 17 does.
       - runFlow:

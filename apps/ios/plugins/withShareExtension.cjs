@@ -1,4 +1,4 @@
-// The iOS share sheet: "Share → Solunivo" hands a screenshot or a text to
+// The iOS share sheet: "Share → Maytide" hands a screenshot or a text to
 // the app, which extracts the events it describes (capture). expo-sharing's
 // own config plugin adds the share-extension target and the app group; this
 // wrapper exists because, applied as is, it would break here in three ways:
@@ -7,10 +7,10 @@
 //   `MainTargetUrlScheme`, and the extension `fatalError`s unless that is a
 //   string. Both variants declare an array of schemes (the app's own plus
 //   Google's reversed client id), so the upstream plugin is handed the
-//   first one — `solunivo` / `solunivo-dev` — and the array is restored.
+//   first one — `maytide` / `maytide-dev` — and the array is restored.
 // - The extension's display name is `$(PRODUCT_NAME)`, i.e. the target name
-//   "expo-sharing-extension". The share sheet should say "Solunivo" (or
-//   "Solunivo Dev"), so the generated plist is patched to the app's name.
+//   "expo-sharing-extension". The share sheet should say "Maytide" (or
+//   "Maytide Dev"), so the generated plist is patched to the app's name.
 //   Mods run last-registered first, so this one is registered before the
 //   upstream plugin and therefore runs after it wrote the file.
 // - Everything two installed apps would both claim must differ per variant:

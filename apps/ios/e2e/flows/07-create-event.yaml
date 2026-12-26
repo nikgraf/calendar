@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Saving a new event writes it to the day
 tags:
   - ci
@@ -27,7 +27,7 @@ tags:
           file: ../common/type-text.yaml
           env:
             FIELD: 'event-title'
-            TEXT: 'Solunivo e2e event to delete'
+            TEXT: 'Maytide e2e event to delete'
       # Notes sit at the bottom of the form. Dismiss the title's keyboard
       # first, or the text lands in the title.
       - runFlow:
@@ -58,10 +58,10 @@ tags:
       # its title and time range ("…, 9:00 AM – 10:00 AM"), like flow 09's
       # reminder label, so match the title as a prefix.
       - extendedWaitUntil:
-          visible: 'Solunivo e2e event to delete.*'
+          visible: 'Maytide e2e event to delete.*'
           timeout: 10000
       # Clean up, so repeated runs don't pile up in a real calendar.
-      - tapOn: 'Solunivo e2e event to delete.*'
+      - tapOn: 'Maytide e2e event to delete.*'
       # The detail sheet reads the notes back from the saved event.
       - extendedWaitUntil:
           visible:
@@ -119,7 +119,7 @@ tags:
       - extendedWaitUntil:
           notVisible: 'Edit Event'
           timeout: 10000
-      - tapOn: 'Solunivo e2e event to delete.*'
+      - tapOn: 'Maytide e2e event to delete.*'
       - extendedWaitUntil:
           visible:
             id: 'apple-maps-directions'
@@ -143,7 +143,7 @@ tags:
       # The confirmation alert (deleteQuestion).
       - tapOn: 'Delete'
       - extendedWaitUntil:
-          notVisible: 'Solunivo e2e event to delete.*'
+          notVisible: 'Maytide e2e event to delete.*'
           timeout: 20000
       - evalScript: ${output.sheetClosed = true}
 - assertTrue:

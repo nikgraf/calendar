@@ -1,4 +1,4 @@
-// Solunivo Contacts bridge: the device address book as plain JSON.
+// Maytide Contacts bridge: the device address book as plain JSON.
 //
 // ONE source for two native hosts — the macOS helper (SPM executable) and
 // the iOS Expo module — each of which symlinks this file into its target.

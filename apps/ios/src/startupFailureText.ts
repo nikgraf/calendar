@@ -16,18 +16,18 @@ export const startupFailureText = (error: unknown): StartupFailureText => {
   if (isDatabaseMismatchError(error)) {
     return {
       detail:
-        'It was saved by a different build of Solunivo. If a later build ran ' +
+        'It was saved by a different build of Maytide. If a later build ran ' +
         'on this iPhone, install the latest build and open that one instead.\n\n' +
         'Your Google calendars and tasks and your Apple data are not affected: ' +
-        'only the copy kept on this iPhone is. To start fresh, delete Solunivo ' +
+        'only the copy kept on this iPhone is. To start fresh, delete Maytide ' +
         'and install it again. You then connect your accounts again, and ' +
         'changes this iPhone had not synced yet are lost.',
-      message: "Solunivo can't open the data on this iPhone",
+      message: "Maytide can't open the data on this iPhone",
     };
   }
   return {
     // The runtime keeps a failed start: only a new launch tries again.
-    detail: `${errorMessage(error)}\n\nClose Solunivo and open it again.`,
-    message: "Solunivo couldn't start",
+    detail: `${errorMessage(error)}\n\nClose Maytide and open it again.`,
+    message: "Maytide couldn't start",
   };
 };

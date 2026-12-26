@@ -202,24 +202,25 @@ describe('takeIncomingShare', () => {
 
 describe('fixtureShareFromUrl', () => {
   it('decodes the text of a capture-fixture link under any scheme', () => {
-    expect(fixtureShareFromUrl('solunivo-dev://capture-fixture?text=Standup%20%7C%20%2B0')).toEqual(
-      { kind: 'text', text: 'Standup | +0' },
-    );
+    expect(fixtureShareFromUrl('maytide-dev://capture-fixture?text=Standup%20%7C%20%2B0')).toEqual({
+      kind: 'text',
+      text: 'Standup | +0',
+    });
     expect(
       fixtureShareFromUrl(
-        'solunivo-dev://capture-fixture?assistant=absent&text=Standup%20%7C%20%2B0',
+        'maytide-dev://capture-fixture?assistant=absent&text=Standup%20%7C%20%2B0',
       ),
     ).toEqual({ kind: 'text', text: 'Standup | +0' });
-    expect(fixtureShareFromUrl('solunivo://expo-sharing')).toBeUndefined();
-    expect(fixtureShareFromUrl('solunivo-dev://capture-fixture?text=%E0%A4%A')).toBeUndefined();
+    expect(fixtureShareFromUrl('maytide://expo-sharing')).toBeUndefined();
+    expect(fixtureShareFromUrl('maytide-dev://capture-fixture?text=%E0%A4%A')).toBeUndefined();
   });
 });
 
 describe('settingsCodeOf', () => {
   it('finds a settings code in shared text, and nothing in an image or plain text', () => {
     expect(
-      settingsCodeOf({ kind: 'text', text: 'From the Mac:\nSOLUNIVO:1:MZXW6YTBOIMZXW6YTBOI\n' }),
-    ).toBe('SOLUNIVO:1:MZXW6YTBOIMZXW6YTBOI');
+      settingsCodeOf({ kind: 'text', text: 'From the Mac:\nMAYTIDE:1:MZXW6YTBOIMZXW6YTBOI\n' }),
+    ).toBe('MAYTIDE:1:MZXW6YTBOIMZXW6YTBOI');
     expect(settingsCodeOf({ kind: 'text', text: 'Lunch with Sam tomorrow at 12:30' })).toBeNull();
     expect(
       settingsCodeOf({ image: { kind: 'uri', uri: 'file:///group/a.png' }, kind: 'image' }),

@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Type PHRASE into the Assistant's field until it holds all of it, then send it (shared)
 ---
 # XCTest typing can drop or move letters (flow 07): run 38734567429 typed

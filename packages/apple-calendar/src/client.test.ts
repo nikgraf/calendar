@@ -16,7 +16,7 @@ const lagging = (granted: boolean) =>
       ? Promise.resolve({ granted })
       : Promise.reject(
           new Error(
-            "FunctionCallException: Calling the 'invoke' function has failed\n→ Caused by: AppleCalendarBridgeError: accessDenied: notDetermined (at SolunivoAppleCalendar/SolunivoAppleCalendarModule.swift:26)",
+            "FunctionCallException: Calling the 'invoke' function has failed\n→ Caused by: AppleCalendarBridgeError: accessDenied: notDetermined (at MaytideAppleCalendar/MaytideAppleCalendarModule.swift:26)",
           ),
         ),
   );

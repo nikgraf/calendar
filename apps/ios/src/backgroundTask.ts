@@ -26,7 +26,7 @@ const load = () => {
   }
 };
 
-const TASK = 'solunivo.backgroundRefresh';
+const TASK = 'maytide.backgroundRefresh';
 /** Minutes; iOS treats it as a lower bound and picks its own windows. */
 const MINIMUM_INTERVAL = 30;
 

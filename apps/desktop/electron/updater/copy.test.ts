@@ -26,12 +26,12 @@ describe('updateMenuItem', () => {
 });
 
 describe('checkAlert', () => {
-  const app = { name: 'Solunivo Beta', version: '0.2.0-beta.531' };
+  const app = { name: 'Maytide Beta', version: '0.2.0-beta.531' };
 
   it('names the app and its version when nothing is newer', () => {
     expect(checkAlert({ kind: 'upToDate' }, app)).toEqual({
       detail: 'Version 0.2.0-beta.531 is the newest one.',
-      message: 'Solunivo Beta is up to date.',
+      message: 'Maytide Beta is up to date.',
     });
   });
 
@@ -43,13 +43,13 @@ describe('checkAlert', () => {
       ),
     ).toEqual({
       detail: 'The Internet connection appears to be offline.',
-      message: 'Solunivo Beta could not check for updates.',
+      message: 'Maytide Beta could not check for updates.',
     });
   });
 
   it('tells an app outside Applications where to go', () => {
     expect(checkAlert({ kind: 'off', reason: 'notInApplications' }, app).detail).toBe(
-      'Move Solunivo Beta to the Applications folder and open it from there.',
+      'Move Maytide Beta to the Applications folder and open it from there.',
     );
   });
 });

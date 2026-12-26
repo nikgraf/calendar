@@ -126,8 +126,8 @@ describe('startSync', () => {
   // It used to swallow the failure: the calendar sat on its loading orb.
   it('answers why the backend could not start, the same on every call', async () => {
     const failure = await startSync();
-    expect(failure?.message).toBe("Solunivo can't open the data on this iPhone");
-    expect(failure?.detail).toContain('delete Solunivo');
+    expect(failure?.message).toBe("Maytide can't open the data on this iPhone");
+    expect(failure?.detail).toContain('delete Maytide');
     await expect(startSync()).resolves.toBe(failure);
   });
 });

@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Open Settings › Advanced › Diagnostics from the calendar (shared)
 ---
 - runFlow: open-settings.yaml

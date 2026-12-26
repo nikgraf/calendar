@@ -71,7 +71,7 @@ export function SettingsCodePanel({
   }
   return (
     <>
-      <Section footer="Read it with Solunivo on the Mac, not the Camera app: a plain QR there offers to search the web for its text.">
+      <Section footer="Read it with Maytide on the Mac, not the Camera app: a plain QR there offers to search the web for its text.">
         <RowSlot testID="settings-code">
           <View style={styles.code}>
             {view === null ? (

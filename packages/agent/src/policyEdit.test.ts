@@ -80,35 +80,35 @@ describe('an edit made from an older copy of the grant', () => {
 describe('setup text for a new agent', () => {
   const packaged = {
     args: [],
-    command: '/Applications/Solunivo.app/Contents/Resources/solunivo-cli',
-    name: 'solunivo',
+    command: '/Applications/Maytide.app/Contents/Resources/maytide-cli',
+    name: 'maytide',
   };
-  const dev = { args: ['/Users/n g/dist/cli.mjs'], command: 'node', name: 'solunivo-dev' };
+  const dev = { args: ['/Users/n g/dist/cli.mjs'], command: 'node', name: 'maytide-dev' };
 
   it('is the mcpServers entry with the token in env, never in args', () => {
-    const config = JSON.parse(mcpConfigSnippet(packaged, 'sol_abc')) as {
+    const config = JSON.parse(mcpConfigSnippet(packaged, 'may_abc')) as {
       mcpServers: Record<string, { args: Array<string>; command: string; env: object }>;
     };
     expect(config.mcpServers).toEqual({
-      solunivo: {
+      maytide: {
         args: ['mcp'],
         command: packaged.command,
-        env: { SOLUNIVO_AGENT_TOKEN: 'sol_abc' },
+        env: { MAYTIDE_AGENT_TOKEN: 'may_abc' },
       },
     });
   });
 
   it('names a dev build differently, so one agent can hold both entries', () => {
-    const config = JSON.parse(mcpConfigSnippet(dev, 'sol_abc')) as {
+    const config = JSON.parse(mcpConfigSnippet(dev, 'may_abc')) as {
       mcpServers: Record<string, { args: Array<string> }>;
     };
-    expect(Object.keys(config.mcpServers)).toEqual(['solunivo-dev']);
-    expect(config.mcpServers['solunivo-dev']?.args).toEqual(['/Users/n g/dist/cli.mjs', 'mcp']);
+    expect(Object.keys(config.mcpServers)).toEqual(['maytide-dev']);
+    expect(config.mcpServers['maytide-dev']?.args).toEqual(['/Users/n g/dist/cli.mjs', 'mcp']);
   });
 
   it('quotes a path with spaces in the shell example', () => {
-    expect(cliExample(dev, 'sol_abc')).toBe(
-      "SOLUNIVO_AGENT_TOKEN=sol_abc node '/Users/n g/dist/cli.mjs' list_calendars",
+    expect(cliExample(dev, 'may_abc')).toBe(
+      "MAYTIDE_AGENT_TOKEN=may_abc node '/Users/n g/dist/cli.mjs' list_calendars",
     );
   });
 });

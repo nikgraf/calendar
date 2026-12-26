@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Open the editor of the event detail sheet that is up (shared)
 ---
 # A tap on an event opens its detail sheet first; Edit opens the editor.

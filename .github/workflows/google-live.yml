@@ -256,7 +256,7 @@ jobs:
         working-directory: apps/ios
         run: bash e2e/ci/fetch-eas-build.sh "${{ steps.fingerprint.outputs.hash }}" development-simulator build/devclient
       - name: Install on the simulator, pre-grant Reminders
-        run: bash apps/ios/e2e/ci/prepare-simulator.sh install apps/ios/build/devclient/Solunivo.app
+        run: bash apps/ios/e2e/ci/prepare-simulator.sh install apps/ios/build/devclient/Maytide.app
       - name: Cache Maestro
         id: maestro
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -367,11 +367,11 @@ jobs:
         if: failure()
         run: |
           for _ in $(seq 1 24); do
-            ls ~/Library/Logs/DiagnosticReports/Solunivo*.ips >/dev/null 2>&1 && break
+            ls ~/Library/Logs/DiagnosticReports/Maytide*.ips >/dev/null 2>&1 && break
             sleep 5
           done
-          for f in ~/Library/Logs/DiagnosticReports/Solunivo*.ips; do
-            [ -e "$f" ] || { echo "no Solunivo crash report"; break; }
+          for f in ~/Library/Logs/DiagnosticReports/Maytide*.ips; do
+            [ -e "$f" ] || { echo "no Maytide crash report"; break; }
             echo "== $f"
             tail -n +2 "$f" | jq -r '
               "exception: \(.exception // {} | tostring)",
@@ -393,7 +393,7 @@ jobs:
           GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_LIVE_REFRESH_TOKEN }}
         run: |
           node scripts/redact-live-reports.ts ~/.maestro/tests "$RUNNER_TEMP/metro.log" \
-            ~/Library/Logs/DiagnosticReports/Solunivo*.ips
+            ~/Library/Logs/DiagnosticReports/Maytide*.ips
       - name: Upload Maestro diagnostics
         if: failure() && steps.redact.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -403,6 +403,6 @@ jobs:
             ~/.maestro/tests/
             ${{ runner.temp }}/metro.log
             ${{ runner.temp }}/*.png
-            ~/Library/Logs/DiagnosticReports/Solunivo*.ips
+            ~/Library/Logs/DiagnosticReports/Maytide*.ips
           retention-days: 7
           if-no-files-found: ignore

@@ -155,7 +155,7 @@ export const startAgentSocketServer = async (
       reject(
         socket,
         'VersionMismatch',
-        `This Solunivo speaks agent protocol ${AGENT_PROTOCOL_VERSION}; update the app or the CLI so both match.`,
+        `This Maytide speaks agent protocol ${AGENT_PROTOCOL_VERSION}; update the app or the CLI so both match.`,
       );
       return;
     }
@@ -164,7 +164,7 @@ export const startAgentSocketServer = async (
       reject(
         socket,
         'Unauthorized',
-        'Unknown agent token. Create an agent in Solunivo → Settings → Agents and use its token.',
+        'Unknown agent token. Create an agent in Maytide → Settings → Agents and use its token.',
       );
       return;
     }

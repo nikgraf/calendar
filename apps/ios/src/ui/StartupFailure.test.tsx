@@ -25,7 +25,7 @@ it('shows the tabs once the backend started', () => {
 // Every tab read the failed runtime: the calendar's orb turned for good
 // and Tasks said "Nothing to do.".
 it('shows why in place of the tabs when the backend did not start', () => {
-  const answer = { detail: 'Delete Solunivo and install it again.', message: 'Cannot open' };
+  const answer = { detail: 'Delete Maytide and install it again.', message: 'Cannot open' };
   state.answer = answer;
   const shown = StartupGate({ children: tabs });
   expect(isValidElement<{ failure?: StartupFailureText }>(shown) && shown.props.failure).toBe(

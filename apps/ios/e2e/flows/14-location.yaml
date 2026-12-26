@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: The location screen suggests places, maps a picked one, and the row's ⓧ removes it
 # No `ci` tag: the suggestions and the map come from real MapKit on the
 # simulator, so this flow needs the network. Run it locally with
@@ -12,7 +12,7 @@ name: The location screen suggests places, maps a picked one, and the row's ⓧ 
 # must not hand the keyboard back to it when it closes.
 - tapOn:
     id: 'event-title'
-- inputText: 'Solunivo e2e place'
+- inputText: 'Maytide e2e place'
 - scrollUntilVisible:
     element:
       id: 'location-field'

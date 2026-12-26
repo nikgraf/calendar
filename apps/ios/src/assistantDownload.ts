@@ -22,7 +22,7 @@ export type DownloadAnswer = 'declined' | 'mobile' | 'wifi';
 
 export type TransferNetwork = 'any' | 'wifi';
 
-/** The native transfer (`solunivo-model-download`), as the store uses it. */
+/** The native transfer (`maytide-model-download`), as the store uses it. */
 export interface TransferPort {
   readonly cancel: (destination: string) => Promise<void>;
   readonly current: () => Promise<

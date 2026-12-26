@@ -19,16 +19,16 @@ describe('launchUrl', () => {
   });
 
   it('is the URL that launched the app', async () => {
-    native.initial = 'solunivo-dev://expo-sharing';
-    native.linking = 'solunivo-dev://expo-sharing';
-    await expect(launchUrl()).resolves.toBe('solunivo-dev://expo-sharing');
+    native.initial = 'maytide-dev://expo-sharing';
+    native.linking = 'maytide-dev://expo-sharing';
+    await expect(launchUrl()).resolves.toBe('maytide-dev://expo-sharing');
   });
 
   it("is the scene's URL when the app had started without one in the background", async () => {
     // React Native's launch options are the headless host's (no URL); the
     // scene that joined it brought the settings code.
-    native.linking = 'solunivo:1:ABC';
-    await expect(launchUrl()).resolves.toBe('solunivo:1:ABC');
+    native.linking = 'maytide:1:ABC';
+    await expect(launchUrl()).resolves.toBe('maytide:1:ABC');
   });
 
   it('is null when nothing opened the app', async () => {

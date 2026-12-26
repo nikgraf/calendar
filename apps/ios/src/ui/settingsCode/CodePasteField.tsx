@@ -57,7 +57,7 @@ export function CodePasteField({
       />
       {notCode ? (
         <Text style={styles.error} testID="code-paste-error">
-          That isn’t a Solunivo code.
+          That isn’t a Maytide code.
         </Text>
       ) : null}
     </View>

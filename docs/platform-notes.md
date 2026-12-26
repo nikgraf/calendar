@@ -38,7 +38,7 @@ atoms and RPC see [Effect notes](effect-v4-notes.md).
 1. **Wrong JS or flags:** start Metro with `pnpm --filter @calendar/ios start --clear` and the intended `EXPO_PUBLIC_*` values. They are embedded at bundle time. `CI=1` disables watching. Relaunch after restarting Metro. The repacked CI app never reads Metro.
 2. **Missing module or crash at bundle load:** run `pnpm --filter @calendar/ios check:devclient`. Install the [matching build](distribution.md#simulator-dev-client) with `pnpm ios:devclient`. For local builds, install pods after adding a native module.
 3. **No logs:** Metro shows `console.log` and `console.warn` from development bundles, not the Effect logger or production bundles. Use the [simulator probes](../.agents/skills/ios-simulator/PROBES.md) for native logs.
-4. **Crash before JS starts:** check the iOS 27 scene lifecycle. A normal scene starts React Native. `solunivo-background-launch` starts a headless host for a launch without a scene. The simulator does not run `BGTaskScheduler` like a phone.
+4. **Crash before JS starts:** check the iOS 27 scene lifecycle. A normal scene starts React Native. `maytide-background-launch` starts a headless host for a launch without a scene. The simulator does not run `BGTaskScheduler` like a phone.
 
 ### Native boundaries
 
@@ -46,7 +46,7 @@ atoms and RPC see [Effect notes](effect-v4-notes.md).
 - Copy shared images into the app cache **before** `clearSharedPayloads()` removes the inbox. Keep the inbox on copy failure. Delete the temporary copy when capture finishes.
 - After an `expo-sharing` upgrade, check the generated extension's display name and `MainTargetUrlScheme`. Verify camera and microphone usage strings with `APP_VARIANT=development npx expo config --type introspect` in `apps/ios`. Disabling the camera plugin's microphone permission can remove the string dictation needs.
 - Keep `withLocalNotificationsOnly.cjs` last so it removes the push entitlement. Keep the location usage string for linked Maps APIs. Place search contacts Apple even though the app does not request the user's current location.
-- A background notification action can arrive before JavaScript starts. Save the answer natively in `solunivo-invitation-answers` first. Cancelling scheduled notifications does not remove delivered ones.
+- A background notification action can arrive before JavaScript starts. Save the answer natively in `maytide-invitation-answers` first. Cancelling scheduled notifications does not remove delivered ones.
 
 ### Hermes
 
@@ -111,7 +111,7 @@ A signed macOS 27 probe confirmed these rules for [the updater](../apps/desktop/
 ## Lint and type checks
 
 - Add rules in [vite.config.ts](../vite.config.ts). Ensure files belong to a strict `tsconfig`. Multiple `--deny` flags can appear to pass without checking the rules.
-- The repo's own rules live in [scripts/lint/solunivo.ts](../scripts/lint/solunivo.ts), an Oxlint JS plugin in `lint.jsPlugins`, with `RuleTester` cases beside it. Import the plugin API from `vite-plus/lint/plugins`, not `oxlint`. Without types, `solunivo/no-class-selector` knows a selector by where it goes: a new harness or page-kit method that takes one joins its lists, and a helper's selector parameter is named `selector`.
+- The repo's own rules live in [scripts/lint/maytide.ts](../scripts/lint/maytide.ts), an Oxlint JS plugin in `lint.jsPlugins`, with `RuleTester` cases beside it. Import the plugin API from `vite-plus/lint/plugins`, not `oxlint`. Without types, `maytide/no-class-selector` knows a selector by where it goes: a new harness or page-kit method that takes one joins its lists, and a helper's selector parameter is named `selector`.
 - For “Unknown plugin: effecttsgo” or an unknown Effect rule, check the root `prepare` script. `pnpm install` patches both Oxlint and tsrs. Upgrade Vite+ and `@effect/tsgo` together.
 - [effectLanguageService.test.ts](../scripts/effectLanguageService.test.ts) prints the matching plugin blocks for `tsconfig.base.json` and `apps/ios/tsconfig.json`. For a justified exception use `// @effect-diagnostics-next-line <rule>:off -- <reason>`. An Oxlint disable does not reach the editor.
 - Read mutable state inside `Effect.sync` or `Effect.suspend`, not when constructing a fake. Keep Node-specific code out of `packages/ai`.

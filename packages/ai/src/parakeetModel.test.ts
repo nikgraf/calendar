@@ -5,7 +5,7 @@ const ASSISTANT_BYTES = 833_592_288;
 const absent = { files: { kind: 'absent' }, on: true } as const;
 const offered = {
   action: { kind: 'download', label: 'Download (834 MB)' },
-  text: 'Solunivo reads what you say with an Assistant of its own.',
+  text: 'Maytide reads what you say with an Assistant of its own.',
 } as const;
 
 describe('lessonOffer', () => {

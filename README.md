@@ -1,8 +1,8 @@
-# Solunivo
+# Maytide
 
-Solunivo brings Google Calendar, Google Tasks, Apple Calendar and Apple
+Maytide brings Google Calendar, Google Tasks, Apple Calendar and Apple
 Reminders together on iOS 27+ and macOS 27+. It syncs directly with your
-accounts. There is no Solunivo server.
+accounts. There is no Maytide server.
 
 Edit recurring events, move tasks between accounts, answer invitations or
 search your schedule offline. The optional Assistant runs on your device,
@@ -58,8 +58,8 @@ with Xcode 27 instead, run `pnpm ios`.
    ```
 
 4. For iOS, create a separate **iOS** client for each bundle ID you build.
-   For `com.solunivo.app`, set `expo.extra.googleIosClientId` and add the
-   reversed ID to `expo.scheme` in `apps/ios/app.json`. For `com.solunivo.app.dev`,
+   For `app.maytide`, set `expo.extra.googleIosClientId` and add the
+   reversed ID to `expo.scheme` in `apps/ios/app.json`. For `app.maytide.dev`,
    set `DEV_GOOGLE_IOS_CLIENT_ID` in `apps/ios/app.config.js`. Rebuild that app.
 
 To grant new scopes, choose **Add Google Account** again with the same address.
@@ -83,5 +83,5 @@ dev client on every booted simulator. Naming builds resets those alone:
 `--production` (with the production app on booted simulators), `--beta`,
 `--dev`, or `--all` for all three. A packaged build's update caches go with it.
 
-It leaves physical devices, Apple data and permissions, `~/.solunivo` and
+It leaves physical devices, Apple data and permissions, `~/.maytide` and
 `google-oauth.local.json` alone. Simulator Keychain entries can survive uninstall.

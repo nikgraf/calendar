@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Keep Assistant Sessions keeps a thread, exports it to the share sheet and deletes it
 tags:
   - ci

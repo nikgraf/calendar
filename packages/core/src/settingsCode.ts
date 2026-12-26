@@ -14,7 +14,7 @@ import { isDeviceZone } from './timeZoneSettings.ts';
 /**
  * The settings code: the settings document as one line of text a QR code
  * can carry, so a set-up device shows it and a new one reads it with its
- * camera or by paste. `SOLUNIVO:<version>:` + base32 (RFC 4648, no
+ * camera or by paste. `MAYTIDE:<version>:` + base32 (RFC 4648, no
  * padding) of the raw-deflated JSON. Base32's alphabet (A–Z, 2–7) sits
  * inside the QR alphanumeric set, which packs a character into 5.5 bits —
  * base64's lowercase letters would force byte mode, two to four versions
@@ -28,7 +28,7 @@ import { isDeviceZone } from './timeZoneSettings.ts';
  * does the default calendar's: it names one the other device lacks.
  */
 export const SETTINGS_CODE_VERSION = 1;
-export const SETTINGS_CODE_PREFIX = 'SOLUNIVO';
+export const SETTINGS_CODE_PREFIX = 'MAYTIDE';
 
 /** The JSON a code may expand to; deflate's 1:1000 ratio makes a cap necessary. */
 const MAX_INFLATED_BYTES = 256 * 1024;
@@ -101,14 +101,14 @@ export const base32Decode = (text: string): Uint8Array | null => {
 const PREFIX_PATTERN = new RegExp(`${SETTINGS_CODE_PREFIX}:(\\d+):`, 'gi');
 const PAYLOAD_CHAR = /[A-Z2-7]/;
 const SPACE = /\s/;
-/** Shorter than any document deflates to: "Solunivo:2:Design…" in a note is no code. */
+/** Shorter than any document deflates to: "Maytide:2:Design…" in a note is no code. */
 const MIN_PAYLOAD_LENGTH = 16;
 
 /**
  * The code inside a paste, a share or a URL, in its one spelling; null
  * when there is none. The prefix must stand as written (any case — a URL's
  * scheme may arrive lowercased — but no spaces in it), so a note that
- * merely starts "Solunivo: 2: …" stays a note for the AI. After it,
+ * merely starts "Maytide: 2: …" stays a note for the AI. After it,
  * whitespace goes (a mail client may wrap a long line, and the alphabet
  * has no space); the payload is upper case, ends at the first character
  * outside the alphabet, and is long enough to hold a document.
@@ -202,21 +202,21 @@ export const decodeSettingsCode = (
 ): Effect.Effect<SettingsDocument, SettingsCodeError> =>
   Effect.gen(function* () {
     if (text.length > MAX_CODE_LENGTH * 2) {
-      return yield* fail('That is too long to be a Solunivo code.');
+      return yield* fail('That is too long to be a Maytide code.');
     }
     const code = extractSettingsCode(text);
     if (code === null) {
-      return yield* fail('That isn’t a Solunivo code.');
+      return yield* fail('That isn’t a Maytide code.');
     }
     const [, version = '', payload = ''] = code.split(':');
     if (Number(version) > SETTINGS_CODE_VERSION) {
-      return yield* fail('This code was made by a newer Solunivo. Update this app to read it.');
+      return yield* fail('This code was made by a newer Maytide. Update this app to read it.');
     }
     if (Number(version) !== SETTINGS_CODE_VERSION) {
       return yield* fail(`Unsupported code version ${version}.`);
     }
     if (payload.length > MAX_CODE_LENGTH) {
-      return yield* fail('That is too long to be a Solunivo code.');
+      return yield* fail('That is too long to be a Maytide code.');
     }
     const packed = base32Decode(payload);
     if (packed === null || packed.length === 0) {

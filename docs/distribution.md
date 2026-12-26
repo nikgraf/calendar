@@ -11,18 +11,13 @@ On an Apple Silicon Mac running macOS 27+, download the
 [Beta](https://github.com/nikgraf/calendar/releases/tag/beta). Unzip the app,
 move it to `/Applications` and open it there. Updates are disabled elsewhere.
 
-**Switching from a 0.1.0 test build?** Wait for “All changes synced” and export
-settings first. The old build used the dev profile. Install the new app manually,
-sign in again, import settings and download the model again. Unsynced changes
-do not move between profiles.
-
 ### Three desktop variants
 
-| App           | Profile under `~/Library/Application Support/` | File under `~/.solunivo/` | Updates                   |
-| ------------- | ---------------------------------------------- | ------------------------- | ------------------------- |
-| Solunivo      | `Solunivo`                                     | `solunivo.jsonc`          | Latest release            |
-| Solunivo Beta | `Solunivo Beta`                                | `solunivo-beta.jsonc`     | Rolling `beta` prerelease |
-| From source   | `@calendar/desktop`                            | `solunivo-dev.jsonc`      | None                      |
+| App          | Profile under `~/Library/Application Support/` | File under `~/.maytide/` | Updates                   |
+| ------------ | ---------------------------------------------- | ------------------------ | ------------------------- |
+| Maytide      | `Maytide`                                      | `maytide.jsonc`          | Latest release            |
+| Maytide Beta | `Maytide Beta`                                 | `maytide-beta.jsonc`     | Rolling `beta` prerelease |
+| From source  | `@calendar/desktop`                            | `maytide-dev.jsonc`      | None                      |
 
 [Bundle IDs and icons](../apps/desktop/electron/variants.json) and
 [other names](../apps/desktop/electron/variantNames.ts) vary by app. Each has
@@ -52,9 +47,9 @@ The [release script](../scripts/desktopRelease.ts) publishes a signed, notarized
 arm64 ZIP and `RELEASES.json`. The signing job and the job with release write
 access run separately.
 
-- **Production:** only production may be marked **latest**. Rerun a failed job to recover an interrupted draft. Never roll the feed back. Keep platform names out of ZIP filenames so old 0.1.0 clients cannot switch profiles automatically.
+- **Production:** only production may be marked **latest**. Rerun a failed job to recover an interrupted draft. Never roll the feed back. Keep platform names out of ZIP filenames so the 0.1.0 test builds are never offered an app with another bundle ID.
 - **Beta:** each desktop change on `main` updates one prerelease. Upload the ZIP before replacing the feed. Retain the two newest ZIPs for downloads in progress. Read the build commit from the notes, not the fixed `beta` tag.
-- **Manual build:** Actions → CI → Run workflow makes a signed `desktop-beta` artifact without publishing. For local builds, run `pnpm --filter @calendar/desktop package:app` or `pnpm --filter @calendar/desktop make` for a ZIP. Prefix either command with `SOLUNIVO_VARIANT=beta` for Beta.
+- **Manual build:** Actions → CI → Run workflow makes a signed `desktop-beta` artifact without publishing. For local builds, run `pnpm --filter @calendar/desktop package:app` or `pnpm --filter @calendar/desktop make` for a ZIP. Prefix either command with `MAYTIDE_VARIANT=beta` for Beta.
 
 The [updater](../apps/desktop/electron/updater/) checks about a minute after
 launch, hourly and on wake. Downloads install on quit or via **Restart**. For a
@@ -79,7 +74,7 @@ Set these repository Actions secrets before building:
 
 Verify the app extracted from the final ZIP, not an earlier build. CI checks
 signatures, notarization, stapling, bundle metadata, helper permissions and
-both `solunivo-cli --version` and `llama-server --version`. The app and Swift
+both `maytide-cli --version` and `llama-server --version`. The app and Swift
 helper need Address Book and Calendar entitlements. The app also needs camera
 access. Usage descriptions alone are not enough.
 
@@ -89,10 +84,10 @@ Both apps need iOS 27+. [app.json](../apps/ios/app.json) defines production.
 [app.config.js](../apps/ios/app.config.js) applies development settings only
 when `APP_VARIANT=development`. Keep it CommonJS.
 
-| Variant      | Bundle ID              | URL scheme     | [EAS profiles](../apps/ios/eas.json)                    |
-| ------------ | ---------------------- | -------------- | ------------------------------------------------------- |
-| Solunivo     | `com.solunivo.app`     | `solunivo`     | `testflight`                                            |
-| Solunivo Dev | `com.solunivo.app.dev` | `solunivo-dev` | `development`, `development-simulator`, `e2e-simulator` |
+| Variant     | Bundle ID         | URL scheme    | [EAS profiles](../apps/ios/eas.json)                    |
+| ----------- | ----------------- | ------------- | ------------------------------------------------------- |
+| Maytide     | `app.maytide`     | `maytide`     | `testflight`                                            |
+| Maytide Dev | `app.maytide.dev` | `maytide-dev` | `development`, `development-simulator`, `e2e-simulator` |
 
 Use separate [Google clients and redirects](../README.md#set-up-google-sign-in),
 app groups and share extension IDs. Apple calendars and reminders still belong
@@ -103,7 +98,7 @@ to the device. Signing into the same account twice can duplicate notifications.
 Keep TestFlight and Dev side by side. A new build of either replaces the
 previous install of that variant. TestFlight also offers **Previous Builds**.
 
-- **JavaScript-only PR:** in TestFlight's Solunivo app, open **Settings → Advanced → PR Preview**. Enter `pr-<number>` from the PR comment and choose **Load**. A missing or incompatible update leaves the previous channel selected. A dev client uses Metro, not these previews.
+- **JavaScript-only PR:** in TestFlight's Maytide app, open **Settings → Advanced → PR Preview**. Enter `pr-<number>` from the PR comment and choose **Load**. A missing or incompatible update leaves the previous channel selected. A dev client uses Metro, not these previews.
 - **Native change:** the installed runtime must match. Get approval before requesting a build. The `testflight` label builds the PR on the `main` channel. Install it, then load the PR preview.
 - **When done:** choose **Back to Main**. Closing a PR removes its preview channel and branch, not the phone's selection. A phone left on that channel stops receiving updates.
 

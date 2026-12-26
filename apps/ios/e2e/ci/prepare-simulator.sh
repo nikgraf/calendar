@@ -20,7 +20,7 @@
 set -euo pipefail
 
 # The dev variant (app.config.js): e2e always drives it.
-BUNDLE_ID="com.solunivo.app.dev"
+BUNDLE_ID="app.maytide.dev"
 # The flows' iPhone, by name: Xcode 27 ships the iPhone Duo as a runtime of
 # its own (iOS-27-2-iPhone19-4, sorted after iOS-27-2), so "the newest
 # runtime's first iPhone" would have booted that.

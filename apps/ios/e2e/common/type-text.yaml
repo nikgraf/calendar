@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Type TEXT into the focused field FIELD until it holds all of it (shared)
 ---
 # The field (`FIELD`, a testID) is already focused. XCTest's typing can

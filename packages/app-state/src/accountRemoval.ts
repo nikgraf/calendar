@@ -54,7 +54,7 @@ export const removeAccountQuestion = (
     return {
       canRemove: false,
       message:
-        'Solunivo could not check for changes that have not reached Google yet, so removing the account now could lose them. Try again in a moment.',
+        'Maytide could not check for changes that have not reached Google yet, so removing the account now could lose them. Try again in a moment.',
       title,
     };
   }

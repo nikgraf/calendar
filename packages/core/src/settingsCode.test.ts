@@ -90,11 +90,11 @@ const full: SettingsDocument = {
 
 /** A desktop spec's code; it must keep decoding as long as version 1 is read. */
 const DESKTOP_FIXTURE_CODE =
-  'SOLUNIVO:1:PVHM2DUCGAGH5F46BHDCWJ5Z7MCBEYXKKZT6HNUSNUIJD3G5DVA6GSLP7X5P2LUAJLE6QU4EUZNUBIJFV4YWZCBVGQIMLELYHLIAHXLAVFLOFIECYTEVEYOLHFY6JSYKKIMCSV3P3NGSY2444PAQIGMHPKVD7UNVCEYX645ONAR6LPQCOLEPNZ4EHP53K2ELQNKZ7WGRVEEMX6QFQ3AA5Q24CSNCMVSUDTHY3256T7LFCYEFXOR4I47LBXM4F55ZNSQRAWJ4GT57YAQ';
+  'MAYTIDE:1:PVHM2DUCGAGH5F46BHDCWJ5Z7MCBEYXKKZT6HNUSNUIJD3G5DVA6GSLP7X5P2LUAJLE6QU4EUZNUBIJFV4YWZCBVGQIMLELYHLIAHXLAVFLOFIECYTEVEYOLHFY6JSYKKIMCSV3P3NGSY2444PAQIGMHPKVD7UNVCEYX645ONAR6LPQCOLEPNZ4EHP53K2ELQNKZ7WGRVEEMX6QFQ3AA5Q24CSNCMVSUDTHY3256T7LFCYEFXOR4I47LBXM4F55ZNSQRAWJ4GT57YAQ';
 
 /** The code iOS flow 27 opens: only the fixture account, so the import changes nothing. */
 const IOS_FLOW_CODE =
-  'SOLUNIVO:1:BXEUCCUAEAIALUF37S2QI3K5OWHWQIJWZGIDTYEMCKEHPL7VDMEDCSRLU3YPWAB5QEZTYLT6VVK5UVDSFPOGKMKSQPB43ZP4HGE2ITEYQ5B2PKRMAV7J2HY';
+  'MAYTIDE:1:BXEUCCUAEAIALUF37S2QI3K5OWHWQIJ2ZGIDVIDDCTRN2275A2OPPUULG3MH3AFS4MCIXEY75WK3N3C64VAIWUSTDBOFZQVPKESCNQR4BRXKVDNFYCXPGAY';
 
 /** Deterministic bytes, so a failing round trip reproduces. */
 const bytes = (length: number, seed: number): Uint8Array => {
@@ -142,28 +142,26 @@ describe('extractSettingsCode', () => {
   const code = encodeSettingsCode({ version: 1 });
 
   it('finds a code wrapped, spaced or inside other text', () => {
-    const payload = code.slice('SOLUNIVO:1:'.length);
+    const payload = code.slice('MAYTIDE:1:'.length);
     expect(extractSettingsCode(code)).toBe(code);
-    expect(extractSettingsCode(`solunivo: 1 ${code}`)).toBe(code);
+    expect(extractSettingsCode(`maytide: 1 ${code}`)).toBe(code);
     expect(extractSettingsCode(`  ${code}\n`)).toBe(code);
-    expect(extractSettingsCode(`SOLUNIVO:1:${payload.slice(0, 5)}\n${payload.slice(5)}`)).toBe(
-      code,
-    );
+    expect(extractSettingsCode(`MAYTIDE:1:${payload.slice(0, 5)}\n${payload.slice(5)}`)).toBe(code);
     expect(extractSettingsCode(`Here it is: ${code} — thanks`)).toBe(code);
-    expect(extractSettingsCode(`solunivo:1:${payload}`)).toBe(code);
+    expect(extractSettingsCode(`maytide:1:${payload}`)).toBe(code);
   });
 
   it('says there is none for other text', () => {
     expect(extractSettingsCode('Lunch with Sam tomorrow at 12:30')).toBeNull();
-    expect(extractSettingsCode('SOLUNIVO:1:')).toBeNull();
+    expect(extractSettingsCode('MAYTIDE:1:')).toBeNull();
     // A note that only starts like one: spaces in the prefix, a short payload.
-    expect(extractSettingsCode('Solunivo: 2: Design review Tuesday 3pm')).toBeNull();
-    expect(extractSettingsCode('Solunivo:2:Design review Tuesday 3pm')).toBeNull();
-    expect(extractSettingsCode('SOLUNIVO:1:K')).toBeNull();
+    expect(extractSettingsCode('Maytide: 2: Design review Tuesday 3pm')).toBeNull();
+    expect(extractSettingsCode('Maytide:2:Design review Tuesday 3pm')).toBeNull();
+    expect(extractSettingsCode('MAYTIDE:1:K')).toBeNull();
     // Many prefixes that come to nothing: each is looked at once, in a
     // line's time, not the rest of the text's (that was seconds).
     const started = performance.now();
-    expect(extractSettingsCode('SOLUNIVO:1:\n'.repeat(40_000))).toBeNull();
+    expect(extractSettingsCode('MAYTIDE:1:\n'.repeat(40_000))).toBeNull();
     expect(performance.now() - started).toBeLessThan(1000);
     expect(isSettingsCode('HELLO')).toBe(false);
     expect(isSettingsCode(code)).toBe(true);
@@ -172,7 +170,7 @@ describe('extractSettingsCode', () => {
 
 describe('encodeSettingsCode', () => {
   it('writes only characters of the QR alphanumeric set', () => {
-    expect(encodeSettingsCode(full)).toMatch(/^SOLUNIVO:1:[A-Z2-7]+$/);
+    expect(encodeSettingsCode(full)).toMatch(/^MAYTIDE:1:[A-Z2-7]+$/);
   });
 
   it('leaves out what an import never reads', () => {
@@ -243,35 +241,35 @@ describe('decodeSettingsCode', () => {
       version: 1,
     });
     expect(decode(IOS_FLOW_CODE)).toEqual({
-      accounts: [{ email: 'fixture@solunivo.test', kind: 'google' }],
+      accounts: [{ email: 'fixture@maytide.test', kind: 'google' }],
       version: 1,
     });
   });
 
   it('names what is wrong', () => {
-    expect(failure('HELLO')).toContain('isn’t a Solunivo code');
-    expect(failure(`SOLUNIVO:2:${'MZXW6'.repeat(4)}`)).toContain('newer Solunivo');
-    expect(failure(`SOLUNIVO:0:${'MZXW6'.repeat(4)}`)).toContain('Unsupported code version 0');
-    expect(failure(`SOLUNIVO:1:${base32Encode(strToU8('not deflate at all'))}`)).toContain(
+    expect(failure('HELLO')).toContain('isn’t a Maytide code');
+    expect(failure(`MAYTIDE:2:${'MZXW6'.repeat(4)}`)).toContain('newer Maytide');
+    expect(failure(`MAYTIDE:0:${'MZXW6'.repeat(4)}`)).toContain('Unsupported code version 0');
+    expect(failure(`MAYTIDE:1:${base32Encode(strToU8('not deflate at all'))}`)).toContain(
       'damaged',
     );
-    expect(failure(`SOLUNIVO:1:${'A'.repeat(MAX_CODE_LENGTH + 1)}`)).toContain('too long');
+    expect(failure(`MAYTIDE:1:${'A'.repeat(MAX_CODE_LENGTH + 1)}`)).toContain('too long');
   });
 
   it('refuses a code that expands past a settings document', () => {
     const bomb = deflateSync(strToU8(' '.repeat(300 * 1024)), { level: 9 });
-    expect(failure(`SOLUNIVO:1:${base32Encode(bomb)}`)).toContain('expands');
+    expect(failure(`MAYTIDE:1:${base32Encode(bomb)}`)).toContain('expands');
   });
 
   it('passes the document through the settings parser', () => {
-    const code = `SOLUNIVO:1:${base32Encode(deflateSync(strToU8('{"version":1,"view":{"weekendDays":["XX"]}}')))}`;
+    const code = `MAYTIDE:1:${base32Encode(deflateSync(strToU8('{"version":1,"view":{"weekendDays":["XX"]}}')))}`;
     expect(failure(code)).toContain('weekendDays');
   });
 });
 
 // ISO/IEC 18004 Table 7: at level M, version 1 holds 20 alphanumeric characters and version 40 holds 3391.
 const ofLength = (length: number) =>
-  settingsCodeQr(`SOLUNIVO:1:${'A'.repeat(length - 'SOLUNIVO:1:'.length)}`);
+  settingsCodeQr(`MAYTIDE:1:${'A'.repeat(length - 'MAYTIDE:1:'.length)}`);
 
 describe('the QR', () => {
   const code = encodeSettingsCode(full);

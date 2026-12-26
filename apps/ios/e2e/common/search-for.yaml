@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Search for QUERY in the Search tab until RESULT shows (shared)
 ---
 # The system search field (at the bottom, in the tab bar's place) is found

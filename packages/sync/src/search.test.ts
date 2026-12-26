@@ -225,7 +225,7 @@ const seed = Effect.gen(function* () {
     event('Lunch in a hidden calendar', at('2026-10-26T12:00'), { calendarId: 'hidden' }),
     event('Lunch with Anna (copy)', at('2026-10-29T12:00'), {
       calendarId: 'family',
-      id: 'slnvmrcopy',
+      id: 'mtdemrcopy',
       mirror: 'tag.1.hash',
     }),
     event('team-lunch', TEAM_LUNCH_START, {

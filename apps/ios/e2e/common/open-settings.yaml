@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Open Settings from the header's account button, on its root page (shared)
 ---
 # Same failure as the "+" in open-new-event.yaml: on a slow runner a tap

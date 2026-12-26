@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Open the editor on a new item from the "+" button (shared)
 ---
 # The "+" opens the editor on a new item, on whichever of its two views

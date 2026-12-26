@@ -72,7 +72,7 @@ describe('fake EventKit batches and calendars', () => {
               endUtc: first + 2 * HOUR,
               startUtc: first + HOUR,
               title: 'Created',
-              url: 'x-solunivo-mirror:abc',
+              url: 'x-maytide-mirror:abc',
             },
             kind: 'create',
           },

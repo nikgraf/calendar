@@ -1,7 +1,7 @@
-# Working on Solunivo
+# Working on Maytide
 
-Solunivo is a calendar and task app for macOS and iOS 27+. Both apps talk
-directly to Google and Apple. There is no Solunivo backend. Start with the
+Maytide is a calendar and task app for macOS and iOS 27+. Both apps talk
+directly to Google and Apple. There is no Maytide backend. Start with the
 [README](README.md) for setup. Keep this file under 30 KiB so agents read it all.
 
 ## Working here
@@ -93,7 +93,7 @@ Shared packages export TypeScript source. No separate build is needed.
 - Rely only on [verified provider behavior](docs/google-sync-and-testing.md) or a live probe. The Google fake is not evidence of recurrence semantics.
 - Queue Google edits. Write Apple changes through EventKit. Distinguish `isAppleRemindersAccount` from `isAppleCalendarAccount`. Reject unsupported fields with `UnsupportedForProviderError`.
 - For cross-account or cross-provider moves, confirm `previewMove` losses, omit guests and copy before deleting. Keep `PendingOp.copySource` until Google confirms the copy.
-- [Mirrors](docs/architecture.md#calendar-mirrors) write directly under the sync lock. Copy only allowed fields. Hide marked copies from shared reads. Never register `x-solunivo-mirror:`.
+- [Mirrors](docs/architecture.md#calendar-mirrors) write directly under the sync lock. Copy only allowed fields. Hide marked copies from shared reads. Never register `x-maytide-mirror:`.
 - Run every local write through `withConsistentGeo`. Push only confirmed coordinates whose `geo.source` matches the location. Never geocode during sync.
 - Keep OAuth config out of Git and credentials in `TokenStore`, never SQLite. Settings imports cannot remove data or connect Apple accounts. Never export secrets or agent grants.
 - Agents enter only through [`callTool`](docs/agent-gateway.md), never RPC. Check the actual container. Return `NotFound` for hidden items. Store token hashes only. Replan approved writes and compare the full summary. Keep the RunAsNode fuse enabled.

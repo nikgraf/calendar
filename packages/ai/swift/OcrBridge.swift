@@ -1,4 +1,4 @@
-// Solunivo OCR bridge: the text in an image, in reading order, over Vision.
+// Maytide OCR bridge: the text in an image, in reading order, over Vision.
 //
 // ONE source for two native hosts — the macOS helper (SPM executable) and
 // the iOS Expo module — each of which symlinks this file into its target.

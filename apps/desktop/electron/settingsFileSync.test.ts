@@ -11,24 +11,24 @@ import {
   settingsTextHash,
 } from './settingsFileSync.ts';
 
-const PATH = '/home/nik/.solunivo/solunivo.jsonc';
+const PATH = '/home/nik/.maytide/maytide.jsonc';
 
 describe('settingsFilePath', () => {
   it('keeps production, Beta and a dev build on different files', () => {
     expect(settingsFilePath({ env: {}, home: '/home/nik', variant: 'production' })).toBe(PATH);
     expect(settingsFilePath({ env: {}, home: '/home/nik', variant: 'beta' })).toBe(
-      '/home/nik/.solunivo/solunivo-beta.jsonc',
+      '/home/nik/.maytide/maytide-beta.jsonc',
     );
     expect(settingsFilePath({ env: {}, home: '/home/nik', variant: 'dev' })).toBe(
-      '/home/nik/.solunivo/solunivo-dev.jsonc',
+      '/home/nik/.maytide/maytide-dev.jsonc',
     );
   });
 
   it('lets CALENDAR_SETTINGS_FILE override all of them', () => {
-    const env = { CALENDAR_SETTINGS_FILE: '/tmp/profile/solunivo.jsonc' };
+    const env = { CALENDAR_SETTINGS_FILE: '/tmp/profile/maytide.jsonc' };
     for (const variant of ['beta', 'dev', 'production'] as const) {
       expect(settingsFilePath({ env, home: '/home/nik', variant })).toBe(
-        '/tmp/profile/solunivo.jsonc',
+        '/tmp/profile/maytide.jsonc',
       );
     }
   });
@@ -43,7 +43,7 @@ const emptySummary = {
   visibilityPending: 0,
 };
 
-const DIR = '/home/nik/.solunivo';
+const DIR = '/home/nik/.maytide';
 
 /** A fake disk, a backend whose state is one document, and the bookkeeping row. */
 const makeWorld = (initial: { file?: string; state?: SettingsDocument } = {}) => {
@@ -127,7 +127,7 @@ const makeWorld = (initial: { file?: string; state?: SettingsDocument } = {}) =>
   const edit = (text: string) => {
     world.file = text;
     world.mtime += 1;
-    notify(DIR, 'solunivo.jsonc');
+    notify(DIR, 'maytide.jsonc');
   };
   /** A change no watcher reports (a synced volume, an edit at a symlink's target). */
   const silentEdit = (text: string) => {
@@ -358,7 +358,7 @@ describe('makeSettingsFileSync: review cases', () => {
     world.file = saved;
     world.mtime += 1;
     for (const watcher of world.watchers) {
-      watcher.onChange('solunivo.jsonc');
+      watcher.onChange('maytide.jsonc');
     }
     release?.();
     await started;
@@ -465,7 +465,7 @@ describe('makeSettingsFileSync: the periodic check and symlinks', () => {
   });
 
   it('writes through a symlink to its target and watches both folders', async () => {
-    const REAL = '/repo/dotfiles/solunivo.jsonc';
+    const REAL = '/repo/dotfiles/maytide.jsonc';
     const { deps, world } = makeWorld({ file: '// keep\n{ "version": 1 }\n' });
     world.real = REAL;
     world.dirs.set('/repo/dotfiles', 2);
@@ -489,7 +489,7 @@ describe('makeSettingsFileSync: the periodic check and symlinks', () => {
     world.mtime += 1;
     for (const watcher of world.watchers) {
       if (watcher.dir === '/repo/dotfiles') {
-        watcher.onChange('solunivo.jsonc');
+        watcher.onChange('maytide.jsonc');
       }
     }
     await settle();

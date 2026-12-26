@@ -98,7 +98,7 @@ describe('Calendar mirrors (fake Google)', () => {
     await expect.poll(async () => (await copies()).length, { timeout: 20_000 }).toBe(1);
     const [copy] = await copies();
     expect(copy).toMatchObject({ location: 'Room 4', title: 'Planning' });
-    expect(copy?.id.startsWith('slnvmr')).toBe(true);
+    expect(copy?.id.startsWith('mtdemr')).toBe(true);
     expect(copy?.description).toBeUndefined();
     expect(copy?.attendees).toBeUndefined();
     expect(copy?.reminders).toEqual({ overrides: [], useDefault: false });

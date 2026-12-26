@@ -1,10 +1,10 @@
 # Third-party notices
 
-Solunivo ships or downloads the models, libraries and typeface below. Each is
+Maytide ships or downloads the models, libraries and typeface below. Each is
 listed with who made it, what was changed and its licence; the licence texts
 follow. Written by `node scripts/third-party-notices.ts` from
 `packages/core/src/acknowledgements.ts`, which the apps show too (iOS:
-Settings › Acknowledgements; Mac: Solunivo › About Solunivo).
+Settings › Acknowledgements; Mac: Maytide › About Maytide).
 
 ## Parakeet Ultra
 

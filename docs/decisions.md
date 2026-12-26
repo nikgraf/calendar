@@ -1,13 +1,13 @@
 # Decision log
 
-These choices still shape Solunivo. For how they work, see the
+These choices still shape Maytide. For how they work, see the
 [architecture guide](architecture.md). For the full history, run
 `git log --first-parent --format='%as %s'`. To find a removed entry, run
 `git log -S 'entry title' -- docs/decisions.md`.
 
 ## Product and distribution
 
-- **Separate installs** (2026-12-08, #100, #423). Mac users can run Solunivo,
+- **Separate installs** (2026-12-08, #100, #423). Mac users can run Maytide,
   Beta and Dev side by side. iOS has production and Dev. Separate profiles let
   people test changes without opening their usual database in a newer build.
   Apple calendars and reminders are still shared through the OS.
@@ -82,7 +82,7 @@ These choices still shape Solunivo. For how they work, see the
   message, never its fields. Open: tests and the bench keep `String()`.
 - **Own lint rules** (2026-12-18, #492). Class selectors in the desktop e2e
   specs were such a mistake: the written rule had not stopped 26 of them. So
-  `solunivo/no-class-selector`, the repo's first JS plugin rule, fails them.
+  `maytide/no-class-selector`, the repo's first JS plugin rule, fails them.
   Without types, it knows a selector by where it goes, since `'.json'` reads
   as one too. Rejected: a one-off cleanup alone, and flagging every dotted
   string. Open: a selector passed through other names or built by `+` goes
@@ -622,7 +622,7 @@ These choices still shape Solunivo. For how they work, see the
 - **Security audit of the Mac's local entry points** (2026-12-23, #509). A
   forged answer no longer ends a Google sign-in: it waits for the real one.
   The approval queue checks its limit and duplicates in one transaction. The
-  administrator step for the `solunivo` command refuses a folder other users
+  administrator step for the `maytide` command refuses a folder other users
   can change. Rejected: refusing links to a missing copy, as the audit asked,
   since a deleted copy leaves one behind and Settings must be able to replace
   it. Open: a copy is known by its path, not its code signature.
@@ -651,15 +651,15 @@ These choices still shape Solunivo. For how they work, see the
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
   this repo. Use the root privacy notice so the published copy can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.
-- **maytide.app on Cloudflare** (2026-12-24, #533, #534). The website takes the new
-  name before the apps do. GitHub Actions builds it and uploads static files,
+- **maytide.app on Cloudflare** (2026-12-24, #533, #534). GitHub Actions
+  builds the website and uploads static files,
   free at any traffic; Cloudflare gets no access to the repo, so PRs have no
   hosted preview. Its cookieless Web Analytics counts visits; the app has none.
   Rejected: Vercel (the free plan excludes commercial use), Netlify (deploys
   use up credits), GitHub Pages (not for business sites), and Maple on our own
   ClickHouse, a server to run for one static site. Wrangler is a locked dev
   dependency, about 190 MB, so the tool that holds the deploy token can't
-  change unseen. Open: downloads aren't counted; the apps still say Solunivo.
+  change unseen. Open: downloads aren't counted.
 - **Buttons and fields on the Mac** (2026-12-16, #475). Every action is a
   button with a shape: a light `control` face with a half-pixel edge, one
   `primary` fill per surface, a red fill only for the answer that confirms a
