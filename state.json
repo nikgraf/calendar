@@ -217,7 +217,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 9,
+  "last": 10,
   "prs": [
     522,
     531,
@@ -229,7 +229,14 @@
     549,
     550
   ],
-  "running": {},
+  "running": {
+    "010": {
+      "files": [
+        "apps/ios/src/ui/AskScreen.tsx"
+      ],
+      "since": "2026-12-26T08:15:03.172Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
