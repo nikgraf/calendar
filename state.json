@@ -215,6 +215,19 @@
       "pr": 550,
       "report": "reports/009.md",
       "verdict": "fixed"
+    },
+    "apps/ios/src/ui/AskScreen.tsx": {
+      "commits": [
+        "54c788755eac0e7d5ed532d053a402d0939becfa"
+      ],
+      "date": "2026-12-26",
+      "job": "010",
+      "notes": [
+        "In the Ask lesson, with a short screen or the keyboard up, Skip or opening the row takes the banner away and the answer's first line can end up under the header. A small scroll shows it. The fix is to follow the answer's new place when the layout moves it.",
+        "Ask a follow-up, go to the Calendar tab and open the Ask lesson before the answer is in: once the lesson is answered, the old question shows as \"Looking…\" until its own answer comes. Nothing is lost. The fix is to tell the bar that its question was let go of."
+      ],
+      "report": "reports/010.md",
+      "verdict": "fixed"
     }
   },
   "last": 10,

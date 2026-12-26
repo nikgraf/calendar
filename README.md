@@ -1,6 +1,6 @@
 # Hook checks
 
-**25 of 184 files with React state are checked at their current version.** Updated 2026-12-26 08:15 UTC.
+**26 of 184 files with React state are checked at their current version.** Updated 2026-12-26 08:27 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -32,8 +32,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `MonthGrid.tsx`: Start the app in the month view on one of a month's last days with an invitation waiting. The list is placed for today first and the invitation card arrives after it, so on most iPhones today's week can end up mostly below the edge until a small scroll or Today. The fix would place the list again when its height changes before anyone has scrolled. ([report](reports/007.md))
 - `MonthGrid.tsx`: Press the next arrow and the previous one (or Today) almost at once, before the list has begun to move. The second press is lost and the view ends on the next month; pressing again helps. The fix is to not take the list for being there already while a scroll is on its way, and it also has to cover iOS ignoring a scroll to where the list still is. ([report](reports/007.md))
 - `MonthGrid.tsx`: Flick the month and tap Show day on the invitation card while the list still coasts, for a day already on screen. The list coasts on, and if it reaches another month the shown day is lost; tapping again helps. The fix is to stop the list on its week when the day is on screen. ([report](reports/007.md))
+- `AskScreen.tsx`: In the Ask lesson, with a short screen or the keyboard up, Skip or opening the row takes the banner away and the answer's first line can end up under the header. A small scroll shows it. The fix is to follow the answer's new place when the layout moves it. ([report](reports/010.md))
+- `AskScreen.tsx`: Ask a follow-up, go to the Calendar tab and open the Ask lesson before the answer is in: once the lesson is answered, the old question shows as "Looking…" until its own answer comes. Nothing is lost. The fix is to tell the bar that its question was let go of. ([report](reports/010.md))
 
-## Checked (25)
+## Checked (26)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -49,6 +51,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
 | `packages/app-state/src/hooks.ts` | [fixed](reports/009.md) | 2026-12-26 | `5d86e6d2` | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | fixed | 2026-12-24 | `a7cc7236` | [#528](https://github.com/nikgraf/calendar/pull/528) |
+| `apps/ios/src/ui/AskScreen.tsx` | [fixed](reports/010.md) | 2026-12-26 | `54c78875` |  |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | fixed | 2026-12-24 | `136aca94` | [#521](https://github.com/nikgraf/calendar/pull/521) |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | correct | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
@@ -63,11 +66,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 
-## Still to check (159), riskiest first
+## Still to check (158), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/AskScreen.tsx` | 63 |  |
 | `apps/ios/src/ui/EventEditSheet.tsx` | 49 |  |
 | `apps/ios/src/ui/assistant/useViewSwitch.ts` | 48 |  |
 | `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | 47 |  |
