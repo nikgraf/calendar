@@ -67,7 +67,7 @@ import {
   pendingOverride,
 } from './birthdayOverrideSaves.ts';
 import { settingsEditorView } from './settingsEditor.ts';
-import { watchToday } from './todayWatch.ts';
+import { watchToday } from './wallClock.ts';
 
 const AtomsContext = createContext<BackendAtoms | null>(null);
 
