@@ -257,14 +257,7 @@
     551,
     552
   ],
-  "running": {
-    "011": {
-      "files": [
-        "apps/ios/src/ui/EventEditSheet.tsx"
-      ],
-      "since": "2026-12-26T10:14:54.766Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
