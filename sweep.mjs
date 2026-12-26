@@ -20,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const LOCAL = join(ROOT, '.local');
 const REPO = 'nikgraf/calendar';
-const MAX_RUNNING = 1;
+const MAX_RUNNING = 2;
 const MAX_OPEN_PRS = 20;
 const LIMITS = { diskGb: 12, load: 6, processes: 950 };
 /** How much one session takes on: a file at or above this gets one of its own. */
@@ -194,12 +194,16 @@ const machine = () => {
   return { ...now, busy };
 };
 
+/** Running jobs that may still open a pull request: they count towards the limit. */
+const withoutPr = (state, prs) =>
+  Object.keys(state.running).filter((id) => !prs.some(({ headRefName }) => headRefName === `todo/hook-sweep-${id}`));
+
 /** Why no job may start now, or undefined. */
 const blocked = (state, prs, computer) =>
   Object.keys(state.running).length >= MAX_RUNNING
-    ? 'a job is running'
-    : prs.length >= MAX_OPEN_PRS
-      ? `${prs.length} pull requests wait for Nik`
+    ? `${MAX_RUNNING} jobs are running`
+    : prs.length + withoutPr(state, prs).length >= MAX_OPEN_PRS
+      ? `${prs.length} pull requests wait for Nik, and running jobs may open ${withoutPr(state, prs).length} more`
       : computer.busy.length > 0
         ? `the machine is busy: ${computer.busy.join(', ')}`
         : undefined;

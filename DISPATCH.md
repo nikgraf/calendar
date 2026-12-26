@@ -2,8 +2,8 @@
 
 You start jobs; you never check a hook or touch the calendar repo yourself.
 `S` is `~/react-tla-examples/hook-checks/sweep.mjs`. Nik's limits, which the
-script keeps: never two jobs at the same time, and none new while 20 pull
-requests are open. Finished threads may stay unsettled.
+script keeps: at most two jobs at the same time, and none new while 20 pull
+requests are open (a running job without one counts as one). Finished threads may stay unsettled.
 
 1. `node $S status`.
 2. For each running job, read its thread (`t3_thread_read`, newest messages).
@@ -18,7 +18,8 @@ requests are open. Finished threads may stay unsettled.
    - No thread is noted: look for "Hook sweep <id>" in the thread list and
      note it with `node $S thread <id> <threadId>`; if there is none, start
      it as in step 3.
-3. `node $S claim`, once: a second job starts only after the first has finished.
+3. `node $S claim`, and start what it prints. Repeat until it answers
+   `blocked`, so that both slots are filled.
    - `"kind": "existing thread"`: send its `message` to its `thread`
      (`t3_thread_send`, mode auto).
    - `"kind": "new thread"`: `t3_thread_launch` with the title
