@@ -229,14 +229,7 @@
     549,
     550
   ],
-  "running": {
-    "009": {
-      "files": [
-        "packages/app-state/src/hooks.ts"
-      ],
-      "since": "2026-12-26T06:14:46.916Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
