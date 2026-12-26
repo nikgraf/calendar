@@ -1,4 +1,4 @@
-import type { SearchState, useSearchField } from '@calendar/app-state';
+import type { SearchFieldState, SearchState, useSearchField } from '@calendar/app-state';
 import { EventRecord, EventSearchHit, searchQueryKey, type SearchResults } from '@calendar/core';
 import type { KeyboardEvent, ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -86,13 +86,23 @@ const found = (word: string): SearchState => ({
   stale: false,
 });
 
+const onAsk = vi.fn();
 const onOpenEvent = vi.fn();
 const nothing = () => {};
+
+let fieldState: SearchFieldState;
+/** Any change to the field, as `useSearchField` makes it: a new state, also for the same words. */
+const change = (text: string) => {
+  fieldState = { labels: new Map(), query: { terms: [text] }, text, version: 0 };
+};
 
 /** Draws the panel, `text` in its field, and runs the effects whose inputs changed. */
 const draw = (search: SearchState, text = search.query.terms.join(' ')): string => {
   state.effects = [];
   state.refsRead = 0;
+  if (fieldState.text !== text) {
+    change(text);
+  }
   const field: ReturnType<typeof useSearchField> = {
     clear: nothing,
     exactly: nothing,
@@ -101,7 +111,7 @@ const draw = (search: SearchState, text = search.query.terms.join(' ')): string 
     setQuery: nothing,
     setText: nothing,
     showQuery: nothing,
-    state: { labels: new Map(), query: { terms: [text] }, text, version: 0 },
+    state: fieldState,
     take: nothing,
     today: '2026-12-23',
   };
@@ -110,7 +120,7 @@ const draw = (search: SearchState, text = search.query.terms.join(' ')): string 
       calendars={[]}
       field={field}
       focusSignal={0}
-      onAsk={nothing}
+      onAsk={onAsk}
       onClose={nothing}
       onOpenEvent={onOpenEvent}
       onOpenTask={nothing}
@@ -147,9 +157,11 @@ const press = (search: SearchState, keys: ReadonlyArray<string>, text?: string) 
 const dentistFailed: SearchState = { ...found('dentist'), failed: true, stale: true };
 
 beforeEach(() => {
+  change('');
   state.ranWith = [];
   state.refs = [];
   state.walked = null;
+  onAsk.mockClear();
   onOpenEvent.mockClear();
   vi.stubGlobal('document', { getElementById: () => null });
 });
@@ -210,4 +222,37 @@ it('still waits when the search before the words typed fails meanwhile', () => {
   draw({ ...found('lunch'), results: null, stale: true });
   draw(found('lunch'));
   expect(onOpenEvent).toHaveBeenCalledExactlyOnceWith(lunch);
+});
+
+// An arrow pressed right after the last letter: Ask, then the answer comes.
+it('keeps the row walked to when the results come in', () => {
+  press({ ...found('lunch'), results: null, stale: true }, ['ArrowDown']);
+  press(found('lunch'), ['ArrowDown', 'Enter']);
+  expect(onAsk).not.toHaveBeenCalled();
+  expect(onOpenEvent).toHaveBeenCalledExactlyOnceWith(lunch);
+});
+
+it('keeps the row walked to when a sync lists another above it', () => {
+  press(found('lunch'), ['ArrowDown', 'ArrowDown']);
+  const added = EventSearchHit.make({ event: event('new', 'Lunch talk'), repeating: false });
+  const upcoming = { hits: [added, ...results.upcoming.hits], total: 3 };
+  press({ ...found('lunch'), results: { ...results, upcoming } }, ['Enter']);
+  expect(onOpenEvent).toHaveBeenCalledExactlyOnceWith(lunch);
+});
+
+// Walked to Ask, typed on, and deleted back to the same words.
+it('starts again from the field once it changed, also back to the same words', () => {
+  press(found('lunch'), ['ArrowDown']);
+  draw({ ...found('lunch'), stale: true }, 'lunch a');
+  press(found('lunch'), ['Enter']);
+  expect(onAsk).not.toHaveBeenCalled();
+  expect(onOpenEvent).toHaveBeenCalledExactlyOnceWith(lunch);
+});
+
+it('opens nothing by itself when a filter changed after Enter', () => {
+  press({ ...found('lunch'), results: null, stale: true }, ['Enter']);
+  change('lunch');
+  draw({ ...found('lunch'), results: null, stale: true });
+  draw(found('lunch'));
+  expect(onOpenEvent).not.toHaveBeenCalled();
 });
