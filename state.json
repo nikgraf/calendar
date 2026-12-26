@@ -300,14 +300,7 @@
     553,
     554
   ],
-  "running": {
-    "014": {
-      "files": [
-        "apps/desktop/renderer/calendar/assistant/AssistantView.tsx"
-      ],
-      "since": "2026-12-26T15:15:13.069Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
