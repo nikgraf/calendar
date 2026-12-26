@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **020**: `WeekView.tsx`, `BirthdayDetail.tsx` (since 2026-12-26 23:16 UTC)
+- **021**: `AgentsSection.tsx`, `CommandLinkLine.tsx` (since 2026-12-26 23:16 UTC)
 
 ## Pull requests waiting for you
 
