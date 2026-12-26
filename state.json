@@ -178,7 +178,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 5,
+  "last": 6,
   "prs": [
     522,
     531,
@@ -187,7 +187,14 @@
     544,
     546
   ],
-  "running": {},
+  "running": {
+    "006": {
+      "files": [
+        "apps/desktop/renderer/calendar/useMonthScroll.ts"
+      ],
+      "since": "2026-12-26T00:14:21.007Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
