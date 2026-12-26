@@ -271,10 +271,15 @@
     },
     "apps/desktop/renderer/calendar/assistant/AssistantView.tsx": {
       "commits": [
-        "2d6766efe5897961d3e0e8272f473ffb36f65d4d"
+        "2d6766efe5897961d3e0e8272f473ffb36f65d4d",
+        "200bc2caed8124ec82e2baf43792413787edb0dc"
       ],
       "date": "2026-12-26",
       "job": "014",
+      "notes": [
+        "Escape that cancels a Japanese or Chinese conversion also leaves the editor (it asks first when there are changes). The fix is a guard in the window's own Escape handler and in the other fields that read Return."
+      ],
+      "pr": 554,
       "report": "reports/014.md",
       "verdict": "fixed"
     }
@@ -292,7 +297,8 @@
     550,
     551,
     552,
-    553
+    553,
+    554
   ],
   "running": {
     "014": {

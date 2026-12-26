@@ -1,6 +1,6 @@
 # Hook checks
 
-**35 of 185 files with React state are checked at their current version.** Updated 2026-12-26 15:35 UTC.
+**35 of 185 files with React state are checked at their current version.** Updated 2026-12-26 15:56 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#554](https://github.com/nikgraf/calendar/pull/554) The Mac Assistant keeps your focus and your words, and stops listening with its model (draft)
 - [#553](https://github.com/nikgraf/calendar/pull/553) Search on the Mac: the highlight stays on the row you picked (draft)
 
 ## Rare bugs and open questions, your call
@@ -34,6 +35,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `useViewSwitch.ts`: Tap the way back in the instant a switch between Assistant and Form ends, before the screen has caught up: the form then folds or rises by a small fixed step instead of from the card's title. It still ends in the right view and nothing is lost. The fix is to measure whenever no run is under way, one condition in `flip`. ([report](reports/012.md))
 - `useViewSwitch.ts`: From reading, not run: a saved event is open on the Assistant and a sync makes its calendar read-only. The Assistant goes and the form in its place stays invisible, so the editor is empty below its header until it is closed and opened again. The fix is to snap to the form, or show it at full opacity, when the Assistant goes. ([report](reports/012.md))
 - `SearchPanel.tsx`: Scroll the results, type on, and open a result or Ask within a fifth of a second: back in the search, the new results start scrolled partway down. Scrolling up helps. The fix is to reset the kept scroll where the search lives, not in the panel. ([report](reports/013.md))
+- `AssistantView.tsx`: Escape that cancels a Japanese or Chinese conversion also leaves the editor (it asks first when there are changes). The fix is a guard in the window's own Escape handler and in the other fields that read Return. ([report](reports/014.md))
 
 ## Checked (35)
 
@@ -58,7 +60,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/assistant/useViewSwitch.ts` | [rare bug](reports/012.md) | 2026-12-26 | `92a46e7b` |  |
 | `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | [fixed](reports/013.md) | 2026-12-26 | `9f6fd778` | [#553](https://github.com/nikgraf/calendar/pull/553) |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | correct | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
-| `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | [fixed](reports/014.md) | 2026-12-26 | `2d6766ef` |  |
+| `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | [fixed](reports/014.md) | 2026-12-26 | `200bc2ca` | [#554](https://github.com/nikgraf/calendar/pull/554) |
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
