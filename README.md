@@ -1,6 +1,6 @@
 # Hook checks
 
-**36 of 185 files with React state are checked at their current version.** Updated 2026-12-26 18:15 UTC.
+**37 of 185 files with React state are checked at their current version.** Updated 2026-12-26 18:59 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,8 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
-- [#554](https://github.com/nikgraf/calendar/pull/554) The Mac Assistant keeps your focus and your words, and stops listening with its model (draft)
-- [#553](https://github.com/nikgraf/calendar/pull/553) Search on the Mac: the highlight stays on the row you picked (draft)
+None.
 
 ## Rare bugs and open questions, your call
 
@@ -37,8 +36,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `SearchPanel.tsx`: Scroll the results, type on, and open a result or Ask within a fifth of a second: back in the search, the new results start scrolled partway down. Scrolling up helps. The fix is to reset the kept scroll where the search lives, not in the panel. ([report](reports/013.md))
 - `AssistantView.tsx`: Escape that cancels a Japanese or Chinese conversion also leaves the editor (it asks first when there are changes). The fix is a guard in the window's own Escape handler and in the other fields that read Return. ([report](reports/014.md))
 - `SlidingColumn.tsx`: Open Today, the panel or the sidebar and close it again in the very moment its slide ends (about a sixtieth of a second, a quarter of a second after the first click): the column slides shut empty instead of with its content. Nothing is lost. The same happens when it closes while the window is hidden and the window then shows again. For the first, the fix is one condition: ignore the end of a slide when another one is already on its way. ([report](reports/015.md))
+- `DayTimeline.tsx`: Today (or a tapped day or view) pressed within about 0.2 s of releasing a swipe, while it settles, ends one page past it. Pressing again helps; nothing is lost. Fix: pass the count of jumps to the timeline, as the Mac does since #530, and drop a swipe's late page change. ([report](reports/016.md))
+- `DayTimeline.tsx`: From reading, not run: after Show day the invitation stays shown, so going to Month or Agenda and opening another day opens the grid at the invitation's hour instead of 7:30. Fix: let go of it when the view changes, in CalendarScreen.tsx. ([report](reports/016.md))
 
-## Checked (36)
+## Checked (37)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -56,13 +57,14 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/hooks.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/ios/src/ui/AskScreen.tsx` | [fixed](reports/010.md) | 2026-12-26 | `9d46893b` | [#551](https://github.com/nikgraf/calendar/pull/551) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
+| `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | [fixed](reports/013.md) | 2026-12-26 | `9f6fd778` | [#553](https://github.com/nikgraf/calendar/pull/553) |
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | fixed | 2026-12-24 | `136aca94` | [#521](https://github.com/nikgraf/calendar/pull/521) |
 | `apps/ios/src/ui/EventEditSheet.tsx` | [fixed](reports/011.md) | 2026-12-26 | `8d1828dc` | [#552](https://github.com/nikgraf/calendar/pull/552) |
 | `apps/ios/src/ui/assistant/useViewSwitch.ts` | [rare bug](reports/012.md) | 2026-12-26 | `92a46e7b` |  |
-| `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | [fixed](reports/013.md) | 2026-12-26 | `9f6fd778` | [#553](https://github.com/nikgraf/calendar/pull/553) |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | correct | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | [fixed](reports/014.md) | 2026-12-26 | `200bc2ca` | [#554](https://github.com/nikgraf/calendar/pull/554) |
 | `apps/desktop/renderer/ui/SlidingColumn.tsx` | [rare bug](reports/015.md) | 2026-12-26 | `2d6766ef` |  |
+| `apps/ios/src/ui/DayTimeline.tsx` | [fixed](reports/016.md) | 2026-12-26 | `2d6766ef` |  |
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
@@ -79,11 +81,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 
-## Still to check (149), riskiest first
+## Still to check (148), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/DayTimeline.tsx` | 44 |  |
 | `apps/desktop/renderer/BirthdayReminderList.tsx` | 41 |  |
 | `apps/desktop/renderer/MirrorsSection.tsx` | 41 |  |
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | 40 |  |
