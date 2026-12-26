@@ -1,6 +1,6 @@
 # Hook checks
 
-**37 of 185 files with React state are checked at their current version.** Updated 2026-12-26 19:18 UTC.
+**37 of 185 files with React state are checked at their current version.** Updated 2026-12-26 19:45 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,7 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
-None.
+- [#556](https://github.com/nikgraf/calendar/pull/556) The iPhone's day view stops at midnight when it shows an evening invitation (draft)
 
 ## Rare bugs and open questions, your call
 
@@ -64,7 +64,7 @@ None.
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | correct | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | [fixed](reports/014.md) | 2026-12-26 | `200bc2ca` | [#554](https://github.com/nikgraf/calendar/pull/554) |
 | `apps/desktop/renderer/ui/SlidingColumn.tsx` | [rare bug](reports/015.md) | 2026-12-26 | `2d6766ef` |  |
-| `apps/ios/src/ui/DayTimeline.tsx` | [fixed](reports/016.md) | 2026-12-26 | `2d6766ef` |  |
+| `apps/ios/src/ui/DayTimeline.tsx` | [fixed](reports/016.md) | 2026-12-26 | `473e814d` | [#556](https://github.com/nikgraf/calendar/pull/556) |
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |

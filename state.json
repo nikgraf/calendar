@@ -297,7 +297,8 @@
     },
     "apps/ios/src/ui/DayTimeline.tsx": {
       "commits": [
-        "2d6766efe5897961d3e0e8272f473ffb36f65d4d"
+        "2d6766efe5897961d3e0e8272f473ffb36f65d4d",
+        "473e814d502e70382b164889326cbe60e7e47656"
       ],
       "date": "2026-12-26",
       "job": "016",
@@ -305,6 +306,7 @@
         "Today (or a tapped day or view) pressed within about 0.2 s of releasing a swipe, while it settles, ends one page past it. Pressing again helps; nothing is lost. Fix: pass the count of jumps to the timeline, as the Mac does since #530, and drop a swipe's late page change.",
         "From reading, not run: after Show day the invitation stays shown, so going to Month or Agenda and opening another day opens the grid at the invitation's hour instead of 7:30. Fix: let go of it when the view changes, in CalendarScreen.tsx."
       ],
+      "pr": 556,
       "report": "reports/016.md",
       "verdict": "fixed"
     }
@@ -323,7 +325,8 @@
     551,
     552,
     553,
-    554
+    554,
+    556
   ],
   "running": {
     "016": {
