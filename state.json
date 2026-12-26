@@ -311,7 +311,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 16,
+  "last": 17,
   "prs": [
     522,
     531,
@@ -328,7 +328,14 @@
     554,
     556
   ],
-  "running": {},
+  "running": {
+    "017": {
+      "files": [
+        "apps/desktop/renderer/BirthdayReminderList.tsx"
+      ],
+      "since": "2026-12-26T21:16:10.551Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
