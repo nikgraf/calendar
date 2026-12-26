@@ -207,10 +207,12 @@
     },
     "packages/app-state/src/hooks.ts": {
       "commits": [
-        "54c788755eac0e7d5ed532d053a402d0939becfa"
+        "54c788755eac0e7d5ed532d053a402d0939becfa",
+        "5d86e6d2de8ae1b842f19d1179eaa753357eb61a"
       ],
       "date": "2026-12-26",
       "job": "009",
+      "pr": 550,
       "report": "reports/009.md",
       "verdict": "fixed"
     }
@@ -224,7 +226,8 @@
     544,
     546,
     547,
-    549
+    549,
+    550
   ],
   "running": {
     "009": {
