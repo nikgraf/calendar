@@ -1,6 +1,6 @@
 # Hook checks
 
-**33 of 185 files with React state are checked at their current version.** Updated 2026-12-26 13:15 UTC.
+**34 of 185 files with React state are checked at their current version.** Updated 2026-12-26 13:30 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,9 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
-- [#552](https://github.com/nikgraf/calendar/pull/552) The Assistant's answer leaves the keyboard alone in the form (draft)
-- [#551](https://github.com/nikgraf/calendar/pull/551) Ask's microphone turns off when the Assistant stops being available (draft)
-- [#546](https://github.com/nikgraf/calendar/pull/546) Save goes on to the event you clicked, and Ask keeps its thread
+None.
 
 ## Rare bugs and open questions, your call
 
@@ -35,8 +33,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `AskScreen.tsx`: Ask a follow-up, go to the Calendar tab and open the Ask lesson before the answer is in: once the lesson is answered, the old question shows as "Looking…" until its own answer comes. Nothing is lost. The fix is to tell the bar that its question was let go of. ([report](reports/010.md))
 - `useViewSwitch.ts`: Tap the way back in the instant a switch between Assistant and Form ends, before the screen has caught up: the form then folds or rises by a small fixed step instead of from the card's title. It still ends in the right view and nothing is lost. The fix is to measure whenever no run is under way, one condition in `flip`. ([report](reports/012.md))
 - `useViewSwitch.ts`: From reading, not run: a saved event is open on the Assistant and a sync makes its calendar read-only. The Assistant goes and the form in its place stays invisible, so the editor is empty below its header until it is closed and opened again. The fix is to snap to the form, or show it at full opacity, when the Assistant goes. ([report](reports/012.md))
+- `SearchPanel.tsx`: Scroll the results, type on, and open a result or Ask within a fifth of a second: back in the search, the new results start scrolled partway down. Scrolling up helps. The fix is to reset the kept scroll where the search lives, not in the panel. ([report](reports/013.md))
 
-## Checked (33)
+## Checked (34)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -45,7 +44,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/editorModel.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/ios/src/ui/EditorHost.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
-| `apps/desktop/renderer/calendar/CalendarApp.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
+| `apps/desktop/renderer/calendar/CalendarApp.tsx` | checked by its PR | | | [#546](https://github.com/nikgraf/calendar/pull/546) |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `2a8373f6` | [#547](https://github.com/nikgraf/calendar/pull/547) |
 | `apps/ios/src/ui/MonthGrid.tsx` | [rare bug](reports/007.md) | 2026-12-26 | `54c78875` |  |
 | `packages/app-state/src/taskEditorModel.ts` | [fixed](reports/008.md) | 2026-12-26 | `87964f5c` | [#549](https://github.com/nikgraf/calendar/pull/549) |
@@ -57,6 +56,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | fixed | 2026-12-24 | `136aca94` | [#521](https://github.com/nikgraf/calendar/pull/521) |
 | `apps/ios/src/ui/EventEditSheet.tsx` | [fixed](reports/011.md) | 2026-12-26 | `8d1828dc` | [#552](https://github.com/nikgraf/calendar/pull/552) |
 | `apps/ios/src/ui/assistant/useViewSwitch.ts` | [rare bug](reports/012.md) | 2026-12-26 | `92a46e7b` |  |
+| `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | [fixed](reports/013.md) | 2026-12-26 | `92a46e7b` |  |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | correct | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -74,11 +74,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 
-## Still to check (152), riskiest first
+## Still to check (151), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | 47 |  |
 | `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | 45 |  |
 | `apps/desktop/renderer/ui/SlidingColumn.tsx` | 44 |  |
 | `apps/ios/src/ui/DayTimeline.tsx` | 44 |  |
