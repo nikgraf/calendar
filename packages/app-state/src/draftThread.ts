@@ -826,6 +826,30 @@ const datedBy = (draft: Draft, change: DraftChange): Pick<Draft, 'extras'> | und
     : undefined;
 };
 
+/**
+ * The repeat fields typed for a draft go once a turn gives it another
+ * rule: kept, an end day that was emptied came back with the next rule
+ * that reads like the one it was typed for.
+ */
+const withOwnRepeat = (before: Draft, after: Draft): Draft => {
+  const { extras, item } = after;
+  const rule = item.prefill.recurrence;
+  if (
+    extras === undefined ||
+    recurrenceKeyOn(before.item.prefill.recurrence, before.item.prefill.date) ===
+      recurrenceKeyOn(rule, item.prefill.date)
+  ) {
+    return after;
+  }
+  const { repeat: _typed, ...kept } = extras;
+  return {
+    ...after,
+    extras: kept.reminder
+      ? { ...kept, reminder: { ...kept.reminder, repeat: seedRepeatFields(rule) } }
+      : kept,
+  };
+};
+
 /** What a turn that changed nothing said of its draft (a limit it met), as a sentence: "At most 5 notifications.". */
 const noteOf = (said: ReadonlyArray<string>): string | undefined => {
   const text = said.join(', ');
@@ -924,7 +948,10 @@ export const refineThread = (
     const noted = withNotes(guested.draft, change.notes);
     const reminded = withReminders(noted.draft, change.reminders);
     const contained = withContainer(reminded.draft, change.container);
-    const next = { ...reminded, draft: withAsked(draft, contained.draft) };
+    const next = {
+      ...reminded,
+      draft: withOwnRepeat(draft, withAsked(draft, contained.draft)),
+    };
     // A to-do dated on the day it already read ("today" said of one shown
     // on today): no field of the item moved, and yet it is due now.
     const due =

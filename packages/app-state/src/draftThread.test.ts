@@ -41,6 +41,7 @@ import {
   withFormFields,
   withFormRule,
   withReadings,
+  type DraftThreadState,
 } from './draftThread.ts';
 import {
   Contact,
@@ -2771,6 +2772,53 @@ describe('a to-do’s alerts', () => {
     );
     expect(none.drafts[0]?.extras?.reminder?.alarms).toEqual([]);
     expect(phraseSteps(none).at(-1)?.summary).toContain('no alerts');
+  });
+
+  it('lets the repeat typed for a draft go once a turn gives it another rule', () => {
+    // Review (Codex): an emptied end day came back with the next weekly rule.
+    const id = ids();
+    const emptied = { ...seedRepeatFields({ freq: 'weekly' }), ends: 'on' as const };
+    const weekly = { freq: 'weekly', interval: 1 } as const;
+    const daily = { freq: 'daily', interval: 1 } as const;
+    const sport = (recurrence: typeof daily | typeof weekly): QuickAddItem => ({
+      kind: 'event',
+      prefill: { ...prefill, recurrence },
+    });
+    const plants = (recurrence: typeof daily | typeof weekly): QuickAddItem => ({
+      kind: 'task',
+      prefill: { date: '2026-08-28', recurrence, title: 'Plants' },
+    });
+    const fields = { alarms: [-10], repeat: emptied, url: '' };
+    const started = startThread([sport(weekly), plants(weekly)], 'x', { id });
+    const held = {
+      ...started,
+      drafts: started.drafts.map((draft) => ({
+        ...draft,
+        extras: {
+          attendees: [],
+          description: '',
+          reminder: fields,
+          reminders: undefined,
+          repeat: emptied,
+        },
+      })),
+    };
+    const say = (state: DraftThreadState, rule: typeof daily | typeof weekly) =>
+      refineThread(
+        state,
+        'x',
+        [
+          { id: 'd1', item: sport(rule) },
+          { id: 'd2', item: plants(rule) },
+        ],
+        id,
+      );
+    // Words that leave the rule leave what was typed for it.
+    const [same] = say(held, weekly).drafts;
+    expect(same?.extras?.repeat).toEqual(emptied);
+    const [event, todo2] = say(say(held, daily), weekly).drafts;
+    expect(event?.extras?.repeat).toBeUndefined();
+    expect(todo2?.extras?.reminder).toEqual({ ...fields, repeat: seedRepeatFields(weekly) });
   });
 
   it('shows a reader a to-do’s own alerts, never a calendar’s default', () => {
