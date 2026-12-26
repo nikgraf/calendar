@@ -363,8 +363,13 @@ These choices still shape Solunivo. For how they work, see the
   the last event could cut a 31st short or lose the picked day. A pick on
   screen now stops a coasting trackpad like every other jump, and a rebuilt
   list says its weeks itself. Rejected: no report at a glide's end, which
-  leaves the title to a scroll event that may not come. Open: a real
-  trackpad's momentum may not be cancelable (only simulated input was tried).
+  leaves the title to a scroll event that may not come.
+- **A jump stops the Mac's month list from scrolling by hand** (2026-12-25,
+  #547). Today, the arrows or a picked day during a coasting flick lost to its
+  momentum: Chromium lets a page refuse only a trackpad scroll's first event.
+  The list is now `overflow: hidden` until the flick is quiet for 150 ms.
+  Rejected: scrolling the list by script, which gives up native scrolling.
+  Open: only system events made by a program were tried, no real trackpad.
 - **Going somewhere ends a swipe on Mac** (2026-12-24, #530). Today, the arrows
   or a picked day in the week, day and two-day views stop the days, momentum
   included, until the trackpad has been quiet for 150 ms, as in the month view.

@@ -260,25 +260,128 @@ describe('the month view', () => {
     await showThisMonth();
     const picked = Temporal.PlainDate.from(firstWeek(today)).add({ days: 8 });
     // In one task, so the stream has no gap that would end it. Events a
-    // script sends scroll nothing: what counts is whether the page
-    // refuses the one after the pick.
-    const refused = await app.cdp.evaluate(($, id: string) => {
+    // script sends scroll nothing: what counts is whether the list stops
+    // scrolling by hand after the pick, and refuses the next event (which
+    // alone does not stop a trackpad's momentum).
+    const stopped = await app.cdp.evaluate(($, id: string) => {
       const scroller = $.el('[data-testid="month-scroller"]');
       const wheel = () => {
         const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 40 });
         scroller?.dispatchEvent(event);
-        return event.defaultPrevented;
+        return [event.defaultPrevented, scroller?.style.overflowY];
       };
       const before = wheel();
       $.el(`[data-testid="${id}"]`)?.click();
-      return new Promise<ReadonlyArray<boolean>>((resolve) => {
+      return new Promise<ReadonlyArray<ReturnType<typeof wheel>>>((resolve) => {
         // Once React has drawn the pick.
-        setTimeout(() => resolve([before, wheel()]), 0);
+        setTimeout(() => {
+          const after = wheel();
+          // What the flick still scrolls before the browser stops it.
+          const row = $.el('[data-testid="month-grid"] [data-week]');
+          if (scroller && row) {
+            scroller.scrollTop += 0.6 * row.getBoundingClientRect().height;
+          }
+          resolve([before, after]);
+        }, 0);
       });
     }, `mini-day-${picked.toString()}`);
-    expect(refused).toEqual([false, true]);
+    expect(stopped).toEqual([
+      [false, ''],
+      [true, 'hidden'],
+    ]);
     await resting(firstWeek(today), monthTitle(picked));
     expect(await newEventDay()).toBe(picked.toString());
+  });
+
+  it('scrolls again as soon as the flick before a jump is over', async ({ onTestFinished }) => {
+    // The jump lands at once: nothing but the hold keeps it in place.
+    await app.cdp.reducedMotion('reduce');
+    onTestFinished(() => app.cdp.reducedMotion());
+    await showThisMonth();
+    const next = today.with({ day: 1 }).add({ months: 1 });
+    // The stream's last event came 60 ms ago, so 90 of the 150 quiet ones
+    // that end it are left. Both timers run in the page: the list's is due
+    // before this one, however slow the machine.
+    const overflow = await app.cdp.evaluate(($) => {
+      const scroller = $.el('[data-testid="month-scroller"]');
+      const last = new WheelEvent('wheel', { bubbles: true, deltaY: 1 });
+      Object.defineProperty(last, 'timeStamp', { value: performance.now() - 60 });
+      scroller?.dispatchEvent(last);
+      $.el('[data-testid="nav-next"]')?.click();
+      return new Promise<string | undefined>((resolve) => {
+        setTimeout(() => resolve(scroller?.style.overflowY), 110);
+        // What the flick still scrolls before the browser stops it, once
+        // React has drawn the jump.
+        setTimeout(() => {
+          const row = $.el('[data-testid="month-grid"] [data-week]');
+          if (scroller && row) {
+            scroller.scrollTop += 0.6 * row.getBoundingClientRect().height;
+          }
+        }, 0);
+      });
+    });
+    expect(overflow).toBe('');
+    await resting(firstWeek(next), monthTitle(next));
+  });
+
+  it('stays on the month an arrow picked while a flick coasts on', async ({ onTestFinished }) => {
+    await showThisMonth();
+    const next = today.with({ day: 1 }).add({ months: 1 });
+    // A trackpad's momentum, as Chromium sends it: only a stream's first
+    // event can be refused, so a refusal here changes nothing. Scripted
+    // events keep the stream going, real ones below scroll the list.
+    await app.cdp.evaluate(($) => {
+      const scroller = $.el('[data-testid="month-scroller"]');
+      const ignoreRefusal = (event: Event) => {
+        event.preventDefault = () => {};
+      };
+      window.addEventListener('wheel', ignoreRefusal, true);
+      // One event every 16 ms by its own time, as the system stamps them:
+      // a busy page gets them late, but the stream has no gap.
+      let at = performance.now();
+      const send = () => {
+        for (; at <= performance.now(); at += 16) {
+          const event = new WheelEvent('wheel', { bubbles: true, deltaY: 1 });
+          Object.defineProperty(event, 'timeStamp', { value: at });
+          scroller?.dispatchEvent(event);
+        }
+      };
+      send();
+      const stream = setInterval(send, 16);
+      window.addEventListener(
+        'e2e-flick-over',
+        () => {
+          clearInterval(stream);
+          window.removeEventListener('wheel', ignoreRefusal, true);
+        },
+        { once: true },
+      );
+    });
+    const flickOver = () =>
+      app.cdp.evaluate(() => {
+        window.dispatchEvent(new Event('e2e-flick-over'));
+        // Past the quiet that ends a stream, and the settle after it.
+        return new Promise<void>((resolve) => {
+          setTimeout(resolve, 500);
+        });
+      });
+    onTestFinished(flickOver);
+    await app.cdp.clickTestId('nav-next');
+    await resting(firstWeek(next), monthTitle(next));
+    const box = await app.cdp.locate('[data-testid="month-scroller"]');
+    for (let step = 0; step < 4; step += 1) {
+      await app.cdp.wheel(box.x, box.y, 0, 120);
+    }
+    await flickOver();
+    await resting(firstWeek(next), monthTitle(next));
+    // The next flick scrolls the list again.
+    await app.cdp.wheel(box.x, box.y, 0, 120);
+    await expect
+      .poll(async () => {
+        const state = await listState(app);
+        return state.offRow < 1 && state.topWeek !== firstWeek(next);
+      })
+      .toBe(true);
   });
 
   it('keeps a day picked before the list has said how far it scrolled', async ({
