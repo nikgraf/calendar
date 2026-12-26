@@ -251,11 +251,20 @@ These choices still shape Solunivo. For how they work, see the
 - **A rejected change is told where the person is** (2026-12-24, #537). On the
   iPhone the toast shows on every tab, Ask, Settings, a lesson, the setup and
   a fold's list, not only the calendar, since the queue sends an edit after
-  its screen was left. Each rejection is a broadcast of its own: a copy of the
-  keys, as the toasts tell two apart by the array. Rejected: one overlay over
-  the whole app, which native modals cover; the toast on the editor, where it
-  reads as if the open draft had been discarded. Open: under an
-  open editor the toast is heard with VoiceOver but not seen.
+  its screen was left. Rejected: one overlay over the whole app, which native
+  modals cover; the toast on the editor, where it reads as if the open draft
+  had been discarded. Open: under an open editor the toast is heard with
+  VoiceOver but not seen.
+- **A rejected change is named and kept** (2026-12-25, #545). The toast says
+  which change and has a Details button; the change stays on a list for 30
+  days (100 at most) or until removed. The toast reads that list, which
+  replaces #537's broadcast, so the two never disagree. The list is a device
+  setting: a table needs a migration, and an older build cannot open a
+  database with one. Only real rejections are listed, not a write that landed
+  or a change the person gave up meanwhile. Rejected: a separate detail sheet;
+  "Try Again" and "Edit…", which need a way back from a queued change to its
+  write. Open: a screen opened while a toast is up does not show it; on the
+  iPhone Details does not scroll to a change far down a long list.
 - **Repeated background requests** (2026-12-11, #460). A burst of requests for
   the same job (sending queued changes, a sync pass, notifications, mirrors)
   runs it once more after the current run, not once per request. Callers that

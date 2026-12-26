@@ -124,6 +124,10 @@ export const useGuardedMutations = () => {
       createTask: guardMutation('add the task', mutations.createTask),
       // These two may ask before losing an item for good (askingMutation).
       discardPendingOp: askingMutation('discard the change', mutations.discardPendingOp),
+      dismissRejectedChanges: guardMutation(
+        'remove it from the list',
+        mutations.dismissRejectedChanges,
+      ),
       removeAccount: askingMutation('remove the account', mutations.removeAccount),
       reorderTask: guardMutation('move the task', mutations.reorderTask),
       resolveConflict: guardMutation('resolve the conflict', mutations.resolveConflict),

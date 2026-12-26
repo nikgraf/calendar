@@ -14,6 +14,7 @@ import {
   CalendarRepo,
   EventRepo,
   PendingOpRepo,
+  RejectedChangeRepo,
   reposLayer,
   runMigrations,
 } from '@calendar/db';
@@ -30,6 +31,7 @@ import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { DateTime, Effect, Fiber, Layer, Result, Scheduler } from 'effect';
+import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
@@ -1273,6 +1275,10 @@ describe('a copy toward Google that does not land', () => {
       expect(remade[0]?.event.calendarId).toBe('ek-home');
       expect(remade[0]?.event.location).toBe('Dr. Weiss');
       expect(remade[0]?.event.url).toBe('https://example.com/agenda');
+      // Kept as a copy: the words say the event is back, not that a new one was removed.
+      expect(yield* (yield* RejectedChangeRepo).list).toMatchObject([
+        { cause: 'forbidden', copy: true, kind: 'create', title: 'Dentist' },
+      ]);
     }).pipe(noYield, Effect.provide(testLayer(refusing(calls), apple)));
   });
 
@@ -1409,6 +1415,27 @@ describe('a copy toward Google that does not land', () => {
     }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
   });
 
+  // The list shows this line under the copy: words, not the cause's name.
+  it.effect('says in words why a kept copy was given up when Google was never asked', () => {
+    const apple = appleFake();
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      // A stored change this build no longer reads.
+      yield* (yield* SqlClient)`UPDATE pending_ops SET payload = '{}'`;
+      apple.state.authorization = 'denied';
+      yield* mutations.processPendingOps;
+      const [copy] = yield* queued;
+      expect(copy?.copySource?.kind).toBe('appleEvent');
+      expect(copy?.lastError).toMatch(
+        /^The saved change could not be read on this device; Apple Calendar did not take /,
+      );
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
   // The source's calendar deleted while the copy waited: EventKit has no
   // calendar at that identifier any more (`notFound: calendar …`, probed on
   // the simulator), so making it again can never work. The copy says so,
@@ -1524,6 +1551,37 @@ describe('a copy toward Google that does not land', () => {
     }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
   });
 
+  // Deleted while its create was out, the item is gone as the person
+  // meant: Google's no to the create is no news, and nothing came back.
+  it.effect('lists nothing for a refused copy the user deleted while it was out', () => {
+    const apple = appleFake();
+    let during: Effect.Effect<void> = Effect.void;
+    const google = recordingGoogle([], {
+      insertEvent: () =>
+        Effect.andThen(
+          Effect.suspend(() => during),
+          Effect.fail(GoogleApiError.make({ message: 'forbidden', status: 403 })),
+        ),
+    });
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      const [copy] = yield* queued;
+      during = Effect.orDie(
+        mutations.deleteEvent({ accountId: 'acc-1', calendarId: 'cal-2', eventId: copy!.eventId }),
+      );
+      yield* mutations.processPendingOps;
+      yield* makeDue;
+      yield* mutations.processPendingOps;
+      expect(yield* queued).toEqual([]);
+      expect(dentists(apple)).toHaveLength(0);
+      expect(yield* (yield* RejectedChangeRepo).list).toEqual([]);
+    }).pipe(noYield, Effect.provide(testLayer(google, apple)));
+  });
+
   it.effect('holds a Google source until its copy in another account lands', () => {
     let up = false;
     const calls: Array<Call> = [];
@@ -1601,6 +1659,41 @@ describe('a copy toward Google that does not land', () => {
       expect(calls.map((call) => call.kind)).toEqual(['insert']);
       expect((yield* rowAt('acc-1', 'cal-1', 'evt-a'))?.title).toBe('Planning');
     }).pipe(noYield, Effect.provide(testLayer(refusing(calls), appleFake())));
+  });
+
+  // The first copy's refusal is no news: the item is on its way elsewhere.
+  // Only the copy that gives the source back is listed.
+  it.effect('lists a copy moved on while it was out once, where it ended', () => {
+    let during: Effect.Effect<void> = Effect.void;
+    const google = recordingGoogle([], {
+      insertEvent: () =>
+        Effect.andThen(
+          Effect.suspend(() => {
+            const now = during;
+            during = Effect.void;
+            return now;
+          }),
+          Effect.fail(GoogleApiError.make({ message: 'forbidden', status: 403 })),
+        ),
+    });
+    return Effect.gen(function* () {
+      yield* seed([googleEvent()]);
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-2', 'cal-3']));
+      const copy = (yield* queued).find((op) => op.kind === 'create')!;
+      during = Effect.orDie(
+        mutations.moveEvent(move(['acc-2', 'cal-3', copy.eventId], ['acc-1', 'cal-2'])),
+      );
+      yield* mutations.processPendingOps;
+      yield* makeDue;
+      yield* mutations.processPendingOps;
+      expect(yield* queued).toEqual([]);
+      expect((yield* rowAt('acc-1', 'cal-1', 'evt-a'))?.title).toBe('Planning');
+      expect(yield* (yield* RejectedChangeRepo).list).toMatchObject([
+        { accountId: 'acc-1', calendarId: 'cal-2', copy: true, kind: 'create' },
+      ]);
+      expect(yield* (yield* RejectedChangeRepo).list).toHaveLength(1);
+    }).pipe(noYield, Effect.provide(testLayer(google, appleFake())));
   });
 
   it.effect('deleting the copy before it goes deletes the Google source too', () => {

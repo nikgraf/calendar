@@ -9,6 +9,7 @@ import { DeviceSettingsRepo } from './deviceSettingsRepo.ts';
 import { EventRepo } from './eventRepo.ts';
 import { LocationGeoRepo } from './locationGeoRepo.ts';
 import { PendingOpRepo } from './pendingOpRepo.ts';
+import { RejectedChangeRepo } from './rejectedChangeRepo.ts';
 import { SyncStateRepo } from './syncStateRepo.ts';
 import { TaskRepo } from './taskRepo.ts';
 
@@ -17,6 +18,7 @@ export * from './accountRepo.ts';
 export * from './calendarRepo.ts';
 export * from './eventRepo.ts';
 export * from './pendingOpRepo.ts';
+export * from './rejectedChangeRepo.ts';
 export * from './syncStateRepo.ts';
 export * from './taskRepo.ts';
 export * from './contactRepo.ts';
@@ -33,6 +35,7 @@ export const reposLayer: Layer.Layer<
   | EventRepo
   | LocationGeoRepo
   | PendingOpRepo
+  | RejectedChangeRepo
   | SyncStateRepo
   | TaskRepo,
   never,
@@ -46,6 +49,7 @@ export const reposLayer: Layer.Layer<
   EventRepo.layer,
   LocationGeoRepo.layer,
   PendingOpRepo.layer,
+  RejectedChangeRepo.layer,
   SyncStateRepo.layer,
   TaskRepo.layer,
 );

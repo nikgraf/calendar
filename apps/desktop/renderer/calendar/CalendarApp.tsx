@@ -94,6 +94,7 @@ import { SearchOrAsk, useAskMode } from './panel/SearchOrAsk.tsx';
 import { type TodayColumnInputs, todayScope, todayShown } from './panel/todayColumn.ts';
 import { TodayRail } from './panel/TodayRail.tsx';
 import { Sidebar } from './sidebar/Sidebar.tsx';
+import { useUnsyncedList } from './sidebar/unsyncedList.ts';
 import { Toolbar } from './Toolbar.tsx';
 import { useEventDrag } from './useEventDrag.ts';
 import { HOUR_HEIGHT, useWeekStrip, visibleColumns, WeekView } from './WeekView.tsx';
@@ -266,6 +267,8 @@ function CalendarBody({
   const prefs = useViewPreferences();
   const updatePrefs = useUpdateViewPreferences();
   const sidebarCollapsed = prefs?.sidebarCollapsed ?? false;
+  // The sidebar foot's list, kept here: the rejected-change toast opens it too.
+  const unsyncedList = useUnsyncedList();
   // Today yields on a narrow window (a 1024px laptop window with the
   // sidebar open leaves the week ~50px a column with it), and steps aside
   // for the panel where the grid would be left too little beside both,
@@ -941,6 +944,7 @@ function CalendarBody({
             onOpenSetup={requestSetup}
             onPickDay={scrollToDay}
             today={Temporal.PlainDate.from(today)}
+            unsyncedList={unsyncedList}
             visible={visibleRange(view, days)}
           />
         </SlidingColumn>
@@ -1012,7 +1016,18 @@ function CalendarBody({
               visible={visible}
             />
           ) : null}
-          <NoticeStack conflicts dropped placement="column" />
+          <NoticeStack
+            conflicts
+            onRejectedDetails={(id) => {
+              // The list is in the sidebar's foot: a hidden sidebar comes back for it.
+              if (sidebarCollapsed) {
+                updatePrefs({ sidebarCollapsed: false });
+              }
+              unsyncedList.setOpen(true);
+              unsyncedList.setExpandedId(id ?? null);
+            }}
+            placement="column"
+          />
         </div>
 
         {/* The panel (search, an inspector, an editor, a lesson) and Today:

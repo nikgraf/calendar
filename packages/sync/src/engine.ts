@@ -6,6 +6,7 @@ import {
   isAppleCalendarAccount,
   isAppleRemindersAccount,
   type PendingOp,
+  REJECTED_KEEP_MS,
   SyncState,
   type TaskRecord,
   tasksScope,
@@ -19,6 +20,7 @@ import {
   DeviceSettingsRepo,
   EventRepo,
   PendingOpRepo,
+  RejectedChangeRepo,
   SyncStateRepo,
   TaskRepo,
 } from '@calendar/db';
@@ -215,6 +217,7 @@ const make: Effect.Effect<
   | GooglePeopleClient
   | GoogleTasksClient
   | PendingOpRepo
+  | RejectedChangeRepo
   | RemindersClient
   | SqlClient
   | Scope.Scope
@@ -234,6 +237,7 @@ const make: Effect.Effect<
   const contactRepo = yield* ContactRepo;
   const eventRepo = yield* EventRepo;
   const pendingOpRepo = yield* PendingOpRepo;
+  const rejectedChangeRepo = yield* RejectedChangeRepo;
   const taken = { eventRepo, pendingOpRepo };
   const taskRepo = yield* TaskRepo;
   const remindersClient = yield* RemindersClient;
@@ -1488,6 +1492,12 @@ const make: Effect.Effect<
   const syncAll: Effect.Effect<void> = gate
     .withPermits(1)(
       Effect.gen(function* () {
+        // Once a pass, also with nothing to sync: a rejected change leaves
+        // its list after 30 days though no other joins it and the app
+        // stays open.
+        yield* Effect.ignore(
+          rejectedChangeRepo.prune((yield* Clock.currentTimeMillis) - REJECTED_KEEP_MS),
+        );
         // Push local edits first to minimise conflicts with the pull below.
         yield* mutations.processPendingOps;
         const accounts = yield* accountRepo.list;
@@ -1636,6 +1646,7 @@ export class SyncEngine extends Context.Service<SyncEngine, SyncEngineShape>()(
     | GooglePeopleClient
     | GoogleTasksClient
     | PendingOpRepo
+    | RejectedChangeRepo
     | RemindersClient
     | SqlClient
     | SyncStateRepo

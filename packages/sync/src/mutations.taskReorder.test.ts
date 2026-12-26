@@ -1,6 +1,13 @@
 import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
 import { Account, APPLE_REMINDERS_ACCOUNT_ID, TaskListInfo, TaskRecord } from '@calendar/core';
-import { AccountRepo, PendingOpRepo, reposLayer, runMigrations, TaskRepo } from '@calendar/db';
+import {
+  AccountRepo,
+  PendingOpRepo,
+  RejectedChangeRepo,
+  reposLayer,
+  runMigrations,
+  TaskRepo,
+} from '@calendar/db';
 import {
   GoogleCalendarClient,
   GooglePeopleClient,
@@ -576,6 +583,15 @@ describe('reorderTask (Google)', () => {
       expect(google.taskOf('list-1', 'cake')?.parent).toBe('party');
       expect((yield* tasks.get('acc-1', 'list-1', 'party'))?.parentId).toBeUndefined();
       expect(yield* group('trip')).toEqual(['pack', 'book', 'visa']);
+      // Kept for the person by the task's name, read before the row went back.
+      expect(yield* (yield* RejectedChangeRepo).list).toMatchObject([
+        {
+          cause: 'nested',
+          eventId: 'party',
+          kind: 'reorderTask',
+          title: 'party',
+        },
+      ]);
     }).pipe(noYield, Effect.provide(layerFor(google)));
   });
 
