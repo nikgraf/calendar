@@ -73,6 +73,7 @@ const stubHandlers: BackendHandlers = {
   deleteTask: () => Effect.void,
   dictationVocabulary: () => Effect.succeed({ people: [], places: [] }),
   discardPendingOp: () => Effect.void,
+  dismissRejectedChanges: () => Effect.void,
   exportSettings: () => Effect.succeed({ version: 1 as const }),
   getBirthdayReminderOverrides: () => Effect.succeed([]),
   getBirthdayReminderSettings: () =>
@@ -97,6 +98,7 @@ const stubHandlers: BackendHandlers = {
   listCalendars: () => Effect.succeed([]),
   listMirrors: () => Effect.succeed([]),
   listPendingOps: () => Effect.succeed([]),
+  listRejectedChanges: () => Effect.succeed([]),
   listSyncStatus: () => Effect.succeed([]),
   listTaskLists: () => Effect.succeed([]),
   mapSnapshot: notStubbed,

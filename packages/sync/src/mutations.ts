@@ -55,8 +55,15 @@ import {
   withConsistentGeo,
   projectInstance,
 } from '@calendar/core';
-import { AccountRepo, CalendarRepo, EventRepo, PendingOpRepo, TaskRepo } from '@calendar/db';
-import { DROPPED_NOTICE_KEY } from '@calendar/db/keys';
+import {
+  AccountRepo,
+  CalendarRepo,
+  DeviceSettingsRepo,
+  EventRepo,
+  PendingOpRepo,
+  RejectedChangeRepo,
+  TaskRepo,
+} from '@calendar/db';
 import {
   type GcalEvent,
   generateEventId,
@@ -111,6 +118,7 @@ import {
   type UpdateEventParams,
   type UpdateRecurringParams,
 } from './mutationTypes.ts';
+import { describeOps } from './pendingOpSummary.ts';
 import { makeReminderMutations } from './reminderMutations.ts';
 import { dropSplitSeries, holdsSplit, releaseSplits, waitingSplits } from './splitSeries.ts';
 import {
@@ -639,18 +647,19 @@ const make: Effect.Effect<
   | AppleCalendarClient
   | AppleCalendarEvents
   | CalendarRepo
+  | DeviceSettingsRepo
   | EventRepo
   | GoogleCalendarClient
   | GoogleTasksClient
   | PendingOpRepo
   | Reactivity
+  | RejectedChangeRepo
   | RemindersClient
   | Scope.Scope
   | SqlClient
   | TaskRepo
 > = Effect.gen(function* () {
   const sql = yield* SqlClient;
-  const reactivity = yield* Reactivity;
   const remindersClient = yield* RemindersClient;
   const appleClient: AppleCalendarClientShape = yield* AppleCalendarClient;
   const appleEvents = yield* AppleCalendarEvents;
@@ -661,6 +670,8 @@ const make: Effect.Effect<
   const client = yield* GoogleCalendarClient;
   const tasksClient = yield* GoogleTasksClient;
   const taskRepo = yield* TaskRepo;
+  const deviceSettingsRepo = yield* DeviceSettingsRepo;
+  const rejectedChangeRepo = yield* RejectedChangeRepo;
   const gate = Semaphore.makeUnsafe(1);
 
   /** One account's queued ops of an event: a shared calendar repeats its ids under every account. */
@@ -1071,9 +1082,20 @@ const make: Effect.Effect<
     accountRepo,
     calendarRepo,
     client,
+    // Read with the mutation layer's own repos. One that cannot be read
+    // is still kept, without its lines.
+    describeOp: (op) =>
+      describeOps([op]).pipe(
+        Effect.map((described) => described[0] ?? {}),
+        Effect.provideService(CalendarRepo, calendarRepo),
+        Effect.provideService(DeviceSettingsRepo, deviceSettingsRepo),
+        Effect.provideService(EventRepo, eventRepo),
+        Effect.provideService(TaskRepo, taskRepo),
+        Effect.orElseSucceed(() => ({})),
+      ),
     eventRepo,
-    notifyDropped: Effect.ignore(reactivity.invalidate([DROPPED_NOTICE_KEY])),
     pendingOpRepo,
+    rejectedChangeRepo,
     // Defined with the moves below; only a drain long after setup calls it.
     restoreCopySource: (source) => Effect.suspend(() => restoreSource(source)),
     taskRepo,
@@ -3468,11 +3490,13 @@ export class EventMutations extends Context.Service<EventMutations, EventMutatio
     | AppleCalendarClient
     | AppleCalendarEvents
     | CalendarRepo
+    | DeviceSettingsRepo
     | EventRepo
     | GoogleCalendarClient
     | GoogleTasksClient
     | PendingOpRepo
     | Reactivity
+    | RejectedChangeRepo
     | RemindersClient
     | SqlClient
     | TaskRepo

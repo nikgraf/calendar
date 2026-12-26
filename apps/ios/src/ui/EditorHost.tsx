@@ -49,6 +49,7 @@ import { deliverSettingsCode } from '../settingsCodeInbox.ts';
 import { CaptureBanner } from './CaptureBanner.tsx';
 import { EventDetailSheet } from './EventDetailSheet.tsx';
 import { EventEditSheet, type EditSeed } from './EventEditSheet.tsx';
+import { type OpenRejected, RejectedDetailsContext } from './rejectedDetails.ts';
 import { RouteFade } from './RouteFade.tsx';
 import { TaskDetailSheet } from './TaskDetailSheet.tsx';
 import { TaskFoldSheet } from './TaskFoldSheet.tsx';
@@ -602,6 +603,60 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  // Settings is a route of its own: pushed over the editor it would
+  // stack on the sheet, and the editor's pop would take Settings
+  // instead. So the editor closes first — Cancel — and Settings opens
+  // once the sheet has gone. A page sheet (a fold's list, a birthday) is
+  // a modal of its own, and UIKit presents one at a time: it closes too,
+  // and Settings opens once it has slid away.
+  const openSettingsAt = (push: () => void) => {
+    if (afterFormSheet.current) {
+      return;
+    }
+    setSettingsAsked(true);
+    if (routeMounted.current) {
+      afterFormSheet.current = push;
+      setSheet(NONE);
+      return;
+    }
+    if (sheet.kind === 'birthday' || sheet.kind === 'fold') {
+      // As behind an editor: a sheet opened before this one has gone
+      // takes over (the effect above clears the slot), and Settings is
+      // not pushed onto it.
+      afterFormSheet.current = push;
+      setSheet(NONE);
+      setTimeout(() => {
+        if (afterFormSheet.current === push) {
+          afterFormSheet.current = undefined;
+          push();
+        }
+      }, PAGE_SHEET_DISMISS_MS);
+      return;
+    }
+    if (inRoute(sheet)) {
+      setSheet(NONE);
+    }
+    push();
+  };
+  // The toast's Details: Unsynced Changes with that change open. Inside
+  // Settings the page is pushed onto its stack, or told which row to open
+  // when it is the page on show.
+  const openRejected: OpenRejected = (id) => {
+    const params = id === undefined ? {} : { rejected: id };
+    if (pathname === '/settings/unsynced') {
+      router.setParams(params);
+      return;
+    }
+    const href = { params, pathname: '/settings/unsynced' } as const;
+    if (settingsShown) {
+      router.push(href);
+      return;
+    }
+    // From outside, the page lands on Settings' root (`withAnchor`), so it
+    // has a way back and the root's Done: a push from inside the app skips
+    // the stack's anchor, which only a link from outside gets on its own.
+    openSettingsAt(() => router.push(href, { withAnchor: true }));
+  };
   const host: EditorHost = {
     actOn: ({ seed, task }) => {
       if (!actMayOpen(sheetNow.current)) {
@@ -638,26 +693,8 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
         taskSeed: resolved === 'event' ? undefined : { dated, listKey },
       });
     },
+    openSettings: () => openSettingsAt(() => router.push('/settings')),
     openTask,
-    // Settings is a route of its own: pushed over the editor it would
-    // stack on the sheet, and the editor's pop would take Settings
-    // instead. So the editor closes first — Cancel — and Settings opens
-    // once the sheet has gone.
-    openSettings: () => {
-      if (afterFormSheet.current) {
-        return;
-      }
-      setSettingsAsked(true);
-      if (routeMounted.current) {
-        afterFormSheet.current = () => router.push('/settings');
-        setSheet(NONE);
-        return;
-      }
-      if (inRoute(sheet)) {
-        setSheet(NONE);
-      }
-      router.push('/settings');
-    },
     openTaskFold: (fold, tasks) => setSheet({ fold, kind: 'fold', tasks }),
     renderRoute: () =>
       routeSheet === null ? null : (
@@ -682,19 +719,21 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
 
   return (
     <EditorHostContext.Provider value={host}>
-      {children}
-      {birthdaySheet}
-      {sheet.kind === 'fold' && formSheetGone ? (
-        <TaskFoldSheet
-          fold={sheet.fold}
-          key={`fold:${sheet.fold}`}
-          onClose={close}
-          onOpen={host.openTask}
-          tasks={sheet.tasks}
-          timeZone={timeZone}
-        />
-      ) : null}
-      <CaptureBanner onDismiss={dismissCapture} state={capture.state} />
+      <RejectedDetailsContext.Provider value={openRejected}>
+        {children}
+        {birthdaySheet}
+        {sheet.kind === 'fold' && formSheetGone ? (
+          <TaskFoldSheet
+            fold={sheet.fold}
+            key={`fold:${sheet.fold}`}
+            onClose={close}
+            onOpen={host.openTask}
+            tasks={sheet.tasks}
+            timeZone={timeZone}
+          />
+        ) : null}
+        <CaptureBanner onDismiss={dismissCapture} state={capture.state} />
+      </RejectedDetailsContext.Provider>
     </EditorHostContext.Provider>
   );
 }

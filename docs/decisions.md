@@ -251,11 +251,20 @@ These choices still shape Solunivo. For how they work, see the
 - **A rejected change is told where the person is** (2026-12-24, #537). On the
   iPhone the toast shows on every tab, Ask, Settings, a lesson, the setup and
   a fold's list, not only the calendar, since the queue sends an edit after
-  its screen was left. Each rejection is a broadcast of its own: a copy of the
-  keys, as the toasts tell two apart by the array. Rejected: one overlay over
-  the whole app, which native modals cover; the toast on the editor, where it
-  reads as if the open draft had been discarded. Open: under an
-  open editor the toast is heard with VoiceOver but not seen.
+  its screen was left. Rejected: one overlay over the whole app, which native
+  modals cover; the toast on the editor, where it reads as if the open draft
+  had been discarded. Open: under an open editor the toast is heard with
+  VoiceOver but not seen.
+- **A rejected change is named and kept** (2026-12-25, #545). The toast says
+  which change and has a Details button; the change stays on a list for 30
+  days (100 at most) or until removed. The toast reads that list, which
+  replaces #537's broadcast, so the two never disagree. The list is a device
+  setting: a table needs a migration, and an older build cannot open a
+  database with one. Only real rejections are listed, not a write that landed
+  or a change the person gave up meanwhile. Rejected: a separate detail sheet;
+  "Try Again" and "Edit…", which need a way back from a queued change to its
+  write. Open: a screen opened while a toast is up does not show it; on the
+  iPhone Details does not scroll to a change far down a long list.
 - **Repeated background requests** (2026-12-11, #460). A burst of requests for
   the same job (sending queued changes, a sync pass, notifications, mirrors)
   runs it once more after the current run, not once per request. Callers that
@@ -294,6 +303,13 @@ These choices still shape Solunivo. For how they work, see the
   loading. Rejected: merging both forms field by field; locking the kind
   control while a preview loads. Open: “Convert to task” without any task list
   opens the event with no reason given.
+- **What Save can't keep, it refuses by name** (2026-12-25, #549). A due day the
+  month does not have, and a repeat that ends on a date whose date was cleared,
+  stop Save and “Add all” with the reason. The first was stored and could not be
+  drawn; the second became an endless repeat without a word. Rejected: filling in
+  a day or going back to “Never”, which guess. A draft keeps its typed repeat
+  until a phrase gives it another rule. Open: tasks already saved with such a day
+  are not repaired, and an event with an emptied end shows “Never” as a reminder.
 - **Closing an editor** (2026-12-25, #230, #232, #333, #417, #546). Ask before
   discarding edits. On save, wait for the grid to catch up so the old event
   doesn't flash. A late save must never close a different editor. On the Mac, a
@@ -359,8 +375,13 @@ These choices still shape Solunivo. For how they work, see the
   the last event could cut a 31st short or lose the picked day. A pick on
   screen now stops a coasting trackpad like every other jump, and a rebuilt
   list says its weeks itself. Rejected: no report at a glide's end, which
-  leaves the title to a scroll event that may not come. Open: a real
-  trackpad's momentum may not be cancelable (only simulated input was tried).
+  leaves the title to a scroll event that may not come.
+- **A jump stops the Mac's month list from scrolling by hand** (2026-12-25,
+  #547). Today, the arrows or a picked day during a coasting flick lost to its
+  momentum: Chromium lets a page refuse only a trackpad scroll's first event.
+  The list is now `overflow: hidden` until the flick is quiet for 150 ms.
+  Rejected: scrolling the list by script, which gives up native scrolling.
+  Open: only system events made by a program were tried, no real trackpad.
 - **Going somewhere ends a swipe on Mac** (2026-12-24, #530). Today, the arrows
   or a picked day in the week, day and two-day views stop the days, momentum
   included, until the trackpad has been quiet for 150 ms, as in the month view.

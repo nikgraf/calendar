@@ -9,11 +9,6 @@ export const CALENDARS_KEY = 'calendars';
 export const EVENTS_KEY = 'events';
 /** Pending-op queue changes (enqueue/remove/backoff). */
 export const OPS_KEY = 'pendingOps';
-/**
- * Broadcast when Google permanently rejected a queued change (a 4xx that
- * retrying cannot fix) and the op was discarded.
- */
-export const DROPPED_NOTICE_KEY = 'notice:dropped';
 
 /** Google Tasks: task rows (status/content) changed. */
 export const TASKS_KEY = 'tasks';
@@ -32,6 +27,11 @@ export const BIRTHDAYS_KEY = 'birthdays';
  * reminder scheduler's fired set) never refetch the settings UI.
  */
 export const deviceSettingsKey = (key: string): string => `deviceSettings:${key}`;
+
+/** The device setting that holds the changes Google permanently rejected (`RejectedChangeRepo`). */
+export const REJECTED_SETTING = 'rejectedChanges';
+/** The kept list of rejected changes: one joined it, or was taken off. */
+export const REJECTED_KEY = deviceSettingsKey(REJECTED_SETTING);
 
 /**
  * Every key whose change alters the settings document (`exportSettings`):

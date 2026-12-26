@@ -67,6 +67,7 @@ const makeStubClient = () => {
     deleteTask: () => Effect.void,
     dictationVocabulary: () => Effect.succeed({ people: [], places: [] }),
     discardPendingOp: () => Effect.void,
+    dismissRejectedChanges: () => Effect.void,
     exportSettings: () =>
       Effect.sync(() => {
         calls.exports += 1;
@@ -107,6 +108,7 @@ const makeStubClient = () => {
     listCalendars: () => Effect.succeed([]),
     listMirrors: () => Effect.succeed([]),
     listPendingOps: () => Effect.succeed([]),
+    listRejectedChanges: () => Effect.succeed([]),
     listSyncStatus: () => Effect.succeed([]),
     listTaskLists: () => Effect.succeed([]),
     mapSnapshot: (params) =>

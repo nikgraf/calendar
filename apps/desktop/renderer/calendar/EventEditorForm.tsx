@@ -1,3 +1,4 @@
+import { FormError } from './FormError.tsx';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
 import {
   calendarGroups,
@@ -100,14 +101,7 @@ export function EventEditorForm({ model }: { model: ReturnType<typeof useEventEd
           This calendar is read-only.
         </p>
       ) : null}
-      {error ? (
-        <p
-          className="select-text rounded-control bg-fill p-2 text-sm text-danger"
-          data-testid="form-error"
-        >
-          {error}
-        </p>
-      ) : null}
+      <FormError message={error} />
       {isRecurring ? (
         <SegmentedControl
           className="w-full"

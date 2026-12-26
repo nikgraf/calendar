@@ -100,7 +100,7 @@ Shared packages export TypeScript source. No separate build is needed.
 
 ### Platforms and tests
 
-- Use typed Effect RPC for calendar data and Mac host controls. Keep the desktop group in `apps/desktop/hostRpcs.ts` and preload limited to frame transport. Use `windows.ts` to find the main window. Broadcast to both windows. Show approvals, conflicts and dropped changes only in the main window.
+- Use typed Effect RPC for calendar data and Mac host controls. Keep the desktop group in `apps/desktop/hostRpcs.ts` and preload limited to frame transport. Use `windows.ts` to find the main window. Broadcast to both windows. Show approvals, conflicts and rejected changes only in the main window.
 - Never await `app.whenReady()` at module level. Run the Swift helper's main loop with `RunLoop.main.run()`.
 - Keep three Mac variants and two iOS variants. Isolate app-owned names and files. Compute fingerprints with the build's `APP_VARIANT`. Keep `app.config.js` CommonJS. Even an iOS package script change affects the fingerprint.
 - Keep tests independent of dates, scroll position and personal data. Use `@example.com`, relative counts, `locate`, `openInspector`, `openEditor`, `data-testid` and typed page functions. Never select by class or color.

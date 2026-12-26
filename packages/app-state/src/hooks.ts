@@ -21,6 +21,7 @@ import type {
   PendingOpSummary,
   PlaceMap,
   PlaceSuggestion,
+  RejectedChange,
   TaskListInfo,
   TaskRecord,
   TimeZoneSettings,
@@ -122,6 +123,19 @@ export const usePendingOps = (): ReadonlyArray<PendingOpSummary> =>
  */
 export const usePendingOpsRead = (): ReadonlyArray<PendingOpSummary> | 'failed' | 'loading' =>
   pendingOpsRead(useAtomValue(useBackendAtoms().pendingOps));
+
+/**
+ * The changes Google turned down for good that are still kept, newest
+ * first. Undefined until a read succeeded: the toast that tells of a new
+ * one reads "nothing kept yet" apart from "not read yet"
+ * (`useRejectedNotice`). A refresh keeps the last list.
+ */
+export const useRejectedChangesRead = (): ReadonlyArray<RejectedChange> | undefined =>
+  Option.getOrUndefined(AsyncResult.value(useAtomValue(useBackendAtoms().rejectedChanges)));
+
+/** The kept rejected changes for a list: empty until they are read. */
+export const useRejectedChanges = (): ReadonlyArray<RejectedChange> =>
+  unwrapList(useAtomValue(useBackendAtoms().rejectedChanges));
 
 /**
  * The invitations awaiting the user's reply on shown calendars (Google's
@@ -859,6 +873,7 @@ export const useBackendMutations = () => {
       deleteRecurring: set('deleteRecurring'),
       deleteTask: set('deleteTask'),
       discardPendingOp: set('discardPendingOp'),
+      dismissRejectedChanges: set('dismissRejectedChanges'),
       exportSettings: set('exportSettings'),
       importSettings: set('importSettings'),
       moveEvent: set('moveEvent'),

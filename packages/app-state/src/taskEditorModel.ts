@@ -1,9 +1,7 @@
 import {
   appendLink,
-  byDayError,
   convertSourceOf,
   defaultTodoList,
-  repeatUntilError,
   type EventConvertSource,
   type EventRecord,
   eventToTaskLossSummary,
@@ -34,11 +32,12 @@ import { useLatest } from './latest.ts';
 import { useOneWrite } from './oneWrite.ts';
 import {
   type RepeatFields,
+  repeatFieldsError,
   repeatFieldsFor,
-  repeatNumberError,
   useRepeatState,
 } from './repeatState.ts';
 import {
+  dueDateError,
   offeredTaskLists,
   openedTaskValues,
   taskEditorChanges,
@@ -414,8 +413,9 @@ export const useTaskEditorModel = ({
 
   /** Why Save refuses the due day, a reminder's due time or its link as typed, or undefined. */
   const fieldError = (): string | undefined => {
-    if (dated && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
-      return 'A due date is required.';
+    const dayError = dated ? dueDateError(dueDate) : undefined;
+    if (dayError !== undefined) {
+      return dayError;
     }
     if (provider === 'apple' && dated && timed && !TIME_RE.test(dueTime)) {
       return 'The due time must be HH:MM.';
@@ -427,20 +427,11 @@ export const useTaskEditorModel = ({
   };
 
   /** Why Save refuses a reminder's repeat rule as typed, or undefined. */
-  const repeatError = (): string | undefined => {
+  const repeatError = (): string | undefined =>
     // An undated reminder does not repeat: its hidden rule is not saved.
-    if (provider === 'apple' && dated && repeatState.repeat !== 'none') {
-      return (
-        repeatNumberError(repeatState.repeatInterval, 'The repeat interval') ??
-        (repeatState.repeatEnds === 'after'
-          ? repeatNumberError(repeatState.repeatCount, 'The occurrence count')
-          : undefined) ??
-        byDayError(repeatSpec() ?? { freq: repeatState.repeat }) ??
-        repeatUntilError(repeatSpec() ?? {}, dueDate)
-      );
-    }
-    return undefined;
-  };
+    provider === 'apple' && dated
+      ? repeatFieldsError(repeatState.repeatFields, dueDate)
+      : undefined;
 
   /**
    * Whether Save moves the existing task to `accountId`/`taskListId` (a
