@@ -256,7 +256,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 12,
+  "last": 13,
   "prs": [
     522,
     531,
@@ -270,7 +270,14 @@
     551,
     552
   ],
-  "running": {},
+  "running": {
+    "013": {
+      "files": [
+        "apps/desktop/renderer/calendar/panel/SearchPanel.tsx"
+      ],
+      "since": "2026-12-26T13:15:12.789Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
