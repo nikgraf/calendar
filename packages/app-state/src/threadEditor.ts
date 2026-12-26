@@ -76,6 +76,7 @@ import { useBackendMutations } from './hooks.ts';
 import { useLatest } from './latest.ts';
 import { useOneWrite } from './oneWrite.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
+import { repeatFieldsFor } from './repeatState.ts';
 import { type TaskEditorSeed, useTaskEditorModel } from './taskEditorModel.ts';
 import {
   guestsRefusal,
@@ -686,7 +687,11 @@ export const useThreadEditor = ({
   const eventExtras = () => ({ ...eventModel.extras(), calendarKey: eventModel.calendarKey });
   const currentExtras = (): DraftExtras =>
     mode === 'event'
-      ? { ...eventExtras(), hidden: { listKey: taskModel.listKey } }
+      ? {
+          ...eventExtras(),
+          hidden: { listKey: taskModel.listKey },
+          repeat: eventModel.repeatFields,
+        }
       : {
           ...eventModel.extras(),
           ...todoExtras(),
@@ -844,7 +849,14 @@ export const useThreadEditor = ({
     taskModel.setListKey(draftListKey({ ...draft, extras }, taskLists, taskModel.listKey));
     taskModel.restoreReminderFields(extras?.reminder, item.prefill);
     taskModel.setNotes(extras?.taskNotes ?? '');
-    if (kinds.show(item).kind === 'task') {
+    const { kind: shownAs } = kinds.show(item);
+    if (item.kind === 'event') {
+      // As typed for this draft, never as the one that left had it.
+      eventModel.restoreRepeatFields(
+        repeatFieldsFor(item.prefill.recurrence, extras?.repeat, item.prefill.date),
+      );
+    }
+    if (shownAs === 'task') {
       eventModel.setLocation(extras?.hidden?.location ?? '');
       if (extras?.undated) {
         taskModel.clearDueDate?.();
@@ -908,6 +920,7 @@ export const useThreadEditor = ({
       shown.current = undefined;
       setFormOf(undefined);
       eventModel.applyPrefill(blankPrefill(seed));
+      eventModel.resetRepeat(undefined);
       eventModel.restoreExtras(undefined);
       // The to-do form too, back to the blank it opened as.
       const blank = { date: seed.initialDate.toString(), title: '' };

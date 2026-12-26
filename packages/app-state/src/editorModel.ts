@@ -1140,7 +1140,7 @@ export const useEventEditorModel = ({
     setAssumedTime(next.assumedTime === true);
     setLocation(next.location ?? '');
     setGivenLocation(next.location ?? '');
-    repeatState.resetRepeat(next.recurrence);
+    repeatState.takeRule(next.recurrence, next.date);
     setError(null);
   };
 

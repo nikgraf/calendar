@@ -71,7 +71,13 @@ import type { EventEditorPrefill } from './editorModel.ts';
 import { useLatest } from './latest.ts';
 import { type OtherReading, otherReadings, type ReadingOutcome } from './otherReadings.ts';
 import { convertQuickAddItem, type QuickAddItem } from './quickAddItem.ts';
-import { recurrenceKey, recurrenceKeyOn, ruleOnDay, seedRepeatFields } from './repeatState.ts';
+import {
+  recurrenceKey,
+  recurrenceKeyOn,
+  type RepeatFields,
+  ruleOnDay,
+  seedRepeatFields,
+} from './repeatState.ts';
 import {
   beginTurn,
   EMPTY_TRACE,
@@ -146,6 +152,12 @@ export interface DraftExtras {
   readonly reminder?: ReminderFields | undefined;
   /** The notifications as edited; undefined while untouched (the calendar's default). */
   readonly reminders: EventReminders | undefined;
+  /**
+   * An event's repeat fields as typed, when the form showed the draft as
+   * one: its item's rule cannot tell an end day that was emptied from no
+   * end. They count while they make that rule (`repeatFieldsFor`).
+   */
+  readonly repeat?: RepeatFields | undefined;
   /** A to-do's notes, when the form showed the draft as one. */
   readonly taskNotes?: string | undefined;
   /** A to-do whose due day the form let go of: its stored day is a placeholder. */

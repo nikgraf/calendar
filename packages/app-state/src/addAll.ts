@@ -205,7 +205,7 @@ export const planAddAll = (
       if (calendarKey !== '' && writableCalendarKey(calendars, calendarKey, '') !== calendarKey) {
         return { index, kind: 'blocked', reason: GONE_CALENDAR };
       }
-      const reason = prefillError(item.prefill, { calendarKey, timeZone });
+      const reason = prefillError(item.prefill, { calendarKey, repeat: extras?.repeat, timeZone });
       if (reason !== undefined) {
         return { index, kind: 'blocked', reason };
       }

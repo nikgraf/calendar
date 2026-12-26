@@ -248,6 +248,37 @@ describe('planAddAll', () => {
     ).toMatchObject({ index: 1, reason: 'A title and calendar are required.' });
   });
 
+  it('stops at an event whose repeat ends on a day the form had emptied', () => {
+    const context = { calendars, defaults, taskLists, timeZone: TZ };
+    const weekly = { ...seedRepeatFields({ freq: 'weekly' }), ends: 'on' as const };
+    const sport: QuickAddItem = {
+      kind: 'event',
+      prefill: {
+        date: '2026-08-28',
+        endTime: '10:00',
+        isAllDay: false,
+        // What the form's prefill holds of "On" without a day: no end at all.
+        recurrence: { freq: 'weekly', interval: 1 },
+        startTime: '09:00',
+        title: 'Sport',
+      },
+    };
+    expect(planAddAll(thread([event('Ok')], [sport, { repeat: weekly }]), context)).toEqual({
+      index: 1,
+      kind: 'blocked',
+      reason: 'Choose the day the repeat ends.',
+    });
+    // Meant to have no end, or given another rule by a turn since: written.
+    for (const repeat of [
+      { ...weekly, ends: 'never' as const },
+      { ...weekly, repeat: 'daily' as const },
+    ]) {
+      expect(planAddAll(thread([event('Ok')], [sport, { repeat }]), context)).toMatchObject({
+        kind: 'ready',
+      });
+    }
+  });
+
   it('stops at a draft whose calendar or list went away, rather than moving it unasked', () => {
     // Review: a reminder falling back to a Google list lost its time and priority silently.
     const context = { calendars, defaults, taskLists, timeZone: TZ };

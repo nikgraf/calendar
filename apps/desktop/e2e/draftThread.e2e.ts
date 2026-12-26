@@ -678,6 +678,41 @@ describe('The draft thread', () => {
     await leaveEditor(cdp);
   });
 
+  it('keeps an emptied repeat end with its event draft, and Add all asks for the day', async () => {
+    const { cdp } = app;
+    const ENDS = 'select[aria-label="Repeat ends"]';
+    const UNTIL = 'input[aria-label="Repeat until"]';
+    await cdp.evaluate(
+      paste,
+      ['Breakfast | +0 | 08:00-08:30', 'Sport | +0 | 12:00-13:00'].join('\n'),
+    );
+    await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('draft-next');
+    await cdp.waitUntil(titleIs, TITLE, 'Sport');
+    await cdp.evaluate(setSelect, REPEAT, 'weekly');
+    await cdp.waitUntil(($, field: string) => $.has(field), ENDS);
+    await cdp.evaluate(setSelect, ENDS, 'on');
+    await cdp.waitUntil(($, field: string) => $.has(field), UNTIL);
+    await cdp.evaluate(($, field: string) => $.setValue(field, ''), UNTIL);
+    await cdp.waitUntil(($, field: string) => $.value(field) === '', UNTIL);
+    await cdp.clickTestId('draft-prev');
+    await cdp.waitUntil(titleIs, TITLE, 'Breakfast');
+    // The other draft has none of it.
+    expect(await cdp.evaluate(valueOf, REPEAT)).toBe('none');
+
+    await cdp.clickTestId('draft-add-all');
+    await cdp.waitUntil(
+      ($) =>
+        $.text('[data-testid="draft-batch-error"]')?.includes('Choose the day the repeat ends.') ===
+        true,
+    );
+    await cdp.waitUntil(titleIs, TITLE, 'Sport');
+    expect(await cdp.evaluate(valueOf, ENDS)).toBe('on');
+    expect(await cdp.evaluate(valueOf, UNTIL)).toBe('');
+    await leaveEditor(cdp);
+  });
+
   it('keeps the drafts where they are while a kind switch asks its question', async () => {
     const { cdp } = app;
     await cdp.evaluate(
