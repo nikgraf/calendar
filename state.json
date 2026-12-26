@@ -43,13 +43,15 @@
     },
     "packages/app-state/src/taskEditorModel.ts": {
       "commits": [
-        "54c788755eac0e7d5ed532d053a402d0939becfa"
+        "54c788755eac0e7d5ed532d053a402d0939becfa",
+        "87964f5c5d7c85a78ef9b9581196da0c6fa29eff"
       ],
       "date": "2026-12-26",
       "job": "008",
       "notes": [
-        "An event draft whose repeat end day is emptied and that is then paged away from is kept as a repeat without an end, and \"Add all\" would write it so. Coming back shows \"Never\". The fix is to keep the typed repeat fields per event draft, as to-do drafts do."
+        "Switching an event whose repeat end day was emptied to a reminder shows \"Never\" there, so Save would write a repeat without an end. The form shows it. The fix is to carry the typed repeat fields over with the kind."
       ],
+      "pr": 549,
       "report": "reports/008.md",
       "verdict": "fixed"
     },
@@ -212,7 +214,8 @@
     543,
     544,
     546,
-    547
+    547,
+    549
   ],
   "running": {
     "008": {
