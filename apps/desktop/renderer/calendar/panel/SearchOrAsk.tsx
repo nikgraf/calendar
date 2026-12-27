@@ -31,8 +31,10 @@ export const useAskMode = ({
   const assistant = useAssistant();
   const ready = assistant.status === 'ready';
   const thread = useAskThread({
-    // The Ask lesson's question has an answer before the model answers.
-    ask: (ready ? assistant.jobs : lessonJobs).ask,
+    // The Ask lesson's question has an answer before the model answers. Any
+    // other gets the model's own reason why not, not the demo's.
+    ask: (input) =>
+      (!ready && input.question === LESSON_ASK_QUESTION ? lessonJobs : assistant.jobs).ask(input),
     backend,
     calendars,
     onAct,
@@ -116,6 +118,14 @@ export function SearchOrAsk({
       timeZone={search.timeZone}
     />
   ) : (
-    <SearchPanel {...search} onAsk={ask.start} />
+    <SearchPanel
+      {...search}
+      onAsk={(question) => {
+        // Back from the Ask lesson the panel is still the lesson's: a
+        // question of the person's own is not.
+        onLessonEnd();
+        ask.start(question);
+      }}
+    />
   );
 }
