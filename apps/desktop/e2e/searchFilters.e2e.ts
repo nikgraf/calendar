@@ -379,4 +379,66 @@ describe('Search filters', () => {
     expect(await titles('tasks')).toEqual(['Harbour checklist', 'Harbour fish']);
     expect(await cdp.evaluate(tokens)).toEqual([searchDateLabel(utcDay(1), utcDay(2), utcDay(0))]);
   });
+
+  it('takes a place of two words, a name typed twice and a year of four digits by hand', async () => {
+    const { cdp } = app;
+    const add = async (field: 'dates' | 'location' | 'people') => {
+      await cdp.clickTestId('search-add-filter');
+      await cdp.clickTestId(`search-add-${field}`);
+    };
+    /** Closes the popover and takes its one token away. */
+    const drop = async () => {
+      await cdp.pressEscape();
+      await cdp.waitUntil(($) => !$.has('[aria-label="Edit filter"]'));
+      await clear();
+    };
+    /** Typed key by key, as the field takes it: each one is drawn back before the next. */
+    const typeKeys = async (testId: string, text: string) => {
+      const field = `[data-testid="${testId}"]`;
+      await cdp.waitUntil(($, input: string) => document.activeElement === $.el(input), field);
+      for (const key of text) {
+        await cdp.send('Input.insertText', { text: key });
+      }
+      await cdp.waitUntil(fieldIs, field, text);
+    };
+
+    await clear();
+    await add('location');
+    await typeKeys('search-filter-location', 'Café Hafen');
+    await groupCount('upcoming', 1);
+    expect(await cdp.evaluate(tokens)).toEqual(['in Café Hafen']);
+    await drop();
+
+    // On its way to "Anna, Anna E" the field names Anna twice.
+    await add('people');
+    await typeKeys('search-filter-people', 'Anna, Anna E');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-people-Anna E"]'));
+    expect(await cdp.evaluate(tokens)).toEqual(['with Anna', 'with Anna E']);
+    await drop();
+
+    // The year stops at four digits; a fifth made a date nothing here could read.
+    await add('dates');
+    await cdp.waitUntil(
+      ($) => document.activeElement === $.el('[data-testid="search-filter-from"]'),
+    );
+    for (const digit of '010120267') {
+      const code = 48 + Number(digit);
+      for (const type of ['keyDown', 'keyUp'] as const) {
+        await cdp.send('Input.dispatchKeyEvent', {
+          code: `Digit${digit}`,
+          key: digit,
+          type,
+          windowsVirtualKeyCode: code,
+          ...(type === 'keyDown' ? { text: digit } : {}),
+        });
+      }
+    }
+    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-dates"]'));
+    expect(
+      await cdp.evaluate(
+        ($) => $.el<HTMLInputElement>('[data-testid="search-filter-from"]')!.value,
+      ),
+    ).toMatch(/^\d{4}-01-01$/);
+    await drop();
+  });
 });

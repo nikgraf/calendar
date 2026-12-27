@@ -42,7 +42,7 @@ export const EMPTY_SEARCH_QUERY: SearchQuery = { terms: [] };
 
 const filled = (values: ReadonlyArray<string> | undefined): ReadonlyArray<string> | undefined => {
   const kept = (values ?? []).map((value) => value.trim()).filter((value) => value !== '');
-  return kept.length > 0 ? kept : undefined;
+  return kept.length > 0 ? [...new Set(kept)] : undefined;
 };
 
 const text = (value: string | undefined): string | undefined => {
@@ -51,8 +51,9 @@ const text = (value: string | undefined): string | undefined => {
 };
 
 /**
- * The query with its blanks dropped — empty lists, blank text — so two
- * queries that search the same thing are the same value (and the same key).
+ * The query with its blanks and repeats dropped — empty lists, blank text,
+ * a name given twice — so two queries that search the same thing are the
+ * same value (and the same key), and each of its tokens is one of a kind.
  */
 export const cleanSearchQuery = (query: SearchQuery): SearchQuery => {
   const calendars = filled(query.calendars);

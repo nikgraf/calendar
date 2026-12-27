@@ -60,6 +60,8 @@ describe('the query struct', () => {
         terms: [' a ', ''],
       }),
     ).toEqual({ people: ['Anna'], terms: ['a'] });
+    // "Anna, Anna K" typed out: a name given twice is one token.
+    expect(cleanSearchQuery({ people: ['Anna', 'Anna '], terms: [] }).people).toEqual(['Anna']);
     expect(searchQueryKey({ calendars: ['b', 'a'], terms: ['x'] })).toBe(
       searchQueryKey({ calendars: ['a', 'b'], location: '', terms: ['x'] }),
     );
