@@ -1,6 +1,7 @@
 import {
   type CalendarInfo,
   calendarKey,
+  placeOnOneLine,
   type SearchQuery,
   type TaskListInfo,
   toggleSearchKey,
@@ -219,7 +220,7 @@ export function SearchFiltersSheet({
             placeholderTextColor={colors['text-secondary']}
             style={styles.input}
             testID="search-filter-location"
-            value={query.location ?? ''}
+            value={placeOnOneLine(query.location ?? '')}
           />
           <Text style={styles.section}>People</Text>
           <TextInput

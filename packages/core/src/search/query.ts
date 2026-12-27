@@ -153,8 +153,17 @@ export const eventInDateRange = (
   return (to === undefined || first <= to) && (from === undefined || last >= from);
 };
 
+/**
+ * A place as a one-line field shows it. Many hold their name and address
+ * on two lines, and a field that drops the break runs the two together.
+ */
+export const placeOnOneLine = (place: string): string => place.replaceAll(/\s*[\r\n]+\s*/gu, ' ');
+
+/** Folded, and any run of spaces or line breaks as one space: a place is searched as `placeOnOneLine` shows it. */
+const spaced = (value: string): string => foldSearchText(value).replaceAll(/\s+/gu, ' ');
+
 const holds = (haystack: string | undefined, needle: string): boolean =>
-  haystack !== undefined && foldSearchText(haystack).includes(foldSearchText(needle));
+  haystack !== undefined && spaced(haystack).includes(spaced(needle));
 
 /**
  * The event answers every filter of the query (its words are matched

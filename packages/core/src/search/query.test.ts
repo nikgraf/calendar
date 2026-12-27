@@ -9,6 +9,7 @@ import {
   eventMatchesFilters,
   hasSearchFilters,
   isBlankSearchQuery,
+  placeOnOneLine,
   queryTerms,
   searchQueryKey,
   searchQueryOfKey,
@@ -60,7 +61,7 @@ describe('the query struct', () => {
         terms: [' a ', ''],
       }),
     ).toEqual({ people: ['Anna'], terms: ['a'] });
-    // "Anna, Anna K" typed out: a name given twice is one token.
+    // A name given twice is one token.
     expect(cleanSearchQuery({ people: ['Anna', 'Anna '], terms: [] }).people).toEqual(['Anna']);
     expect(searchQueryKey({ calendars: ['b', 'a'], terms: ['x'] })).toBe(
       searchQueryKey({ calendars: ['a', 'b'], location: '', terms: ['x'] }),
@@ -156,6 +157,10 @@ describe('eventMatchesFilters', () => {
     const placed = event({ location: 'Café Central, Wien' });
     expect(eventMatchesFilters(placed, { location: 'cafe central', terms: [] }, VIENNA)).toBe(true);
     expect(eventMatchesFilters(placed, { location: 'Graz', terms: [] }, VIENNA)).toBe(false);
+    const lines = event({ location: 'Figlmüller\nWollzeile 5' });
+    const shown = placeOnOneLine('Figlmüller\nWollzeile 5');
+    expect(shown).toBe('Figlmüller Wollzeile 5');
+    expect(eventMatchesFilters(lines, { location: shown, terms: [] }, VIENNA)).toBe(true);
     const named = event({
       geo: GeoLocation.make({ lat: 0, lng: 0, name: 'Hafen Wien', source: 'x' }),
     });

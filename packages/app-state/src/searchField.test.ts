@@ -185,6 +185,10 @@ describe('searchFieldSuggestions', () => {
       terms: [],
     });
     expect(kinds(state)).toEqual([]);
+    // The place as it stands while it is typed, a space at its end.
+    const placed = { location: 'Figlmüller\nWollzeile 5 ', terms: [] };
+    expect(kinds(typed('figl'))).toEqual(['place:Figlmüller']);
+    expect(kinds(setSearchFieldQuery(typed('figl'), placed))).toEqual([]);
     expect(kinds(typed(''))).toEqual([]);
   });
 });

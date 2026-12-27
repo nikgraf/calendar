@@ -1,6 +1,7 @@
 import {
   type CalendarInfo,
   calendarKey,
+  placeOnOneLine,
   type SearchFilterField,
   searchChipId,
   searchFilterChips,
@@ -254,7 +255,7 @@ export function SearchTokenField({
               )
             }
             placeholder="A place the event is at"
-            value={query.location ?? ''}
+            value={placeOnOneLine(query.location ?? '')}
           />
         );
       case 'people':

@@ -90,7 +90,7 @@ const seed = {
   events: [
     // Weekly from three weeks back: tomorrow ahead, six days ago behind.
     event('evt-standup', 'Harbour standup', dayAt(-20, 9), { recurrence: ['RRULE:FREQ=WEEKLY'] }),
-    event('evt-planning', 'Harbour planning', dayAt(2, 17), { location: 'Café Hafen' }),
+    event('evt-planning', 'Harbour planning', dayAt(2, 17), { location: 'Café Hafen\nKai 5' }),
     event('evt-retro', 'Harbour retro', dayAt(-10, 10)),
     event('evt-walk', 'Harbour walk', dayAt(3, 12), {
       attendees: [
@@ -215,6 +215,17 @@ describe('Search filters', () => {
     await groupCount('upcoming', 1);
     expect(await titles('upcoming')).toEqual(['Harbour planning']);
     expect(await cdp.evaluate(groupShown, 'tasks')).toBe(false);
+
+    // Its popover shows the place's two lines as one, and finds the event by a part of that.
+    await cdp.clickTestId('search-chip-location');
+    const PLACE = '[data-testid="search-filter-location"]';
+    await cdp.waitUntil(fieldIs, PLACE, 'Café Hafen Kai 5');
+    await cdp.evaluate(($, field: string) => $.setValue(field, 'Café Hafen Kai'), PLACE);
+    await cdp.waitUntil(fieldIs, PLACE, 'Café Hafen Kai');
+    expect(await cdp.evaluate(tokens)).toEqual(['in Café Hafen Kai']);
+    await groupCount('upcoming', 1);
+    await cdp.pressEscape();
+    await cdp.waitUntil(($) => !$.has('[aria-label="Edit filter"]'));
     await clear();
   });
 
@@ -409,11 +420,10 @@ describe('Search filters', () => {
     expect(await cdp.evaluate(tokens)).toEqual(['in Café Hafen']);
     await drop();
 
-    // On its way to "Anna, Anna E" the field names Anna twice.
+    // Anna named twice is one token.
     await add('people');
-    await typeKeys('search-filter-people', 'Anna, Anna E');
-    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-people-Anna E"]'));
-    expect(await cdp.evaluate(tokens)).toEqual(['with Anna', 'with Anna E']);
+    await typeKeys('search-filter-people', 'Anna, Anna');
+    expect(await cdp.evaluate(tokens)).toEqual(['with Anna']);
     await drop();
 
     // The year stops at four digits; a fifth made a date nothing here could read.
