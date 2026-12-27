@@ -556,14 +556,7 @@
     563,
     564
   ],
-  "running": {
-    "025": {
-      "files": [
-        "apps/desktop/renderer/calendar/panel/AskPanel.tsx"
-      ],
-      "since": "2026-12-27T14:51:05.538Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
