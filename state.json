@@ -509,13 +509,6 @@
     563
   ],
   "running": {
-    "024": {
-      "files": [
-        "apps/ios/src/ui/settings/DiagnosticsPage.tsx",
-        "apps/ios/src/ui/settings/MirrorPage.tsx"
-      ],
-      "since": "2026-12-27T13:51:11.314Z"
-    },
     "025": {
       "files": [
         "apps/desktop/renderer/calendar/panel/AskPanel.tsx"
