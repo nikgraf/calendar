@@ -97,10 +97,13 @@
     },
     "apps/desktop/renderer/onboarding/SetupDialog.tsx": {
       "commits": [
-        "a7cc72362e754efe94e5d7939424689a7513cdc9"
+        "a5fb4adae81a399586cdcae57103fd9ec671f508",
+        "c78b4120d340d933fc45384a9e9faedd85d8cffc"
       ],
-      "date": "2026-12-24",
-      "pr": 528,
+      "date": "2026-12-27",
+      "job": "028",
+      "pr": 567,
+      "report": "reports/028.md",
       "verdict": "fixed"
     },
     "apps/ios/src/ui/settingsCode/useCodeReader.ts": {
@@ -554,7 +557,8 @@
     560,
     562,
     563,
-    564
+    564,
+    567
   ],
   "running": {
     "027": {
