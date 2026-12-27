@@ -496,13 +496,6 @@
     563
   ],
   "running": {
-    "022": {
-      "files": [
-        "apps/desktop/renderer/calendar/panel/TaskInbox.tsx",
-        "apps/desktop/renderer/calendar/panel/SearchTokenField.tsx"
-      ],
-      "since": "2026-12-27T03:18:07.413Z"
-    },
     "024": {
       "files": [
         "apps/ios/src/ui/settings/DiagnosticsPage.tsx",
