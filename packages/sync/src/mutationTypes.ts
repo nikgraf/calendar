@@ -584,6 +584,12 @@ export interface EventMutationsShape {
     readonly calendarId: string;
     readonly colorHex: string;
   }) => Effect.Effect<void, EventProviderError | InvalidColorError | SqlError>;
+  /**
+   * The queued changes the drain sent to Google since this was last asked,
+   * whatever Google answered. The sync engine's: their calendars and lists
+   * are pulled at its next pass, however quiet they were (pacing.ts).
+   */
+  readonly takeSent: Effect.Effect<ReadonlyArray<PendingOp>>;
   readonly updateEvent: (params: UpdateEventParams) => Effect.Effect<void, RecurringEditError>;
   readonly updateRecurring: (
     params: UpdateRecurringParams,

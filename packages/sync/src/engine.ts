@@ -70,6 +70,19 @@ import { EventMutations } from './mutations.ts';
 import { makeHeldEvents } from './heldEvents.ts';
 import { makeHeldTasks } from './heldTasks.ts';
 import {
+  afterPull,
+  afterWrite,
+  CALENDAR_LIST_SCOPE,
+  DEFAULT_SYNC_PACES,
+  isDue,
+  type Pace,
+  type Pulled,
+  scopesOfOp,
+  type SyncPacesShape,
+  TASKS_PACE_SCOPE,
+  type Urgency,
+} from './pacing.ts';
+import {
   makeApplyTaskOrder,
   readTaskOrder,
   taskOrderEntry,
@@ -79,7 +92,6 @@ import { holdPulledExceptions, settlePulledSeries } from './takenExceptions.ts';
 import { cancelledOverrideTombstone } from './tombstone.ts';
 import { makeTrigger } from './trigger.ts';
 
-const CALENDAR_LIST_SCOPE = 'calendarList';
 /** updatedMin has no tombstone guarantees forever — reconcile fully daily. */
 const TASKS_FULL_PASS_INTERVAL_MS = 24 * 60 * 60 * 1000;
 /**
@@ -107,16 +119,35 @@ const REMINDERS_CHANGE_DEBOUNCE = '1 second';
 const WATERMARK_LAG_MS = 60_000;
 export const SYNC_INTERVAL = '90 seconds';
 /**
- * How often `start` polls. A reference rather than a constant so the
+ * How often `start` runs a pass. A reference rather than a constant so the
  * live e2e suites (desktop `CALENDAR_SYNC_INTERVAL_MS`, iOS
  * `EXPO_PUBLIC_CALENDAR_SYNC_INTERVAL_MS`) can watch a pull land within
- * a test's timeout; nothing else overrides it.
+ * a test's timeout; nothing else overrides it. Which Google scopes a
+ * timed pass asks is `SyncPaces`'s.
  */
 export const SyncInterval = Context.Reference<Duration.Input>('sync/SyncInterval', {
   defaultValue: () => SYNC_INTERVAL,
 });
+/**
+ * How long a quiet calendar, the task lists and the contacts wait between
+ * pulls (pacing.ts). The suites that override `SyncInterval` set it to
+ * `unpaced`, so every pass asks everything as their waits expect.
+ */
+export const SyncPaces = Context.Reference<SyncPacesShape>('sync/SyncPaces', {
+  defaultValue: () => DEFAULT_SYNC_PACES,
+});
 
 type SyncError = AppleCalendarError | GoogleRequestError | RemindersError | SqlError;
+
+/** One account's scope, as the key of what is known of its pulls. */
+const paceKey = (accountId: string, scope: string): string => `${accountId}\n${scope}`;
+
+/** One account in one pass: why the pass runs, and the scopes its queued changes write to. */
+interface PassAt {
+  readonly account: Account;
+  readonly held: ReadonlySet<string>;
+  readonly urgency: Urgency;
+}
 
 const TRANSIENT_RETRIES = 5;
 
@@ -174,24 +205,43 @@ export interface SyncEngineShape {
    */
   readonly exclusive: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
   /**
-   * Asks for a pass (`syncAll`) without waiting for it: one runs at a time,
-   * and however many ask while it runs get one more pass after it.
+   * The Google calendars, and the accounts whose task lists, that must
+   * never be older than `withinMs` on this device, whatever their pace: a
+   * calendar mirror trusts only what was pulled a moment ago. Replaces
+   * what was asked before; an empty answer lets every scope go quiet.
+   */
+  readonly keepFresh: (fresh: {
+    readonly calendars: ReadonlyArray<{ readonly accountId: string; readonly calendarId: string }>;
+    readonly taskAccounts: ReadonlyArray<string>;
+    readonly withinMs: number;
+  }) => Effect.Effect<void>;
+  /**
+   * Asks for a pass without waiting for it: one runs at a time, and
+   * however many ask while it runs get one more pass after it. It pushes
+   * queued changes, reads Apple's stores and asks Google for the scopes
+   * that are due (a new account's all are).
    */
   readonly requestSync: Effect.Effect<void>;
   /**
    * `requestSync` for a pass the user caused — the app came back, the
    * machine woke, an account reconnected: queued changes waiting out a
    * backoff (up to 30 minutes) are made due first, so they go in it
-   * rather than sit it out. The timed poll keeps the backoff.
+   * rather than sit it out, and every Google scope not asked within its
+   * pace's shortest wait is asked, however quiet it was. The timed pass
+   * keeps the backoff and the pace.
    */
   readonly requestSyncNow: Effect.Effect<void>;
   /**
-   * Starts the polling scheduler (a pass now and every 90 s) and the Apple
-   * change passes, once: a later call does nothing. They run in the
-   * layer's scope and stop when it closes.
+   * Starts the scheduler (a pass now and every 90 s, each asking Google
+   * for the scopes that are due: pacing.ts) and the Apple change passes,
+   * once: a later call does nothing. They run in the layer's scope and
+   * stop when it closes.
    */
   readonly start: Effect.Effect<void>;
-  /** Full pass over every account; failures are logged, not thrown. */
+  /**
+   * A pass over every account that asks Google for every scope, whatever
+   * its pace; failures are logged, not thrown.
+   */
   readonly syncAll: Effect.Effect<void>;
   /**
    * A pass with queued changes backing off made due first, as in
@@ -248,6 +298,52 @@ const make: Effect.Effect<
   const heldTasks = makeHeldTasks({ pendingOpRepo, taskRepo });
   const heldEvents = makeHeldEvents({ eventRepo, pendingOpRepo });
   const gate = Semaphore.makeUnsafe(1);
+  // Pacing (pacing.ts): when each Google scope was last pulled and last
+  // changed, and the scopes something needs fresher than their pace. In
+  // memory: after a launch everything is due once.
+  const paces = yield* SyncPaces;
+  const pulls = new Map<string, Pulled>();
+  let ceilings: ReadonlyMap<string, number> = new Map();
+  // The scopes queued changes wrote to at the last pass (see syncPass).
+  let heldLast: ReadonlySet<string> = new Set();
+  /**
+   * Runs `pull`, which answers whether it brought anything, when its
+   * scope is due: by its pace, because a queued change of ours writes to
+   * it (`held`: the pull is what settles a write whose answer was lost),
+   * or because it has no settled sync state — never pulled, emptied by a
+   * calendar that came back or contacts that were dropped, or left by a
+   * pull that failed or was cut short. A pull that fails records nothing,
+   * so the next pass tries again.
+   */
+  const paced = <E>(
+    at: PassAt,
+    scope: string,
+    pace: Pace,
+    pull: Effect.Effect<boolean, E>,
+  ): Effect.Effect<void, E | SqlError> =>
+    Effect.gen(function* () {
+      const key = paceKey(at.account.id, scope);
+      const nowMs = yield* Clock.currentTimeMillis;
+      // The task lists are paced as one and keep their states per list.
+      const unsettled =
+        scope !== TASKS_PACE_SCOPE &&
+        (yield* syncStateRepo.get(at.account.id, scope))?.status !== 'idle';
+      if (
+        !unsettled &&
+        !at.held.has(scope) &&
+        !isDue({
+          ceilingMs: ceilings.get(key),
+          nowMs,
+          pace,
+          pulled: pulls.get(key),
+          urgency: at.urgency,
+        })
+      ) {
+        return;
+      }
+      const changed = yield* pull;
+      pulls.set(key, afterPull(pulls.get(key), nowMs, changed));
+    });
   // Imported visibility parked for rows that had not synced yet is applied
   // after every calendar/list pass; the repos it needs are resolved here.
   const pendingVisibilityContext = yield* Effect.context<
@@ -256,13 +352,19 @@ const make: Effect.Effect<
   const applyPendingVisibility = (account: Account): Effect.Effect<void, SqlError> =>
     Effect.asVoid(Effect.provide(applyImportedVisibility(account), pendingVisibilityContext));
 
-  const syncCalendarList = (account: Account): Effect.Effect<void, SyncError> =>
+  /** The account's calendar list; answers whether Google sent an entry. */
+  const syncCalendarList = (account: Account): Effect.Effect<boolean, SyncError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       const state = yield* syncStateRepo.get(account.id, CALENDAR_LIST_SCOPE);
-      const colors = yield* withTransientRetry(client.getColors(account.id));
-      const colorFromId = (colorId: string): string | undefined =>
-        colors.calendar?.[colorId]?.background;
+      // The palette is read once, and only by a pass that brings an entry
+      // to color: a quiet incremental list names none, and asked for the
+      // palette all the same at every pass.
+      let palette: Effect.Success<ReturnType<typeof client.getColors>> | undefined;
+      const readPalette = Effect.gen(function* () {
+        palette ??= yield* withTransientRetry(client.getColors(account.id));
+        return palette;
+      });
 
       const previous = yield* calendarRepo.list(account.id);
       const previousVisibility = new Map(
@@ -299,6 +401,9 @@ const make: Effect.Effect<
                 continue;
               }
               keptIds.push(entry.id);
+              const colors = yield* readPalette;
+              const colorFromId = (colorId: string): string | undefined =>
+                colors.calendar?.[colorId]?.background;
               upserts.push(
                 mapGcalCalendar(entry, {
                   accountId: account.id,
@@ -370,6 +475,7 @@ const make: Effect.Effect<
           syncToken: result.nextSyncToken,
         }),
       );
+      return result.keptIds.length > 0 || result.deletedIds.length > 0;
     });
 
   /** The events (series masters) queued moves take out of a calendar. */
@@ -453,11 +559,12 @@ const make: Effect.Effect<
       }
     });
 
+  /** One calendar's events; answers whether Google sent any. */
   const syncEvents = (
     account: Account,
     calendarId: string,
     calendarTimeZone: string | undefined,
-  ): Effect.Effect<void, SyncError> =>
+  ): Effect.Effect<boolean, SyncError> =>
     Effect.gen(function* () {
       const scope = eventsScope(calendarId);
       const state = yield* syncStateRepo.get(account.id, scope);
@@ -793,6 +900,7 @@ const make: Effect.Effect<
       }
 
       yield* writeState('idle', nextSyncToken, fullPass);
+      return listed.size > 0;
     });
 
   /** The account's task lists, answering each one's own `updated` (see syncTasks). */
@@ -892,7 +1000,7 @@ const make: Effect.Effect<
     account: Account,
     taskListId: string,
     listUpdated: string | undefined,
-  ): Effect.Effect<void, SyncError> =>
+  ): Effect.Effect<boolean, SyncError> =>
     Effect.gen(function* () {
       const scope = tasksScope(taskListId);
       const state = yield* syncStateRepo.get(account.id, scope);
@@ -943,6 +1051,10 @@ const make: Effect.Effect<
         );
       });
       const order: Array<TaskOrderEntry> = [];
+      // Whether Google reported a change, for the pace: a task since the
+      // watermark, or a new order. The daily full listing names every task
+      // and says nothing of that.
+      let brought = false;
       let pageToken: string | undefined;
       do {
         const page = yield* withTransientRetry(
@@ -955,6 +1067,7 @@ const make: Effect.Effect<
             taskListId,
           }),
         );
+        brought ||= !fullPass && (page.items ?? []).length > 0;
         // A task a sent create of ours made settles that create first.
         yield* mutations.landedTasksInPull(account.id, taskListId, page.items ?? []);
         const listed: Array<TaskRecord> = [];
@@ -1035,6 +1148,7 @@ const make: Effect.Effect<
           : yield* withTransientRetry(readTaskOrder(tasksClient, account.id, taskListId));
         // The full pass's deleteStale already took what left.
         if (!fullPass) {
+          brought = true;
           yield* removeTasksMovedAway(account, taskListId, listUpdated, entries);
         }
         // Read and written as one: it replays the queue over the rows.
@@ -1052,6 +1166,7 @@ const make: Effect.Effect<
           }),
         );
       }
+      return brought;
     });
 
   /**
@@ -1060,37 +1175,44 @@ const make: Effect.Effect<
    * back, so a write would otherwise wait out every calendar and list of
    * the account (a first full sync, a 503's backoff).
    */
-  const holdingQueue = <E>(pass: Effect.Effect<void, E>): Effect.Effect<void, E> =>
-    Effect.andThen(mutations.whileQueueHeld(pass), mutations.processPendingOps);
+  const holdingQueue = <A, E>(pass: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+    Effect.tap(mutations.whileQueueHeld(pass), () => mutations.processPendingOps);
 
-  const syncAccountTasks = (account: Account): Effect.Effect<void, SyncError> =>
+  /** The account's task lists and their tasks; answers whether Google reported a change. */
+  const syncAccountTasks = (account: Account): Effect.Effect<boolean, SyncError> =>
     Effect.gen(function* () {
       const stamps = yield* syncTaskLists(account);
       const lists = yield* taskRepo.listLists(account.id);
+      let changed = false;
       yield* Effect.forEach(
         lists,
         (list) =>
           holdingQueue(syncTasks(account, list.id, stamps.get(list.id))).pipe(
             // A 404 on one list (tasklists.list can still name a list just
             // deleted) must not fail the lists after it. Its rows stay: the
-            // lists are listed in full every pass, so a gone one is removed
-            // once Google stops naming it, and a transient 404 retries.
+            // lists are listed in full every time, so a gone one is removed
+            // once Google stops naming it, and a transient 404 retries: it
+            // counts as a change, so the lists are asked again at the next
+            // pass, not when their pace says.
             Effect.catchTag('NotFoundError', () =>
-              Effect.logWarning('task list 404; retried next pass', {
-                accountId: account.id,
-                taskListId: list.id,
+              Effect.as(
+                Effect.logWarning('task list 404; retried next pass', {
+                  accountId: account.id,
+                  taskListId: list.id,
+                }),
+                true,
+              ),
+            ),
+            Effect.tap((brought) =>
+              Effect.sync(() => {
+                changed ||= brought;
               }),
             ),
           ),
         { concurrency: 1, discard: true },
       );
-    }).pipe(
-      // The token was granted without the tasks scope after all (stale
-      // flag, consent revoked): disable rather than fail the account.
-      Effect.catchTag('InsufficientScopeError', () =>
-        Effect.orDie(accountRepo.setTasksEnabled(account.id, false)),
-      ),
-    );
+      return changed;
+    });
 
   /**
    * One People API tier (saved contacts or "other contacts") for one
@@ -1102,10 +1224,12 @@ const make: Effect.Effect<
   const syncContactTier = (
     account: Account,
     tier: (typeof CONTACT_TIERS)[number],
-  ): Effect.Effect<void, SyncError> =>
+  ): Effect.Effect<boolean, SyncError> =>
     Effect.gen(function* () {
       const state = yield* syncStateRepo.get(account.id, tier.scope);
       const passStartedAt = yield* Clock.currentTimeMillis;
+      // Whether Google sent a person, for the pace.
+      let brought = false;
       const list = tier.isOther ? peopleClient.listOtherContacts : peopleClient.listConnections;
       const persons = (page: GcalPeoplePage) =>
         (tier.isOther ? page.otherContacts : page.connections) ?? [];
@@ -1128,6 +1252,7 @@ const make: Effect.Effect<
             // Saved contacts only: otherContacts.list cannot return birthdays.
             const birthdays: Array<GoogleBirthday> = [];
             const deleted: Array<string> = [];
+            brought ||= persons(page).length > 0;
             for (const person of persons(page)) {
               if (person.metadata?.deleted) {
                 deleted.push(person.resourceName);
@@ -1204,6 +1329,7 @@ const make: Effect.Effect<
           syncToken: nextSyncToken,
         }),
       );
+      return brought;
     });
 
   /**
@@ -1240,11 +1366,12 @@ const make: Effect.Effect<
       });
     });
 
-  const syncContacts = (account: Account): Effect.Effect<void, SyncError> =>
-    Effect.forEach(CONTACT_TIERS, (tier) => syncContactTier(account, tier), {
-      concurrency: 1,
-      discard: true,
-    }).pipe(
+  const syncContacts = (at: PassAt): Effect.Effect<void, SyncError> =>
+    Effect.forEach(
+      CONTACT_TIERS,
+      (tier) => paced(at, tier.scope, paces.contacts, syncContactTier(at.account, tier)),
+      { concurrency: 1, discard: true },
+    ).pipe(
       // Granted without the contacts scopes after all (stale flag, the
       // scopes taken back): disable and drop the cache rather than fail
       // the account. A 403 for a People API that is not enabled in the GCP
@@ -1253,8 +1380,8 @@ const make: Effect.Effect<
       Effect.catchTag('InsufficientScopeError', () =>
         Effect.orDie(
           Effect.andThen(
-            accountRepo.setContactsEnabled(account.id, false),
-            dropContacts(account.id),
+            accountRepo.setContactsEnabled(at.account.id, false),
+            dropContacts(at.account.id),
           ),
         ),
       ),
@@ -1445,30 +1572,38 @@ const make: Effect.Effect<
   const syncApple = (account: Account): Effect.Effect<void, SyncError> =>
     isAppleCalendarAccount(account) ? syncAppleCalendar(account) : syncReminders(account);
 
-  const syncAccount = (account: Account): Effect.Effect<void, SyncError> =>
+  const syncAccount = (at: PassAt): Effect.Effect<void, SyncError> =>
     Effect.gen(function* () {
+      const { account } = at;
       // First: it needs no network, so a calendar or task failure that
       // ends the pass every time cannot keep the contacts showing.
       if (!account.contactsEnabled) {
         yield* dropContacts(account.id);
       }
-      yield* syncCalendarList(account);
+      yield* paced(at, CALENDAR_LIST_SCOPE, paces.calendars, syncCalendarList(account));
       const calendars = yield* calendarRepo.list(account.id);
       yield* Effect.forEach(
         calendars,
         (calendar) =>
-          // The pass holds the drain, like a task list's: no write lands
-          // between a request and the page that answers it, and what a
-          // page proves landed is settled under the same hold.
-          holdingQueue(syncEvents(account, calendar.id, calendar.timeZone)).pipe(
+          paced(
+            at,
+            eventsScope(calendar.id),
+            paces.calendars,
+            // The pass holds the drain, like a task list's: no write lands
+            // between a request and the page that answers it, and what a
+            // page proves landed is settled under the same hold.
+            holdingQueue(syncEvents(account, calendar.id, calendar.timeZone)),
+          ).pipe(
             // A 404 on one calendar must not stall the account's others,
             // tasks and contacts. It is not proof of deletion either: Google
             // says to retry 404s, and calendarList names a deleted calendar
             // for minutes while its events already 404. The rows stay and
             // the next pass lists calendars in full — an incremental list
-            // never reports a deletion older than its token — which drops
+            // never reports a deletion older than its token, and a list
+            // without its sync state is due whatever its pace — which drops
             // the calendar once Google stops naming it and keeps it (and
-            // retries its events) if it recovers.
+            // retries its events, whose failed pull left them due) if it
+            // recovers.
             Effect.catchTag('NotFoundError', () =>
               Effect.gen(function* () {
                 yield* Effect.logWarning('calendar events 404; relisting calendars next pass', {
@@ -1482,60 +1617,99 @@ const make: Effect.Effect<
         { concurrency: 1, discard: true },
       );
       if (account.tasksEnabled) {
-        yield* syncAccountTasks(account);
+        yield* paced(at, TASKS_PACE_SCOPE, paces.tasks, syncAccountTasks(account)).pipe(
+          // The token was granted without the tasks scope after all (stale
+          // flag, consent revoked): disable rather than fail the account.
+          // Outside the pace, which then records no pull: the lists are
+          // read at once when the scope is granted.
+          Effect.catchTag('InsufficientScopeError', () =>
+            Effect.orDie(accountRepo.setTasksEnabled(account.id, false)),
+          ),
+        );
+      } else {
+        // Switched on again later, the lists are read at once.
+        pulls.delete(paceKey(account.id, TASKS_PACE_SCOPE));
       }
       if (account.contactsEnabled) {
-        yield* syncContacts(account);
+        yield* syncContacts(at);
       }
     });
 
-  const syncAll: Effect.Effect<void> = gate
-    .withPermits(1)(
-      Effect.gen(function* () {
-        // Once a pass, also with nothing to sync: a rejected change leaves
-        // its list after 30 days though no other joins it and the app
-        // stays open.
-        yield* Effect.ignore(
-          rejectedChangeRepo.prune((yield* Clock.currentTimeMillis) - REJECTED_KEEP_MS),
-        );
-        // Push local edits first to minimise conflicts with the pull below.
-        yield* mutations.processPendingOps;
-        const accounts = yield* accountRepo.list;
-        for (const account of accounts) {
-          if (account.provider === 'apple') {
-            // Always attempted: the status check is what heals a
-            // revoked-then-restored grant, so a flagged account must
-            // not be skipped.
-            yield* syncApple(account).pipe(
+  /**
+   * One pass: queued changes go out, Apple's stores are read, and each
+   * Google account is asked for the scopes that are due for `urgency`.
+   */
+  const syncPass = (urgency: Urgency): Effect.Effect<void> =>
+    gate
+      .withPermits(1)(
+        Effect.gen(function* () {
+          const nowMs = yield* Clock.currentTimeMillis;
+          // Once a pass, also with nothing to sync: a rejected change leaves
+          // its list after 30 days though no other joins it and the app
+          // stays open.
+          yield* Effect.ignore(rejectedChangeRepo.prune(nowMs - REJECTED_KEEP_MS));
+          // Push local edits first to minimise conflicts with the pull below.
+          yield* mutations.processPendingOps;
+          // A change sent since the last pass, by this drain or one a write
+          // kicked: its calendar or lists are read now, as every pass used
+          // to, and asked often for a while after.
+          const written = (yield* mutations.takeSent).flatMap((op) =>
+            scopesOfOp(op).map((scope) => paceKey(op.accountId, scope)),
+          );
+          // One still queued (offline, backing off, waiting for the user):
+          // the pull is what settles a write whose answer was lost. And one
+          // that was queued at the last pass and is not any more, however
+          // it left (it landed, was discarded or was refused for good): its
+          // scope is read once more, with nothing of ours over it.
+          const queued = yield* pendingOpRepo.listAll;
+          const heldNow = new Set(
+            queued.flatMap((op) => scopesOfOp(op).map((scope) => paceKey(op.accountId, scope))),
+          );
+          for (const key of [...written, ...[...heldLast].filter((held) => !heldNow.has(held))]) {
+            pulls.set(key, afterWrite(nowMs));
+          }
+          heldLast = heldNow;
+          const accounts = yield* accountRepo.list;
+          for (const account of accounts) {
+            if (account.provider === 'apple') {
+              // Always attempted: the status check is what heals a
+              // revoked-then-restored grant, so a flagged account must
+              // not be skipped.
+              yield* syncApple(account).pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning('apple sync failed', {
+                    accountId: account.id,
+                    cause: String(cause),
+                  }),
+                ),
+              );
+              continue;
+            }
+            if (account.status !== 'ok') {
+              continue;
+            }
+            const held = new Set(
+              queued.filter((op) => op.accountId === account.id).flatMap(scopesOfOp),
+            );
+            yield* syncAccount({ account, held, urgency }).pipe(
+              Effect.catchTag('ReauthRequiredError', () =>
+                accountRepo.setStatus(account.id, 'reauth_required'),
+              ),
               Effect.catchCause((cause) =>
-                Effect.logWarning('apple sync failed', {
+                Effect.logWarning('account sync failed', {
                   accountId: account.id,
                   cause: String(cause),
                 }),
               ),
             );
-            continue;
           }
-          if (account.status !== 'ok') {
-            continue;
-          }
-          yield* syncAccount(account).pipe(
-            Effect.catchTag('ReauthRequiredError', () =>
-              accountRepo.setStatus(account.id, 'reauth_required'),
-            ),
-            Effect.catchCause((cause) =>
-              Effect.logWarning('account sync failed', {
-                accountId: account.id,
-                cause: String(cause),
-              }),
-            ),
-          );
-        }
-      }),
-    )
-    .pipe(
-      Effect.catchCause((cause) => Effect.logWarning('sync pass failed', { cause: String(cause) })),
-    );
+        }),
+      )
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning('sync pass failed', { cause: String(cause) }),
+        ),
+      );
 
   /**
    * Reminders-only pass for change notifications. Same gate as syncAll:
@@ -1597,7 +1771,7 @@ const make: Effect.Effect<
   const start: Effect.Effect<void> = yield* Effect.cached(
     Effect.gen(function* () {
       const interval = yield* SyncInterval;
-      yield* Effect.forkIn(Effect.repeat(syncAll, Schedule.spaced(interval)), scope);
+      yield* Effect.forkIn(Effect.repeat(syncPass('paced'), Schedule.spaced(interval)), scope);
       yield* Effect.forkIn(
         appleCalendarClient.changes.pipe(
           Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
@@ -1615,12 +1789,44 @@ const make: Effect.Effect<
     }),
   );
 
-  const { request: requestSync } = yield* makeTrigger('sync pass', syncAll);
+  // What the next requested pass is for: `returned` once someone asked
+  // with `requestSyncNow`, and `paced` again when that pass starts.
+  let requested: Urgency = 'paced';
+  const { request: requestSync } = yield* makeTrigger(
+    'sync pass',
+    Effect.suspend(() => {
+      const urgency = requested;
+      requested = 'paced';
+      return syncPass(urgency);
+    }),
+  );
+  const syncAll = syncPass('all');
 
   return {
     exclusive: (effect) => gate.withPermits(1)(effect),
+    keepFresh: ({ calendars, taskAccounts, withinMs }) =>
+      Effect.sync(() => {
+        // Asked at half the bound: a pass that comes a tick late, or takes
+        // a while, still holds it.
+        const wait = withinMs / 2;
+        ceilings = new Map([
+          ...calendars.map(
+            (calendar) =>
+              [paceKey(calendar.accountId, eventsScope(calendar.calendarId)), wait] as const,
+          ),
+          ...taskAccounts.map((accountId) => [paceKey(accountId, TASKS_PACE_SCOPE), wait] as const),
+        ]);
+      }),
     requestSync,
-    requestSyncNow: Effect.andThen(mutations.retryPendingOps, requestSync),
+    requestSyncNow: Effect.andThen(
+      mutations.retryPendingOps,
+      Effect.andThen(
+        Effect.sync(() => {
+          requested = 'returned';
+        }),
+        requestSync,
+      ),
+    ),
     start,
     syncAll,
     syncNow: Effect.andThen(mutations.retryPendingOps, syncAll),

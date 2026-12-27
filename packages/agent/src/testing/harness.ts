@@ -389,6 +389,7 @@ export const makeWorld = (
       }).pipe(Effect.orDie);
       return {
         exclusive: (effect) => effect,
+        keepFresh: () => Effect.void,
         requestSync: pass,
         requestSyncNow: pass,
         start: Effect.void,

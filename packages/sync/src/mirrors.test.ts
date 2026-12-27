@@ -8,6 +8,7 @@ import {
   APPLE_REMINDERS_ACCOUNT_ID,
   CalendarInfo,
   encodeMirrorUrl,
+  eventsScope,
   MIRROR_PRESETS,
   MIRROR_PROPERTY_KEY,
   type MirrorDefinition,
@@ -15,7 +16,7 @@ import {
   mirrorTag,
   parseMirrorUrl,
 } from '@calendar/core';
-import { AccountRepo, EventRepo, reposLayer, runMigrations } from '@calendar/db';
+import { AccountRepo, EventRepo, reposLayer, runMigrations, SyncStateRepo } from '@calendar/db';
 import {
   GoogleCalendarClient,
   GooglePeopleClient,
@@ -29,13 +30,14 @@ import {
 } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Fiber, Layer, type Scope } from 'effect';
+import { Clock, Effect, Fiber, Layer, type Scope } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
 import { SyncEngine } from './engine.ts';
 import { appleMirrorDestination, MirrorWritePace } from './mirrorDestination.ts';
+import { MIRROR_FRESHNESS_MS } from './mirrorResolve.ts';
 import { Mirrors } from './mirrors.ts';
 import { readMirrorLocals, updateMirrorLocal, writeMirrors } from './mirrorSettings.ts';
 import { EventMutations } from './mutations.ts';
@@ -163,6 +165,12 @@ const makeDevice = (world: World) =>
 const sync = Effect.flatMap(SyncEngine, (engine) => engine.syncAll).pipe(
   Effect.andThen(Effect.repeat(Effect.yieldNow, { times: 20 })),
 );
+/** How long ago this device last read a calendar's events from Google. */
+const sinceRead = (calendarId: string) =>
+  Effect.gen(function* () {
+    const state = yield* (yield* SyncStateRepo).get('acc-1', eventsScope(calendarId));
+    return (yield* Clock.currentTimeMillis) - (state?.lastSyncAt ?? 0);
+  });
 const runMirrors = (options?: { readonly force?: boolean }) =>
   Effect.flatMap(Mirrors, (mirrors) => mirrors.run(options));
 const statusOf = (id = 'mirror-1') =>
@@ -387,6 +395,30 @@ describe('calendar mirrors', () => {
         yield* phone(sync);
         yield* phone(runMirrors());
         expect(copies(world.google).map((copy) => copy.title)).toEqual(['Meeting c']);
+      }),
+    ),
+  );
+
+  it.effect('the calendars a mirror uses are asked often enough for it, however quiet', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR));
+        const mac = yield* makeDevice(world);
+        yield* mac(Effect.flatMap(Mirrors, (mirrors) => mirrors.save(mirror())));
+        yield* mac(runMirrors());
+        yield* mac(Effect.flatMap(SyncEngine, (engine) => engine.start));
+        // Two hours of timed passes in which nothing changes: a calendar no
+        // mirror uses is asked every fifteen minutes by then, and
+        // `mirrorGate` would call this device stale most of the time.
+        let stalest = 0;
+        for (let pass = 0; pass < 80; pass += 1) {
+          yield* TestClock.adjust('90 seconds');
+          yield* Effect.repeat(Effect.yieldNow, { times: 50 });
+          stalest = Math.max(stalest, yield* mac(sinceRead(WORK)), yield* mac(sinceRead(DEST)));
+        }
+        expect(stalest).toBeLessThanOrEqual(MIRROR_FRESHNESS_MS);
+        yield* mac(runMirrors());
+        expect(yield* mac(statusOf())).toEqual({ reason: undefined, state: 'upToDate' });
       }),
     ),
   );
