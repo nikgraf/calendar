@@ -272,16 +272,15 @@ These choices still shape Solunivo. For how they work, see the
   and wait. Rejected: a fiber per request, which repeated the same work, and a
   busy flag, which drops a request made during a run. Open: the RPC protocol
   still starts a fiber per message.
-- **Calendars are made, renamed and deleted in the app** (2026-12-26,
-  `todo/calendar-management-permissions`). Ask Google for the full `calendar`
-  scope (Nik). It also covers sharing, which the app never changes, and may be
-  harder to justify at verification. Rejected: the narrower `calendar.calendars`
-  and `calendar.calendarlist` beside today's scopes. Changes go to the provider
-  at once, not through the queue: a refusal shows where the person asked.
-  Deleting drops queued edits, the default calendar and agent grants; mirrors
-  stay and say it is missing. It waits while an item is on its way in or out.
-  Agents cannot rename or delete. Open: Google's answers are from its reference,
-  not a live run, and EventKit does not say whose a shared calendar is.
+- **Calendars are made, renamed and deleted in the app** (2026-12-27, #565).
+  Ask Google for the full `calendar` scope (Nik). It also covers sharing, which
+  the app never changes, and may be harder to justify at verification. Rejected:
+  the narrower `calendar.calendars` and `calendar.calendarlist` beside today's
+  scopes. Changes go to the provider at once, not through the queue: a refusal
+  shows where the person asked. Deleting drops queued edits, the default
+  calendar and agent grants; mirrors stay and say it is missing. It waits while
+  an item is on its way in or out. Agents cannot rename or delete. Open:
+  EventKit does not say whose a shared calendar is.
 
 ## Calendar: editing, gestures, views
 
