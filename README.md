@@ -1,6 +1,6 @@
 # Hook checks
 
-**50 of 185 files with React state are checked at their current version.** Updated 2026-12-27 14:51 UTC.
+**51 of 185 files with React state are checked at their current version.** Updated 2026-12-27 15:03 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -51,8 +51,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `assistantModel.ts`: A model server wakes up in the few seconds while the app is still checking it, and you ask it something in that time. It answers, but then the older check gives up, and the app says for up to 30 seconds that the server cannot be reached. Nothing you wrote is lost, and the next check puts it right. The fix is to drop a check's result when a newer one has already come in (createServerWatch, shared with the iPhone). ([report](reports/023.md))
 - `MirrorPage.tsx`: Move a mirror to another calendar, which can take minutes, press Cancel while the save runs and open its editor again: when the move is through, that editor closes with what was typed in it. After leaving the mirror's page in between, it stays open on the old calendar instead, and saving it moves the mirror back. The fix is to turn Cancel off while a save runs, as on the Mac, in MirrorEditSheet.tsx, which is still to be checked. ([report](reports/024.md))
 - `MirrorPage.tsx`: Delete a mirror, leave its page, and the deletion fails: nothing says so, and the mirror is still in the list. The fix is to keep running deletions above the page, which is new shared state. ([report](reports/024.md))
+- `AskPanel.tsx`: Ask a follow-up and open the Ask lesson before the answer is in: once the lesson is answered, the old question shows as "Looking…" until its own answer comes. Nothing is lost. The fix is to tell the field that its question was let go of. ([report](reports/025.md))
+- `AskPanel.tsx`: Ask something, go back, and ask something else while the model server does not answer: the panel shows the earlier question and answer, not the new question, until the server is back. The fix is in SearchOrAsk.tsx: start the new thread at once and show the question that waits. ([report](reports/025.md))
 
-## Checked (50)
+## Checked (51)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -88,6 +90,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/ai/assistantModel.ts` | [rare bug](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | [correct](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
+| `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | [fixed](reports/025.md) | 2026-12-27 | `c12b7e90` |  |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
@@ -107,11 +110,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 
-## Still to check (135), riskiest first
+## Still to check (134), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | 31 |  |
 | `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | 29 |  |
 | `apps/desktop/renderer/ModelSection.tsx` | 28 |  |
 | `apps/desktop/renderer/settingsCode/useQrCamera.ts` | 28 |  |
