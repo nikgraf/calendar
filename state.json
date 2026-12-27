@@ -422,13 +422,6 @@
         "apps/desktop/renderer/calendar/BirthdayDetail.tsx"
       ],
       "since": "2026-12-26T23:16:10.915Z"
-    },
-    "021": {
-      "files": [
-        "apps/desktop/renderer/agents/AgentsSection.tsx",
-        "apps/desktop/renderer/agents/CommandLinkLine.tsx"
-      ],
-      "since": "2026-12-26T23:16:27.738Z"
     }
   },
   "stalled": [],
