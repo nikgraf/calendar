@@ -317,7 +317,7 @@ These choices still shape Maytide. For how they work, see the
   a day or going back to “Never”, which guess. A draft keeps its typed repeat
   until a phrase gives it another rule. Open: tasks already saved with such a day
   are not repaired, and an event with an emptied end shows “Never” as a reminder.
-- **Closing an editor** (2026-12-27, #230, #232, #333, #417, #546, `todo/hook-sweep-027`). Ask
+- **Closing an editor** (2026-12-27, #230, #232, #333, #417, #546, #568). Ask
   before discarding edits, on the iPhone also when a tapped notification, a
   share or a settings code wants the editor's place. Keep Editing drops the
   request, but a share's drafts wait until the editor closes. On save, wait
