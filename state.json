@@ -399,7 +399,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 22,
+  "last": 23,
   "prs": [
     522,
     531,
@@ -427,6 +427,13 @@
         "apps/desktop/renderer/calendar/panel/SearchTokenField.tsx"
       ],
       "since": "2026-12-27T03:18:07.413Z"
+    },
+    "023": {
+      "files": [
+        "apps/desktop/renderer/ai/assistantModel.ts",
+        "apps/desktop/renderer/ai/assistantSessions.ts"
+      ],
+      "since": "2026-12-27T13:04:02.813Z"
     }
   },
   "stalled": [],
