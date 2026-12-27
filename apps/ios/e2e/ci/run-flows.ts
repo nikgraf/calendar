@@ -47,7 +47,7 @@ import {
 } from './maestroRetry.ts';
 
 /** The dev variant: e2e always drives it (prepare-simulator.sh). */
-const BUNDLE_ID = 'com.solunivo.app.dev';
+const BUNDLE_ID = 'app.maytide.dev';
 
 const say = (message: string): void => {
   process.stdout.write(`${message}\n`);

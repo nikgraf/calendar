@@ -1,7 +1,7 @@
 import type { BridgeTransport } from '@calendar/core';
 import { GeoClient, geoClientFrom } from '@calendar/geo';
 import { Layer } from 'effect';
-import { loadGeoModule } from '../modules/solunivo-geo/index.ts';
+import { loadGeoModule } from '../modules/maytide-geo/index.ts';
 
 /**
  * `EXPO_PUBLIC_CALENDAR_GEO=off` (inlined at bundle time; CI's e2e bundle
@@ -12,7 +12,7 @@ import { loadGeoModule } from '../modules/solunivo-geo/index.ts';
 const geoOff = process.env['EXPO_PUBLIC_CALENDAR_GEO'] === 'off';
 
 /**
- * GeoClient over the local Expo module (apps/ios/modules/solunivo-geo).
+ * GeoClient over the local Expo module (apps/ios/modules/maytide-geo).
  * A dev client built before the module existed degrades to "no
  * suggestions, no map" instead of crashing at import.
  */

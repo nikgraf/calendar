@@ -14,7 +14,7 @@ import {
  * Parakeet on a device, for both apps: the switch (Settings › Dictation ›
  * Read With Parakeet, on from the start), the download the person asked
  * for, and whether dictation reads with it. The platform does the work
- * through `ParakeetPort` (iOS: solunivo-speech; Mac: the helper over
+ * through `ParakeetPort` (iOS: maytide-speech; Mac: the helper over
  * Electron main); this decides when. Plain TypeScript over a port, as the
  * Assistant's download stores are.
  */

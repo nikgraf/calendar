@@ -1,0 +1,9 @@
+{
+  "name": "maytide-geo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MapKit place search, geocoding and map images for Maytide — local Expo module",
+  "license": "UNLICENSED",
+  "author": "Nik Graf",
+  "main": "index.ts"
+}

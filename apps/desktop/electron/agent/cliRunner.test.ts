@@ -112,12 +112,12 @@ describe('runCli', () => {
       inputSchema: { type: 'object' },
       kind: 'destructive',
     });
-    expect((await runCli([], echo)).stdout).toMatch(/solunivo-cli mcp/u);
-    // Run as `solunivo` (the PATH link), the usage and its errors say so.
-    const usage = (await runCli([], echo, 'solunivo')).stdout;
-    expect(usage).toMatch(/^ {2}solunivo mcp/mu);
-    expect(usage).not.toMatch(/solunivo-cli/u);
-    expect((await runCli(['rm-rf'], echo, 'solunivo')).stderr).toMatch(/Run "solunivo --help"/u);
+    expect((await runCli([], echo)).stdout).toMatch(/maytide-cli mcp/u);
+    // Run as `maytide` (the PATH link), the usage and its errors say so.
+    const usage = (await runCli([], echo, 'maytide')).stdout;
+    expect(usage).toMatch(/^ {2}maytide mcp/mu);
+    expect(usage).not.toMatch(/maytide-cli/u);
+    expect((await runCli(['rm-rf'], echo, 'maytide')).stderr).toMatch(/Run "maytide --help"/u);
     expect((await runCli(['help'], echo)).stdout).toMatch(/list_calendars/u);
   });
 

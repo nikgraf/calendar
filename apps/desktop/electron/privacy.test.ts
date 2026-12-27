@@ -23,7 +23,7 @@ const MINUTE = 60 * 1000;
 
 const profiles: Array<string> = [];
 const newProfile = () => {
-  const dir = mkdtempSync(join(tmpdir(), 'solunivo-privacy-'));
+  const dir = mkdtempSync(join(tmpdir(), 'maytide-privacy-'));
   profiles.push(dir);
   return dir;
 };

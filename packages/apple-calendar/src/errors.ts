@@ -10,7 +10,7 @@ export class AppleCalendarAccessError extends Schema.TaggedError<
   authorization: CalendarAuthorization,
 }) {
   override readonly message =
-    'Solunivo has no access to Apple Calendar. Allow it under Privacy & Security in the system settings.';
+    'Maytide has no access to Apple Calendar. Allow it under Privacy & Security in the system settings.';
 }
 
 /** No native calendar bridge on this build/platform (helper missing, module absent, kill switch). */

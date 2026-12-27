@@ -272,7 +272,7 @@ const checkUpdate = (
       return yield* invalid(
         switches
           ? 'A repeating event switches between timed and all-day on the days it has: keep the occurrence on its day, or change one occurrence (scope "instance").'
-          : 'An all-day repeating event can only be moved one occurrence at a time (scope "instance"); move the whole series in Solunivo.',
+          : 'An all-day repeating event can only be moved one occurrence at a time (scope "instance"); move the whole series in Maytide.',
       );
     }
     return { attendees, times: times.value, title };

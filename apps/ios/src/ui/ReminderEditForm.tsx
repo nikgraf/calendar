@@ -120,7 +120,7 @@ export function ReminderEditForm({
 
       {taskModel.recurrenceUnsupported ? (
         <Section
-          footer="This reminder repeats on a schedule Solunivo cannot edit — change it in Reminders."
+          footer="This reminder repeats on a schedule Maytide cannot edit — change it in Reminders."
           header="Repeat"
           tight
         />

@@ -199,7 +199,7 @@ describe('the Assistant model’s download', () => {
     const files = fakeFiles({ answer: { answer: 'wifi', version: 'v1' } });
     const { emit, starts, transfer } = fakeTransfer({
       running: 'wifi',
-      runningTo: 'file:///caches/v0-solunivo-assistant-q8_0.gguf',
+      runningTo: 'file:///caches/v0-maytide-assistant-q8_0.gguf',
     });
     const store = storeOf(files.files, transfer);
     await store.boot();

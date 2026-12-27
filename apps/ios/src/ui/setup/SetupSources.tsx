@@ -45,7 +45,7 @@ export function SetupSources() {
       actions={
         <SetupButton label="Continue" onPress={() => next('sources')} testID="setup-continue" />
       }
-      lead="Tick what Solunivo should show. One short screen for each, then the calendar."
+      lead="Tick what Maytide should show. One short screen for each, then the calendar."
       onSkip={() => finish('skipped')}
       step={stepPosition('sources')}
       testID="setup-sources"

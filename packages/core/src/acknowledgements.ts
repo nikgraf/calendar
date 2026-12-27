@@ -20,7 +20,7 @@ export interface Acknowledgement {
   readonly licence: LicenceId;
   readonly name: string;
   readonly url: string;
-  /** What it does in Solunivo. */
+  /** What it does in Maytide. */
   readonly what: string;
 }
 

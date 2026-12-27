@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Type QUERY into the time-zone picker's search until OPTION shows (shared)
 ---
 # XCTest typing can drop or move letters (flow 07; flow 19 once typed

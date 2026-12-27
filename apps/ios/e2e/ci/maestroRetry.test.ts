@@ -667,7 +667,7 @@ describe('droppedLastTouch', () => {
     const skipped = DROPPED.split('\n').filter((line) => line.includes('skipping event'));
     expect(skipped).toHaveLength(10);
     expect(droppedLastTouch(skipped.join('\n'))).toBe(false);
-    expect(droppedLastTouch(DROPPED.replaceAll('backboardd[', 'SolunivoDev['))).toBe(false);
+    expect(droppedLastTouch(DROPPED.replaceAll('backboardd[', 'MaytideDev['))).toBe(false);
     expect(droppedLastTouch('')).toBe(false);
   });
 });

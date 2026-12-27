@@ -164,10 +164,10 @@ export const connectHelper = (binary: string): HelperClient => {
 export const findHelper = (): string | undefined => {
   const candidates = [
     process.env['MODEL_BENCH_HELPER'],
-    fileURLToPath(new URL('../../helper/.build/release/solunivo-model-helper', import.meta.url)),
+    fileURLToPath(new URL('../../helper/.build/release/maytide-model-helper', import.meta.url)),
     fileURLToPath(
       new URL(
-        '../../helper/.build/arm64-apple-macosx/release/solunivo-model-helper',
+        '../../helper/.build/arm64-apple-macosx/release/maytide-model-helper',
         import.meta.url,
       ),
     ),

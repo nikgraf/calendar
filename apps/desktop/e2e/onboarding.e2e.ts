@@ -78,7 +78,7 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
     await cdp.clickTestId('setup-add-google');
     await cdp.waitUntil(($) => $.has('[data-testid="setup-google-error"]'));
     expect(await cdp.evaluate(($) => $.el('[data-testid="setup-google-error"]')!.textContent)).toBe(
-      "Solunivo couldn't reach Google. Check your internet connection, then try again.",
+      "Maytide couldn't reach Google. Check your internet connection, then try again.",
     );
     await cdp.clickTestId('setup-add-google');
     await cdp.waitUntil(($) =>

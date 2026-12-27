@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Open the editor's form on a new event from the "+" button (shared)
 ---
 - runFlow: open-new-item.yaml

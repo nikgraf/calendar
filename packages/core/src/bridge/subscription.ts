@@ -27,7 +27,7 @@ export const changesFromSubscription = (
  * The bridge's own message, whatever the transport wrapped around it. The
  * helper emits it verbatim; expo-modules-core rethrows it as
  * "FunctionCallException: … → Caused by: RemindersBridgeError: <message>
- * (at SolunivoReminders/SolunivoRemindersModule.swift:36)", so take the
+ * (at MaytideReminders/MaytideRemindersModule.swift:36)", so take the
  * last "Caused by:" segment and strip the exception name and the throw
  * site. Left on, the site made every iOS "accessDenied: <status>" name an
  * unknown status.

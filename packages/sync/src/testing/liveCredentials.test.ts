@@ -67,7 +67,7 @@ describe('readLiveCredentials', () => {
     });
     expect(calls()).toEqual([
       'vault list --format json',
-      'item get Solunivo Google live --vault Only vault --format json --reveal',
+      'item get Maytide Google live --vault Only vault --format json --reveal',
     ]);
   });
 
@@ -83,7 +83,7 @@ describe('readLiveCredentials', () => {
       ).toMatchObject({ email: 'env@example.com', refreshToken: 'op-refresh' });
       expect(stderr.mock.calls.map(([text]) => String(text))).toEqual([
         'live Google: GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET, ' +
-          'GOOGLE_LIVE_REFRESH_TOKEN from 1Password item "Solunivo Google live" (vault "Only vault")\n',
+          'GOOGLE_LIVE_REFRESH_TOKEN from 1Password item "Maytide Google live" (vault "Only vault")\n',
       ]);
     } finally {
       stderr.mockRestore();
@@ -151,7 +151,7 @@ describe('readLiveCredentials', () => {
       ),
     ).toMatchObject({ email: 'op@example.com' });
     expect(named.calls()).toEqual([
-      'item get Solunivo Google live --vault Two --format json --reveal',
+      'item get Maytide Google live --vault Two --format json --reveal',
     ]);
   });
 });

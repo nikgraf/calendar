@@ -66,7 +66,7 @@ export function CaptureHint() {
         role="status"
       >
         <EyeOffIcon className="text-ink-secondary" size={22} />
-        <p className="font-medium">Solunivo is hidden from screenshots</p>
+        <p className="font-medium">Maytide is hidden from screenshots</p>
         <p className="text-sm text-ink-secondary">
           Settings › Screen Sharing keeps it out of screenshots and recordings. It stays visible on
           your own display.

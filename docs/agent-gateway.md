@@ -7,14 +7,14 @@ checks permissions. The app's internal RPC handlers do not.
 ## Connect an agent
 
 1. In **Settings → Agents**, create an agent and grant only the access it needs.
-2. Save the token when it appears. The app shows it once. Supply it through `SOLUNIVO_AGENT_TOKEN`, never as a command argument or in logs.
+2. Save the token when it appears. The app shows it once. Supply it through `MAYTIDE_AGENT_TOKEN`, never as a command argument or in logs.
 3. Copy the MCP configuration from Settings, or install the command there. Use the command for the same app that issued the token.
 
-| App           | Command                                   | Socket in `~/.solunivo/run/` |
-| ------------- | ----------------------------------------- | ---------------------------- |
-| Solunivo      | `solunivo`                                | `agent.sock`                 |
-| Solunivo Beta | `solunivo-beta`                           | `agent-beta.sock`            |
-| From source   | `node apps/desktop/dist-electron/cli.mjs` | `agent-dev.sock`             |
+| App          | Command                                   | Socket in `~/.maytide/run/` |
+| ------------ | ----------------------------------------- | --------------------------- |
+| Maytide      | `maytide`                                 | `agent.sock`                |
+| Maytide Beta | `maytide-beta`                            | `agent-beta.sock`           |
+| From source  | `node apps/desktop/dist-electron/cli.mjs` | `agent-dev.sock`            |
 
 Each app has separate grants, tokens and storage. Packaged apps link their
 command into `/usr/local/bin` and may request administrator approval. Move
@@ -28,14 +28,14 @@ The packaged relay can start the app in the background. Start the dev app yourse
 With the token in the environment, try these read-only commands:
 
 ```sh
-solunivo tools
-solunivo list_calendars
-solunivo search --args '{"query":"lunch"}'
+maytide tools
+maytide list_calendars
+maytide search --args '{"query":"lunch"}'
 ```
 
 `tools` prints the current [tool schemas](../packages/agent/src/contract.ts).
 Pass `--flag value` pairs or `--args '<json>'`. Unknown fields fail validation.
-`solunivo mcp` serves the same tools over standard input and output.
+`maytide mcp` serves the same tools over standard input and output.
 
 - List calendars, lists and dated items. `list_tasks` with `includeUndated` adds the open tasks with no due date. Check availability with `get_free_busy` or `find_free_slots`.
 - Create, update or delete events and tasks. `create_task` without `dueDate` makes a task with no due date, and `dueDate: null` clears one. `respond_to_event` replies to a Google invitation for the whole series.

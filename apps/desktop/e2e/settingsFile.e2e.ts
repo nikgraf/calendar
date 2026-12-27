@@ -100,7 +100,7 @@ describe('settings file: applied at launch and while running, written back on ed
     const settings = await openSettings(app);
     await expect
       .poll(() => statusText(settings), { timeout: 10_000 })
-      .toMatch(/^Watching .*solunivo\.jsonc/);
+      .toMatch(/^Watching .*maytide\.jsonc/);
     // The write-back filled the file in with the seeded account and its calendar.
     await expect.poll(() => fileText(app), { timeout: 10_000 }).toContain('"e2e@example.com"');
     expect(fileText(app)).toContain('// the machine setup file');
@@ -214,7 +214,7 @@ describe('settings file: created on request', () => {
     });
     await expect.poll(() => statusText(cdp), { timeout: 10_000 }).toMatch(/^Watching/);
     const created = fileText(app);
-    expect(created.startsWith('// Solunivo settings.')).toBe(true);
+    expect(created.startsWith('// Maytide settings.')).toBe(true);
     const parsed = JSON.parse(created.replaceAll(/^\/\/.*$/gm, '')) as {
       accounts: ReadonlyArray<{ email?: string; kind: string }>;
       version: number;

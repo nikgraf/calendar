@@ -373,7 +373,7 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
     capture.start(source, onSettled);
   };
   // A settings code from outside a reader: a share, or the Camera app's
-  // "Open in Solunivo" (the code parses as a `solunivo:` URL). The inbox
+  // "Open in Maytide" (the code parses as a `maytide:` URL). The inbox
   // brings up the right reader (settingsCodeInbox.ts) once the sheet that
   // was open has gone: Settings › Read Code pushed over the editor would
   // be what the editor's own dismissal pops (as for
@@ -441,7 +441,7 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
       if (!url) {
         return;
       }
-      const code = url.toLowerCase().startsWith('solunivo:') ? extractSettingsCode(url) : null;
+      const code = url.toLowerCase().startsWith('maytide:') ? extractSettingsCode(url) : null;
       if (code) {
         onSettingsCode(code);
         return;

@@ -186,7 +186,7 @@ export function AccountPage() {
       {account.tasksEnabled ? (
         ownLists.length > 0 ? (
           <Section
-            footer="Tap a calendar or list to show or hide it in Solunivo. Tap ⓘ to change a calendar’s color."
+            footer="Tap a calendar or list to show or hide it in Maytide. Tap ⓘ to change a calendar’s color."
             header="Task Lists"
           >
             {ownLists.map((list) => (

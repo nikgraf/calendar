@@ -10,7 +10,7 @@
 # calendar; defaults to reminders).
 set -euo pipefail
 
-HELPER="${1:?path to solunivo-model-helper}"
+HELPER="${1:?path to maytide-model-helper}"
 BRIDGE="${2:-reminders}"
 case "$BRIDGE" in
   reminders) SERVICE=kTCCServiceReminders ;;
@@ -30,7 +30,7 @@ if [ "$STATUS" != "fullAccess" ]; then
     WHERE service = '$SERVICE' OR last_modified > strftime('%s','now') - 600" || true
   echo "--- tccd log (last 5 minutes, $SERVICE)"
   sudo log show --last 5m --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null \
-    | grep -a "$SERVICE\|solunivo-model-helper\|AUTHREQ_RESULT\|AUTHREQ_PROMPT" \
+    | grep -a "$SERVICE\|maytide-model-helper\|AUTHREQ_RESULT\|AUTHREQ_PROMPT" \
     | grep -av "AddressBook\|contactsd\|com.apple.mds" | tail -60 || true
   echo "::error::helper reports '${STATUS:-no answer}', expected fullAccess — the TCC seed did not take on this image"
   exit 1

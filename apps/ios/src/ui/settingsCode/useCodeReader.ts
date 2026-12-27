@@ -6,7 +6,7 @@ import { useSettingsTransfer } from '../settings/useSettingsTransfer.ts';
 /**
  * One reader's logic, shared by the setup's copy door and Settings › Read
  * Code: a code from the camera, the paste field or the inbox (a share, the
- * Camera app's "Open in Solunivo") goes through the same alert preview and
+ * Camera app's "Open in Maytide") goes through the same alert preview and
  * import as a settings file. The camera reports a code many times a
  * second, so a camera code is read once — a declined preview must not
  * come straight back — until a fresh scan starts (`reset`). A paste or a

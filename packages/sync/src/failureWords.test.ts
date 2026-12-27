@@ -63,15 +63,15 @@ describe('what a refused change says', () => {
     ],
     [
       AppleCalendarAccessError.make({ authorization: 'denied' }),
-      'Solunivo has no access to Apple Calendar. Allow it under Privacy & Security in the system settings.',
+      'Maytide has no access to Apple Calendar. Allow it under Privacy & Security in the system settings.',
     ],
     [
       RemindersAccessError.make({ authorization: 'denied' }),
-      'Solunivo has no access to Reminders. Allow it under Privacy & Security in the system settings.',
+      'Maytide has no access to Reminders. Allow it under Privacy & Security in the system settings.',
     ],
     [
       ContactsAccessError.make({ authorization: 'denied' }),
-      'Solunivo has no access to Contacts. Allow it under Privacy & Security in the system settings.',
+      'Maytide has no access to Contacts. Allow it under Privacy & Security in the system settings.',
     ],
     [
       AppleCalendarRequestError.make({ answer: 'notFound: event ek-1', method: 'update' }),
@@ -89,12 +89,12 @@ describe('what a refused change says', () => {
       RemindersRequestError.make({ answer: LAGGING, method: 'update' }),
       "Apple hasn't recorded the access you just gave. Try again in a moment.",
     ],
-    [ApiUnavailableError.make({ cause: 'reset' }), "Solunivo couldn't reach Google."],
+    [ApiUnavailableError.make({ cause: 'reset' }), "Maytide couldn't reach Google."],
     [
       ApiUnavailableError.make({ cause: 'http 503', status: 503 }),
       "Google isn't working right now (503).",
     ],
-    [RateLimitedError.make({}), 'Google asked Solunivo to wait before its next request.'],
+    [RateLimitedError.make({}), 'Google asked Maytide to wait before its next request.'],
     [
       ReauthRequiredError.make({ accountId: 'acc-1' }),
       'This Google account is signed out. Sign in again in Settings.',
@@ -106,7 +106,7 @@ describe('what a refused change says', () => {
     [NotFoundError.make({ resource: 'evt-1' }), "Google can't find this item."],
     [
       SyncTokenExpiredError.make({ calendarId: 'cal-1' }),
-      'Google no longer has what Solunivo asked for.',
+      'Google no longer has what Maytide asked for.',
     ],
   ])('%s', async (error, text) => {
     expect(await shown(error)).toEqual({ tag: error._tag, text });

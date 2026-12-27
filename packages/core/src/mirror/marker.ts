@@ -52,8 +52,8 @@ const HEX = (length: number) => `[0-9a-f]{${length}}`;
  * both are. A second device inserting the same copy gets a 409 instead of
  * a duplicate.
  */
-export const MIRROR_EVENT_ID_PREFIX = 'slnvmr';
-export const MIRROR_PROPERTY_KEY = 'solunivo.mirror';
+export const MIRROR_EVENT_ID_PREFIX = 'mtdemr';
+export const MIRROR_PROPERTY_KEY = 'maytide.mirror';
 
 const EVENT_ID_RE = new RegExp(`^${MIRROR_EVENT_ID_PREFIX}(${HEX(KEY_HASH_LENGTH)})$`);
 const PROPERTY_RE = new RegExp(
@@ -92,7 +92,7 @@ export const googleMirrorMarker = (
 // ---- Apple: the event's URL (EventKit has no hidden field) ----
 
 /** An opaque URI, deliberately not a scheme any app registers. */
-export const MIRROR_URL_SCHEME = 'x-solunivo-mirror:';
+export const MIRROR_URL_SCHEME = 'x-maytide-mirror:';
 
 const URL_RE = new RegExp(
   `^${MIRROR_URL_SCHEME}(${HEX(KEY_HASH_LENGTH)})\\.(${HEX(TAG_LENGTH)})\\.(\\d{1,16})\\.(${HEX(CONTENT_HASH_LENGTH)})$`,

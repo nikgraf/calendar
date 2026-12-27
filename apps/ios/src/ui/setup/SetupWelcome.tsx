@@ -9,7 +9,7 @@ import { type ThemeColors, useStyles, useTheme } from '../theme.ts';
 import { useSetup } from './SetupContext.tsx';
 
 /**
- * The first screen of a fresh install: what Solunivo is in two lines,
+ * The first screen of a fresh install: what Maytide is in two lines,
  * and two doors — set up from scratch, or copy a setup from the Mac by
  * its settings code. Skip goes straight to the calendar, where the
  * Getting started card picks the setup up again. A code that arrived
@@ -49,11 +49,11 @@ export function SetupWelcome() {
       <View style={styles.hero}>
         <Image accessibilityIgnoresInvertColors source={logo} style={styles.logo} />
         <Text accessibilityRole="header" style={styles.title}>
-          Welcome to Solunivo
+          Welcome to Maytide
         </Text>
         <Text style={styles.lead}>
           Your Google calendars, Apple Calendar and Reminders, side by side. Everything stays on
-          this iPhone — there is no Solunivo server.
+          this iPhone — there is no Maytide server.
         </Text>
       </View>
       <View style={styles.doors}>
@@ -67,7 +67,7 @@ export function SetupWelcome() {
         />
         <Door
           onPress={() => router.push('/setup/copy')}
-          subtitle="Already using Solunivo there? Scan its code and skip the setup"
+          subtitle="Already using Maytide there? Scan its code and skip the setup"
           symbol="qrcode.viewfinder"
           testID="setup-copy"
           title="Copy from your Mac"

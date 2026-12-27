@@ -810,14 +810,14 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     await cdp.type('[data-testid="agent-name"]', name);
     await click(cdp, '[data-testid="agent-create"]');
     const token = await cdp.waitForValue(($) => $.text('[data-testid="agent-token"]'));
-    expect(token).toMatch(/^sol_[\w-]{43}$/u);
+    expect(token).toMatch(/^may_[\w-]{43}$/u);
     const config = JSON.parse(
       await cdp.evaluate(($) => $.el('[data-testid="agent-mcp-config"]')!.textContent),
     ) as { mcpServers: Record<string, { args: Array<string>; env: Record<string, string> }> };
     // The harness runs the app unpackaged, which names itself as a dev build.
-    const entry = config.mcpServers['solunivo-dev'];
+    const entry = config.mcpServers['maytide-dev'];
     expect(entry?.args.at(-1)).toBe('mcp');
-    expect(entry?.env).toEqual({ SOLUNIVO_AGENT_TOKEN: token });
+    expect(entry?.env).toEqual({ MAYTIDE_AGENT_TOKEN: token });
 
     // A new agent can connect and sees nothing.
     expect(json<Listed<CalendarRow>>(await runAgentCli(app, token, ['list_calendars']))).toEqual({
@@ -881,9 +881,9 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     await app.closeSettings();
   });
 
-  it('Settings → Agents: installs the solunivo-dev command, removes it, and leaves another program alone', async () => {
+  it('Settings → Agents: installs the maytide-dev command, removes it, and leaves another program alone', async () => {
     // The harness points the folder under the temp profile; a retried run starts without a link.
-    const link = join(app.commandDir, 'solunivo-dev');
+    const link = join(app.commandDir, 'maytide-dev');
     rmSync(link, { force: true });
     const cdp = await app.openSettings('agents');
     const line = '[data-testid="agents-command"]';
@@ -898,16 +898,16 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     // The folder is writable, so no password dialog: the link points at the wrapper.
     await click(cdp, '[data-testid="agents-command-install"]');
     await kind('installed');
-    expect(readlinkSync(link)).toMatch(/\/resources\/solunivo-cli$/u);
+    expect(readlinkSync(link)).toMatch(/\/resources\/maytide-cli$/u);
     expect(await cdp.evaluate(($) => $.text('[data-testid="agents-command-text"]'))).toBe(
-      `The solunivo-dev command is installed at ${link}.`,
+      `The maytide-dev command is installed at ${link}.`,
     );
 
     await click(cdp, '[data-testid="agents-command-remove"]');
     await kind('absent');
     expect(existsSync(link)).toBe(false);
 
-    // Something that is not Solunivo's at that name: nothing is offered.
+    // Something that is not Maytide's at that name: nothing is offered.
     await app.closeSettings();
     writeFileSync(link, '#!/bin/sh\n');
     try {
@@ -927,11 +927,11 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
 
   it('the relay answers --version and --help without a token or a running app', async () => {
     expect((await runBare(['--version'])).stdout).toMatch(/^\d+\.\d+\.\d+/u);
-    expect((await runBare(['--help'])).stdout).toContain('solunivo-cli mcp');
-    // Through the PATH link the wrapper names it `solunivo`, and so does the usage.
-    const linked = (await runBare(['--help'], { SOLUNIVO_CLI_NAME: 'solunivo' })).stdout;
-    expect(linked).toContain('  solunivo mcp');
-    expect(linked).not.toContain('solunivo-cli');
+    expect((await runBare(['--help'])).stdout).toContain('maytide-cli mcp');
+    // Through the PATH link the wrapper names it `maytide`, and so does the usage.
+    const linked = (await runBare(['--help'], { MAYTIDE_CLI_NAME: 'maytide' })).stdout;
+    expect(linked).toContain('  maytide mcp');
+    expect(linked).not.toContain('maytide-cli');
     // A command without a token is refused before anything is contacted.
     expect((await runBare(['list_calendars'])).code).toBe(2);
   });

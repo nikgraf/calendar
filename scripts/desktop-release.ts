@@ -14,12 +14,12 @@
  *   node scripts/desktop-release.ts newer <candidate> <current>
  *     Prints yes when the candidate is the newer version, no otherwise.
  *   node scripts/desktop-release.ts production <now> <was> <latest> <yes|no>
- *     Prints yes when a push to main releases Solunivo at <now>: <was> is
+ *     Prints yes when a push to main releases Maytide at <now>: <was> is
  *     the version at the commit before, <latest> the release marked latest
  *     (without its v), the last whether tag v<now> exists. An empty
  *     <now>, <was> or <latest> means unknown or none.
  *   node scripts/desktop-release.ts publish <version> <none|draft|published> <latest>
- *     Prints what the release job does with Solunivo at <version>, given
+ *     Prints what the release job does with Maytide at <version>, given
  *     its release on GitHub and the version marked latest (empty: none):
  *     publish, replaceDraft or skip.
  *   node scripts/desktop-release.ts notes <version>

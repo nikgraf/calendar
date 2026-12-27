@@ -17,7 +17,7 @@ export const EventNotificationSettings = Schema.Struct({
   enabled: Schema.Boolean,
   /**
    * Calendar.app already fires the alarms of Apple Calendar events
-   * system-wide; on means Solunivo shows them too (twice, for most people).
+   * system-wide; on means Maytide shows them too (twice, for most people).
    */
   includeAppleCalendar: Schema.Boolean,
   /**
@@ -92,7 +92,7 @@ export const TaskNotificationSettings = Schema.Struct({
   enabled: Schema.Boolean,
   /**
    * The Reminders app already notifies for a reminder that has an alert;
-   * on means Solunivo notifies for every Apple Reminder too.
+   * on means Maytide notifies for every Apple Reminder too.
    */
   includeAppleReminders: Schema.Boolean,
   /** 'HH:MM' on the device's clock: when a task without a time of its own notifies on its due day. */

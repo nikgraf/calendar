@@ -4,31 +4,31 @@ import { shortPath } from '../settingsTransfer.ts';
 import { agentsErrorMessage } from './agentActions.ts';
 import { Button } from '../ui/Button.tsx';
 
-/** The app a wrapper path belongs to: `…/Solunivo.app`. */
+/** The app a wrapper path belongs to: `…/Maytide.app`. */
 const bundleOf = (wrapper: string): string =>
-  wrapper.replace(/\/Contents\/Resources\/solunivo-cli$/u, '');
+  wrapper.replace(/\/Contents\/Resources\/maytide-cli$/u, '');
 
 /** What the line says about the command `name`, in each state that is offered. */
 const commandText = (link: Exclude<CommandLink, { kind: 'notOffered' }>, name: string): string => {
   switch (link.kind) {
     case 'absent':
-      return `Install the ${name} command to call Solunivo from a shell.`;
+      return `Install the ${name} command to call Maytide from a shell.`;
     case 'installed':
       return `The ${name} command is installed at ${link.path}.`;
     case 'otherCopy':
-      return `${link.path} runs another copy of Solunivo (${shortPath(bundleOf(link.target))}).`;
+      return `${link.path} runs another copy of Maytide (${shortPath(bundleOf(link.target))}).`;
     case 'taken':
-      return `${link.path} is another program, so Solunivo does not install its command there.`;
+      return `${link.path} is another program, so Maytide does not install its command there.`;
     case 'translocated':
-      return `To install the ${name} command, move Solunivo to the Applications folder and open it from there.`;
+      return `To install the ${name} command, move Maytide to the Applications folder and open it from there.`;
     case 'unreadable':
-      return `Solunivo cannot tell whether its command is installed at ${link.path}: ${link.reason}`;
+      return `Maytide cannot tell whether its command is installed at ${link.path}: ${link.reason}`;
   }
 };
 
 /**
- * Settings › Agents: the `solunivo` command on PATH (`name`, which is
- * `solunivo-beta` for Beta), one quiet line under
+ * Settings › Agents: the `maytide` command on PATH (`name`, which is
+ * `maytide-beta` for Beta), one quiet line under
  * the gateway's status. Install and Remove may bring up macOS's password
  * dialog (hence the ellipsis); declining it changes nothing and says
  * nothing. A run from source offers nothing (`notOffered`).

@@ -93,9 +93,9 @@ export const BLOCKED_LOG_SIZE = 100;
 
 const DENIED_MESSAGE: Record<DeniedReason, string> = {
   guests:
-    'This write reaches other people (the event has or gains guests) and this agent may not do that. The user can allow it in Solunivo → Settings → Agents.',
+    'This write reaches other people (the event has or gains guests) and this agent may not do that. The user can allow it in Maytide → Settings → Agents.',
   level:
-    'This agent may read here but not write. The user can change that in Solunivo → Settings → Agents.',
+    'This agent may read here but not write. The user can change that in Maytide → Settings → Agents.',
   readOnly: 'The calendar or list is read-only at its provider; nothing can be written to it.',
 };
 
@@ -232,7 +232,7 @@ export const requestView = (
     case 'pending': {
       return {
         message:
-          'Waiting for the user to approve this in Solunivo. Do not send the write again; call get_request with this requestId to see the outcome.',
+          'Waiting for the user to approve this in Maytide. Do not send the write again; call get_request with this requestId to see the outcome.',
         requestId: request.id,
         status: 'pending_approval',
       };
@@ -594,8 +594,7 @@ export const recoverInterruptedRequests: Effect.Effect<void, never, AgentRequest
     const now = yield* Clock.currentTimeMillis;
     yield* (yield* AgentRequestRepo).failInterrupted(now, {
       code: 'Failed',
-      message:
-        'Solunivo quit while this was being written; check the calendar before asking again.',
+      message: 'Maytide quit while this was being written; check the calendar before asking again.',
     });
   },
 ).pipe(Effect.catchCause((cause) => Effect.logWarning('agent request recovery failed', cause)));

@@ -68,9 +68,9 @@ export const withConsistentGeo = (record: EventRecord): EventRecord =>
 
 /** Keys in Google's extendedProperties.private (each ≤ 44 chars). */
 export const GEO_PROPERTY_KEYS = {
-  coordinates: 'solunivo.geo',
-  name: 'solunivo.geoName',
-  source: 'solunivo.geoSource',
+  coordinates: 'maytide.geo',
+  name: 'maytide.geoName',
+  source: 'maytide.geoSource',
 } as const;
 
 /** Google silently truncates longer values, which would break the source match. */

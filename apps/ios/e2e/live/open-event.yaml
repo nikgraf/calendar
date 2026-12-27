@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Open the event whose block matches BLOCK in the edit sheet (shared)
 ---
 # The day grid scrolls, and Maestro counts a block outside its viewport as

@@ -18,8 +18,8 @@ const decoded = (path: string): string => {
  * the router itself just stays on the calendar instead of showing an
  * unmatched-route screen.
  *
- * A settings code that is the URL (the Camera app's "Open in Solunivo":
- * `SOLUNIVO:1:…` parses as a `solunivo:` URL) is read where the person
+ * A settings code that is the URL (the Camera app's "Open in Maytide":
+ * `MAYTIDE:1:…` parses as a `maytide:` URL) is read where the person
  * is: in a running app it moves nothing (null) — sending it to `/` would
  * close the setup whose copy step is waiting for it — and only a cold
  * start gets the calendar. A share's own URL carries no text (the
@@ -37,7 +37,7 @@ export function redirectSystemPath({
   initial: boolean;
   path: string;
 }): string | null {
-  if (/^solunivo:/i.test(path) && extractSettingsCode(decoded(path))) {
+  if (/^maytide:/i.test(path) && extractSettingsCode(decoded(path))) {
     return initial ? '/' : null;
   }
   if (!initial && awaitingCode() && /expo-sharing|capture-fixture/i.test(path)) {

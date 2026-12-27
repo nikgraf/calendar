@@ -22,7 +22,7 @@ type CameraModule = NonNullable<ReturnType<typeof loadCamera>>;
 
 /**
  * - idle: the button; nothing asked yet.
- * - denied: iOS said no; Settings › Solunivo changes it.
+ * - denied: iOS said no; Settings › Maytide changes it.
  * - missing: a binary without the camera module, or no camera here.
  */
 type ScannerState =
@@ -92,7 +92,7 @@ export function CodeScanner({
       <CapsuleButton label={label} onPress={() => void start()} testID="code-scan" />
       {state.kind === 'denied' ? (
         <Text style={styles.note} testID="code-camera-note">
-          Camera access is off — allow it in Settings › Solunivo, or paste the code.{' '}
+          Camera access is off — allow it in Settings › Maytide, or paste the code.{' '}
           <Text onPress={() => void Linking.openSettings()} style={styles.link}>
             Open Settings
           </Text>

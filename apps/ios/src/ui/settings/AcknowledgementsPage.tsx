@@ -12,7 +12,7 @@ const USED: ReadonlyArray<LicenceId> = [
  * Settings › Acknowledgements: the models, libraries and typeface whose
  * licences ask to be credited (`acknowledgements.ts`, the Mac's About
  * panel and THIRD_PARTY_NOTICES.md list the same): who made each, what
- * Solunivo does with it, what was changed and its copyright line; a row
+ * Maytide does with it, what was changed and its copyright line; a row
  * opens its page. The licence texts follow in full.
  */
 export function AcknowledgementsPage() {

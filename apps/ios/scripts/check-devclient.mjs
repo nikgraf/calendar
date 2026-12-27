@@ -28,9 +28,9 @@ const run = (command, args) =>
 
 let container;
 try {
-  container = run('xcrun', ['simctl', 'get_app_container', 'booted', 'com.solunivo.app.dev']);
+  container = run('xcrun', ['simctl', 'get_app_container', 'booted', 'app.maytide.dev']);
 } catch {
-  warn('[check-devclient] no booted simulator with Solunivo Dev installed — skipping');
+  warn('[check-devclient] no booted simulator with Maytide Dev installed — skipping');
   process.exit(0);
 }
 // The fingerprint the build was made for. Not Expo.plist's

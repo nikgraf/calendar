@@ -25,14 +25,14 @@ describe('betaVersion', () => {
 
 describe('zipName', () => {
   it('has no space in Beta’s name, which GitHub would turn into a dot', () => {
-    expect(zipName('beta', '0.2.0-beta.531')).toBe('Solunivo-Beta-0.2.0-beta.531-arm64.zip');
-    expect(zipName('production', '0.2.0')).toBe('Solunivo-0.2.0-arm64.zip');
+    expect(zipName('beta', '0.2.0-beta.531')).toBe('Maytide-Beta-0.2.0-beta.531-arm64.zip');
+    expect(zipName('production', '0.2.0')).toBe('Maytide-0.2.0-arm64.zip');
   });
 
   it('names no platform, so update.electronjs.org never hands a release to a 0.1.0 build', () => {
     // What update.electronjs.org serves a Mac (its src/asset-platform.ts).
-    // The 0.1.0 builds still ask it every hour, and a release would move
-    // them into an empty profile without the switch the docs ask for.
+    // The 0.1.0 test builds still ask it every hour, and they cannot
+    // install a release: it carries another bundle id.
     const servedToMacs = /.*-(mac|darwin|osx).*\.zip$/iu;
     expect(servedToMacs.test(zipName('production', '0.2.0'))).toBe(false);
     expect(servedToMacs.test(zipName('beta', '0.2.0-beta.531'))).toBe(false);
@@ -92,27 +92,27 @@ describe('betaZipsToDelete', () => {
       betaZipsToDelete(
         [
           'RELEASES.json',
-          'Solunivo-Beta-0.2.0-beta.99-arm64.zip',
-          'Solunivo-Beta-0.2.0-beta.100-arm64.zip',
-          'Solunivo-Beta-0.2.0-beta.101-arm64.zip',
-          'Solunivo-Beta-0.1.0-beta.98-arm64.zip',
+          'Maytide-Beta-0.2.0-beta.99-arm64.zip',
+          'Maytide-Beta-0.2.0-beta.100-arm64.zip',
+          'Maytide-Beta-0.2.0-beta.101-arm64.zip',
+          'Maytide-Beta-0.1.0-beta.98-arm64.zip',
         ],
         2,
       ),
-    ).toEqual(['Solunivo-Beta-0.2.0-beta.99-arm64.zip', 'Solunivo-Beta-0.1.0-beta.98-arm64.zip']);
+    ).toEqual(['Maytide-Beta-0.2.0-beta.99-arm64.zip', 'Maytide-Beta-0.1.0-beta.98-arm64.zip']);
   });
 
   it('puts a bumped version above every earlier Beta number', () => {
     expect(
       betaZipsToDelete(
-        ['Solunivo-Beta-0.1.0-beta.600-arm64.zip', 'Solunivo-Beta-0.2.0-beta.601-arm64.zip'],
+        ['Maytide-Beta-0.1.0-beta.600-arm64.zip', 'Maytide-Beta-0.2.0-beta.601-arm64.zip'],
         1,
       ),
-    ).toEqual(['Solunivo-Beta-0.1.0-beta.600-arm64.zip']);
+    ).toEqual(['Maytide-Beta-0.1.0-beta.600-arm64.zip']);
   });
 
   it('leaves assets it does not recognise', () => {
-    expect(betaZipsToDelete(['notes.txt', 'Solunivo-0.2.0-arm64.zip'], 0)).toEqual([]);
+    expect(betaZipsToDelete(['notes.txt', 'Maytide-0.2.0-arm64.zip'], 0)).toEqual([]);
   });
 });
 

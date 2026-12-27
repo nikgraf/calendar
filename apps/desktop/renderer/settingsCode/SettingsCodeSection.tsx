@@ -14,9 +14,9 @@ export function SettingsCodeSection() {
     <section className="rounded-popover bg-surface-subtle p-4" data-testid="settings-code-section">
       <h2 className="font-medium">Copy to iPhone</h2>
       <p className="mt-1 text-sm text-ink-secondary">
-        Show this code to Solunivo on the iPhone: its welcome screen offers “Copy from your Mac”,
-        and Settings › Settings File › Read Code from Your Mac reads it any time. It holds account
-        addresses and calendar choices, never passwords or tokens — read it with Solunivo, not the
+        Show this code to Maytide on the iPhone: its welcome screen offers “Copy from your Mac”, and
+        Settings › Settings File › Read Code from Your Mac reads it any time. It holds account
+        addresses and calendar choices, never passwords or tokens — read it with Maytide, not the
         Camera app.
       </p>
       <div className="mt-3 flex flex-col">

@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Create with AI runs its demo before the Assistant's model is here
 tags:
   - ci
@@ -11,8 +11,8 @@ tags:
 # bundle without the fixture ignores the link, and the flow passes
 # without asserting.
 - runFlow: ../common/launch.yaml
-- openLink: 'solunivo-dev://onboarding-fixture?assistant=absent'
-# The "Open in Solunivo Dev?" alert, as in flow 26.
+- openLink: 'maytide-dev://onboarding-fixture?assistant=absent'
+# The "Open in Maytide Dev?" alert, as in flow 26.
 - extendedWaitUntil:
     visible: 'Open'
     timeout: 15000
