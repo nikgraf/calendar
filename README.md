@@ -1,6 +1,6 @@
 # Hook checks
 
-**44 of 185 files with React state are checked at their current version.** Updated 2026-12-27 02:24 UTC.
+**44 of 185 files with React state are checked at their current version.** Updated 2026-12-27 02:30 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -77,7 +77,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/BirthdayReminderList.tsx` | [fixed](reports/017.md) | 2026-12-26 | `6563035d` | [#557](https://github.com/nikgraf/calendar/pull/557) |
 | `apps/desktop/renderer/MirrorsSection.tsx` | [fixed](reports/018.md) | 2026-12-26 | `cb668642` | [#558](https://github.com/nikgraf/calendar/pull/558) |
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | [rare bug](reports/019.md) | 2026-12-26 | `2666be81` |  |
-| `apps/desktop/renderer/calendar/WeekView.tsx` | [fixed](reports/020.md) | 2026-12-27 | `2666be81` |  |
+| `apps/desktop/renderer/calendar/WeekView.tsx` | [fixed](reports/020.md) | 2026-12-27 | `76e11c63` | [#560](https://github.com/nikgraf/calendar/pull/560) |
 | `apps/desktop/renderer/agents/AgentsSection.tsx` | [fixed](reports/021.md) | 2026-12-27 | `6d511425` | [#559](https://github.com/nikgraf/calendar/pull/559) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
@@ -89,7 +89,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/UnsyncedPage.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
-| `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | [rare bug](reports/020.md) | 2026-12-27 | `2666be81` |  |
+| `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | [rare bug](reports/020.md) | 2026-12-27 | `76e11c63` | [#560](https://github.com/nikgraf/calendar/pull/560) |
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
