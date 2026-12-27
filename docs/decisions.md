@@ -657,6 +657,12 @@ These choices still shape Maytide. For how they work, see the
   locking the Delete dialog, which can take minutes and would not help the
   iPhone. Open: the iPhone's editor still has the slow-save and months bugs,
   and moving a mirror twice within a day pauses it.
+- **New agent tokens stay on show** (2026-12-26, #559). Each new token stays
+  in Settings until its Done, or until its agent is removed. Done, Approve
+  and Decline are off for a moment after the panels move. A calendar that
+  became read-only keeps offering the level it was given, since the agent
+  can still read it. Rejected: blocking Add until the last token is put
+  away. Open: closing Settings still drops tokens that were not copied.
 - **Deleting a mirror on the iPhone** (2026-12-27, #563). The page says
   Deleting… and goes back only while it is the screen on top. A deletion can
   take minutes, and its late step back closed whatever was open by then.

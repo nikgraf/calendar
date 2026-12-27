@@ -7,6 +7,7 @@ import {
   GUESTS_OPTIONS,
   LEVEL_LABEL,
   mcpConfigSnippet,
+  offeredLevels,
   rebasePolicy,
   TASK_LIST_LEVELS,
   taskListOverride,
@@ -69,17 +70,49 @@ const STATUS_LABEL: Record<AgentRequestView['status'], string> = {
   pending: 'Waiting for you',
 };
 
+/** A token the app cannot show again, and whose it is. */
+interface NewToken {
+  readonly agentId: string;
+  readonly name: string;
+  readonly token: string;
+}
+
+/** Turns true ARM_DELAY_MS after the mount, as in the approval dialog. */
+const useArmed = (): boolean => {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setArmed(true), ARM_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return armed;
+};
+
+/**
+ * Puts one token away, inert for a moment after it mounts. Keyed by every
+ * token on show: when one is put away the next panel slides up, and the
+ * second click of a double click must not put that one away unread.
+ */
+function TokenDone({ onDone }: { onDone: () => void }) {
+  const armed = useArmed();
+  return (
+    <Button className="mt-3" data-testid="agent-token-done" disabled={!armed} onClick={onDone}>
+      Done
+    </Button>
+  );
+}
+
 /** Shown once, right after a token was created or replaced. */
 function TokenPanel({
   command,
-  name,
   onDone,
-  token,
+  onShow,
+  shown: { name, token },
 }: {
   command: AgentsState['command'];
-  name: string;
   onDone: () => void;
-  token: string;
+  /** Every token on show, as one key. */
+  onShow: string;
+  shown: NewToken;
 }) {
   return (
     <div className={`${CALLOUT_CLASS.warning} mt-3 p-3`} data-testid="agent-token-panel">
@@ -99,9 +132,7 @@ function TokenPanel({
         testId="agent-cli-example"
         text={cliExample(command, token)}
       />
-      <Button className="mt-3" onClick={onDone}>
-        Done
-      </Button>
+      <TokenDone key={onShow} onDone={onDone} />
     </div>
   );
 }
@@ -188,10 +219,7 @@ function GrantEditor({
         <ul className="mt-2 space-y-1">
           {calendars.map((calendar) => {
             const target = { accountId: calendar.accountId, calendarId: calendar.id };
-            // A calendar the provider keeps read-only can never be written to.
-            const levels = isCalendarWritable(calendar)
-              ? CALENDAR_LEVELS
-              : CALENDAR_LEVELS.filter((level) => level !== 'ask' && level !== 'write');
+            const override = calendarOverride(policy, target);
             return (
               <li
                 className="flex items-center gap-2 text-sm"
@@ -211,10 +239,10 @@ function GrantEditor({
                   <LevelSelect
                     ariaLabel={`Access to ${calendar.summary}`}
                     defaultLevel={policy.calendarDefault}
-                    levels={levels}
+                    levels={offeredLevels(CALENDAR_LEVELS, isCalendarWritable(calendar), override)}
                     onChange={(level) => save(withCalendarLevel(policy, target, level))}
                     testId={`agent-calendar-${calendar.id}`}
-                    value={calendarOverride(policy, target)}
+                    value={override}
                   />
                 ) : (
                   <span className="text-xs text-ink-secondary">
@@ -241,9 +269,7 @@ function GrantEditor({
         <ul className="mt-2 space-y-1">
           {taskLists.map((list) => {
             const target = { accountId: list.accountId, taskListId: list.id };
-            const levels = isTaskListWritable(list)
-              ? TASK_LIST_LEVELS
-              : TASK_LIST_LEVELS.filter((level) => level !== 'ask' && level !== 'write');
+            const override = taskListOverride(policy, target);
             return (
               <li className="flex items-center gap-2 text-sm" key={`${list.accountId}:${list.id}`}>
                 <span className="min-w-0 flex-1 truncate">
@@ -256,10 +282,10 @@ function GrantEditor({
                   <LevelSelect<TaskListLevel>
                     ariaLabel={`Access to ${list.title}`}
                     defaultLevel={policy.taskListDefault}
-                    levels={levels}
+                    levels={offeredLevels(TASK_LIST_LEVELS, isTaskListWritable(list), override)}
                     onChange={(level) => save(withTaskListLevel(policy, target, level))}
                     testId={`agent-list-${list.id}`}
-                    value={taskListOverride(policy, target)}
+                    value={override}
                   />
                 ) : (
                   <span className="text-xs text-ink-secondary">
@@ -344,7 +370,9 @@ export function AgentsSection() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [fresh, setFresh] = useState<{ name: string; token: string } | null>(null);
+  // Every token not put away yet, one per agent: another agent's new token
+  // must not take the place of one that cannot be shown again.
+  const [tokens, setTokens] = useState<ReadonlyArray<NewToken>>([]);
   const [asking, setAsking] = useState<{ action: AgentAction; id: string } | null>(null);
 
   if (!state) {
@@ -374,11 +402,17 @@ export function AgentsSection() {
     }
   };
 
+  const dropToken = (agentId: string) =>
+    setTokens((shown) => shown.filter((entry) => entry.agentId !== agentId));
+  // An agent's replaced token stopped working: the new one takes its place.
+  const showToken = (next: NewToken) =>
+    setTokens((shown) => [...shown.filter((entry) => entry.agentId !== next.agentId), next]);
+
   const create = () =>
     attempt(async () => {
       const created = await window.calendarBridge.agentsCreate(name.trim());
       setName('');
-      setFresh({ name: created.agent.name, token: created.token });
+      showToken({ agentId: created.agent.id, name: created.agent.name, token: created.token });
       setOpenId(created.agent.id);
     });
 
@@ -386,23 +420,27 @@ export function AgentsSection() {
     attempt(async () => {
       const rotated = await window.calendarBridge.agentsRotate(agent.id);
       if (rotated) {
-        setFresh({ name: agent.name, token: rotated.token });
+        showToken({ agentId: agent.id, name: agent.name, token: rotated.token });
       }
     });
 
   const remove = (agent: AgentView) =>
     attempt(async () => {
       await window.calendarBridge.agentsRemove(agent.id);
-      setOpenId(null);
+      // Only what is the agent's goes with it.
+      dropToken(agent.id);
+      setOpenId((open) => (open === agent.id ? null : open));
     });
 
   const decide = (request: AgentRequestView, decision: 'approve' | 'deny') =>
     attempt(async () => {
       await window.calendarBridge.agentsDecide(request.id, decision);
     });
-  // Answering one request moves the next into its place under the
-  // pointer; every row disarms whenever the list changes (PendingChoice).
-  const pendingIds = state.pending.map((request) => request.id).join(' ');
+  const tokensOnShow = tokens.map((entry) => entry.token).join(' ');
+  // Answering one request, or putting a token above away, moves another
+  // request under the pointer; every row disarms whenever the requests or
+  // the tokens change (PendingChoice).
+  const pendingKey = [...state.pending.map((request) => request.id), tokensOnShow].join(' ');
 
   return (
     <section className="rounded-popover bg-surface-subtle p-4" data-testid="agents-section">
@@ -499,14 +537,15 @@ export function AgentsSection() {
         </ul>
       )}
 
-      {fresh ? (
+      {tokens.map((shown) => (
         <TokenPanel
           command={state.command}
-          name={fresh.name}
-          onDone={() => setFresh(null)}
-          token={fresh.token}
+          key={shown.token}
+          onDone={() => dropToken(shown.agentId)}
+          onShow={tokensOnShow}
+          shown={shown}
         />
-      ) : null}
+      ))}
 
       <form
         className="mt-3 flex gap-2"
@@ -556,8 +595,8 @@ export function AgentsSection() {
                 </ul>
                 <PendingChoice
                   busy={busy}
-                  // Remounted whenever the list changes, so it starts disarmed.
-                  key={pendingIds}
+                  // Remounted whenever either list changes, so it starts disarmed.
+                  key={pendingKey}
                   onApprove={() => void decide(request, 'approve')}
                   onDecline={() => void decide(request, 'deny')}
                 />
@@ -599,9 +638,9 @@ export function AgentsSection() {
 
 /**
  * Decline / Approve for one waiting request, inert for ARM_DELAY_MS after
- * it mounts — as in the approval dialog. Keyed by the whole list: when an
- * answered request leaves and the next slides up, the second click of a
- * double click lands on buttons that are not armed yet.
+ * it mounts — as in the approval dialog. Keyed by the whole list and the
+ * tokens shown above it: when one of either leaves and a request slides up,
+ * the second click of a double click lands on buttons that are not armed yet.
  */
 function PendingChoice({
   busy,
@@ -612,11 +651,7 @@ function PendingChoice({
   onApprove: () => void;
   onDecline: () => void;
 }) {
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setArmed(true), ARM_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, []);
+  const armed = useArmed();
   return (
     <div className="mt-2 flex gap-2">
       <Button data-testid="agent-pending-decline" disabled={busy || !armed} onClick={onDecline}>

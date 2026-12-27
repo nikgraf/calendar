@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { calendarLevel, EMPTY_POLICY, taskListLevel } from './policy.ts';
 import {
+  CALENDAR_LEVELS,
   calendarOverride,
   cliExample,
   mcpConfigSnippet,
+  offeredLevels,
   rebasePolicy,
+  TASK_LIST_LEVELS,
   taskListOverride,
   withCalendarLevel,
   withTaskListLevel,
@@ -35,6 +38,20 @@ describe('editing a grant', () => {
     const granted = withTaskListLevel(EMPTY_POLICY, inbox, 'ask');
     expect(taskListOverride(granted, inbox)).toBe('ask');
     expect(taskListLevel(withTaskListLevel(granted, inbox, undefined), inbox)).toBe('none');
+  });
+});
+
+describe('the levels offered', () => {
+  it('leave writing out where the provider refuses it, bar a level given before', () => {
+    expect(offeredLevels(CALENDAR_LEVELS, true, undefined)).toEqual(CALENDAR_LEVELS);
+    expect(offeredLevels(CALENDAR_LEVELS, false, undefined)).toEqual(['none', 'freeBusy', 'read']);
+    expect(offeredLevels(CALENDAR_LEVELS, false, 'write')).toEqual([
+      'none',
+      'freeBusy',
+      'read',
+      'write',
+    ]);
+    expect(offeredLevels(TASK_LIST_LEVELS, false, 'ask')).toEqual(['none', 'read', 'ask']);
   });
 });
 

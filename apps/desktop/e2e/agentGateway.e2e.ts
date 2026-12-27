@@ -881,6 +881,151 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     await app.closeSettings();
   });
 
+  it('Settings → Agents: each new token stays until it is put away or its agent removed', async () => {
+    const cdp = await app.openSettings('agents');
+    const shown = () =>
+      cdp.evaluate(($) => $.all('[data-testid="agent-token"]').map((token) => token.textContent));
+    const add = async (name: string): Promise<string> => {
+      // The form comes with the loaded list, and Add is off while a request runs.
+      await cdp.waitUntil(($) => $.has('[data-testid="agent-name"]'));
+      const before = await shown();
+      await cdp.type('[data-testid="agent-name"]', name);
+      await cdp.waitUntil(
+        ($) => $.el<HTMLButtonElement>('[data-testid="agent-create"]')?.disabled === false,
+      );
+      await click(cdp, '[data-testid="agent-create"]');
+      return cdp.waitForValue(
+        ($, known: ReadonlyArray<string>) =>
+          $.all('[data-testid="agent-token"]')
+            .map((token) => token.textContent)
+            .find((token) => !known.includes(token)),
+        before,
+      );
+    };
+    const press = async (agent: string, action: 'remove' | 'rotate') => {
+      const row = `[data-agent-name="${agent}"]`;
+      await cdp.waitUntil(
+        ($, target: string) => $.el<HTMLButtonElement>(target)?.disabled === false,
+        `${row} [data-testid="agent-${action}"]`,
+      );
+      await click(cdp, `${row} [data-testid="agent-${action}"]`);
+      await cdp.waitUntil(
+        ($, target: string) => $.has(target),
+        `${row} [data-testid="agent-confirm-yes"]`,
+      );
+      await click(cdp, `${row} [data-testid="agent-confirm-yes"]`);
+    };
+    const kept = `Kept ${Date.now()}`;
+    const typo = `Typo ${Date.now()}`;
+    try {
+      // The first token is not copied yet when the second agent is added.
+      const first = await add(kept);
+      const second = await add(typo);
+      expect(await shown()).toEqual([first, second]);
+
+      // Removing one agent takes its dead token along, and nothing of the other.
+      await click(cdp, `[data-agent-name="${kept}"] [data-testid="agent-edit"]`);
+      const editor = `[data-agent-name="${kept}"] [data-testid="agent-grant"]`;
+      await cdp.waitUntil(($, target: string) => $.has(target), editor);
+      await press(typo, 'remove');
+      await cdp.waitUntil(($) => $.count('[data-testid="agent-token"]') === 1);
+      expect(await shown()).toEqual([first]);
+      expect(await cdp.evaluate(($, target: string) => $.has(target), editor)).toBe(true);
+
+      // A replaced token takes the place of the one that stopped working.
+      await press(kept, 'rotate');
+      await cdp.waitUntil(
+        ($, old: string) => ![old, ''].includes($.text('[data-testid="agent-token"]')),
+        first,
+      );
+      expect(await shown()).toHaveLength(1);
+
+      // Putting one away slides the next one's Done under the pointer: a
+      // double click must not put that one away too.
+      const third = await add(typo);
+      // Every one of them: the panel that stays has to disarm again.
+      const doneIsOn = () =>
+        cdp.waitUntil(($) =>
+          $.all<HTMLButtonElement>('[data-testid="agent-token-done"]').every(
+            (button) => !button.disabled,
+          ),
+        );
+      await doneIsOn();
+      await click(cdp, '[data-testid="agent-token-done"]');
+      await click(cdp, '[data-testid="agent-token-done"]');
+      expect(await shown()).toEqual([third]);
+      await doneIsOn();
+      await click(cdp, '[data-testid="agent-token-done"]');
+      await cdp.waitUntil(($) => !$.has('[data-testid="agent-token-panel"]'));
+      for (const name of [kept, typo]) {
+        await press(name, 'remove');
+        await cdp.waitUntil(($, row: string) => !$.has(row), `[data-agent-name="${name}"]`);
+      }
+    } finally {
+      await app.closeSettings();
+    }
+  });
+
+  it('Settings → Agents: putting a token away disarms the requests that slide up', async () => {
+    const work = await calendarRef(app, ASKER, 'Work');
+    const ask = runAgentCli(app, ASKER, newEvent(work, 'Asked supper', 20));
+    const cdp = await app.openSettings('agents');
+    const enabled = (testId: string) =>
+      cdp.waitUntil(
+        ($, target: string) => $.el<HTMLButtonElement>(target)?.disabled === false,
+        `[data-testid="${testId}"]`,
+      );
+    const name = `Passing ${Date.now()}`;
+    const row = `[data-agent-name="${name}"]`;
+    try {
+      await cdp.waitUntil(($) => $.has('[data-testid="agent-pending-row"]'));
+      await cdp.type('[data-testid="agent-name"]', name);
+      await enabled('agent-create');
+      await click(cdp, '[data-testid="agent-create"]');
+      await enabled('agent-token-done');
+      await enabled('agent-pending-approve');
+      await click(cdp, '[data-testid="agent-token-done"]');
+      expect(
+        await cdp.evaluate(($) => [
+          $.has('[data-testid="agent-token-panel"]'),
+          $.el<HTMLButtonElement>('[data-testid="agent-pending-approve"]')?.disabled,
+        ]),
+      ).toEqual([false, true]);
+
+      await enabled('agent-pending-decline');
+      await click(cdp, '[data-testid="agent-pending-decline"]');
+      expect((await ask).code).toBe(1);
+      await cdp.waitUntil(
+        ($, target: string) => $.el<HTMLButtonElement>(target)?.disabled === false,
+        `${row} [data-testid="agent-remove"]`,
+      );
+      await click(cdp, `${row} [data-testid="agent-remove"]`);
+      await cdp.waitUntil(
+        ($, target: string) => $.has(target),
+        `${row} [data-testid="agent-confirm-yes"]`,
+      );
+      await click(cdp, `${row} [data-testid="agent-confirm-yes"]`);
+      await cdp.waitUntil(($, target: string) => !$.has(target), row);
+    } finally {
+      await app.closeSettings();
+    }
+  });
+
+  it('Settings → Agents: a calendar that became read-only still shows the access given to it', async () => {
+    const cdp = await app.openSettings('agents');
+    const row = '[data-agent-name="Writer"]';
+    try {
+      await cdp.waitUntil(($, target: string) => $.has(target), row);
+      await click(cdp, `${row} [data-testid="agent-edit"]`);
+      const team = `${row} [data-testid="agent-calendar-cal-team"]`;
+      await cdp.waitUntil(($, target: string) => $.has(target), team);
+      // Team is read-only, and Writer was given "Read and write": it still reads it.
+      expect(await cdp.evaluate(($, target: string) => $.value(target), team)).toBe('write');
+    } finally {
+      await app.closeSettings();
+    }
+  });
+
   it('Settings → Agents: installs the maytide-dev command, removes it, and leaves another program alone', async () => {
     // The harness points the folder under the temp profile; a retried run starts without a link.
     const link = join(app.commandDir, 'maytide-dev');
