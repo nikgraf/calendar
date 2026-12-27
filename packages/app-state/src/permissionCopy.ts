@@ -18,7 +18,7 @@ export const remindersStatusCopy = (status: string, settingsPath: string): strin
     case 'unavailable':
       return 'Unavailable in this build.';
     case 'writeOnly':
-      return 'Write-only access — full access is needed to show reminders.';
+      return `Write-only access — allow full access under ${settingsPath} › Reminders to show them.`;
     default:
       return status;
   }
@@ -56,7 +56,7 @@ export const appleCalendarStatusCopy = (status: string, settingsPath: string): s
     case 'unavailable':
       return 'Unavailable in this build.';
     case 'writeOnly':
-      return 'Add-only access — full access is needed to show your calendars.';
+      return `Add-only access — allow full access under ${settingsPath} › Calendars to show them.`;
     default:
       return status;
   }
