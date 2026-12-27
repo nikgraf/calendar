@@ -50,6 +50,10 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
   it('opens on a fresh profile and walks Welcome, the sources, Google and Apple Calendar', async () => {
     const { cdp } = app;
     await cdp.waitUntil(($) => $.el('[data-testid="setup-dialog"]')?.dataset.step === 'welcome');
+    // The app's logo, drawn: the built app serves the file and its policy allows it.
+    await cdp.waitUntil(
+      ($) => ($.el<HTMLImageElement>('[data-testid="setup-logo"]')?.naturalWidth ?? 0) > 0,
+    );
     await cdp.clickTestId('setup-start');
     await cdp.waitUntil(($) => $.el('[data-testid="setup-dialog"]')?.dataset.step === 'sources');
     // The button that had focus went with Welcome: focus stays on the

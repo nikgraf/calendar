@@ -18,6 +18,7 @@ import {
   type SetupOutcome,
 } from '@calendar/core';
 import { type ReactNode, useEffect, useReducer, useRef, useState } from 'react';
+import logo from '../../../../brand/icons/maytide.svg?url';
 import { Dialog } from '../Dialog.tsx';
 import { ReadCodePanel } from '../settingsCode/ReadCodePanel.tsx';
 import { type PendingImport, pickSettingsFile } from '../settingsTransfer.ts';
@@ -319,9 +320,14 @@ function Welcome({
         </Button>
       </div>
       <div className="flex flex-col gap-2">
-        <span className="mb-2 flex size-12 items-center justify-center rounded-xl bg-primary text-on-primary">
-          <CalendarIcon size={24} />
-        </span>
+        {/* Pulled left by the icon's own margin, so its paper lines up with the title. */}
+        <img
+          alt=""
+          className="mb-1 -ml-1 size-14"
+          data-testid="setup-logo"
+          draggable={false}
+          src={logo}
+        />
         <h2 className="text-2xl font-semibold tracking-tight">Welcome to Solunivo</h2>
         <p className="text-sm text-ink-secondary">
           Your Google calendars, Apple Calendar and Reminders, side by side. Everything stays on

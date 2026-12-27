@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import logo from '../../../assets/icon.png';
 import { settingsCodeWaiting } from '../../settingsCodeInbox.ts';
 import { Glyph } from '../GroupedList.tsx';
 import { type ThemeColors, useStyles, useTheme } from '../theme.ts';
@@ -17,7 +18,6 @@ import { useSetup } from './SetupContext.tsx';
  */
 export function SetupWelcome() {
   const styles = useStyles(makeStyles);
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { finish } = useSetup();
@@ -47,9 +47,7 @@ export function SetupWelcome() {
         </Pressable>
       </View>
       <View style={styles.hero}>
-        <View style={styles.mark}>
-          <Glyph name="calendar" size={32} tintColor={colors['on-primary']} weight="medium" />
-        </View>
+        <Image accessibilityIgnoresInvertColors source={logo} style={styles.logo} />
         <Text accessibilityRole="header" style={styles.title}>
           Welcome to Solunivo
         </Text>
@@ -189,12 +187,14 @@ const makeStyles = (colors: ThemeColors) =>
       fontSize: 17,
       lineHeight: 24,
     },
-    mark: {
-      alignItems: 'center',
-      backgroundColor: colors.primary,
-      borderRadius: 18,
+    // The app icon is an opaque square: rounded here as iOS rounds it, with
+    // the soft shadow of brand/icons/maytide.svg, which the iOS export drops.
+    // Without it the ivory paper has no edge on the light canvas.
+    logo: {
+      borderCurve: 'continuous',
+      borderRadius: 15,
+      boxShadow: '0 1px 3px rgba(55, 42, 54, 0.2)',
       height: 64,
-      justifyContent: 'center',
       marginBottom: 14,
       width: 64,
     },
