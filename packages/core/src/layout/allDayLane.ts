@@ -22,10 +22,10 @@ export interface PlacedSpan extends AllDaySpan {
 /**
  * The columns an all-day event takes in a strip of days, clipped to it;
  * `null` when it is on none of them. A strip is handed such events too:
- * those of the days before it while its own are read, and, in a zone
- * behind UTC, those of the day after it (all-day events are stored at UTC
- * midnight, which is still the strip's last evening there). Dates are read
- * as `isEventOnDay` reads them.
+ * while its own are read, those of the strip shown before, from either side
+ * of it; and, in a zone behind UTC, those of the day after it (all-day events
+ * are stored at UTC midnight, which is still the strip's last evening there).
+ * Dates are read as `isEventOnDay` reads them.
  */
 export const allDayEventSpan = (
   event: EventRecord,
