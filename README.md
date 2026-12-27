@@ -1,6 +1,6 @@
 # Hook checks
 
-**51 of 185 files with React state are checked at their current version.** Updated 2026-12-27 18:26 UTC.
+**51 of 185 files with React state are checked at their current version.** Updated 2026-12-27 18:32 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -66,7 +66,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/threadEditor.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/useEventDrag.ts` | fixed | 2026-12-24 | `65709618` | [#527](https://github.com/nikgraf/calendar/pull/527) |
 | `packages/app-state/src/editorModel.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
-| `apps/ios/src/ui/EditorHost.tsx` | [fixed](reports/027.md) | 2026-12-27 | `cae325b7` | [#568](https://github.com/nikgraf/calendar/pull/568) |
+| `apps/ios/src/ui/EditorHost.tsx` | [fixed](reports/027.md) | 2026-12-27 | `ccc4ed3e` | [#568](https://github.com/nikgraf/calendar/pull/568) |
 | `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/CalendarApp.tsx` | checked by its PR | | | [#546](https://github.com/nikgraf/calendar/pull/546) |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `2a8373f6` | [#547](https://github.com/nikgraf/calendar/pull/547) |
