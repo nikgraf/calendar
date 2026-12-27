@@ -113,7 +113,8 @@ The licence does not cover:
 
 - **The brand.** The name Maytide, the icon and the logos in
   [`brand/`](brand/README.md) are Naisho GmbH's. They are not for another
-  product, and not for a build you changed.
+  product or for anything you publish. A build you change for your own use
+  under the licence may keep them.
 - **Other people's work.** Each keeps its own licence: Inter in `brand/fonts`
   ([SIL Open Font License](brand/fonts/LICENSE.txt)), the skills that
   `skills-lock.json` lists under `.agents/skills`
