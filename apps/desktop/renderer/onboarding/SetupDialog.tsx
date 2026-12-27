@@ -54,8 +54,10 @@ const stepsFor = (sources: Sources): ReadonlyArray<Step> => [
   ...(sources.reminders ? ['reminders' as const] : []),
 ];
 
-/** Statuses macOS will not ask about again: the step says where to allow, and moves on. */
+/** Statuses macOS will not ask about again: the step says where to allow, and can move on. */
 const BLOCKED = ['denied', 'restricted', 'unavailable', 'writeOnly'];
+/** The blocked ones nobody can change in System Settings: asking again is no use. */
+const FINAL = ['restricted', 'unavailable'];
 
 const readCalendarStatus = () => window.calendarBridge.appleCalendarStatus();
 const readRemindersStatus = () => window.calendarBridge.remindersStatus();
@@ -522,9 +524,10 @@ function Point({ children }: { children: string }) {
 /**
  * The Apple Calendar and Reminders steps, one shape: a preview of what
  * arrives, three points, the note about the one-time prompt, the ask. A
- * grant moves on by itself; "Not now" moves on without one; a refusal, or
- * a Mac without the bridge, says so and leaves Continue; an ask that
- * failed says why and can be made again.
+ * grant moves on by itself; "Not now" moves on without one; a refusal says
+ * where to allow it and can be tried again from there, since only an ask
+ * connects the account; a Mac without the bridge says so and leaves
+ * Continue; an ask that failed says why and can be made again.
  */
 function AppleStep({
   onNext,
@@ -537,16 +540,17 @@ function AppleStep({
   provider: 'calendar' | 'reminders';
   step: { readonly index: number; readonly total: number };
 }) {
-  // Read as the step opens, and after an ask that brought no access; a
-  // change in System Settings reaches the app on its own.
+  // Read as the step opens, and after an ask that brought no access. A
+  // change in System Settings is not noticed here: "Try again" finds it.
   const {
     error,
     reload,
     value: status,
   } = useLoaded(provider === 'calendar' ? readCalendarStatus : readRemindersStatus);
   const { connectAppleCalendar, connectReminders } = useBackendMutations();
-  const ask = useAction();
-  const [refused, setRefused] = useState(false);
+  // Done with whether macOS granted it.
+  const ask = useAction<boolean>();
+  const refused = ask.state.kind === 'done' && !ask.state.value;
   const name = provider === 'calendar' ? 'Calendar' : 'Reminders';
   const blocked = refused || (status !== null && BLOCKED.includes(status));
   const connect = () =>
@@ -565,9 +569,8 @@ function AppleStep({
       }
       if (granted) {
         onNext();
-      } else {
-        setRefused(true);
       }
+      return granted;
     });
   const permission =
     status === null
@@ -576,18 +579,16 @@ function AppleStep({
         ? appleCalendarStatusCopy(status, SETTINGS_PATH)
         : remindersStatusCopy(status, SETTINGS_PATH);
   // What failed last comes first: a read that failed keeps the status from
-  // before it, which may not be true any more. A failed ask can be made
-  // again, so it only speaks while nothing is settled.
+  // before it, which may not be true any more. A failed ask says why, with
+  // the refusal it met, if any.
   const note =
     error ??
     (status === null
       ? ''
       : blocked
-        ? `${name}: ${permission}`
+        ? `${ask.error === null ? '' : `${ask.error} `}${name}: ${permission}`
         : (ask.error ??
-          `macOS asks once. Change your mind any time in ${SETTINGS_PATH} › ${
-            provider === 'calendar' ? 'Calendars' : 'Reminders'
-          } — the app reconnects on its own.`));
+          'macOS asks once. Change your mind any time in Maytide’s Settings › Accounts.'));
   const preview =
     provider === 'calendar'
       ? [
@@ -604,9 +605,25 @@ function AppleStep({
     <StepFrame
       actions={
         blocked ? (
-          <Button data-testid="setup-continue" onClick={onNext} variant="primary">
-            Continue
-          </Button>
+          <>
+            {status !== null && FINAL.includes(status) ? null : (
+              <Button
+                data-testid={`setup-allow-${provider}`}
+                disabled={ask.busy}
+                onClick={() => void connect()}
+              >
+                {ask.busy ? 'Asking macOS…' : 'Try again'}
+              </Button>
+            )}
+            <Button
+              data-testid="setup-continue"
+              disabled={ask.busy}
+              onClick={onNext}
+              variant="primary"
+            >
+              Continue
+            </Button>
+          </>
         ) : (
           <>
             <Button data-testid="setup-not-now" disabled={ask.busy} onClick={onNext}>
