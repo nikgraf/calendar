@@ -666,6 +666,10 @@ These choices still shape Maytide. For how they work, see the
 
 - **App icons** (2026-12-09, #427, #439). Tuck the 24 behind the fold. Give
   Beta an ultramarine corner instead of a label that disappears at Dock size.
+- **The logo in the setup** (2026-12-27, #566). The welcome screen shows the
+  app icon on both platforms, the same one in every build. It was a calendar
+  symbol. Rejected: a separate image exported for iOS, which ships the icon
+  file already. Symbols that mean a calendar stay, "Set up" included.
 - **Focus ring on the Mac** (2026-12-16, #474). Draw keyboard focus as
   macOS does: 3 px in the system's focus color, which follows the accent
   chosen in System Settings, from one rule for every control. Checkboxes

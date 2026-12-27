@@ -1,9 +1,13 @@
-import type { ModelStatus } from '@calendar/ai';
+import type { AskJob, ModelStatus } from '@calendar/ai';
 import type { QuickAddModelOptions } from '@calendar/app-state';
+import { LESSON_ASK_QUESTION } from '@calendar/core';
 import { beforeEach, expect, it, vi } from 'vite-plus/test';
 
 const state = vi.hoisted(() => ({
+  ask: undefined as AskJob | undefined,
   focused: true,
+  modelAsk: vi.fn(),
+  params: {},
   quick: undefined as QuickAddModelOptions | undefined,
   status: 'ready' as ModelStatus | null,
 }));
@@ -25,10 +29,13 @@ vi.mock('react-native', () => ({
 vi.mock('expo-router', () => ({
   router: {},
   useIsFocused: () => state.focused,
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => state.params,
 }));
 vi.mock('@calendar/app-state', () => ({
-  useAskThread: () => ({ pending: null, today: '2026-12-26', turns: [] }),
+  useAskThread: ({ ask }: { readonly ask: typeof state.ask }) => {
+    state.ask = ask;
+    return { pending: null, today: '2026-12-26', turns: [] };
+  },
   useCalendars: () => [],
   useMarkLesson: () => () => Promise.resolve(),
   useQuickAddModel: (options: QuickAddModelOptions) => {
@@ -39,7 +46,7 @@ vi.mock('@calendar/app-state', () => ({
   useTimeZones: () => ({ loaded: true, primary: 'UTC' }),
 }));
 vi.mock('../assistantRuntime.ts', () => ({
-  useAssistant: () => ({ jobs: {}, status: state.status }),
+  useAssistant: () => ({ jobs: { ask: state.modelAsk }, status: state.status }),
 }));
 vi.mock('../backend.ts', () => ({ backendClient: {} }));
 vi.mock('../speech.ts', () => ({ speech: {} }));
@@ -66,6 +73,8 @@ const microphoneOff = (): boolean | undefined => {
 
 beforeEach(() => {
   state.focused = true;
+  state.modelAsk.mockReset();
+  state.params = {};
   state.status = 'ready';
 });
 
@@ -87,3 +96,16 @@ it.each(['unavailable', 'not-ready', null] as const)(
     expect(microphoneOff()).toBe(true);
   },
 );
+
+// A follow-up still read when the model server went: the demo knows the
+// lesson's question alone, and answered "try rephrasing".
+it('asks the demo the lesson’s question only', async () => {
+  state.params = { at: '1', lesson: '1', q: LESSON_ASK_QUESTION };
+  state.status = 'unavailable';
+  AskScreen();
+  const input = { calendars: [], taskLists: [], timeZone: 'UTC', today: '2026-12-26' };
+  await state.ask?.({ ...input, question: LESSON_ASK_QUESTION });
+  expect(state.modelAsk).not.toHaveBeenCalled();
+  await state.ask?.({ ...input, question: 'When is my dentist?' });
+  expect(state.modelAsk).toHaveBeenCalledOnce();
+});

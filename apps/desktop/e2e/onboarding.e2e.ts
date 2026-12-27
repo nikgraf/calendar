@@ -50,6 +50,10 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
   it('opens on a fresh profile and walks Welcome, the sources, Google and Apple Calendar', async () => {
     const { cdp } = app;
     await cdp.waitUntil(($) => $.el('[data-testid="setup-dialog"]')?.dataset.step === 'welcome');
+    // The app's logo, drawn: the built app serves the file and its policy allows it.
+    await cdp.waitUntil(
+      ($) => ($.el<HTMLImageElement>('[data-testid="setup-logo"]')?.naturalWidth ?? 0) > 0,
+    );
     await cdp.clickTestId('setup-start');
     await cdp.waitUntil(($) => $.el('[data-testid="setup-dialog"]')?.dataset.step === 'sources');
     // The button that had focus went with Welcome: focus stays on the
@@ -176,6 +180,22 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
     await cdp.clickTestId('lesson-skip');
     await cdp.waitUntil(($) => !$.has('[data-testid="lesson-banner"]'));
     await expect.poll(async () => (await onboarding(app))?.lessons.search).toBe('skipped');
+    await cdp.clickTestId('ask-close');
+  });
+
+  it('leaves the Ask lesson with Back: a question of the person’s own then has no lesson banner', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('getting-started-row-search');
+    await cdp.waitUntil(($) => $.el('[data-testid="lesson-banner"]')?.dataset.lesson === 'search');
+    await cdp.clickTestId('ask-back');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-input"]'));
+    if (await cdp.evaluate(($) => $.has('[data-testid="search-clear"]'))) {
+      await cdp.clickTestId('search-clear');
+    }
+    await cdp.type('[data-testid="search-input"]', 'dentist');
+    await cdp.clickTestId('search-ask');
+    await cdp.waitUntil(($) => $.text('[data-testid="ask-thread"]').includes('dentist'));
+    expect(await cdp.evaluate(($) => $.has('[data-testid="lesson-banner"]'))).toBe(false);
     await cdp.clickTestId('ask-close');
   });
 
