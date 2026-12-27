@@ -626,6 +626,13 @@ These choices still shape Solunivo. For how they work, see the
   can change. Rejected: refusing links to a missing copy, as the audit asked,
   since a deleted copy leaves one behind and Settings must be able to replace
   it. Open: a copy is known by its path, not its code signature.
+- **Editing mirrors on the Mac** (2026-12-26, #558). One editor at a time:
+  Edit is off while one is open, and Cancel is off while a save runs, since
+  the save can't be called back. A move that waited behind its mirror's
+  deletion is refused. Rejected: asking whether to discard changes, and
+  locking the Delete dialog, which can take minutes and would not help the
+  iPhone. Open: the iPhone's editor still has the slow-save and months bugs,
+  and moving a mirror twice within a day pauses it.
 
 ## Brand and website
 

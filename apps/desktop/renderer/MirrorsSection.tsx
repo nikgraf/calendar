@@ -14,6 +14,7 @@ import {
   useAction,
   useBackendMutations,
   useCalendars,
+  useLatest,
   useMirrors,
   useTaskLists,
   useTimeZones,
@@ -74,10 +75,13 @@ const relativeTime = (epochMs: number): string => {
 };
 
 function MirrorRow({
+  editorOpen,
   onDelete,
   onEdit,
   view,
 }: {
+  /** One mirror is edited at a time: Edit waits like Add mirror, which is away meanwhile. */
+  editorOpen: boolean;
   onDelete: () => void;
   onEdit: () => void;
   view: MirrorView;
@@ -115,7 +119,9 @@ function MirrorRow({
           />
           On this device
         </label>
-        <Button onClick={onEdit}>Edit</Button>
+        <Button data-testid={`mirror-edit-${definition.id}`} disabled={editorOpen} onClick={onEdit}>
+          Edit
+        </Button>
         <Button data-testid={`mirror-delete-${definition.id}`} onClick={onDelete} variant="danger">
           Delete
         </Button>
@@ -210,6 +216,36 @@ function NewCalendarDialog({
   );
 }
 
+/**
+ * How far ahead a mirror copies. The field keeps what is typed until it is
+ * left: read back as a number on every key, an emptied field turned into 1
+ * and the 6 typed next into 16.
+ */
+function MonthsField({ months, onMonths }: { months: number; onMonths: (months: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <label className={`${LABEL_CLASS} mt-2 block`}>
+      Months ahead
+      <input
+        className={`${FIELD_CLASS} mt-1`}
+        data-testid="mirror-months"
+        max={MIRROR_MAX_MONTHS}
+        min={1}
+        onBlur={() => setTyped(null)}
+        onChange={(input) => {
+          const text = input.target.value;
+          setTyped(text);
+          if (Number(text) >= 1) {
+            onMonths(Math.min(MIRROR_MAX_MONTHS, Math.round(Number(text))));
+          }
+        }}
+        type="number"
+        value={typed ?? months}
+      />
+    </label>
+  );
+}
+
 function MirrorEditor({
   initial,
   mirrors,
@@ -217,6 +253,7 @@ function MirrorEditor({
 }: {
   initial: MirrorDraft;
   mirrors: ReadonlyArray<MirrorView>;
+  /** Closes this editor, and no other: its save can answer after its mirror was deleted. */
   onClose: () => void;
 }) {
   const mutations = useBackendMutations();
@@ -226,7 +263,11 @@ function MirrorEditor({
   const [draft, setDraft] = useState(initial);
   const [advanced, setAdvanced] = useState(mirrorPresetOf(initial) === 'custom');
   const [previewed, setPreviewed] = useState<{ key: string; result: MirrorPreview } | null>(null);
-  const [creating, setCreating] = useState(false);
+  // The open New calendar dialog, one object per opening. Making a calendar
+  // can take a while, and its dialog can be left meanwhile: only the one
+  // still open may choose the calendar it made.
+  const [newCalendar, setNewCalendar] = useState<object | null>(null);
+  const openNewCalendar = useLatest(newCalendar);
   const saving = useAction();
 
   const sources = mirrorSourceOptions({ accounts, calendars, taskLists });
@@ -279,221 +320,209 @@ function MirrorEditor({
       className="mt-3 rounded-lg border border-hairline bg-surface-subtle p-3"
       data-testid="mirror-editor"
     >
-      <label className={`${LABEL_CLASS} block`}>
-        Name
-        <input
-          autoFocus
-          className={`${FIELD_CLASS} mt-1`}
-          data-testid="mirror-name"
-          onChange={(input) => setDraft({ ...draft, name: input.target.value })}
-          placeholder="Family calendar"
-          value={draft.name}
-        />
-      </label>
+      {/* Off while a save is out: it closes the editor, and with it what was changed since. */}
+      <fieldset className="min-w-0" disabled={saving.busy}>
+        <label className={`${LABEL_CLASS} block`}>
+          Name
+          <input
+            autoFocus
+            className={`${FIELD_CLASS} mt-1`}
+            data-testid="mirror-name"
+            onChange={(input) => setDraft({ ...draft, name: input.target.value })}
+            placeholder="Family calendar"
+            value={draft.name}
+          />
+        </label>
 
-      <p className={`${LABEL_CLASS} mt-3`}>Copy from</p>
-      <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1">
-        {groups.map((group) => (
-          <div key={group}>
-            <p className="text-xs text-ink-secondary">{group}</p>
-            {sources
-              .filter((option) => option.group === group)
-              .map((option) => (
-                <label className="flex items-center gap-1.5 text-sm" key={option.key}>
+        <p className={`${LABEL_CLASS} mt-3`}>Copy from</p>
+        <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1">
+          {groups.map((group) => (
+            <div key={group}>
+              <p className="text-xs text-ink-secondary">{group}</p>
+              {sources
+                .filter((option) => option.group === group)
+                .map((option) => (
+                  <label className="flex items-center gap-1.5 text-sm" key={option.key}>
+                    <input
+                      checked={hasSource(draft, option.ref)}
+                      data-testid={`mirror-source-${refSlug(option.key)}`}
+                      onChange={() => setDraft(withSourceToggled(draft, option.ref))}
+                      type="checkbox"
+                    />
+                    {option.label}
+                  </label>
+                ))}
+            </div>
+          ))}
+        </div>
+
+        <label className={`${LABEL_CLASS} mt-3 block`}>
+          Copy into
+          <div className="mt-1 flex gap-2">
+            <select
+              className={FIELD_CLASS}
+              data-testid="mirror-destination"
+              onChange={(input) =>
+                setDraft({
+                  ...draft,
+                  destination: destinations.find((option) => option.key === input.target.value)
+                    ?.ref,
+                })
+              }
+              value={destinationKnown ? destinationKey : ''}
+            >
+              <option value="">Choose a calendar…</option>
+              {!destinationKnown && draft.destination !== undefined ? (
+                <option value={destinationKey}>
+                  {refLabel(draft.destination)} (not on this device)
+                </option>
+              ) : null}
+              {destinations.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.group} · {option.label}
+                </option>
+              ))}
+            </select>
+            <Button
+              className="shrink-0"
+              data-testid="mirror-new-calendar"
+              onClick={() => setNewCalendar({})}
+            >
+              New calendar…
+            </Button>
+          </div>
+        </label>
+        <p className="mt-1 text-xs text-ink-secondary">{MIRROR_COPY.dedicated}</p>
+        {preview !== null && preview.otherEvents > 0 ? (
+          <p
+            className={`${CALLOUT_CLASS.warning} mt-2 p-2 text-xs`}
+            data-testid="mirror-shared-warning"
+          >
+            This calendar already holds {preview.otherEvents} other{' '}
+            {preview.otherEvents === 1 ? 'event' : 'events'}. Solunivo will only ever change its own
+            copies, but a calendar made for this mirror keeps them apart — and is the one you share.
+          </p>
+        ) : null}
+
+        <p className={`${LABEL_CLASS} mt-3`}>What others see</p>
+        <div className="mt-1 grid grid-cols-3 gap-2" role="radiogroup">
+          {MIRROR_PRESET_ORDER.map((id: MirrorPreset) => (
+            <button
+              aria-checked={preset === id}
+              className={`rounded-lg border p-2 text-left ${
+                preset === id ? 'border-primary bg-selection' : 'border-hairline bg-surface'
+              }`}
+              data-testid={`mirror-preset-${id}`}
+              key={id}
+              onClick={() => setDraft(withMirrorPreset(draft, id))}
+              role="radio"
+              type="button"
+            >
+              <span className="block text-sm font-medium">{MIRROR_PRESET_COPY[id].title}</span>
+              <span className="block text-xs text-ink-secondary">
+                {MIRROR_PRESET_COPY[id].description}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <Button
+          className="mt-2"
+          data-testid="mirror-advanced"
+          onClick={() => setAdvanced(!advanced)}
+          size="xs"
+        >
+          {advanced ? 'Hide advanced' : 'Advanced…'}
+        </Button>
+        {advanced ? (
+          <div className="mt-2 grid grid-cols-2 gap-3 rounded-lg border border-hairline bg-surface p-3 text-sm">
+            <div>
+              <p className={LABEL_CLASS}>Fields</p>
+              {(['title', 'location', 'description'] as const).map((field) => (
+                <label className="mt-1 flex items-center gap-1.5" key={field}>
                   <input
-                    checked={hasSource(draft, option.ref)}
-                    data-testid={`mirror-source-${refSlug(option.key)}`}
-                    onChange={() => setDraft(withSourceToggled(draft, option.ref))}
+                    checked={draft.fields[field]}
+                    data-testid={`mirror-field-${field}`}
+                    onChange={(input) =>
+                      setDraft({
+                        ...draft,
+                        fields: { ...draft.fields, [field]: input.target.checked },
+                      })
+                    }
                     type="checkbox"
                   />
-                  {option.label}
+                  {field === 'title'
+                    ? 'Title'
+                    : field === 'location'
+                      ? 'Location'
+                      : 'Description and meeting link'}
                 </label>
               ))}
-          </div>
-        ))}
-      </div>
-
-      <label className={`${LABEL_CLASS} mt-3 block`}>
-        Copy into
-        <div className="mt-1 flex gap-2">
-          <select
-            className={FIELD_CLASS}
-            data-testid="mirror-destination"
-            onChange={(input) =>
-              setDraft({
-                ...draft,
-                destination: destinations.find((option) => option.key === input.target.value)?.ref,
-              })
-            }
-            value={destinationKnown ? destinationKey : ''}
-          >
-            <option value="">Choose a calendar…</option>
-            {!destinationKnown && draft.destination !== undefined ? (
-              <option value={destinationKey}>
-                {refLabel(draft.destination)} (not on this device)
-              </option>
-            ) : null}
-            {destinations.map((option) => (
-              <option key={option.key} value={option.key}>
-                {option.group} · {option.label}
-              </option>
-            ))}
-          </select>
-          <Button
-            className="shrink-0"
-            data-testid="mirror-new-calendar"
-            onClick={() => setCreating(true)}
-          >
-            New calendar…
-          </Button>
-        </div>
-      </label>
-      <p className="mt-1 text-xs text-ink-secondary">{MIRROR_COPY.dedicated}</p>
-      {preview !== null && preview.otherEvents > 0 ? (
-        <p
-          className={`${CALLOUT_CLASS.warning} mt-2 p-2 text-xs`}
-          data-testid="mirror-shared-warning"
-        >
-          This calendar already holds {preview.otherEvents} other{' '}
-          {preview.otherEvents === 1 ? 'event' : 'events'}. Solunivo will only ever change its own
-          copies, but a calendar made for this mirror keeps them apart — and is the one you share.
-        </p>
-      ) : null}
-
-      <p className={`${LABEL_CLASS} mt-3`}>What others see</p>
-      <div className="mt-1 grid grid-cols-3 gap-2" role="radiogroup">
-        {MIRROR_PRESET_ORDER.map((id: MirrorPreset) => (
-          <button
-            aria-checked={preset === id}
-            className={`rounded-lg border p-2 text-left ${
-              preset === id ? 'border-primary bg-selection' : 'border-hairline bg-surface'
-            }`}
-            data-testid={`mirror-preset-${id}`}
-            key={id}
-            onClick={() => setDraft(withMirrorPreset(draft, id))}
-            role="radio"
-            type="button"
-          >
-            <span className="block text-sm font-medium">{MIRROR_PRESET_COPY[id].title}</span>
-            <span className="block text-xs text-ink-secondary">
-              {MIRROR_PRESET_COPY[id].description}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      <Button
-        className="mt-2"
-        data-testid="mirror-advanced"
-        onClick={() => setAdvanced(!advanced)}
-        size="xs"
-      >
-        {advanced ? 'Hide advanced' : 'Advanced…'}
-      </Button>
-      {advanced ? (
-        <div className="mt-2 grid grid-cols-2 gap-3 rounded-lg border border-hairline bg-surface p-3 text-sm">
-          <div>
-            <p className={LABEL_CLASS}>Fields</p>
-            {(['title', 'location', 'description'] as const).map((field) => (
-              <label className="mt-1 flex items-center gap-1.5" key={field}>
+              <label className={`${LABEL_CLASS} mt-2 block`}>
+                Busy label
                 <input
-                  checked={draft.fields[field]}
-                  data-testid={`mirror-field-${field}`}
-                  onChange={(input) =>
-                    setDraft({
-                      ...draft,
-                      fields: { ...draft.fields, [field]: input.target.checked },
-                    })
-                  }
-                  type="checkbox"
+                  className={`${FIELD_CLASS} mt-1`}
+                  data-testid="mirror-busy-label"
+                  onChange={(input) => setDraft({ ...draft, busyLabel: input.target.value })}
+                  value={draft.busyLabel}
                 />
-                {field === 'title'
-                  ? 'Title'
-                  : field === 'location'
-                    ? 'Location'
-                    : 'Description and meeting link'}
               </label>
-            ))}
-            <label className={`${LABEL_CLASS} mt-2 block`}>
-              Busy label
-              <input
-                className={`${FIELD_CLASS} mt-1`}
-                data-testid="mirror-busy-label"
-                onChange={(input) => setDraft({ ...draft, busyLabel: input.target.value })}
-                value={draft.busyLabel}
+              <MonthsField
+                months={draft.monthsAhead}
+                onMonths={(monthsAhead) => setDraft({ ...draft, monthsAhead })}
               />
-            </label>
-            <label className={`${LABEL_CLASS} mt-2 block`}>
-              Months ahead
-              <input
-                className={`${FIELD_CLASS} mt-1`}
-                data-testid="mirror-months"
-                max={MIRROR_MAX_MONTHS}
-                min={1}
-                onChange={(input) =>
-                  setDraft({
-                    ...draft,
-                    monthsAhead: Math.min(
-                      MIRROR_MAX_MONTHS,
-                      Math.max(1, Math.round(Number(input.target.value) || 1)),
-                    ),
-                  })
-                }
-                type="number"
-                value={draft.monthsAhead}
-              />
-            </label>
-          </div>
-          <div>
-            <p className={LABEL_CLASS}>Leave out</p>
-            {(
-              [
-                ['declined', 'Events I declined'],
-                ['free', 'Events marked free'],
-                ['allDay', 'All-day events'],
-              ] as const
-            ).map(([filter, label]) => (
-              <label className="mt-1 flex items-center gap-1.5" key={filter}>
-                <input
-                  checked={draft.filters[filter] === 'skip'}
-                  data-testid={`mirror-filter-${filter}`}
+            </div>
+            <div>
+              <p className={LABEL_CLASS}>Leave out</p>
+              {(
+                [
+                  ['declined', 'Events I declined'],
+                  ['free', 'Events marked free'],
+                  ['allDay', 'All-day events'],
+                ] as const
+              ).map(([filter, label]) => (
+                <label className="mt-1 flex items-center gap-1.5" key={filter}>
+                  <input
+                    checked={draft.filters[filter] === 'skip'}
+                    data-testid={`mirror-filter-${filter}`}
+                    onChange={(input) =>
+                      setDraft({
+                        ...draft,
+                        filters: {
+                          ...draft.filters,
+                          [filter]: input.target.checked ? 'skip' : 'copy',
+                        },
+                      })
+                    }
+                    type="checkbox"
+                  />
+                  {label}
+                </label>
+              ))}
+              <label className={`${LABEL_CLASS} mt-2 block`}>
+                Private events
+                <select
+                  className={`${FIELD_CLASS} mt-1`}
+                  data-testid="mirror-filter-private"
                   onChange={(input) =>
                     setDraft({
                       ...draft,
                       filters: {
                         ...draft.filters,
-                        [filter]: input.target.checked ? 'skip' : 'copy',
+                        private: input.target.value === 'skip' ? 'skip' : 'busy',
                       },
                     })
                   }
-                  type="checkbox"
-                />
-                {label}
+                  value={draft.filters.private}
+                >
+                  <option value="busy">Copy as the busy label, time only</option>
+                  <option value="skip">Leave out</option>
+                </select>
               </label>
-            ))}
-            <label className={`${LABEL_CLASS} mt-2 block`}>
-              Private events
-              <select
-                className={`${FIELD_CLASS} mt-1`}
-                data-testid="mirror-filter-private"
-                onChange={(input) =>
-                  setDraft({
-                    ...draft,
-                    filters: {
-                      ...draft.filters,
-                      private: input.target.value === 'skip' ? 'skip' : 'busy',
-                    },
-                  })
-                }
-                value={draft.filters.private}
-              >
-                <option value="busy">Copy as the busy label, time only</option>
-                <option value="skip">Leave out</option>
-              </select>
-            </label>
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </fieldset>
 
       <p className="mt-3 text-xs text-ink-secondary">{MIRROR_COPY.window(draft.monthsAhead)}</p>
 
@@ -533,22 +562,27 @@ function MirrorEditor({
       {saving.error ? <p className="mt-2 text-sm text-danger">{saving.error}</p> : null}
       <div className="mt-3 flex items-center justify-end gap-2">
         {issue ? <span className="flex-1 text-xs text-ink-secondary">{issue}</span> : null}
-        <Button onClick={onClose}>Cancel</Button>
+        {/* Off with the form: it could not take the save back, and Edit would open on what is stored before it. */}
+        <Button disabled={saving.busy} onClick={onClose}>
+          Cancel
+        </Button>
         <Button
           data-testid="mirror-save"
           disabled={issue !== undefined || saving.busy}
           onClick={() => void save()}
           variant="primary"
         >
-          Save
+          {saving.busy ? 'Saving…' : 'Save'}
         </Button>
       </div>
-      {creating ? (
+      {newCalendar ? (
         <NewCalendarDialog
-          onClose={() => setCreating(false)}
+          onClose={() => setNewCalendar(null)}
           onCreated={(ref) => {
-            setCreating(false);
-            setDraft({ ...draft, destination: ref });
+            if (openNewCalendar.current === newCalendar) {
+              setNewCalendar(null);
+              setDraft((current) => ({ ...current, destination: ref }));
+            }
           }}
         />
       ) : null}
@@ -556,14 +590,23 @@ function MirrorEditor({
   );
 }
 
-function DeleteDialog({ onClose, view }: { onClose: () => void; view: MirrorView }) {
+function DeleteDialog({
+  onClose,
+  onDeleted,
+  view,
+}: {
+  onClose: () => void;
+  /** The mirror is gone: called late when the dialog was left meanwhile. */
+  onDeleted: () => void;
+  view: MirrorView;
+}) {
   const mutations = useBackendMutations();
   const [removeCopies, setRemoveCopies] = useState(true);
   const removing = useAction();
   const remove = () =>
     removing.run(async () => {
       await mutations.deleteMirror({ id: view.definition.id, removeCopies });
-      onClose();
+      onDeleted();
     });
   return (
     <Dialog label="Delete mirror" onClose={onClose} panelClassName="w-96 rounded-xl bg-surface p-4">
@@ -613,6 +656,7 @@ export function MirrorsSection() {
       <ul className="mt-3 flex flex-col gap-2">
         {mirrors.map((view) => (
           <MirrorRow
+            editorOpen={editing !== null}
             key={view.definition.id}
             onDelete={() => setDeleting(view)}
             onEdit={() => setEditing(draftOf(view.definition))}
@@ -625,7 +669,7 @@ export function MirrorsSection() {
           initial={editing}
           key={editing.id}
           mirrors={mirrors}
-          onClose={() => setEditing(null)}
+          onClose={() => setEditing((current) => (current === editing ? null : current))}
         />
       ) : (
         <Button
@@ -642,7 +686,18 @@ export function MirrorsSection() {
         <p>{MIRROR_COPY.devices}</p>
         <p>{MIRROR_COPY.appleMarker}</p>
       </div>
-      {deleting ? <DeleteDialog onClose={() => setDeleting(null)} view={deleting} /> : null}
+      {deleting ? (
+        <DeleteDialog
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            const { id } = deleting.definition;
+            setDeleting((current) => (current?.definition.id === id ? null : current));
+            // Saving a mirror that is gone would bring it back.
+            setEditing((current) => (current?.id === id ? null : current));
+          }}
+          view={deleting}
+        />
+      ) : null}
     </section>
   );
 }
