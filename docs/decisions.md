@@ -7,6 +7,16 @@ These choices still shape Maytide. For how they work, see the
 
 ## Product and distribution
 
+- **Pay once, per platform** (2026-12-27, #569). Everything is in the app
+  for a trial, then it is read-only until bought: once for the Mac (about
+  €35), once for the iPhone (about €15). A purchase is kept for good and
+  covers every update to version 1; a new platform is a new purchase.
+  Support is not part of the price. Rejected: a free tier with paid extras
+  (more accounts and mirrors are too little to pay for, and the Assistant and
+  the agent gateway are for everyone), a subscription, and one purchase for
+  both apps, which needs an entitlement carried between devices without a
+  server. Open: the trial's length, what read-only still does, and priority
+  support as a yearly plan or a business licence.
 - **The apps are called Maytide** (2026-12-26, #561). They take the website's
   name with the bundle IDs `app.maytide` and `app.maytide.desktop`, a new Expo
   project and new Google clients. A clean break: nothing the test builds
