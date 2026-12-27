@@ -1,7 +1,6 @@
 import {
   definitionOf,
   draftOf,
-  googleAccountsForNewCalendar,
   hasSource,
   type MirrorDraft,
   mirrorDestinationOptions,
@@ -14,7 +13,6 @@ import {
   useAction,
   useBackendMutations,
   useCalendars,
-  useLatest,
   useMirrors,
   useTaskLists,
   useTimeZones,
@@ -36,6 +34,7 @@ import {
   withMirrorPreset,
 } from '@calendar/core';
 import { useEffect, useEffectEvent, useState } from 'react';
+import { NewCalendarDialog } from './calendars/CalendarDialogs.tsx';
 import { Dialog } from './Dialog.tsx';
 import { CALLOUT_CLASS } from './ui/calloutStyles.ts';
 import { TEXT_LINK_CLASS } from './ui/buttonStyles.ts';
@@ -146,76 +145,6 @@ function MirrorRow({
   );
 }
 
-function NewCalendarDialog({
-  onClose,
-  onCreated,
-}: {
-  onClose: () => void;
-  onCreated: (ref: MirrorDraft['destination']) => void;
-}) {
-  const mutations = useBackendMutations();
-  const accounts = googleAccountsForNewCalendar(useAccounts());
-  const [title, setTitle] = useState('');
-  const [where, setWhere] = useState<string>(accounts[0]?.id ?? 'apple');
-  const creating = useAction();
-  const create = () =>
-    creating.run(async () => {
-      const ref = await mutations.createMirrorCalendar({
-        target:
-          where === 'apple'
-            ? { kind: 'apple', title: title.trim() }
-            : { accountId: where, kind: 'google', title: title.trim() },
-      });
-      onCreated(ref);
-    });
-  return (
-    <Dialog label="New calendar" onClose={onClose} panelClassName="w-96 rounded-xl bg-surface p-4">
-      <h3 className="font-medium">New calendar</h3>
-      <p className="mt-1 text-sm text-ink-secondary">
-        A calendar of its own for the copies. {MIRROR_COPY.sharing}
-      </p>
-      <label className={`${LABEL_CLASS} mt-3 block`}>
-        Name
-        <input
-          autoFocus
-          className={`${FIELD_CLASS} mt-1`}
-          data-testid="mirror-new-calendar-title"
-          onChange={(input) => setTitle(input.target.value)}
-          value={title}
-        />
-      </label>
-      <label className={`${LABEL_CLASS} mt-3 block`}>
-        Where
-        <select
-          className={`${FIELD_CLASS} mt-1`}
-          data-testid="mirror-new-calendar-where"
-          onChange={(input) => setWhere(input.target.value)}
-          value={where}
-        >
-          {accounts.map((account) => (
-            <option key={account.id} value={account.id}>
-              Google · {account.email}
-            </option>
-          ))}
-          <option value="apple">iCloud (Apple Calendar)</option>
-        </select>
-      </label>
-      {creating.error ? <p className="mt-2 text-sm text-danger">{creating.error}</p> : null}
-      <div className="mt-4 flex justify-end gap-2">
-        <Button onClick={onClose}>Cancel</Button>
-        <Button
-          data-testid="mirror-new-calendar-create"
-          disabled={creating.busy || title.trim() === ''}
-          onClick={() => void create()}
-          variant="primary"
-        >
-          Create
-        </Button>
-      </div>
-    </Dialog>
-  );
-}
-
 /**
  * How far ahead a mirror copies. The field keeps what is typed until it is
  * left: read back as a number on every key, an emptied field turned into 1
@@ -263,11 +192,7 @@ function MirrorEditor({
   const [draft, setDraft] = useState(initial);
   const [advanced, setAdvanced] = useState(mirrorPresetOf(initial) === 'custom');
   const [previewed, setPreviewed] = useState<{ key: string; result: MirrorPreview } | null>(null);
-  // The open New calendar dialog, one object per opening. Making a calendar
-  // can take a while, and its dialog can be left meanwhile: only the one
-  // still open may choose the calendar it made.
-  const [newCalendar, setNewCalendar] = useState<object | null>(null);
-  const openNewCalendar = useLatest(newCalendar);
+  const [creating, setCreating] = useState(false);
   const saving = useAction();
 
   const sources = mirrorSourceOptions({ accounts, calendars, taskLists });
@@ -386,7 +311,7 @@ function MirrorEditor({
             <Button
               className="shrink-0"
               data-testid="mirror-new-calendar"
-              onClick={() => setNewCalendar({})}
+              onClick={() => setCreating(true)}
             >
               New calendar…
             </Button>
@@ -575,14 +500,13 @@ function MirrorEditor({
           {saving.busy ? 'Saving…' : 'Save'}
         </Button>
       </div>
-      {newCalendar ? (
+      {creating ? (
         <NewCalendarDialog
-          onClose={() => setNewCalendar(null)}
+          note={`A calendar of its own for the copies. ${MIRROR_COPY.sharing}`}
+          onClose={() => setCreating(false)}
           onCreated={(ref) => {
-            if (openNewCalendar.current === newCalendar) {
-              setNewCalendar(null);
-              setDraft((current) => ({ ...current, destination: ref }));
-            }
+            setCreating(false);
+            setDraft((current) => ({ ...current, destination: ref }));
           }}
         />
       ) : null}

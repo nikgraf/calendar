@@ -89,6 +89,8 @@ export const GcalCalendarListEntry = Schema.Struct({
   accessRole: Schema.optional(Schema.String),
   backgroundColor: Schema.optional(Schema.String),
   colorId: Schema.optional(Schema.String),
+  /** Email of the one account that can delete the calendar; only secondary calendars name it. */
+  dataOwner: Schema.optional(Schema.String),
   /** What an event's `reminders.useDefault` resolves to. */
   defaultReminders: Schema.optional(
     Schema.Array(Schema.Struct({ method: Schema.String, minutes: Schema.Finite })),

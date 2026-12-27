@@ -359,6 +359,17 @@ const taskLocationAlarms = Effect.gen(function* () {
 });
 
 /**
+ * How a calendar can be removed gets a column. Google names a calendar's
+ * data owner in its list, and a delta list repeats only what changed: the
+ * token goes, so the next pass lists every calendar whole.
+ */
+const calendarRemoval = Effect.gen(function* () {
+  const sql = yield* SqlClient;
+  yield* sql`ALTER TABLE calendars ADD COLUMN removal TEXT`;
+  yield* sql`UPDATE sync_state SET sync_token = NULL WHERE scope = 'calendarList'`;
+});
+
+/**
  * A migration as the runner takes it: id, name and a *loader* whose result
  * is the migration's effect. Effect's `ResolvedMigration` types the loader
  * `Effect<any, any, SqlClient>`; here a migration fails only with SqlError.
@@ -373,4 +384,5 @@ export type Migration = readonly [
 export const migrations: ReadonlyArray<Migration> = [
   [1, 'baseline-2026-11-22', Effect.succeed(baseline)],
   [2, 'task-location-alarms', Effect.succeed(taskLocationAlarms)],
+  [3, 'calendar-removal', Effect.succeed(calendarRemoval)],
 ];

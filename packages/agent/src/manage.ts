@@ -2,7 +2,7 @@ import { Clock, Effect } from 'effect';
 import { SecureRandom } from 'effect/crypto';
 import type { SqlError } from 'effect/sql/SqlError';
 import { type AgentPolicy, EMPTY_POLICY } from './policy.ts';
-import { rebasePolicy } from './policyEdit.ts';
+import { calendarOverride, rebasePolicy, withCalendarLevel } from './policyEdit.ts';
 import { AgentSignals } from './signals.ts';
 import { AgentRepo, type AgentRecord, AgentRequestRepo, type AgentRequestRecord } from './store.ts';
 import { generateToken, hashToken, isTokenShaped } from './tokens.ts';
@@ -86,6 +86,24 @@ export const updateAgent = (
     }
     yield* (yield* AgentSignals).publish({ type: 'agents' });
     return yield* repo.get(id);
+  });
+
+/** A calendar the user deleted or left: no agent keeps an entry for it. */
+export const dropCalendarGrants = (calendar: {
+  readonly accountId: string;
+  readonly calendarId: string;
+}): Effect.Effect<void, SqlError, AgentRepo | AgentSignals> =>
+  Effect.gen(function* () {
+    const repo = yield* AgentRepo;
+    const holders = (yield* repo.list).filter(
+      (agent) => calendarOverride(agent.policy, calendar) !== undefined,
+    );
+    for (const agent of holders) {
+      yield* repo.changePolicy(agent.id, (saved) => withCalendarLevel(saved, calendar, undefined));
+    }
+    if (holders.length > 0) {
+      yield* (yield* AgentSignals).publish({ type: 'agents' });
+    }
   });
 
 /** A new token for an existing agent; the old one stops working immediately. */

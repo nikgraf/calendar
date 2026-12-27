@@ -156,6 +156,34 @@ describe('mapAppleEvent', () => {
   });
 });
 
+describe('how an Apple calendar can be removed', () => {
+  it.each([
+    [{ isImmutable: false, type: 'calDAV' }, 'delete'],
+    [{ isImmutable: false, type: 'subscription' }, 'unsubscribe'],
+    [{ allowsModifications: false, isImmutable: false, type: 'subscription' }, 'unsubscribe'],
+    // Shared with this person to look at.
+    [{ allowsModifications: false, isImmutable: false, type: 'calDAV' }, undefined],
+    [{ isImmutable: true, type: 'subscription' }, undefined],
+    [{ isImmutable: true, type: 'exchange' }, undefined],
+    // A bridge that does not say: not offered.
+    [{ type: 'calDAV' }, undefined],
+  ] as const)('%o', (calendar, expected) => {
+    const mapped = mapAppleCalendar(
+      {
+        allowsModifications: true,
+        id: 'cal',
+        isDefault: false,
+        sourceTitle: 'iCloud',
+        sourceType: 'calDAV',
+        title: 'Cal',
+        ...calendar,
+      },
+      { deviceTimeZone: 'UTC' },
+    );
+    expect(mapped.removal).toBe(expected);
+  });
+});
+
 describe('mapAppleCalendar', () => {
   it('maps writability, default and source', () => {
     const calendar = mapAppleCalendar(

@@ -76,6 +76,13 @@ See [task scenarios](../packages/sync/src/live/tasks.live.ts).
 - Inserts and moves renumber siblings. A same-list move changes etags but **not** task `updated` times. The list's `updated` changes on inserts, deletes, completions and moves, not title or notes edits. Read order when it changes and after a local reorder.
 - Moving a parent to another list keeps IDs, nesting and children. It updates their timestamps but leaves **no source tombstones**. Moving a child alone promotes it. Deleting a parent deletes its children with tombstones. The app allows one level of nesting even though the API allows more.
 
+### Calendars
+
+- Per Google's reference, each secondary calendar has one `dataOwner`. Only it can delete the calendar; the `owner` role is not enough, and a primary calendar names no data owner and cannot be deleted (none of these three verified live). It cannot unsubscribe from it: `403 cannotUnsubscribeFromOwnedCalendar`.
+- Right after `calendars.delete` the calendar's list entry answers `404`, but for some seconds its events and `calendars.patch` still answer `200` and a second delete `400 badRequest`. Within 15 seconds in a probe, all answer `404`.
+- `calendar.app.created` reaches only calendars the app made: a color change on any other needs `calendar` or `calendar.calendarlist`. Not verified live. With `calendar` it works on a public calendar the app did not make ([live scenario](../packages/sync/src/live/manageCalendars.live.ts)).
+- `calendars.patch` renames for everyone. A `summaryOverride` set in Google Calendar still wins in that account's list.
+
 ### Contacts and OAuth
 
 [Scopes](../packages/google/src/oauth/scopes.ts) apply at sign-in. Use **Add
@@ -85,6 +92,10 @@ lost later (a token without it, or a sign-in that unticks it) also drops
 the account's cached contacts, birthdays and People sync tokens. Access
 revoked as a whole makes the account `reauth_required`, which skips sync:
 its cache stays, like its events, until it signs in again or is removed.
+Calendars take one scope, the full `auth/calendar`. An account from before it
+still syncs and edits events; creating, renaming, recoloring, deleting or
+unsubscribing from a calendar asks for a new sign-in. The fake Google refuses
+calls outside the granted scopes ([`scopesFor`](../packages/sync/src/testing/fakeGoogle.ts)).
 A `403 SERVICE_DISABLED` means enable the People API in the project, not that the user denied access.
 
 - `people/me/connections` uses `contacts.readonly` for names, email and birthdays. Prefer the primary structured date. A missing or zero year means unknown.
@@ -236,7 +247,7 @@ dedicated disposable account, never a personal or primary calendar. Confirm the
 actual email even if the token and configured address agree.
 
 1. Open Calendar and Tasks once on the test account. Use the desktop OAuth client from [setup](../README.md#set-up-google-sign-in). Testing grants expire after seven days. Use a production consent screen for recurring runs.
-2. Run `node scripts/google-live-token.mjs --write` to grant the extra calendar scope for scratch calendars. Check the printed account. Keep `google-live.local.json` out of Git.
+2. Run `node scripts/google-live-token.mjs --write` to grant exactly the app's own scopes, so the suite fails where the app would. Check the printed account. Keep `google-live.local.json` out of Git.
 3. CI needs `GOOGLE_LIVE_EMAIL`, `GOOGLE_LIVE_REFRESH_TOKEN`, `GOOGLE_DESKTOP_CLIENT_ID` and `GOOGLE_DESKTOP_CLIENT_SECRET`. Locally, [credential lookup](../packages/sync/src/testing/liveCredentials.ts) checks each environment variable, then configured 1Password fields on `Maytide Google live`, then the ignored files.
 
 Run only the level you need:

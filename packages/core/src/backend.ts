@@ -26,6 +26,7 @@ import {
   Account,
   BirthdayOccurrence,
   CalendarInfo,
+  CalendarRemoval,
   Contact,
   EventRecord,
   EventReminders,
@@ -422,12 +423,11 @@ export class AppBackendRpcs extends RpcGroup.make(
     success: EventRecord,
   }),
   /**
-   * A new calendar for a mirror to copy into: in a Google account (needs
-   * the calendar-creation scope — an account that did not allow it fails
-   * with tag 'needsSignIn') or in the device's default Apple
-   * account. Resolves to the ref a definition names it by.
+   * A new calendar: in a Google account (one that has not allowed the app
+   * to change calendars fails with tag 'needsSignIn') or in the device's
+   * default Apple account. Resolves to the ref a mirror names it by.
    */
-  Rpc.make('createMirrorCalendar', {
+  Rpc.make('createCalendar', {
     error: BackendError,
     payload: {
       target: Schema.Union([
@@ -1013,6 +1013,30 @@ export class AppBackendRpcs extends RpcGroup.make(
     error: BackendError,
     payload: TaskNotificationSettings,
     success: Schema.Struct({ notificationsGranted: Schema.Boolean }),
+  }),
+  /**
+   * Deletes a calendar of one's own for everyone, or unsubscribes from
+   * someone else's, and drops what this device kept for it: its events and
+   * queued edits, the default calendar if it was that one, and on the Mac
+   * the agents' access to it. `mode` is what the person agreed to; a
+   * calendar that can no longer go that way fails.
+   */
+  Rpc.make('removeCalendar', {
+    error: BackendError,
+    payload: {
+      accountId: Schema.String,
+      calendarId: Schema.String,
+      mode: CalendarRemoval,
+    },
+  }),
+  /** Renames a calendar of one's own (`CalendarInfo.removal` is 'delete') for everyone who sees it. */
+  Rpc.make('renameCalendar', {
+    error: BackendError,
+    payload: {
+      accountId: Schema.String,
+      calendarId: Schema.String,
+      title: Schema.String,
+    },
   }),
   Rpc.make('setCalendarColor', {
     error: BackendError,

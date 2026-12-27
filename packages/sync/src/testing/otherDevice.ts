@@ -27,7 +27,9 @@ import {
   putEvent,
   type RestAccess,
   type RestFetch,
+  subscribeCalendar,
   sweep,
+  unsubscribeCalendar,
 } from './liveScratchRest.ts';
 import { LIVE_ACCOUNT_ID } from './liveWire.ts';
 
@@ -128,6 +130,8 @@ export interface OtherDeviceShape {
     eventId: string,
     event: Record<string, unknown>,
   ) => Effect.Effect<LiveEvent, OtherDeviceFailure>;
+  /** Puts a calendar of someone else's, a public one say, in the account's list. */
+  readonly subscribeCalendar: (calendarId: string) => Effect.Effect<void, OtherDeviceFailure>;
   /**
    * Removes scratch calendars/lists older than `maxAgeMs` (a crashed run's
    * leftovers), and fails unless the token signs in as `email`.
@@ -136,6 +140,7 @@ export interface OtherDeviceShape {
     readonly email: string;
     readonly maxAgeMs: number;
   }) => Effect.Effect<{ readonly calendars: number; readonly lists: number }, OtherDeviceFailure>;
+  readonly unsubscribeCalendar: (calendarId: string) => Effect.Effect<void, OtherDeviceFailure>;
 }
 
 /** `fetch` over an Effect HttpClient: the REST calls take the app's own wire. */
@@ -220,7 +225,10 @@ const makeOtherDevice = (
         call((access) => patchTask(access, listId, taskId, changes)),
       putEvent: (calendarId, eventId, event) =>
         call((access) => putEvent(access, calendarId, eventId, event)),
+      subscribeCalendar: (calendarId) => call((access) => subscribeCalendar(access, calendarId)),
       sweep: (options) => call((access) => sweep(access, options)),
+      unsubscribeCalendar: (calendarId) =>
+        call((access) => unsubscribeCalendar(access, calendarId)),
     };
   });
 

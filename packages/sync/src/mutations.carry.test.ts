@@ -51,6 +51,7 @@ interface Google {
 }
 
 const googleClient = (google: Google): GoogleCalendarClientShape => ({
+  deleteCalendar: () => Effect.die('not used'),
   deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   getColors: () => Effect.succeed({ calendar: {} }),
   getEvent: () =>
@@ -62,6 +63,7 @@ const googleClient = (google: Google): GoogleCalendarClientShape => ({
   listCalendars: () => Effect.succeed({ items: [] }),
   listEvents: () => Effect.succeed({ items: [] }),
   moveEvent: () => Effect.die('unexpected move'),
+  patchCalendar: () => Effect.die('not used'),
   patchCalendarListEntry: () => Effect.die('unexpected calendarList patch'),
   patchEvent: ({ event, eventId }) => {
     google.sent?.push(`${eventId}: ${Object.keys(event).join(',')}`);
@@ -81,6 +83,7 @@ const googleClient = (google: Google): GoogleCalendarClientShape => ({
         : Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
   },
   replaceEvent: () => Effect.die('not used'),
+  unsubscribeCalendar: () => Effect.die('not used'),
 });
 
 const stubTasksClient: GoogleTasksClientShape = {

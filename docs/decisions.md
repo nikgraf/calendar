@@ -15,8 +15,18 @@ These choices still shape Maytide. For how they work, see the
   (more accounts and mirrors are too little to pay for, and the Assistant and
   the agent gateway are for everyone), a subscription, and one purchase for
   both apps, which needs an entitlement carried between devices without a
-  server. Open: the trial's length, what read-only still does, and priority
-  support as a yearly plan or a business licence.
+  server. Open: the trial's length (31 days at most, #570), what read-only
+  still does, and priority support as a yearly plan or a business licence.
+- **Source to read and try, not open source** (2026-12-27, #570). The repo
+  is under the PolyForm Free Trial License 1.0.0: anyone may build and change
+  Maytide to evaluate it for less than 32 days, and nobody may distribute it.
+  The terms of sale will license a buyer to build from source on the platform
+  bought, and on the iPhone to switch the purchase check off in their own
+  build. No outside pull requests. Rejected: an open-source licence, a grant
+  that cannot be withdrawn for an app that is the whole product; PolyForm
+  Shield, which lets anyone keep a self-built copy unpaid; a licence written
+  for us. Open: the terms of sale, and Nik confirming Naisho GmbH as the
+  copyright holder.
 - **The apps are called Maytide** (2026-12-26, #561). They take the website's
   name with the bundle IDs `app.maytide` and `app.maytide.desktop`, a new Expo
   project and new Google clients. A clean break: nothing the test builds
@@ -289,6 +299,15 @@ These choices still shape Maytide. For how they work, see the
   and wait. Rejected: a fiber per request, which repeated the same work, and a
   busy flag, which drops a request made during a run. Open: the RPC protocol
   still starts a fiber per message.
+- **Calendars are made, renamed and deleted in the app** (2026-12-27, #565).
+  Ask Google for the full `calendar` scope (Nik). It also covers sharing, which
+  the app never changes, and may be harder to justify at verification. Rejected:
+  the narrower `calendar.calendars` and `calendar.calendarlist` beside today's
+  scopes. Changes go to the provider at once, not through the queue: a refusal
+  shows where the person asked. Deleting drops queued edits, the default
+  calendar and agent grants; mirrors stay and say it is missing. It waits while
+  an item is on its way in or out. Agents cannot rename or delete. Open:
+  EventKit does not say whose a shared calendar is.
 - **Quiet Google data is asked less often** (2026-12-27, #571). Every install
   shares one Google Cloud project's request limits, so a pass asks Google only
   for what is due: a calendar, the task lists or the contacts wait a quarter of
@@ -479,6 +498,13 @@ These choices still shape Maytide. For how they work, see the
 
 ## People, tasks and Apple accounts
 
+- **Asking macOS again in the setup** (2026-12-27, #567). An Apple step whose
+  permission was refused offers "Try again" beside Continue, as Settings ›
+  Accounts does. Access allowed in System Settings connects nothing by itself:
+  only the request creates the account. No button where a device policy or a
+  build without the bridge decides. Rejected: reading the permission again when
+  the window comes back and connecting without a press. Open: on the iPhone a
+  refused step still has only Continue.
 - **Guests** (2026-12-06, #401, #413). Rank contact suggestions, but let the
   user choose. Even a strong match can invite the wrong person. Notify guests
   of changes, including removals.
@@ -641,8 +667,8 @@ These choices still shape Maytide. For how they work, see the
   the agent can already write. Grant changes apply to the saved grant in one
   transaction, so an approval and a Settings edit can't undo each other.
   Rejected: a "may create calendars" switch, and leaving the new calendar at
-  the agent's default level. Open: renaming or deleting a calendar, and the
-  time zone Google gives a new calendar.
+  the agent's default level. Open: the time
+  zone Google gives a new calendar.
 - **Apple events marked free** (2026-12-22, #507). Only EventKit's `free`
   leaves an event's time open; busy, tentative, unavailable and calendars
   that keep no availability block it. A move or a split carries the mark,

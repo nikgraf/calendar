@@ -1,3 +1,3 @@
-import { CalendarColorPage } from '../../src/ui/settings/CalendarColorPage.tsx';
+import { CalendarPage } from '../../src/ui/settings/CalendarPage.tsx';
 
-export default CalendarColorPage;
+export default CalendarPage;

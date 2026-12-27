@@ -55,6 +55,7 @@ const recordingGoogle = (
   calls: Array<Call>,
   overrides: Partial<GoogleCalendarClientShape> = {},
 ): GoogleCalendarClientShape => ({
+  deleteCalendar: () => Effect.die('not used'),
   deleteEvent: ({ calendarId, eventId }) =>
     Effect.sync(() => {
       calls.push({ calendarId, detail: eventId, kind: 'delete' });
@@ -82,6 +83,7 @@ const recordingGoogle = (
         summary: 'Moved',
       };
     }),
+  patchCalendar: () => Effect.die('not used'),
   patchCalendarListEntry: () => Effect.die('unexpected calendarList patch'),
   patchEvent: ({ calendarId, event, eventId }) =>
     Effect.sync(() => {
@@ -96,6 +98,7 @@ const recordingGoogle = (
       };
     }),
   replaceEvent: () => Effect.die('not used'),
+  unsubscribeCalendar: () => Effect.die('not used'),
   ...overrides,
 });
 

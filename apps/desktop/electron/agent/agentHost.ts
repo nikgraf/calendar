@@ -13,6 +13,7 @@ import {
   callTool,
   createAgent,
   decideRequest,
+  dropCalendarGrants,
   type GatewayServices,
   listAgents,
   listPendingRequests,
@@ -28,6 +29,7 @@ import { SqliteClient } from '@effect/sql-sqlite-node';
 import { app, Notification } from 'electron';
 import { Effect, Layer, ManagedRuntime } from 'effect';
 import type { BackendHost } from '../backendHost.ts';
+import { setCalendarRemovedHandler } from '../calendarRemoved.ts';
 import { APP_NAMES, APP_VARIANT } from '../variant.ts';
 import { attempt, feed, type Handlers } from '../host.ts';
 import { showMainWindow } from '../windows.ts';
@@ -239,6 +241,12 @@ export const startAgentHost = (backend: BackendHost) => {
       .catch((error: unknown) => log('socket sync failed', failureText(error)));
     return syncing;
   };
+
+  setCalendarRemovedHandler((calendar) => {
+    run(dropCalendarGrants(calendar)).catch((error: unknown) =>
+      log('grants of a removed calendar stayed', failureText(error)),
+    );
+  });
 
   const place = commandPlace();
 

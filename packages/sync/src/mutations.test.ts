@@ -61,6 +61,7 @@ const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
 
 const stubClient = (overrides: ClientOverrides): GoogleCalendarClientShape => ({
+  deleteCalendar: () => Effect.die('not used'),
   deleteEvent: () => Effect.void,
   getColors: () => Effect.succeed({ calendar: {} }),
   getEvent: () => Effect.die('unexpected get'),
@@ -69,9 +70,11 @@ const stubClient = (overrides: ClientOverrides): GoogleCalendarClientShape => ({
   listCalendars: () => Effect.succeed({ items: [] }),
   listEvents: () => Effect.succeed({ items: [] }),
   moveEvent: () => Effect.die('unexpected move'),
+  patchCalendar: () => Effect.die('not used'),
   patchCalendarListEntry: () => Effect.die('unexpected calendarList patch'),
   patchEvent: () => Effect.die('unexpected patch'),
   replaceEvent: () => Effect.die('not used'),
+  unsubscribeCalendar: () => Effect.die('not used'),
   ...overrides,
 });
 

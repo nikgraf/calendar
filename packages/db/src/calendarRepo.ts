@@ -33,6 +33,12 @@ export interface CalendarRepoShape {
     calendarId: string,
     colorHex: string,
   ) => Effect.Effect<void, SqlError>;
+  /** The name a rename gave it, before a pull says the same. */
+  readonly setSummary: (
+    accountId: string,
+    calendarId: string,
+    summary: string,
+  ) => Effect.Effect<void, SqlError>;
   readonly setVisible: (
     accountId: string,
     calendarId: string,
@@ -120,6 +126,13 @@ const makeCalendarRepo: Effect.Effect<CalendarRepoShape, never, Reactivity | Sql
               WHERE account_id = ${accountId} AND id = ${calendarId}`,
           ),
         ),
+      setSummary: (accountId, calendarId, summary) =>
+        invalidating(
+          Effect.asVoid(
+            sql`UPDATE calendars SET summary = ${summary}
+              WHERE account_id = ${accountId} AND id = ${calendarId}`,
+          ),
+        ),
       setVisible: (accountId, calendarId, isVisible) =>
         invalidatingEvents(
           Effect.asVoid(
@@ -134,12 +147,12 @@ const makeCalendarRepo: Effect.Effect<CalendarRepoShape, never, Reactivity | Sql
             wroteRows(sql`
               INSERT INTO calendars (account_id, id, summary, color_hex, access_role,
                                      is_primary, is_visible, time_zone, source_title,
-                                     default_reminders)
+                                     default_reminders, removal)
               SELECT ${calendar.accountId}, ${calendar.id}, ${calendar.summary},
                      ${calendar.colorHex}, ${calendar.accessRole},
                      ${calendar.isPrimary ? 1 : 0}, ${calendar.isVisible ? 1 : 0},
                      ${calendar.timeZone}, ${calendar.sourceTitle ?? null},
-                     ${defaultRemindersJson(calendar)}
+                     ${defaultRemindersJson(calendar)}, ${calendar.removal ?? null}
               ${accountGuard(sql, calendar.accountId)}
               ON CONFLICT (account_id, id) DO UPDATE SET
                 summary = excluded.summary,
@@ -148,7 +161,8 @@ const makeCalendarRepo: Effect.Effect<CalendarRepoShape, never, Reactivity | Sql
                 is_primary = excluded.is_primary,
                 time_zone = excluded.time_zone,
                 source_title = excluded.source_title,
-                default_reminders = excluded.default_reminders
+                default_reminders = excluded.default_reminders,
+                removal = excluded.removal
               WHERE calendars.summary IS NOT excluded.summary
                 OR calendars.color_hex IS NOT excluded.color_hex
                 OR calendars.access_role IS NOT excluded.access_role
@@ -156,6 +170,7 @@ const makeCalendarRepo: Effect.Effect<CalendarRepoShape, never, Reactivity | Sql
                 OR calendars.time_zone IS NOT excluded.time_zone
                 OR calendars.source_title IS NOT excluded.source_title
                 OR calendars.default_reminders IS NOT excluded.default_reminders
+                OR calendars.removal IS NOT excluded.removal
               RETURNING 1
             `),
           ),

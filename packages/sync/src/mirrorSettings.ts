@@ -6,6 +6,9 @@ import {
   MirrorStatus,
   normalizeMirror,
   sameMirrorSubstance,
+  type MirrorCalendarRef,
+  mirrorRefKey,
+  type MirrorSourceRef,
 } from '@calendar/core';
 import { DeviceSettingsRepo } from '@calendar/db';
 import { Effect, Schema } from 'effect';
@@ -123,10 +126,20 @@ export class MirrorSaveError extends Schema.Error<
 }) {}
 
 /**
- * Adds a mirror or replaces the one with its id. The revision
- * (`updatedAt`) moves only when what the mirror writes changed — a rename
- * must not make the other device stand back — and never backwards.
+ * The mirror as it is stored. The revision (`updatedAt`) moves only when
+ * what the mirror writes changed — a rename must not make the other device
+ * stand back — and never backwards.
  */
+const revised = (existing: Mirror | undefined, definition: Mirror, nowMs: number): Mirror =>
+  normalizeMirror({
+    ...definition,
+    updatedAt:
+      existing !== undefined && sameMirrorSubstance(existing, definition)
+        ? existing.updatedAt
+        : Math.max(nowMs, (existing?.updatedAt ?? 0) + 1),
+  });
+
+/** Adds a mirror or replaces the one with its id. */
 export const saveMirror = (
   definition: Mirror,
   nowMs: number,
@@ -134,11 +147,7 @@ export const saveMirror = (
   Effect.gen(function* () {
     const mirrors = yield* readMirrors;
     const existing = mirrors.find((mirror) => mirror.id === definition.id);
-    const unchanged = existing !== undefined && sameMirrorSubstance(existing, definition);
-    const saved = normalizeMirror({
-      ...definition,
-      updatedAt: unchanged ? existing.updatedAt : Math.max(nowMs, (existing?.updatedAt ?? 0) + 1),
-    });
+    const saved = revised(existing, definition, nowMs);
     const next = [...mirrors.filter((mirror) => mirror.id !== saved.id), saved];
     const issue = mirrorsIssue(next);
     if (issue !== undefined) {
@@ -147,6 +156,31 @@ export const saveMirror = (
     yield* writeMirrors(next);
     return saved;
   });
+
+/** The mirrors once the calendar `from` names is called what `to` says. */
+export const withCalendarRenamed = (
+  mirrors: ReadonlyArray<Mirror>,
+  from: MirrorCalendarRef,
+  to: MirrorCalendarRef,
+  nowMs: number,
+): ReadonlyArray<Mirror> => {
+  const key = mirrorRefKey(from);
+  const renamed = <Ref extends MirrorSourceRef>(ref: Ref): MirrorCalendarRef | Ref =>
+    mirrorRefKey(ref) === key ? to : ref;
+  return mirrors.map((mirror) =>
+    [mirror.destination, ...mirror.sources].some((ref) => mirrorRefKey(ref) === key)
+      ? revised(
+          mirror,
+          {
+            ...mirror,
+            destination: renamed(mirror.destination),
+            sources: mirror.sources.map(renamed),
+          },
+          nowMs,
+        )
+      : mirror,
+  );
+};
 
 /** Forgets a mirror and its local state. Its copies are the caller's business. */
 export const removeMirror = (mirrorId: string): Effect.Effect<void, SqlError, DeviceSettingsRepo> =>

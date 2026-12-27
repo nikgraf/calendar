@@ -2485,6 +2485,14 @@ const make: Effect.Effect<
         );
       }),
 
+    takeBackUnsent: (opId) =>
+      Effect.gen(function* () {
+        const queued = yield* pendingOpRepo.getById(opId);
+        if (queued && (yield* discard(opId)) === undefined) {
+          yield* wake(queued);
+        }
+      }),
+
     takeSent: Effect.sync(() => {
       const taken = sent;
       sent = [];

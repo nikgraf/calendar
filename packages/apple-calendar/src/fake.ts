@@ -357,6 +357,15 @@ export const makeFakeAppleCalendarClient = (
     ),
   };
 
+  /** The calendar, when EventKit lets its name change and lets it go. */
+  const changeable = (calendarId: string): AppleCalendarJson => {
+    const calendar = state.calendars.get(calendarId) ?? notFound(`calendar ${calendarId}`);
+    if (calendar.isImmutable !== false) {
+      throw new Error(`unsupported: calendar ${calendarId} cannot be changed`);
+    }
+    return calendar;
+  };
+
   const guard = <A>(
     method: string,
     run: () => A,
@@ -569,6 +578,7 @@ export const makeFakeAppleCalendarClient = (
           allowsModifications: true,
           id: `ek-cal-${String(state.nextId++)}`,
           isDefault: false,
+          isImmutable: false,
           sourceTitle: 'iCloud',
           sourceType: 'calDAV',
           supportsFree: true,
@@ -591,6 +601,16 @@ export const makeFakeAppleCalendarClient = (
         } else {
           at.series.detached.delete(at.slot);
           at.series.deleted.add(at.slot);
+        }
+      }),
+    deleteCalendar: ({ calendarId }) =>
+      guard('deleteCalendar', () => {
+        changeable(calendarId);
+        state.calendars.delete(calendarId);
+        for (const [id, series] of state.series) {
+          if (series.event.calendarId === calendarId) {
+            state.series.delete(id);
+          }
         }
       }),
     events: ({ endUtc, startUtc }) =>
@@ -616,6 +636,12 @@ export const makeFakeAppleCalendarClient = (
         return (
           (found.slot === undefined ? undefined : series.detached.get(found.slot)) ?? series.event
         );
+      }),
+    renameCalendar: ({ calendarId, title }) =>
+      guard('renameCalendar', () => {
+        const renamed = { ...changeable(calendarId), title };
+        state.calendars.set(calendarId, renamed);
+        return renamed;
       }),
     requestAccess: Effect.sync(() => {
       state.calls.push('requestAccess');

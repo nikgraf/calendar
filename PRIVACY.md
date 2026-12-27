@@ -11,7 +11,7 @@ described under [The website](#the-website).
 
 When you connect Google, Maytide asks for access to:
 
-- **Calendar:** list calendars, create calendars, view and edit events, move or delete them, and suggest guests.
+- **Calendar:** list, create, rename, recolor and delete calendars, unsubscribe from them, view and edit events, move or delete them, and suggest guests. Google's one permission for this also covers sharing settings, which Maytide never changes.
 - **Tasks, if selected:** view and edit task lists and tasks.
 - **Contacts and other contacts:** read names, email addresses and birthdays for guest suggestions and birthday reminders. Maytide cannot edit your contacts.
 - **Profile:** show your name, email address and picture so you can identify the account.

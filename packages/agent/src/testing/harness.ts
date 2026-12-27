@@ -30,7 +30,7 @@ import {
 } from '@calendar/db';
 import { TokenSet } from '@calendar/core/types';
 import {
-  CALENDAR_CREATE_SCOPE,
+  CALENDAR_SCOPE,
   type GcalCalendar,
   GoogleCalendarClient,
   GoogleTasksClient,
@@ -335,7 +335,7 @@ export const appleDailySeries: FakeEventSeed = {
 };
 
 /** Tokens of the Google account, signed in with these scopes. */
-export const googleTokens = (scopes: ReadonlyArray<string> = [CALENDAR_CREATE_SCOPE]) =>
+export const googleTokens = (scopes: ReadonlyArray<string> = [CALENDAR_SCOPE]) =>
   TokenSet.make({
     accessToken: 'access',
     expiresAt: 0,
@@ -388,6 +388,7 @@ export const makeWorld = (
         ]);
       }).pipe(Effect.orDie);
       return {
+        calendarRemoved: () => Effect.void,
         exclusive: (effect) => effect,
         keepFresh: () => Effect.void,
         requestSync: pass,
@@ -420,6 +421,7 @@ export const makeWorld = (
     Layer.provideMerge(Layer.succeed(RemindersClient, reminders.client)),
     Layer.provideMerge(
       Layer.succeed(GoogleCalendarClient, {
+        deleteCalendar: never,
         deleteEvent: never,
         getColors: () => Effect.succeed({ calendar: {} }),
         getEvent: never,
@@ -436,9 +438,11 @@ export const makeWorld = (
         listCalendars: () => Effect.succeed({ items: [] }),
         listEvents: () => Effect.succeed({ items: [] }),
         moveEvent: never,
+        patchCalendar: never,
         patchCalendarListEntry: never,
         patchEvent: never,
         replaceEvent: never,
+        unsubscribeCalendar: never,
       }),
     ),
     Layer.provideMerge(

@@ -211,6 +211,6 @@ describe('runGoogleSignIn', () => {
     const withoutTasks = await start(exchangeOk, { tasks: false });
     const scope = withoutTasks.auth.searchParams.get('scope') ?? '';
     expect(scope).not.toContain(TASKS_SCOPE);
-    expect(scope).toContain('https://www.googleapis.com/auth/calendar.events');
+    expect(scope.split(' ')).toContain('https://www.googleapis.com/auth/calendar');
   });
 });

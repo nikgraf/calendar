@@ -13,6 +13,9 @@ import {
   type TaskListInfo,
 } from '@calendar/core';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { CalendarDialog, type CalendarDialogRequest } from '../../calendars/CalendarDialogs.tsx';
+import { CalendarMenu, type CalendarMenuAt } from '../../calendars/CalendarMenu.tsx';
 import { CONTROL_CLASS } from '../../ui/buttonStyles.ts';
 
 /**
@@ -23,7 +26,8 @@ const connectButton = `mx-2 mt-1 block rounded-md px-2 py-1 text-left text-xs fo
 
 /**
  * The sidebar's calendars and task lists, per account (Apple calendars
- * per EventKit source): a click anywhere on a row shows or hides it. A
+ * per EventKit source): a click anywhere on a row shows or hides it, a
+ * right click renames or removes a calendar or makes a new one. A
  * calendar's color changes in Settings › Accounts, never here, so the
  * swatch is only ever a checkbox. Connect and re-sign-in actions sit with
  * the account they concern.
@@ -40,6 +44,8 @@ export function CalendarList({
   // rejecting, and the user needs to hear about it.
   const { connectAppleCalendar, connectReminders } = useBackendMutations();
   const [connectNote, setConnectNote] = useState<string | null>(null);
+  const [menu, setMenu] = useState<CalendarMenuAt | null>(null);
+  const [dialog, setDialog] = useState<CalendarDialogRequest | null>(null);
   const taskLists = useTaskLists();
 
   const connect = async (what: 'calendar' | 'reminders') => {
@@ -73,6 +79,10 @@ export function CalendarList({
       taskListId: list.id,
     });
 
+  /** As in Settings: a signed-out account takes no new calendar. */
+  const canMakeIn = (accountId: string): boolean =>
+    accounts.some((account) => account.id === accountId && account.status === 'ok');
+
   const calendarRow = (calendar: CalendarInfo) => (
     <button
       aria-pressed={calendar.isVisible}
@@ -80,6 +90,14 @@ export function CalendarList({
       data-testid={`sidebar-calendar-${calendar.id}`}
       key={calendar.id}
       onClick={() => toggle(calendar)}
+      onContextMenu={(menuEvent) => {
+        menuEvent.preventDefault();
+        // Signed out, and not one to delete: nothing to offer.
+        if (calendar.removal === undefined && !canMakeIn(calendar.accountId)) {
+          return;
+        }
+        setMenu({ anchor: { x: menuEvent.clientX, y: menuEvent.clientY }, calendar });
+      }}
       type="button"
     >
       {/* A checkbox in the calendar's color: square, so it never reads as a task's round check. */}
@@ -212,6 +230,19 @@ export function CalendarList({
         </button>
       )}
       {connectNote ? <p className="px-2 py-1 text-xs text-warning">{connectNote}</p> : null}
+      <CalendarMenu
+        at={menu}
+        offerNew={menu !== null && canMakeIn(menu.calendar.accountId)}
+        onChoose={setDialog}
+        onClose={() => setMenu(null)}
+      />
+      {/* On the body: the sliding sidebar would keep it under the calendar. */}
+      {dialog
+        ? createPortal(
+            <CalendarDialog onClose={() => setDialog(null)} request={dialog} />,
+            document.body,
+          )
+        : null}
     </nav>
   );
 }

@@ -305,41 +305,27 @@ describe('Calendar mirrors while an answer is slow (fixture EventKit)', () => {
       title,
     );
 
-  it('keeps what was typed after a New calendar dialog was left, once its calendar is made', async () => {
+  it('keeps New calendar open until its calendar is made, then picks it', async () => {
     await cdp.clickTestId('mirror-add');
     await setName('Neighbours');
     await cdp.clickTestId('mirror-new-calendar');
     const made = `Made ${String(Date.now())}`;
     await cdp.evaluate(
-      ($, title: string) => $.setValue('[data-testid="mirror-new-calendar-title"]', title),
+      ($, title: string) => $.setValue('[data-testid="new-calendar-title"]', title),
       made,
     );
     app.holdEventKitWrites(true);
-    await cdp.clickTestId('mirror-new-calendar-create');
+    await cdp.clickTestId('calendar-dialog-confirm');
     await cdp.pressEscape();
-    await cdp.waitUntil(($) => !$.has('[role="dialog"]'));
-    await setName('Neighbours and friends');
+    expect(await cdp.evaluate(($) => $.has('[role="dialog"]'))).toBe(true);
 
     app.holdEventKitWrites(false);
-    // The calendar is there to pick; its answer came with that.
-    await cdp.waitUntil(
-      ($, title: string) => $.text('[data-testid="mirror-destination"]').includes(title),
-      made,
-    );
-    // A second one goes through the same handler after it.
-    await cdp.clickTestId('mirror-new-calendar');
-    await cdp.evaluate(
-      ($, title: string) => $.setValue('[data-testid="mirror-new-calendar-title"]', title),
-      `${made} again`,
-    );
-    // The calendar of the dialog that was left is not picked.
-    expect(await cdp.evaluate(($) => $.value('[data-testid="mirror-destination"]'))).toBe('');
-    await cdp.clickTestId('mirror-new-calendar-create');
     await cdp.waitUntil(
       ($, key: string) => $.value('[data-testid="mirror-destination"]') === key,
-      `apple|iCloud|${made} again`,
+      `apple|iCloud|${made}`,
     );
-    expect(await name()).toBe('Neighbours and friends');
+    expect(await cdp.evaluate(($) => $.has('[role="dialog"]'))).toBe(false);
+    expect(await name()).toBe('Neighbours');
   });
 
   it('takes no changes and stays open while a save is out', async () => {

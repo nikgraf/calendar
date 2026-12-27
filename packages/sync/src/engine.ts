@@ -66,6 +66,7 @@ import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { AppleCalendarEvents, deviceTimeZone } from './appleCalendarEvents.ts';
 import { applyPendingVisibility as applyImportedVisibility } from './importedVisibility.ts';
+import { readRemovedCalendars, writeRemovedCalendars } from './deviceSettings.ts';
 import { EventMutations } from './mutations.ts';
 import { makeHeldEvents } from './heldEvents.ts';
 import { makeHeldTasks } from './heldTasks.ts';
@@ -94,6 +95,8 @@ import { holdPulledExceptions, settlePulledSeries } from './takenExceptions.ts';
 import { cancelledOverrideTombstone } from './tombstone.ts';
 import { makeTrigger } from './trigger.ts';
 
+/** Google's list has named a deleted calendar for up to six minutes (live/calendarList.live.ts). */
+const REMOVED_CALENDAR_MS = 15 * 60_000;
 /** updatedMin has no tombstone guarantees forever — reconcile fully daily. */
 const TASKS_FULL_PASS_INTERVAL_MS = 24 * 60 * 60 * 1000;
 /**
@@ -199,6 +202,14 @@ const withTransientRetry = <A, E extends { readonly _tag: string }, R>(
 
 export interface SyncEngineShape {
   /**
+   * The app just deleted this Google calendar, or left it. Google's list
+   * goes on naming it for minutes, so passes leave it out until then.
+   */
+  readonly calendarRemoved: (calendar: {
+    readonly accountId: string;
+    readonly calendarId: string;
+  }) => Effect.Effect<void, SqlError>;
+  /**
    * Runs `effect` while no sync pass does, and holds the next pass off
    * until it is done. A calendar mirror writes its Google copies and their
    * rows under it: a pull landing in between would put a just-deleted copy
@@ -289,6 +300,7 @@ const make: Effect.Effect<
   const calendarRepo = yield* CalendarRepo;
   const contactRepo = yield* ContactRepo;
   const eventRepo = yield* EventRepo;
+  const deviceSettingsRepo = yield* DeviceSettingsRepo;
   const pendingOpRepo = yield* PendingOpRepo;
   const rejectedChangeRepo = yield* RejectedChangeRepo;
   const taken = { eventRepo, pendingOpRepo };
@@ -360,6 +372,14 @@ const make: Effect.Effect<
   const applyPendingVisibility = (account: Account): Effect.Effect<void, SqlError> =>
     Effect.asVoid(Effect.provide(applyImportedVisibility(account), pendingVisibilityContext));
 
+  /** Whether the app removed the calendar so lately that Google's list may still name it. */
+  const removedLately: Effect.Effect<(accountId: string, calendarId: string) => boolean, SqlError> =
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const removed = yield* readRemovedCalendars(now);
+      return (accountId: string, calendarId: string) => `${accountId}:${calendarId}` in removed;
+    }).pipe(Effect.provideService(DeviceSettingsRepo, deviceSettingsRepo));
+
   /** The account's calendar list; answers whether Google sent an entry. */
   const syncCalendarList = (account: Account): Effect.Effect<boolean, SyncError> =>
     Effect.gen(function* () {
@@ -390,6 +410,7 @@ const make: Effect.Effect<
           const deletedIds: Array<string> = [];
           let pageToken: string | undefined;
           let nextSyncToken: string | null = null;
+          let namesRemoved = false;
 
           do {
             const page = yield* withTransientRetry(
@@ -399,33 +420,54 @@ const make: Effect.Effect<
                 syncToken: syncToken ?? undefined,
               }),
             );
-            const upserts = [];
-            for (const entry of page.items ?? []) {
-              // Birthdays render from the People API (with source and
-              // year); the read-only Birthdays calendar would show every
-              // one of them twice, so it is treated as deleted upstream.
-              if (entry.deleted || entry.id === GOOGLE_BIRTHDAYS_CALENDAR_ID) {
-                deletedIds.push(entry.id);
-                continue;
-              }
-              keptIds.push(entry.id);
-              const colors = yield* readPalette;
-              const colorFromId = (colorId: string): string | undefined =>
-                colors.calendar?.[colorId]?.background;
-              upserts.push(
-                mapGcalCalendar(entry, {
-                  accountId: account.id,
-                  colorFromId,
-                  previousVisibility: previousVisibility.get(entry.id),
-                }),
-              );
-            }
-            yield* calendarRepo.upsertMany(upserts);
+            // Before the transaction below, which must not wait on Google.
+            const colors = (page.items ?? []).some(
+              (entry) => !entry.deleted && entry.id !== GOOGLE_BIRTHDAYS_CALENDAR_ID,
+            )
+              ? yield* readPalette
+              : undefined;
+            const colorFromId = (colorId: string): string | undefined =>
+              colors?.calendar?.[colorId]?.background;
+            // Asked after the answer and stored in one transaction: a removal
+            // is recorded before this and seen, or purges what this stored.
+            yield* sql.withTransaction(
+              Effect.gen(function* () {
+                const wasRemoved = yield* removedLately;
+                const upserts = [];
+                for (const entry of page.items ?? []) {
+                  // Birthdays render from the People API (with source and
+                  // year); the read-only Birthdays calendar would show every
+                  // one of them twice, so it is treated as deleted upstream.
+                  if (entry.deleted || entry.id === GOOGLE_BIRTHDAYS_CALENDAR_ID) {
+                    deletedIds.push(entry.id);
+                    continue;
+                  }
+                  // From a replica that has not heard of the removal. No token is
+                  // kept from such a list: a delta on it may never report the
+                  // calendar gone.
+                  if (wasRemoved(account.id, entry.id)) {
+                    namesRemoved = true;
+                    deletedIds.push(entry.id);
+                    continue;
+                  }
+                  keptIds.push(entry.id);
+                  upserts.push(
+                    mapGcalCalendar(entry, {
+                      accountEmail: account.email,
+                      accountId: account.id,
+                      colorFromId,
+                      previousVisibility: previousVisibility.get(entry.id),
+                    }),
+                  );
+                }
+                yield* calendarRepo.upsertMany(upserts);
+              }),
+            );
             pageToken = page.nextPageToken;
             nextSyncToken = page.nextSyncToken ?? nextSyncToken;
           } while (pageToken !== undefined);
 
-          return { deletedIds, keptIds, nextSyncToken };
+          return { deletedIds, keptIds, nextSyncToken: namesRemoved ? null : nextSyncToken };
         });
 
       // A 410 on the token falls back to a full list, and a full list never
@@ -1601,7 +1643,15 @@ const make: Effect.Effect<
             // The pass holds the drain, like a task list's: no write lands
             // between a request and the page that answers it, and what a
             // page proves landed is settled under the same hold.
-            holdingQueue(syncEvents(account, calendar.id, calendar.timeZone)),
+            holdingQueue(
+              Effect.gen(function* () {
+                // Removed while this pass was at the calendars before it.
+                const wasRemoved = yield* removedLately;
+                return wasRemoved(account.id, calendar.id)
+                  ? false
+                  : yield* syncEvents(account, calendar.id, calendar.timeZone);
+              }),
+            ),
           ).pipe(
             // A 404 on one calendar must not stall the account's others,
             // tasks and contacts. It is not proof of deletion either: Google
@@ -1804,6 +1854,15 @@ const make: Effect.Effect<
   const syncAll = syncPass(true);
 
   return {
+    calendarRemoved: ({ accountId, calendarId }) =>
+      Effect.gen(function* () {
+        const now = yield* Clock.currentTimeMillis;
+        const removed = yield* readRemovedCalendars(now);
+        yield* writeRemovedCalendars({
+          ...removed,
+          [`${accountId}:${calendarId}`]: now + REMOVED_CALENDAR_MS,
+        });
+      }).pipe(Effect.provideService(DeviceSettingsRepo, deviceSettingsRepo)),
     exclusive: (effect) => gate.withPermits(1)(effect),
     keepFresh: ({ calendars, taskAccounts, withinMs }) =>
       Effect.gen(function* () {

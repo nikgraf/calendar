@@ -24,13 +24,14 @@ import {
   SettingsPage,
   VisibilityRow,
 } from '../GroupedList.tsx';
+import { NewCalendarRow } from './NewCalendarRow.tsx';
 import { useSettingsConnections } from './SettingsContext.tsx';
 import { avatarColors } from './SettingsRoot.tsx';
 
 /**
  * One Google account: whether it is signed in, how far its history got,
  * its calendars and task lists (tap to show or hide, ⓘ for a calendar's
- * color), and removing it — confirmed, and refused while its unsynced
+ * name, color and removal), and removing it — confirmed, and refused while its unsynced
  * changes cannot be counted.
  */
 export function AccountPage() {
@@ -154,12 +155,12 @@ export function AccountPage() {
         </Section>
       ) : null}
 
-      {ownCalendars.length > 0 ? (
+      {ownCalendars.length > 0 || account.status === 'ok' ? (
         <Section header="Calendars">
           {ownCalendars.map((calendar) => (
             <VisibilityRow
               color={calendar.colorHex}
-              infoLabel={`${calendar.summary}: color`}
+              infoLabel={`${calendar.summary}: details`}
               infoTestID={`calendar-color-${calendar.id}`}
               key={calendar.id}
               onInfo={() =>
@@ -180,13 +181,14 @@ export function AccountPage() {
               visible={calendar.isVisible}
             />
           ))}
+          {account.status === 'ok' ? <NewCalendarRow account={account} /> : null}
         </Section>
       ) : null}
 
       {account.tasksEnabled ? (
         ownLists.length > 0 ? (
           <Section
-            footer="Tap a calendar or list to show or hide it in Maytide. Tap ⓘ to change a calendar’s color."
+            footer="Tap a calendar or list to show or hide it in Maytide. Tap ⓘ to rename, recolor or delete a calendar."
             header="Task Lists"
           >
             {ownLists.map((list) => (

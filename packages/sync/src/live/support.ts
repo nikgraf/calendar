@@ -5,6 +5,7 @@ import {
   GooglePeopleClient,
   GoogleTasksClient,
   type TokenManager,
+  TokenStore,
 } from '@calendar/google';
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
@@ -63,7 +64,7 @@ export const titleFor = (config: LiveGoogleConfig, name: string): string =>
  * the real Google clients, request core, engine and mutations, the Apple
  * and on-device seams stubbed as unavailable, and the other device.
  */
-const engineOver = (google: Layer.Layer<HttpClient.HttpClient | TokenManager>) =>
+const engineOver = (google: Layer.Layer<HttpClient.HttpClient | TokenManager | TokenStore>) =>
   SyncEngine.layer.pipe(
     Layer.provideMerge(EventMutations.layer),
     Layer.provideMerge(appleCalendarServicesLayer(unavailableAppleCalendarClient('scenario'))),
@@ -135,7 +136,7 @@ const fakeScenario = (): GoogleScenario => {
   return {
     calendars,
     config: FAKE_CONFIG,
-    engine: engineOver(google.layer),
+    engine: engineOver(Layer.merge(google.layer, TokenStore.layerMemoryWith([]))),
     kind: 'fake',
     lists,
     run: (effect) => runtime.runPromise(effect),

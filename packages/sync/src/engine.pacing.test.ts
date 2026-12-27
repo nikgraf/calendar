@@ -78,6 +78,7 @@ const google = (
       asked.push({ at: at / 1000, what });
     });
   const client: GoogleCalendarClientShape = {
+    deleteCalendar: () => Effect.die('not used'),
     deleteEvent: options.deleteEvent ?? (() => Effect.void),
     getColors: () => Effect.as(note('colors'), { calendar: {} }),
     getEvent: options.getEvent ?? (() => Effect.die('unexpected get')),
@@ -107,9 +108,11 @@ const google = (
         return { items, nextSyncToken: 'events-1' };
       }),
     moveEvent: () => Effect.die('unexpected move'),
+    patchCalendar: () => Effect.die('not used'),
     patchCalendarListEntry: () => Effect.die('unexpected calendarList patch'),
     patchEvent: () => Effect.die('not used'),
     replaceEvent: () => Effect.die('not used'),
+    unsubscribeCalendar: () => Effect.die('not used'),
   };
   const tasks: GoogleTasksClientShape = {
     deleteTask: () => Effect.die('not used'),

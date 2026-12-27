@@ -675,10 +675,10 @@ describe('SyncEngine over HTTP (fake Google)', () => {
     }).pipe(Effect.provide(engineLayer(google)));
   });
 
-  it.effect('an account without the calendar-creation scope is refused as such', () => {
+  it.effect('an account that did not allow changing calendars is refused as such', () => {
     const google = new FakeGoogle({
-      calendarCreation: 'forbidden',
       calendars: [{ accessRole: 'owner', id: 'cal-1', primary: true, summary: 'Personal' }],
+      scopes: ['https://www.googleapis.com/auth/calendar.events'],
     });
     return Effect.gen(function* () {
       const client = yield* GoogleCalendarClient;

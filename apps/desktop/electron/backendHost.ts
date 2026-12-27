@@ -44,6 +44,7 @@ import {
   desktopGoogleLayer,
   seedDesktopGoogleAccounts,
 } from './googleClient.ts';
+import { calendarRemoved } from './calendarRemoved.ts';
 import { desktopNotificationSink, setInvitationAnswerHandler } from './notifications.ts';
 import { desktopRemindersLayer } from './remindersClient.ts';
 import { rpcServerProtocol } from './rpcProtocol.ts';
@@ -162,6 +163,12 @@ export const startBackendHost = (controls: Effect.Effect<HostHandlers>): Backend
     ...commonBackendHandlers,
 
     addAccount: (options) => addGoogleAccount(signIn(options), randomUUID),
+
+    // The agents' store is not the backend's: its host drops their access.
+    removeCalendar: (params) =>
+      Effect.tap(commonBackendHandlers.removeCalendar(params), () =>
+        Effect.sync(() => calendarRemoved(params)),
+      ),
   };
 
   const rpcLayer = RpcServer.layer(DesktopRpcs, {

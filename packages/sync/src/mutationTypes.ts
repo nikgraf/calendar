@@ -585,6 +585,13 @@ export interface EventMutationsShape {
     readonly colorHex: string;
   }) => Effect.Effect<void, EventProviderError | InvalidColorError | SqlError>;
   /**
+   * Discards a change that was never sent, as `discardPendingOp` does.
+   * Run inside `whileQueueHeld`, whose hold that one would wait for.
+   */
+  readonly takeBackUnsent: (
+    opId: string,
+  ) => Effect.Effect<void, SourceGoneError | SourceNotRestoredError | SqlError>;
+  /**
    * The queued changes the drain sent to Google since this was last asked,
    * whatever Google answered. The sync engine's: their calendars and lists
    * are pulled at its next pass, however quiet they were (pacing.ts).

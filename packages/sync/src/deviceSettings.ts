@@ -275,6 +275,33 @@ export const writeNewEventSettings = (
   );
 
 /**
+ * The device_settings key for the Google calendars the app deleted or left
+ * lately, as `accountId:calendarId` to when Google's list is believed
+ * about them again. Stored, since the app may be closed and opened before
+ * then. Never in the settings document.
+ */
+export const REMOVED_CALENDARS_KEY = 'calendars.removed';
+
+const decodeRemovedCalendars = Schema.decodeUnknownEffect(
+  Schema.Record(Schema.String, Schema.Finite),
+);
+
+/** The removals that still count at `nowMs`. */
+export const readRemovedCalendars = (
+  nowMs: number,
+): Effect.Effect<Readonly<Record<string, number>>, SqlError, DeviceSettingsRepo> =>
+  Effect.gen(function* () {
+    const raw = yield* (yield* DeviceSettingsRepo).get(REMOVED_CALENDARS_KEY);
+    const stored = yield* decodeRemovedCalendars(raw ?? {}).pipe(Effect.orElseSucceed(() => ({})));
+    return Object.fromEntries(Object.entries(stored).filter(([, until]) => until > nowMs));
+  });
+
+export const writeRemovedCalendars = (
+  removed: Readonly<Record<string, number>>,
+): Effect.Effect<void, SqlError, DeviceSettingsRepo> =>
+  Effect.flatMap(DeviceSettingsRepo, (repo) => repo.set(REMOVED_CALENDARS_KEY, removed));
+
+/**
  * The device_settings key for the first run and the Getting started
  * card. Per device, like the view preferences: not in the settings
  * document, and not one of the keys that write the settings file back.

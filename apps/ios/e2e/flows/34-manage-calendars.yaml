@@ -1,0 +1,82 @@
+appId: app.maytide.dev
+name: A calendar is made in an account, renamed and deleted from Settings
+tags:
+  - ci
+---
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/open-settings.yaml
+# Not open-settings-page.yaml: an account's row names it, its page does not.
+- scrollUntilVisible:
+    element:
+      id: 'settings-row-account-fixture-google'
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: 'settings-row-account-fixture-google'
+- extendedWaitUntil:
+    visible:
+      id: 'settings-page-account'
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: 'new-calendar-fixture-google'
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: 'new-calendar-fixture-google'
+- extendedWaitUntil:
+    visible: 'Create'
+    timeout: 5000
+- inputText: 'Trips'
+- tapOn: 'Create'
+# The fake API made it and the sync that follows lists it.
+- scrollUntilVisible:
+    element:
+      id: 'calendar-color-created-.*'
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: 'calendar-color-created-.*'
+- extendedWaitUntil:
+    visible:
+      id: 'calendar-rename'
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: 'calendar-rename'
+- extendedWaitUntil:
+    visible: 'Rename'
+    timeout: 5000
+- eraseText: 10
+- inputText: 'Journeys'
+- tapOn: 'Rename'
+- extendedWaitUntil:
+    visible:
+      id: 'calendar-rename'
+      text: '.*Journeys.*'
+    timeout: 10000
+# Deleting asks first, by name, and says it is for everyone.
+- scrollUntilVisible:
+    element:
+      id: 'calendar-remove'
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: 'calendar-remove'
+- extendedWaitUntil:
+    visible: '.*Delete “Journeys”.*'
+    timeout: 5000
+- assertVisible: '.*everyone it is shared with.*'
+- tapOn: 'Delete Calendar'
+- extendedWaitUntil:
+    visible:
+      id: 'settings-page-account'
+    timeout: 5000
+- extendedWaitUntil:
+    notVisible:
+      id: 'calendar-color-created-.*'
+    timeout: 10000
+- runFlow: ../common/close-settings.yaml

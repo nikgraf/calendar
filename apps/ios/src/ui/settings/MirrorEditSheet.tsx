@@ -157,11 +157,9 @@ export function MirrorEditSheet({
     });
   };
 
-  const createMirrorCalendar = (
-    target: Parameters<typeof mutations.createMirrorCalendar>[0]['target'],
-  ) =>
+  const createMirrorCalendar = (target: Parameters<typeof mutations.createCalendar>[0]['target']) =>
     void work.run(async () => {
-      const ref = await mutations.createMirrorCalendar({ target });
+      const ref = await mutations.createCalendar({ target });
       setDraft((current) => ({ ...current, destination: ref }));
     });
 

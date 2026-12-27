@@ -1,6 +1,7 @@
+import { APPLE_CALENDAR_ACCOUNT_ID } from '@calendar/core';
 import { encodeSettingsCode } from '@calendar/core/settingsCode';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { type App, launchApp } from './harness.ts';
+import { type App, launchApp, readAccounts } from './harness.ts';
 import { pageExpression, type PageKit } from './page.ts';
 
 /**
@@ -180,6 +181,42 @@ describe('a read that fails as a window opens', () => {
   });
 });
 
+describe('access refused before the setup', () => {
+  let app: App;
+
+  beforeAll(async () => {
+    app = await launchApp(undefined, {
+      appleCalendar: { fixture: { calendars: [] } },
+      onboarding: 'on',
+    });
+  }, 60_000);
+  afterEach(async (context) => {
+    if (context.task.result?.state === 'fail') {
+      await app.dump(context.task.name);
+    }
+  });
+  afterAll(async () => {
+    await app?.stop();
+  });
+
+  it('connects Apple Calendar once System Settings allows it, as the step says to', async () => {
+    const { cdp } = app;
+    // The step has read a refusal. macOS allows access by the time it is asked again.
+    await reloadAnswering(cdp, ['appleCalendarStatus'], 'denied');
+    await openAppleCalendarStep(cdp);
+    await setupNote(
+      cdp,
+      'Calendar: Access denied — allow Maytide under System Settings › Privacy & Security › Calendars.',
+    );
+    await cdp.waitUntil(($) => $.text('[data-testid="setup-allow-calendar"]') === 'Try again');
+    await cdp.clickTestId('setup-allow-calendar');
+    await cdp.waitUntil(($) => !$.has('[data-testid="setup-dialog"]'));
+    expect((await readAccounts(app.userDataDir)).map((account) => account.id)).toEqual([
+      APPLE_CALENDAR_ACCOUNT_ID,
+    ]);
+  });
+});
+
 /** Another device's settings, with both Apple accounts still to allow here. */
 const APPLE_CODE = encodeSettingsCode({
   accounts: [
@@ -217,7 +254,7 @@ describe('a request for access that fails', () => {
     );
   });
 
-  it('in the setup says why, and can be made again until the permission is settled', async () => {
+  it('in the setup says why, can be made again, and keeps the focus in the dialog', async () => {
     const { cdp } = app;
     await reloadAnswering(cdp, READS, 'notDetermined');
     await openAppleCalendarStep(cdp);
@@ -229,13 +266,27 @@ describe('a request for access that fails', () => {
     await answerFromNow(cdp, 'fail');
     await cdp.clickTestId('setup-allow-calendar');
     await setupNote(cdp, REASON);
+    // Settled, with why the request failed: it can still be tried again.
+    // The button that asked is off meanwhile: focus stays in the dialog, not on the page.
     await answerFromNow(cdp, 'denied');
-    await cdp.clickTestId('setup-allow-calendar');
-    await setupNote(
-      cdp,
-      'Calendar: Access denied — allow Maytide under System Settings › Privacy & Security › Calendars.',
+    const ask = async () => {
+      await cdp.evaluate(($) => {
+        const button = $.el('[data-testid="setup-allow-calendar"]')!;
+        button.focus();
+        button.click();
+      });
+      await cdp.waitUntil(
+        ($) =>
+          $.text('[data-testid="setup-allow-calendar"]') === 'Try again' &&
+          document.activeElement?.getAttribute('role') === 'dialog',
+      );
+    };
+    await ask();
+    expect(await note()).toMatch(
+      /CALENDAR_APPLE_CALENDAR=off.*\nCalendar: Access denied — allow Maytide under System Settings › Privacy & Security › Calendars\.$/u,
     );
     expect(await cdp.evaluate(($) => $.has('[data-testid="setup-continue"]'))).toBe(true);
+    await ask();
   });
 
   it('after copied settings leaves each permission that could not be read, and says so', async () => {
