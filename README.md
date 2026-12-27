@@ -1,6 +1,6 @@
 # Hook checks
 
-**54 of 184 files with React state are checked at their current version.** Updated 2026-12-27 21:25 UTC.
+**54 of 184 files with React state are checked at their current version.** Updated 2026-12-27 21:27 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#572](https://github.com/nikgraf/calendar/pull/572) Edits to a task stay when something else opens while Mark as Done asks (draft)
 - [#567](https://github.com/nikgraf/calendar/pull/567) The Mac's setup can ask for Apple access again after a refusal (draft)
 
 ## Rare bugs and open questions, your call
@@ -76,7 +77,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
 | `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | [fixed](reports/013.md) | 2026-12-26 | `9f6fd778` | [#553](https://github.com/nikgraf/calendar/pull/553) |
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | fixed | 2026-12-24 | `136aca94` | [#521](https://github.com/nikgraf/calendar/pull/521) |
-| `apps/ios/src/ui/EventEditSheet.tsx` | [fixed](reports/030.md) | 2026-12-27 | `cb8bed32` |  |
+| `apps/ios/src/ui/EventEditSheet.tsx` | [fixed](reports/030.md) | 2026-12-27 | `439982df` | [#572](https://github.com/nikgraf/calendar/pull/572) |
 | `apps/ios/src/ui/assistant/useViewSwitch.ts` | [rare bug](reports/012.md) | 2026-12-26 | `92a46e7b` |  |
 | `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | [fixed](reports/014.md) | 2026-12-26 | `200bc2ca` | [#554](https://github.com/nikgraf/calendar/pull/554) |
 | `apps/desktop/renderer/ui/SlidingColumn.tsx` | [rare bug](reports/015.md) | 2026-12-26 | `2d6766ef` |  |
