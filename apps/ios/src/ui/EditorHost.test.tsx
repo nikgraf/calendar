@@ -9,11 +9,13 @@ const state = vi.hoisted(() => ({
   capture: vi.fn(),
   code: null as string | null,
   deliverSettingsCode: vi.fn(),
+  dismissCapture: vi.fn(),
   event: undefined as unknown,
   requestInvitation: vi.fn(),
   resume: undefined as ((state: string) => void) | undefined,
   router: { back: vi.fn(), dismissTo: vi.fn(), navigate: vi.fn(), push: vi.fn() },
   share: undefined as { discard: () => void; source: CaptureSource } | undefined,
+  single: undefined as ((prefill: unknown, notes: string) => void) | undefined,
   tap: undefined as ((target: NotificationTarget) => void) | undefined,
 }));
 /** The host's hooks between renders: state, refs and effects survive as in React. */
@@ -74,8 +76,12 @@ vi.mock('react-native', () => ({
 vi.mock('expo-router', () => ({ router: state.router, usePathname: () => '/' }));
 vi.mock('@calendar/app-state', () => ({
   findNotificationEvent: () => Promise.resolve(state.event),
+  findNotificationTask: () => Promise.resolve({ id: 'milk' }),
   useCalendars: () => [],
-  useCaptureModel: () => ({ dismiss: () => {}, start: state.capture, state: { kind: 'idle' } }),
+  useCaptureModel: ({ onSingle }: { onSingle: typeof state.single }) => {
+    state.single = onSingle;
+    return { dismiss: state.dismissCapture, start: state.capture, state: { kind: 'idle' } };
+  },
   useNewEventSettings: () => {},
   useTaskLists: () => [],
   useTimeZones: () => ({ loaded: false }),
@@ -264,4 +270,61 @@ it('asks an editor that holds changes before a shared settings code closes it', 
   render().onEditorDismissed();
   await vi.advanceTimersByTimeAsync(500);
   expect(state.deliverSettingsCode).toHaveBeenCalledExactlyOnceWith('code', state.router);
+});
+
+it('asks an editor that holds changes before a tapped to-do takes its place', async () => {
+  const leave = holdingEditor();
+  state.tap!({
+    accountId: 'fixture',
+    dueDate: '2026-12-27',
+    kind: 'task',
+    listId: 'list',
+    taskId: 'milk',
+  });
+  await vi.waitFor(() => expect(leave).toHaveBeenCalledOnce());
+  render();
+  expect(shownKind()).toBe('edit');
+  leave.mock.calls[0]![0]();
+  render();
+  expect(shownKind()).toBe('task-detail');
+});
+
+it('keeps a share that waits behind an editor when a reminder takes its place', async () => {
+  const leave = holdingEditor();
+  // Shared with Keep Editing, and read since: its thread waits.
+  state.single!({ date: '2026-12-27' }, 'Dinner at 7');
+  render();
+  state.tap!(reminder);
+  await vi.waitFor(() => expect(leave).toHaveBeenCalledOnce());
+  leave.mock.calls[0]![0]();
+  render();
+  expect(shownKind()).toBe('detail');
+  expect(state.dismissCapture).not.toHaveBeenCalled();
+  // The reminder's sheet closes: the thread opens.
+  render().onEditorDismissed();
+  render();
+  await vi.advanceTimersByTimeAsync(500);
+  render();
+  render();
+  expect(shownKind()).toBe('edit');
+});
+
+it('lets a share go when a reminder is tapped with no editor up', async () => {
+  render();
+  state.tap!(reminder);
+  await vi.waitFor(() => expect(state.dismissCapture).toHaveBeenCalledOnce());
+});
+
+it('no longer asks an editor the sheet has moved on from', async () => {
+  const leave = holdingEditor();
+  const fade = render().renderRoute() as ReactElement<{ item: unknown }>;
+  const { item } = fade.props;
+  state.tap!(reminder);
+  await vi.waitFor(() => expect(leave).toHaveBeenCalledOnce());
+  leave.mock.calls[0]![0]();
+  render();
+  const next = render().renderRoute() as ReactElement<{
+    render: (item: unknown) => ReactElement<{ hold: unknown }>;
+  }>;
+  expect(next.props.render(item).props.hold).toBeUndefined();
 });

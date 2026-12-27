@@ -371,6 +371,13 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
     capture.dismiss();
     setCaptured(null);
   };
+  // A tapped notification lets a capture go, but not one that waits behind
+  // an editor (Keep Editing, asked for a share): its drafts open next.
+  const passCapture = () => {
+    if (!editorHold.current) {
+      dismissCapture();
+    }
+  };
 
   // Something shared into the app (the share sheet, or the e2e flows' deep
   // link under the fixture model) starts a capture — over whatever sheet was
@@ -499,7 +506,8 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
   // which would otherwise stay up beside it (two sheets cannot present) and
   // could replace the detail when its run finished, or its held thread
   // once the detail closed. An editor that holds something asks first
-  // (`leaveEditor`). An event deleted since opens nothing and leaves the
+  // (`leaveEditor`), and what was shared behind it waits on
+  // (`passCapture`). An event deleted since opens nothing and leaves the
   // capture alone.
   const openTask = (task: TaskRecord) => setSheet({ kind: 'task-detail', task });
   const onNotificationTap = useEffectEvent((target: NotificationTarget) => {
@@ -508,7 +516,7 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
       void findNotificationTask(backendClient, target).then((task) => {
         if (task) {
           leaveEditor(() => {
-            dismissCapture();
+            passCapture();
             openTask(task);
           });
         }
@@ -520,7 +528,7 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
         return;
       }
       leaveEditor(() => {
-        dismissCapture();
+        passCapture();
         const { answerEventId } = target;
         if (answerEventId === undefined) {
           setSheet({ event, kind: 'detail' });
