@@ -1,6 +1,6 @@
 # Hook checks
 
-**52 of 185 files with React state are checked at their current version.** Updated 2026-12-27 19:36 UTC.
+**52 of 185 files with React state are checked at their current version.** Updated 2026-12-27 19:51 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -72,7 +72,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/MonthGrid.tsx` | [rare bug](reports/007.md) | 2026-12-26 | `54c78875` |  |
 | `packages/app-state/src/taskEditorModel.ts` | [fixed](reports/008.md) | 2026-12-26 | `87964f5c` | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
-| `apps/desktop/renderer/onboarding/SetupDialog.tsx` | [fixed](reports/028.md) | 2026-12-27 | `48a9f26c` | [#567](https://github.com/nikgraf/calendar/pull/567) |
 | `packages/app-state/src/hooks.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/ios/src/ui/AskScreen.tsx` | checked by its PR | | | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
@@ -109,6 +108,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | [rare bug](reports/020.md) | 2026-12-27 | `76e11c63` | [#560](https://github.com/nikgraf/calendar/pull/560) |
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
+| `apps/ios/src/ui/setup/SetupWelcome.tsx` | checked by its PR | | | [#566](https://github.com/nikgraf/calendar/pull/566) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -119,6 +119,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 | File | Risk | |
 | --- | --- | --- |
+| `apps/desktop/renderer/onboarding/SetupDialog.tsx` | 64 | changed since 2026-12-27 |
 | `apps/desktop/renderer/MirrorsSection.tsx` | 47 | changed since 2026-12-26 |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | 47 | changed since 2026-12-24 |
 | `apps/desktop/renderer/agents/AgentsSection.tsx` | 35 | changed since 2026-12-27 |
@@ -224,7 +225,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/searchHandoff.ts` | 4 |  |
 | `apps/ios/src/ui/settings/AdvancedPage.tsx` | 4 |  |
 | `apps/ios/src/ui/settings/NotificationsPage.tsx` | 4 |  |
-| `apps/ios/src/ui/setup/SetupWelcome.tsx` | 4 |  |
 | `apps/desktop/renderer/agents/CommandLinkLine.tsx` | 3 | changed since 2026-12-27 |
 | `apps/desktop/renderer/agents/useAgentsState.ts` | 3 |  |
 | `apps/desktop/renderer/calendar/sidebar/UpdateCard.tsx` | 3 |  |
