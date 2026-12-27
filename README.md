@@ -1,6 +1,6 @@
 # Hook checks
 
-**44 of 185 files with React state are checked at their current version.** Updated 2026-12-27 00:19 UTC.
+**44 of 185 files with React state are checked at their current version.** Updated 2026-12-27 01:17 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,6 +11,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#559](https://github.com/nikgraf/calendar/pull/559) The Mac's agent settings keep every new token until you put it away (draft)
 - [#558](https://github.com/nikgraf/calendar/pull/558) The Mac's mirror settings keep what you typed (draft)
 - [#557](https://github.com/nikgraf/calendar/pull/557) The Mac app quits while a reminder time is still being typed (draft)
 
@@ -77,7 +78,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/MirrorsSection.tsx` | [fixed](reports/018.md) | 2026-12-26 | `cb668642` | [#558](https://github.com/nikgraf/calendar/pull/558) |
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | [rare bug](reports/019.md) | 2026-12-26 | `2666be81` |  |
 | `apps/desktop/renderer/calendar/WeekView.tsx` | [fixed](reports/020.md) | 2026-12-27 | `2666be81` |  |
-| `apps/desktop/renderer/agents/AgentsSection.tsx` | [fixed](reports/021.md) | 2026-12-26 | `2666be81` |  |
+| `apps/desktop/renderer/agents/AgentsSection.tsx` | [fixed](reports/021.md) | 2026-12-27 | `6d511425` | [#559](https://github.com/nikgraf/calendar/pull/559) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
@@ -92,7 +93,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
-| `apps/desktop/renderer/agents/CommandLinkLine.tsx` | [correct](reports/021.md) | 2026-12-26 | `2666be81` |  |
+| `apps/desktop/renderer/agents/CommandLinkLine.tsx` | [correct](reports/021.md) | 2026-12-27 | `6d511425` | [#559](https://github.com/nikgraf/calendar/pull/559) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 
 ## Still to check (141), riskiest first
