@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Birthday reminders persist and reset, per person and for everyone
 tags:
   - ci

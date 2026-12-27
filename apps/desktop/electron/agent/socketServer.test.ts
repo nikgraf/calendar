@@ -10,7 +10,7 @@ import {
   startAgentSocketServer,
 } from './socketServer.ts';
 
-const TOKEN = 'sol_good';
+const TOKEN = 'may_good';
 
 let dir: string | undefined;
 let server: AgentSocketServer | undefined;
@@ -29,7 +29,7 @@ afterEach(async () => {
 });
 
 const socketPath = (): string => {
-  dir = mkdtempSync(join(tmpdir(), 'sol-agent-'));
+  dir = mkdtempSync(join(tmpdir(), 'may-agent-'));
   return join(dir, 'run', 'agent.sock');
 };
 
@@ -103,9 +103,9 @@ describe('agent socket server', () => {
       await client.closed;
       return (JSON.parse(client.lines()[1]!) as { stdout: string }).stdout;
     };
-    expect(await ran('solunivo')).toBe('solunivo');
-    expect(await ran(undefined)).toBe('solunivo-cli');
-    expect(await ran('$(rm -rf ~) "x"')).toBe('solunivo-cli');
+    expect(await ran('maytide')).toBe('maytide');
+    expect(await ran(undefined)).toBe('maytide-cli');
+    expect(await ran('$(rm -rf ~) "x"')).toBe('maytide-cli');
   });
 
   it('accepts a hello that arrives in pieces', async () => {
@@ -139,8 +139,8 @@ describe('agent socket server', () => {
       await client.closed;
       return (JSON.parse(client.lines()[0]!) as { error: { code: string } }).error.code;
     };
-    expect(await codeFor(hello({ token: 'sol_wrong' }))).toBe('Unauthorized');
-    expect(await codeFor(hello({ mode: 'mcp', token: 'sol_wrong' }))).toBe('Unauthorized');
+    expect(await codeFor(hello({ token: 'may_wrong' }))).toBe('Unauthorized');
+    expect(await codeFor(hello({ mode: 'mcp', token: 'may_wrong' }))).toBe('Unauthorized');
     expect(await codeFor('not json\n')).toBe('BadRequest');
     expect(await codeFor(`${JSON.stringify({ mode: 'shell', token: TOKEN, v: 1 })}\n`)).toBe(
       'BadRequest',
@@ -237,12 +237,12 @@ describe('agent socket server', () => {
     const path = socketPath();
     server = await startAgentSocketServer(
       path,
-      handlers({ authenticate: async (token) => token.replace('sol_', 'agent-') }),
+      handlers({ authenticate: async (token) => token.replace('may_', 'agent-') }),
     );
     const one = dial(path);
     const two = dial(path);
-    one.socket.write(hello({ mode: 'mcp', token: 'sol_1' }));
-    two.socket.write(hello({ mode: 'mcp', token: 'sol_2' }));
+    one.socket.write(hello({ mode: 'mcp', token: 'may_1' }));
+    two.socket.write(hello({ mode: 'mcp', token: 'may_2' }));
     await one.until(1);
     await two.until(1);
     server.disconnect('agent-1');
@@ -282,7 +282,7 @@ describe('agent socket server', () => {
   });
 
   it('refuses a path longer than a Unix socket address can hold', async () => {
-    dir = mkdtempSync(join(tmpdir(), 'sol-agent-'));
+    dir = mkdtempSync(join(tmpdir(), 'may-agent-'));
     const path = join(dir, 'x'.repeat(120), 'agent.sock');
     await expect(startAgentSocketServer(path, handlers())).rejects.toThrow(/macOS allows 103/u);
     expect(existsSync(join(dir, 'x'.repeat(120)))).toBe(false);

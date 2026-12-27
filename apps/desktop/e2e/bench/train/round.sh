@@ -166,9 +166,9 @@ gguf() {
   # The converter imports modules from its own folder, which -I leaves off the path.
   HF_HUB_OFFLINE=1 "$PY" -I -c "import runpy, sys; src = sys.argv[1]; sys.path.insert(0, src); sys.argv = ['convert_hf_to_gguf.py', *sys.argv[2:]]; runpy.run_path(src + '/convert_hf_to_gguf.py', run_name='__main__')" \
     "$LLAMA/src" "$fused" --outfile "$out/bf16.gguf" --outtype bf16
-  "$LLAMA/cmake/bin/llama-quantize" "$out/bf16.gguf" "$out/solunivo-assistant-q8_0.gguf" Q8_0
+  "$LLAMA/cmake/bin/llama-quantize" "$out/bf16.gguf" "$out/maytide-assistant-q8_0.gguf" Q8_0
   rm "$out/bf16.gguf"
-  shasum -a 256 "$out/solunivo-assistant-q8_0.gguf"
+  shasum -a 256 "$out/maytide-assistant-q8_0.gguf"
 }
 
 bench() {
@@ -218,11 +218,11 @@ release() {
   local n=${1:?round.sh release <iteration|last>} ck
   round
   local out=$RUN/release
-  [ -f "$RUN/gguf/$n/solunivo-assistant-q8_0.gguf" ] || fail "No file for $n: round.sh gguf $n first."
+  [ -f "$RUN/gguf/$n/maytide-assistant-q8_0.gguf" ] || fail "No file for $n: round.sh gguf $n first."
   ck=$(adapter "$n")
   rm -rf "$out"
   mkdir -p "$out/zip"
-  cp "$RUN/gguf/$n/solunivo-assistant-q8_0.gguf" "$out/"
+  cp "$RUN/gguf/$n/maytide-assistant-q8_0.gguf" "$out/"
   cp "$ck/adapters.safetensors" "$out/zip/"
   # mlx-lm writes absolute paths into the config, the user name among them: only names stay.
   "$PY" -I -c "import json, os, sys; c = json.load(open(sys.argv[1])); c.update({k: os.path.basename(c[k].rstrip('/')) for k in ('adapter_path', 'config', 'data') if isinstance(c.get(k), str)}); c['model'] = 'Qwen/Qwen3.5-0.8B'; json.dump(c, open(sys.argv[2], 'w'), indent=4)" \
@@ -230,8 +230,8 @@ release() {
   if grep -q -e "$HOME" -e "$USER" "$out/zip/adapter_config.json"; then
     fail "$out/zip/adapter_config.json still names this Mac's user."
   fi
-  (cd "$out/zip" && zip -q -X ../solunivo-assistant-lora.zip adapters.safetensors adapter_config.json)
-  for file in solunivo-assistant-q8_0.gguf solunivo-assistant-lora.zip; do
+  (cd "$out/zip" && zip -q -X ../maytide-assistant-lora.zip adapters.safetensors adapter_config.json)
+  for file in maytide-assistant-q8_0.gguf maytide-assistant-lora.zip; do
     echo "$file $(stat -f %z "$out/$file") bytes, SHA-256 $(shasum -a 256 "$out/$file" | cut -d' ' -f1)"
   done
   echo "The release's files: $out"

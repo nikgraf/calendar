@@ -218,6 +218,9 @@ export function AskPanel({
     dropPhrase: thread.drop,
     // Hands-free waits for the question on its way, as typing does.
     hold: thread.pending !== null,
+    // A model server that stops answering puts a notice in the field's place:
+    // the microphone's stop button goes with it, so listening ends too.
+    off: !ready,
     onPhrase: thread.ask,
     speech: desktopSpeech,
   });

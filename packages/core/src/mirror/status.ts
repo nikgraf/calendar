@@ -151,19 +151,19 @@ export const describeMirrorStatus = (status: MirrorStatus): string => {
  */
 export const MIRROR_COPY = {
   appleMarker:
-    'Copies in an Apple calendar carry a Solunivo link in their URL field. That is how the mirror finds them again.',
+    'Copies in an Apple calendar carry a Maytide link in their URL field. That is how the mirror finds them again.',
   dedicated:
-    'Use a calendar made for this mirror. Solunivo only ever changes its own copies, but a dedicated calendar keeps them apart from everything else — and is the one you share.',
+    'Use a calendar made for this mirror. Maytide only ever changes its own copies, but a dedicated calendar keeps them apart from everything else — and is the one you share.',
   devices:
     'A mirror made on one device runs on another after you import its settings there, and each device has its own on/off switch. Set up by hand on two devices, the mirrors would not recognise each other.',
   freshness:
-    'Copies are only updated while Solunivo is running on one of your devices. If none is, the shared calendar shows the last state.',
+    'Copies are only updated while Maytide is running on one of your devices. If none is, the shared calendar shows the last state.',
   hidden:
-    'Copies are hidden inside Solunivo — you already see the originals. Open the calendar in Google Calendar or Calendar to see what others see.',
+    'Copies are hidden inside Maytide — you already see the originals. Open the calendar in Google Calendar or Calendar to see what others see.',
   intro:
-    'A mirror copies events from your calendars and lists into one calendar you can share, leaving out what you choose. It works one way: the copies belong to Solunivo and are overwritten, changes to them are not copied back.',
+    'A mirror copies events from your calendars and lists into one calendar you can share, leaving out what you choose. It works one way: the copies belong to Maytide and are overwritten, changes to them are not copied back.',
   sharing:
-    'Share the destination calendar read-only in Google Calendar or Calendar; Solunivo does not change who can see it.',
+    'Share the destination calendar read-only in Google Calendar or Calendar; Maytide does not change who can see it.',
   window: (months: number): string =>
     `Events from the past week and the next ${plural(months, 'month')} are copied. Repeating events are copied one by one for that time, not as a series.`,
 } as const;

@@ -374,9 +374,9 @@ export interface AgentSeed {
   readonly token: string;
 }
 
-/** A well-formed agent token for a seed (`sol_` + 43 characters). */
+/** A well-formed agent token for a seed (`may_` + 43 characters). */
 export const agentToken = (label: string): string =>
-  `sol_${label
+  `may_${label
     .replaceAll(/[^\w-]/g, '')
     .padEnd(43, 'x')
     .slice(0, 43)}`;
@@ -424,14 +424,14 @@ export const readAgents = (userDataDir: string): Promise<ReadonlyArray<AgentReco
     }).pipe(Effect.provide(agentsLayer(userDataDir))),
   );
 
-/** The built relay script (`solunivo-cli` runs exactly this, under the app's own binary). */
+/** The built relay script (`maytide-cli` runs exactly this, under the app's own binary). */
 export const agentRelayPath = join(import.meta.dirname, '..', 'dist-electron', 'cli.mjs');
 
 /** The environment an agent starts the relay with. Nothing else is inherited. */
 export const agentEnv = (app: App, token: string): Record<string, string> => ({
   CALENDAR_AGENT_SOCKET: app.agentSocketPath,
+  MAYTIDE_AGENT_TOKEN: token,
   PATH: process.env['PATH'] ?? '',
-  SOLUNIVO_AGENT_TOKEN: token,
 });
 
 export interface CliResult {
@@ -440,7 +440,7 @@ export interface CliResult {
   readonly stdout: string;
 }
 
-/** Runs one `solunivo-cli` command against the launched app, as an agent would. */
+/** Runs one `maytide-cli` command against the launched app, as an agent would. */
 export const runAgentCli = (
   app: App,
   token: string,
@@ -1287,7 +1287,7 @@ export interface App {
   readonly cdp: Cdp;
   /** Closes the settings window, if one is open. */
   readonly closeSettings: () => Promise<void>;
-  /** The folder Settings › Agents installs the `solunivo` command into: never /usr/local/bin. */
+  /** The folder Settings › Agents installs the `maytide` command into: never /usr/local/bin. */
   readonly commandDir: string;
   readonly dump: (label: string) => Promise<void>;
   /**
@@ -1399,7 +1399,7 @@ export interface LaunchOptions {
   /**
    * Agents present at launch (the gateway only listens while one exists).
    * Their socket always lives under the run's temp profile
-   * (CALENDAR_AGENT_SOCKET), never in the developer's ~/.solunivo.
+   * (CALENDAR_AGENT_SOCKET), never in the developer's ~/.maytide.
    */
   readonly agents?: ReadonlyArray<AgentSeed>;
   /**
@@ -1543,7 +1543,7 @@ export interface LaunchOptions {
   /**
    * Initial text of the watched settings file. The file always lives under
    * the run's temp profile (CALENDAR_SETTINGS_FILE), never at the
-   * developer's ~/.solunivo — absent means the app starts without one.
+   * developer's ~/.maytide — absent means the app starts without one.
    */
   readonly settingsFile?: string;
   /**
@@ -1688,7 +1688,7 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
   // Like the settings file: HOME is not isolated, so the agent socket is
   // pinned inside the temp profile for every run, agents or not.
   const agentSocketPath = join(userDataDir, 'agent.sock');
-  // And so is the `solunivo` command's folder: a run never writes to a PATH folder.
+  // And so is the `maytide` command's folder: a run never writes to a PATH folder.
   const commandDir = join(userDataDir, 'bin');
   const contactsEnv: Record<string, string> =
     options.contacts === 'real'
@@ -1792,7 +1792,7 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
 
   // The watched settings file stays inside the temp profile: HOME is not
   // isolated here, and a run must never read or rewrite a developer's file.
-  const settingsFilePath = join(userDataDir, 'solunivo.jsonc');
+  const settingsFilePath = join(userDataDir, 'maytide.jsonc');
   if (options.settingsFile !== undefined) {
     writeFileSync(settingsFilePath, options.settingsFile);
   }

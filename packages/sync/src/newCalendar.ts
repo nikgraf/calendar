@@ -50,7 +50,7 @@ export type NewCalendar =
 
 const notAllowedToCreate = (email: string): NewCalendarError =>
   NewCalendarError.make({
-    message: `${email} has not allowed Solunivo to create calendars. Sign in again to allow it.`,
+    message: `${email} has not allowed Maytide to create calendars. Sign in again to allow it.`,
     reason: 'needsSignIn',
   });
 

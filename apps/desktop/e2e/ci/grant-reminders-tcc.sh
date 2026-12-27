@@ -19,7 +19,7 @@
 # grant is effective — a red job, never a silent skip.
 set -euo pipefail
 
-HELPER="${1:?path to solunivo-model-helper}"
+HELPER="${1:?path to maytide-model-helper}"
 SERVICE="${2:-kTCCServiceReminders}"
 # The real path: SwiftPM's .build/release is a symlink, and tccd records
 # the resolved binary_path (.build/arm64-apple-macosx/release/…).
@@ -64,7 +64,7 @@ grant() {
   echo "granted $SERVICE to $1 (client_type $2, csreq ${3})"
 }
 
-grant "com.solunivo.desktop.helper" 0 csreq
+grant "app.maytide.desktop.helper" 0 csreq
 [ -n "$SIGNING_ID" ] && grant "$SIGNING_ID" 0 csreq
 grant "$HELPER" 1 csreq
 grant "com.github.Electron" 0 none

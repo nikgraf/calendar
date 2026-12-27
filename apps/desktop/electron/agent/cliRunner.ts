@@ -6,12 +6,12 @@ import type { AgentCliReply } from './protocol.ts';
 
 /**
  * The CLI face of the gateway: the same tools as MCP, as
- * `solunivo-cli <tool> [--flag value …]`, JSON out. It runs in the main
+ * `maytide-cli <tool> [--flag value …]`, JSON out. It runs in the main
  * process (the relay only forwards argv and prints the reply), so the
  * flags are derived from the tools' own schemas and cannot drift.
  */
 
-/** The usage, for the relay run as `name` (`solunivo-cli`, or `solunivo` through the PATH link). */
+/** The usage, for the relay run as `name` (`maytide-cli`, or `maytide` through the PATH link). */
 const usage = (name: string): string => {
   const command = (rest: string): string => `  ${`${name} ${rest}`.padEnd(37)} `;
   return `Usage:
@@ -22,7 +22,7 @@ ${command("<tool> --args '<json>'")}Same, with the whole input as one JSON objec
 
 Flags are the tool's input fields (--from-date and --fromDate both work). Lists
 repeat the flag or take a JSON array. The agent token is read from the
-SOLUNIVO_AGENT_TOKEN environment variable.
+MAYTIDE_AGENT_TOKEN environment variable.
 
 Tools:
 ${TOOL_NAMES.map((tool) => `  ${tool.padEnd(18)} ${TOOLS[tool].title}`).join('\n')}
@@ -165,7 +165,7 @@ export const parseToolArgs = (name: ToolName, args: ReadonlyArray<string>): unkn
 export const runCli = async (
   argv: ReadonlyArray<string>,
   call: ToolCaller,
-  cliName = 'solunivo-cli',
+  cliName = 'maytide-cli',
 ): Promise<AgentCliReply> => {
   const [command, ...rest] = argv;
   if (command === undefined || command === 'help' || command === '--help' || command === '-h') {

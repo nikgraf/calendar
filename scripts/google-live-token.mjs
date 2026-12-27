@@ -55,7 +55,7 @@ const challenge = base64url(createHash('sha256').update(verifier).digest());
 const state = base64url(randomBytes(16));
 const scopes = [...GOOGLE_SCOPES, LIVE_CALENDAR_SCOPE];
 
-const CLOSING_PAGE = `<!doctype html><meta charset="utf-8"><title>Solunivo live token</title>
+const CLOSING_PAGE = `<!doctype html><meta charset="utf-8"><title>Maytide live token</title>
 <body style="font-family: system-ui; display: grid; place-items: center; height: 90vh">
   <p>Signed in — you can close this tab and return to the terminal.</p>
 </body>`;
@@ -169,5 +169,5 @@ Set the repository secrets (GOOGLE_DESKTOP_CLIENT_ID/SECRET already exist):
 Update the 1Password item, which local runs read before google-live.local.json
 (signed in as a member who can write its vault):
 
-  op item edit '${process.env['GOOGLE_LIVE_OP_ITEM'] || 'Solunivo Google live'}' --vault '${process.env['GOOGLE_LIVE_OP_VAULT'] || '<vault>'}' 'GOOGLE_LIVE_EMAIL[text]=${email}' 'GOOGLE_LIVE_REFRESH_TOKEN[password]=${tokens.refresh_token}'
+  op item edit '${process.env['GOOGLE_LIVE_OP_ITEM'] || 'Maytide Google live'}' --vault '${process.env['GOOGLE_LIVE_OP_VAULT'] || '<vault>'}' 'GOOGLE_LIVE_EMAIL[text]=${email}' 'GOOGLE_LIVE_REFRESH_TOKEN[password]=${tokens.refresh_token}'
 `);

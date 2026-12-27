@@ -1,11 +1,11 @@
 import { ContactsClient, contactsClientFrom, type ContactsClientShape } from '@calendar/contacts';
 import type { BridgeTransport } from '@calendar/core';
 import { Layer } from 'effect';
-import { loadContactsModule } from '../modules/solunivo-contacts/index.ts';
+import { loadContactsModule } from '../modules/maytide-contacts/index.ts';
 
 /**
  * ContactsClient over the local Expo module (apps/ios/modules/
- * solunivo-contacts). A dev client built before the module existed
+ * maytide-contacts). A dev client built before the module existed
  * reports 'unavailable' instead of crashing at import.
  */
 const native = loadContactsModule();

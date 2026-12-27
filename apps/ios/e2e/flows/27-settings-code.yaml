@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: The settings code — read in the setup's copy door, shown in the lesson and in Settings
 tags:
   - ci
@@ -8,15 +8,15 @@ tags:
 # under the fixture model the `capture-fixture` link feeds the share path,
 # and a settings code there goes to a reader instead of the AI — the copy
 # step, which the inbox brings up over the welcome. The
-# code carries only the fixture account (fixture@solunivo.test), so the
+# code carries only the fixture account (fixture@maytide.test), so the
 # preview reads "Nothing differs from this device" and nothing is left
 # behind for the shard's later flows. It is the IOS_FLOW_CODE that
 # packages/core/src/settingsCode.test.ts keeps decoding. A bundle without
 # the fixture model ignores both links, and the flow passes without
 # asserting.
 - runFlow: ../common/launch.yaml
-- openLink: 'solunivo-dev://onboarding-fixture'
-# The "Open in Solunivo Dev?" alert, confirmed once and any leftover
+- openLink: 'maytide-dev://onboarding-fixture'
+# The "Open in Maytide Dev?" alert, confirmed once and any leftover
 # cancelled while an "Open" is still up — inline, not confirm-open.yaml:
 # its clean-up taps every "Cancel", and the import's preview alert has one.
 - extendedWaitUntil:
@@ -55,7 +55,7 @@ tags:
       # The Mac's code, shared in while the welcome is up (URL-encoded: the
       # colons): the inbox brings up the copy step, whose reader previews
       # it as a settings file is previewed.
-      - openLink: 'solunivo-dev://capture-fixture?text=SOLUNIVO%3A1%3ABXEUCCUAEAIALUF37S2QI3K5OWHWQIJWZGIDTYEMCKEHPL7VDMEDCSRLU3YPWAB5QEZTYLT6VVK5UVDSFPOGKMKSQPB43ZP4HGE2ITEYQ5B2PKRMAV7J2HY'
+      - openLink: 'maytide-dev://capture-fixture?text=MAYTIDE%3A1%3ABXEUCCUAEAIALUF37S2QI3K5OWHWQIJ2ZGIDVIDDCTRN2275A2OPPUULG3MH3AFS4MCIXEY75WK3N3C64VAIWUSTDBOFZQVPKESCNQR4BRXKVDNFYCXPGAY'
       - extendedWaitUntil:
           visible: 'Import settings\?|Open'
           timeout: 15000
@@ -87,7 +87,7 @@ tags:
       - hideKeyboard
       # The same code again: asked again, so read again — the preview, as
       # for a settings file: nothing differs here.
-      - openLink: 'solunivo-dev://capture-fixture?text=SOLUNIVO%3A1%3ABXEUCCUAEAIALUF37S2QI3K5OWHWQIJWZGIDTYEMCKEHPL7VDMEDCSRLU3YPWAB5QEZTYLT6VVK5UVDSFPOGKMKSQPB43ZP4HGE2ITEYQ5B2PKRMAV7J2HY'
+      - openLink: 'maytide-dev://capture-fixture?text=MAYTIDE%3A1%3ABXEUCCUAEAIALUF37S2QI3K5OWHWQIJ2ZGIDVIDDCTRN2275A2OPPUULG3MH3AFS4MCIXEY75WK3N3C64VAIWUSTDBOFZQVPKESCNQR4BRXKVDNFYCXPGAY'
       - extendedWaitUntil:
           visible: 'Import settings\?|Open'
           timeout: 15000
@@ -102,7 +102,7 @@ tags:
       - assertVisible: '.*Nothing differs from this device.*'
       # Asked for once more while the alert is up: it waits, and is not
       # read under the "Copied" screen the import opens.
-      - openLink: 'solunivo-dev://capture-fixture?text=SOLUNIVO%3A1%3ABXEUCCUAEAIALUF37S2QI3K5OWHWQIJWZGIDTYEMCKEHPL7VDMEDCSRLU3YPWAB5QEZTYLT6VVK5UVDSFPOGKMKSQPB43ZP4HGE2ITEYQ5B2PKRMAV7J2HY'
+      - openLink: 'maytide-dev://capture-fixture?text=MAYTIDE%3A1%3ABXEUCCUAEAIALUF37S2QI3K5OWHWQIJ2ZGIDVIDDCTRN2275A2OPPUULG3MH3AFS4MCIXEY75WK3N3C64VAIWUSTDBOFZQVPKESCNQR4BRXKVDNFYCXPGAY'
       - extendedWaitUntil:
           visible: 'Open'
           timeout: 15000
@@ -170,7 +170,7 @@ tags:
       # Shared in over the calendar, the code opens Settings › Read Code:
       # after the share's own trip to the calendar, which would otherwise
       # pop the page pushed before it.
-      - openLink: 'solunivo-dev://capture-fixture?text=SOLUNIVO%3A1%3ABXEUCCUAEAIALUF37S2QI3K5OWHWQIJWZGIDTYEMCKEHPL7VDMEDCSRLU3YPWAB5QEZTYLT6VVK5UVDSFPOGKMKSQPB43ZP4HGE2ITEYQ5B2PKRMAV7J2HY'
+      - openLink: 'maytide-dev://capture-fixture?text=MAYTIDE%3A1%3ABXEUCCUAEAIALUF37S2QI3K5OWHWQIJ2ZGIDVIDDCTRN2275A2OPPUULG3MH3AFS4MCIXEY75WK3N3C64VAIWUSTDBOFZQVPKESCNQR4BRXKVDNFYCXPGAY'
       - extendedWaitUntil:
           visible: 'Import settings\?|Open'
           timeout: 15000
@@ -186,7 +186,7 @@ tags:
           id: 'settings-page-read-code'
       # A second code while the first one's alert is up waits its turn. It
       # is damaged, so the page says so once the first is turned down.
-      - openLink: 'solunivo-dev://capture-fixture?text=SOLUNIVO%3A1%3AAAAAAAAAAAAAAAAA'
+      - openLink: 'maytide-dev://capture-fixture?text=MAYTIDE%3A1%3AAAAAAAAAAAAAAAAA'
       - extendedWaitUntil:
           visible: 'Open'
           timeout: 15000

@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Cancel and a swipe down ask before an edited editor goes
 tags:
   - ci

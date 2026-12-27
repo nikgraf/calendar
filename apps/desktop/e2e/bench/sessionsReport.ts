@@ -12,7 +12,7 @@ import { caseRefusal, draftCase, formatSummary, listSessions, summarize } from '
  *   node apps/desktop/e2e/bench/sessionsReport.ts <export.jsonl> [--list]
  *   node apps/desktop/e2e/bench/sessionsReport.ts <export.jsonl> --case <id> [--lang de] [--out <dir>]
  *
- * The default folder is ~/solunivo-session-cases. A draft holds the
+ * The default folder is ~/maytide-session-cases. A draft holds the
  * names and places that were said: replace them before it goes into
  * `cases/` (README → "A phrase from real use").
  */
@@ -58,7 +58,7 @@ if (path === undefined || path.startsWith('--')) {
       );
       process.exitCode = 1;
     } else {
-      const out = resolve(flag('--out') ?? join(homedir(), 'solunivo-session-cases'));
+      const out = resolve(flag('--out') ?? join(homedir(), 'maytide-session-cases'));
       mkdirSync(out, { recursive: true });
       const file = join(out, `phone-${id}.json`);
       writeFileSync(file, `${JSON.stringify(drafted, null, 2)}\n`);

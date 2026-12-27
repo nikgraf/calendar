@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: The new-event sheet shows the repeat picker, finds a free slot, and turns a typed invitee into a chip
 tags:
   - ci

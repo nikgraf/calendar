@@ -1,12 +1,12 @@
 {
   "beta": {
-    "bundleId": "com.solunivo.desktop.beta",
+    "bundleId": "app.maytide.desktop.beta",
     "icon": "assets/icon-beta.icns",
-    "productName": "Solunivo Beta"
+    "productName": "Maytide Beta"
   },
   "production": {
-    "bundleId": "com.solunivo.desktop",
+    "bundleId": "app.maytide.desktop",
     "icon": "assets/icon.icns",
-    "productName": "Solunivo"
+    "productName": "Maytide"
   }
 }

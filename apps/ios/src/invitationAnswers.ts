@@ -1,12 +1,12 @@
 import { readInvitationAnswer } from '@calendar/sync';
-import { loadInvitationAnswersModule } from '../modules/solunivo-invitation-answers/index.ts';
+import { loadInvitationAnswersModule } from '../modules/maytide-invitation-answers/index.ts';
 import { runInvitationAnswers } from './backend.ts';
 import { subscribeNotificationButtons } from './notifications.ts';
 
 /**
  * Answers given with an invitation notification's buttons (Accept, Maybe,
  * Decline). They answer without opening the app, so the native side keeps
- * each one (`modules/solunivo-invitation-answers`) and this sends what it
+ * each one (`modules/maytide-invitation-answers`) and this sends what it
  * kept: queued like an answer given in the event sheet, then synced
  * within the time iOS grants (`answerInvitations`). Taken whenever the
  * JavaScript gets the chance: as the bundle starts (a launch for the

@@ -39,7 +39,7 @@ export function EventNotificationsSection() {
         setNotice(
           notificationsGranted
             ? null
-            : 'Notifications are off — allow Solunivo in System Settings › Notifications.',
+            : 'Notifications are off — allow Maytide in System Settings › Notifications.',
         );
       },
       (error: unknown) => setNotice(errorMessage(error)),
@@ -92,7 +92,7 @@ export function EventNotificationsSection() {
         </p>
       ) : null}
       <p className="mt-3 text-xs text-ink-secondary" data-testid="event-notifications-device-only">
-        {DEVICE_ONLY_SETTING_COPY} Notifications arrive while Solunivo is running.
+        {DEVICE_ONLY_SETTING_COPY} Notifications arrive while Maytide is running.
       </p>
     </section>
   );

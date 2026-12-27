@@ -8,11 +8,11 @@ import PackageDescription
 // data. Absolute path: the linker's cwd is not the package root.
 let infoPlist = URL(fileURLWithPath: #filePath)
   .deletingLastPathComponent()
-  .appendingPathComponent("Sources/solunivo-model-helper/Info.plist")
+  .appendingPathComponent("Sources/maytide-model-helper/Info.plist")
   .path
 
 let package = Package(
-  name: "solunivo-model-helper",
+  name: "maytide-model-helper",
   // The app needs macOS 27 (LSMinimumSystemVersion in forge.config.cjs), so
   // the helper's floor is the same: SpeechAnalyzer, Vision and the rest
   // link normally and no code path is guarded by OS version.
@@ -27,7 +27,7 @@ let package = Package(
   ],
   targets: [
     .executableTarget(
-      name: "solunivo-model-helper",
+      name: "maytide-model-helper",
       dependencies: [.product(name: "FluidAudio", package: "FluidAudio")],
       exclude: ["Info.plist"],
       linkerSettings: [

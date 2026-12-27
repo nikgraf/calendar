@@ -80,15 +80,15 @@ The repacked e2e build with this branch's JS, the same way CI runs it
    (`SKILL.md`, step 9).
 3. Embed this branch's JS with the switches CI uses (its "Embed this
    commit's JS" step in `.github/workflows/ci.yml` is the reference):
-   `EXPO_PUBLIC_CALENDAR_GEO=off EXPO_PUBLIC_CALENDAR_GOOGLE=fixture EXPO_PUBLIC_CALENDAR_MODEL=fixture EXPO_PUBLIC_CALENDAR_ONBOARDING=off EXPO_PUBLIC_CALENDAR_NOTIFICATIONS=off bash e2e/ci/repack-app.sh <scratch>/eas/Solunivo.app <scratch>/repacked/Solunivo.app`.
+   `EXPO_PUBLIC_CALENDAR_GEO=off EXPO_PUBLIC_CALENDAR_GOOGLE=fixture EXPO_PUBLIC_CALENDAR_MODEL=fixture EXPO_PUBLIC_CALENDAR_ONBOARDING=off EXPO_PUBLIC_CALENDAR_NOTIFICATIONS=off bash e2e/ci/repack-app.sh <scratch>/eas/Maytide.app <scratch>/repacked/Maytide.app`.
    The values are inlined into the bundle: change one, repack again.
    Write the switches inline as above or `export` them, never as one
    unquoted variable (`env $VARS …`): zsh does not split it into words.
    Leave `EXPO_PUBLIC_CALENDAR_GEO` out only for a shot of a live map.
 4. Install on the booted simulator (uninstall what is there first):
    `UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][]] | .[0].udid')`,
-   `xcrun simctl uninstall "$UDID" com.solunivo.app.dev`, then
-   `SIMULATOR_UDID=$UDID bash e2e/ci/prepare-simulator.sh install <scratch>/repacked/Solunivo.app`
+   `xcrun simctl uninstall "$UDID" app.maytide.dev`, then
+   `SIMULATOR_UDID=$UDID bash e2e/ci/prepare-simulator.sh install <scratch>/repacked/Maytide.app`
    (grants Reminders, Contacts and Calendars, quiets the keyboard).
 5. Drive to the state with the PR's Maestro flow or the simulator tool,
    then `xcrun simctl io booted screenshot <scratch>/ios-after.png`. A

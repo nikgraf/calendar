@@ -118,7 +118,7 @@ function TokenPanel({
     <div className={`${CALLOUT_CLASS.warning} mt-3 p-3`} data-testid="agent-token-panel">
       <p className="text-sm font-medium">Token for {name}</p>
       <p className="mt-1 text-xs text-ink-secondary">
-        Copy it now — Solunivo keeps only a fingerprint and cannot show it again. Anyone with this
+        Copy it now — Maytide keeps only a fingerprint and cannot show it again. Anyone with this
         token can do what this agent may do.
       </p>
       <Copyable label="Token" testId="agent-token" text={token} />
@@ -446,7 +446,7 @@ export function AgentsSection() {
     <section className="rounded-popover bg-surface-subtle p-4" data-testid="agents-section">
       <h2 className="font-medium">Agents</h2>
       <p className="mt-1 text-sm text-ink-secondary">
-        Let other agents on this Mac read and change your calendars and tasks through Solunivo, over
+        Let other agents on this Mac read and change your calendars and tasks through Maytide, over
         MCP or the command line. Each agent gets its own token and only the access you give it here.
       </p>
       {error === null ? null : (

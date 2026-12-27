@@ -54,7 +54,7 @@ export const setUpdateMenuItem = (item: MenuItemConstructorOptions | undefined):
 };
 
 export const installApplicationMenu = (): void => {
-  // About Solunivo credits what the app ships and downloads; the licence
+  // About Maytide credits what the app ships and downloads; the licence
   // texts ride beside it in Resources (THIRD_PARTY_NOTICES.md).
   app.setAboutPanelOptions({
     credits: [

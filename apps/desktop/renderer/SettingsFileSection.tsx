@@ -106,8 +106,8 @@ export function SettingsTransferSection() {
 }
 
 /**
- * The watched settings file (`~/.solunivo/solunivo.jsonc`, or
- * `solunivo-dev.jsonc` for a dev build): what it is,
+ * The watched settings file (`~/.maytide/maytide.jsonc`, or
+ * `maytide-dev.jsonc` for a dev build): what it is,
  * what it is good for, what it exposes, its current state, and the one
  * button that creates it. Opt-in on purpose — the file lists account
  * emails and calendar names in plain text, so it only exists once asked
@@ -133,7 +133,7 @@ export function SettingsFileSection() {
 
   // Until the status arrives only the folder is known: the file name
   // differs between the packaged app and a dev build.
-  const path = status ? shortPath(status.path) : '~/.solunivo';
+  const path = status ? shortPath(status.path) : '~/.maytide';
 
   const statusLine = (): string => {
     if (!status) {
@@ -154,7 +154,7 @@ export function SettingsFileSection() {
     <section className="rounded-popover bg-surface-subtle p-4" data-testid="settings-file">
       <h2 className="font-medium">Linked file</h2>
       <p className="mt-1 text-sm text-ink-secondary">
-        Solunivo can keep its settings in a file at <span className="select-text">{path}</span>.
+        Maytide can keep its settings in a file at <span className="select-text">{path}</span>.
         While the file exists, the app applies it whenever it changes and writes changes made here
         back to it. Comments in the file are kept.
       </p>

@@ -19,7 +19,7 @@ cd "$(dirname "$0")/../.."
 
 FP=$(APP_VARIANT=development node e2e/ci/fingerprint.ts)
 OUT=build/devclient
-APP="$OUT/Solunivo.app"
+APP="$OUT/Maytide.app"
 # The fingerprint the build was made for (Expo.plist only says
 # `file:fingerprint`, pointing here).
 HAVE=$(cat "$APP/EXUpdates.bundle/fingerprint" 2> /dev/null || true)
@@ -46,4 +46,4 @@ if [ -z "${CI:-}" ]; then
   open -b com.apple.iphonesimulator --args -CurrentDeviceUDID "$UDID" 2> /dev/null || true
 fi
 echo "Dev client for $FP installed on $UDID. Next: \`pnpm --filter @calendar/ios start\`, then"
-echo "  xcrun simctl openurl $UDID 'solunivo-dev://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081'"
+echo "  xcrun simctl openurl $UDID 'maytide-dev://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081'"

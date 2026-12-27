@@ -5,7 +5,7 @@ model: opus
 effort: xhigh
 ---
 
-You review one branch of Solunivo, a client-only calendar app: an Expo
+You review one branch of Maytide, a client-only calendar app: an Expo
 iOS app and an Electron macOS app over a shared Effect v4 TypeScript core
 (`AGENTS.md` describes the layout and its hard rules; read it first).
 You are one review round in a loop: the author verifies every finding you

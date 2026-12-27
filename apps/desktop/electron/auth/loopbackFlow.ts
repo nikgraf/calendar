@@ -21,17 +21,17 @@ const escapeHtml = (text: string): string =>
 
 /** The page the browser tab shows once the sign-in's outcome is known. */
 const closingPage = (message: string): string => `<!doctype html><meta charset="utf-8">
-<title>Solunivo</title>
+<title>Maytide</title>
 <body style="font-family: system-ui; display: grid; place-items: center; height: 90vh">
   <p>${escapeHtml(message)}</p>
   <script>setTimeout(() => window.close(), 1500)</script>
 </body>`;
 
-const SIGNED_IN = 'Signed in — you can close this tab and return to Solunivo.';
+const SIGNED_IN = 'Signed in — you can close this tab and return to Maytide.';
 const CANCELLED = 'Sign-in cancelled — you can close this tab.';
 const FOREIGN =
-  'This answer does not belong to the sign-in Solunivo started. You can close this tab.';
-const failed = (why: string) => `Sign-in failed: ${why}. Return to Solunivo and try again.`;
+  'This answer does not belong to the sign-in Maytide started. You can close this tab.';
+const failed = (why: string) => `Sign-in failed: ${why}. Return to Maytide and try again.`;
 
 const FLOW_TIMEOUT_MS = 5 * 60 * 1000;
 

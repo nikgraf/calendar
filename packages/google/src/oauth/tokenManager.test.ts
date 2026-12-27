@@ -222,7 +222,7 @@ describe('TokenManager', () => {
       Effect.gen(function* () {
         expect(yield* refused).toEqual({
           detail: 'token endpoint unreachable',
-          message: "Solunivo couldn't reach Google.",
+          message: "Maytide couldn't reach Google.",
         });
       }).pipe(Effect.provide(managerLayer([], [], Effect.die(new Error('offline'))))),
     );
@@ -429,7 +429,7 @@ describe('TokenManager', () => {
       Effect.gen(function* () {
         const error = yield* exchange;
         expect(error.message).toBe(
-          "Solunivo couldn't reach Google. Check your internet connection, then try again.",
+          "Maytide couldn't reach Google. Check your internet connection, then try again.",
         );
         expect(error.detail).toBe('token endpoint unreachable');
       }).pipe(Effect.provide(managerLayer([], [], Effect.die(new Error('offline'))))),

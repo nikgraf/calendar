@@ -47,7 +47,7 @@ describe.each([
     const { call } = recorder();
     const { client, close } = await connect(call, options);
     expect(client.getProtocolEra()).toBe(era);
-    expect(client.getServerVersion()).toMatchObject({ name: 'solunivo', version: '1.2.3' });
+    expect(client.getServerVersion()).toMatchObject({ name: 'maytide', version: '1.2.3' });
 
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([...TOOL_NAMES].sort());

@@ -18,6 +18,7 @@ import {
   type SetupOutcome,
 } from '@calendar/core';
 import { type ReactNode, useEffect, useReducer, useRef, useState } from 'react';
+import logo from '../../../../brand/icons/maytide.svg?url';
 import { Dialog } from '../Dialog.tsx';
 import { ReadCodePanel } from '../settingsCode/ReadCodePanel.tsx';
 import { type PendingImport, pickSettingsFile } from '../settingsTransfer.ts';
@@ -170,7 +171,7 @@ function SetupPanel({
 
   return (
     <Dialog
-      label="Set up Solunivo"
+      label="Set up Maytide"
       onClose={skip}
       panelClassName="w-[560px] max-h-[85vh] overflow-y-auto rounded-2xl bg-surface p-6 shadow-xl"
       zIndex={40}
@@ -193,7 +194,7 @@ function SetupPanel({
                 Continue
               </Button>
             }
-            lead="Tick what Solunivo should show. One short step for each, then your calendar."
+            lead="Tick what Maytide should show. One short step for each, then your calendar."
             onSkip={skip}
             step={position('sources')}
             title="What do you use?"
@@ -319,13 +320,18 @@ function Welcome({
         </Button>
       </div>
       <div className="flex flex-col gap-2">
-        <span className="mb-2 flex size-12 items-center justify-center rounded-xl bg-primary text-on-primary">
-          <CalendarIcon size={24} />
-        </span>
-        <h2 className="text-2xl font-semibold tracking-tight">Welcome to Solunivo</h2>
+        {/* Pulled left by the icon's own margin, so its paper lines up with the title. */}
+        <img
+          alt=""
+          className="mb-1 -ml-1 size-14"
+          data-testid="setup-logo"
+          draggable={false}
+          src={logo}
+        />
+        <h2 className="text-2xl font-semibold tracking-tight">Welcome to Maytide</h2>
         <p className="text-sm text-ink-secondary">
           Your Google calendars, Apple Calendar and Reminders, side by side. Everything stays on
-          this Mac — there is no Solunivo server.
+          this Mac — there is no Maytide server.
         </p>
       </div>
       <div className="flex flex-col gap-2">
@@ -356,7 +362,7 @@ function Welcome({
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="font-medium">Copy from your iPhone</span>
             <span className="text-sm text-ink-secondary">
-              Already using Solunivo there? Read its code and skip the setup
+              Already using Maytide there? Read its code and skip the setup
             </span>
           </span>
           <ChevronRightIcon className="text-ink-secondary" size={16} />
@@ -735,7 +741,7 @@ function CopyStep({
           </>
         )
       }
-      lead="Show the code on the iPhone — Solunivo › Settings › Settings File › Show Code for Your Mac — and hold it up to this Mac’s camera, or paste it."
+      lead="Show the code on the iPhone — Maytide › Settings › Settings File › Show Code for Your Mac — and hold it up to this Mac’s camera, or paste it."
       onSkip={onSkip}
       title="Copy from your iPhone"
     >

@@ -1,7 +1,7 @@
 import { AUTOMATIC, OFF, parakeetCopy, secondLanguageNow } from '@calendar/ai';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, AppState } from 'react-native';
-import { type MicrophoneMode, loadSpeechModule } from '../../../modules/solunivo-speech/index.ts';
+import { type MicrophoneMode, loadSpeechModule } from '../../../modules/maytide-speech/index.ts';
 import { secondLanguage } from '../../dictationLanguages.ts';
 import { parakeet, useParakeetState } from '../../parakeetRuntime.ts';
 import { voiceProcessing } from '../../voiceProcessing.ts';

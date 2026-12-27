@@ -27,13 +27,13 @@ const scenario = googleScenario();
 const { config } = scenario;
 const calendar = () => scenario.calendars[0]!;
 
-const MARKER_KEY = 'solunivo.mirror';
+const MARKER_KEY = 'maytide.mirror';
 
 const hex = (length: number): string =>
   Array.from({ length }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 
 /** The mirror's id shape: a fixed base32hex prefix plus 40 hex characters. */
-const copyId = (): string => `slnvmr${hex(40)}`;
+const copyId = (): string => `mtdemr${hex(40)}`;
 
 const copyBody = (name: string, hour: number, extra: Record<string, unknown> = {}) => ({
   end: { dateTime: new Date(hoursFromNow(hour + 1)).toISOString(), timeZone: 'Europe/Vienna' },

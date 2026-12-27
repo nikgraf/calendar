@@ -287,7 +287,7 @@ was written; re-verify before starting one.
       `EXTaskService.m` `_loadAppWithId` (its `react-native-experience`
       app loader is Expo Go's, and it is consulted only with an app URL,
       which a bare app never stores). Our workaround to point at:
-      `apps/ios/modules/solunivo-background-launch`.
+      `apps/ios/modules/maytide-background-launch`.
 - [ ] File an Expo issue (worked around here; not filed yet): @expo/ui
       58's community `MenuView` sizes its host by Yoga and bounds the
       trigger by it, taking the trigger's own margin off the trigger's

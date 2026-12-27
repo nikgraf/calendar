@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Type TITLE into the event title and verify its exact value (shared)
 ---
 # XCTest can drop or move letters even in ASCII (run 44451283392 saved

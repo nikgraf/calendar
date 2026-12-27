@@ -5,11 +5,11 @@ import {
 } from '@calendar/apple-calendar';
 import type { BridgeTransport, EventRecord } from '@calendar/core';
 import { Effect, Layer } from 'effect';
-import { loadAppleCalendarModule } from '../modules/solunivo-apple-calendar/index.ts';
+import { loadAppleCalendarModule } from '../modules/maytide-apple-calendar/index.ts';
 
 /**
  * AppleCalendarClient over the local Expo module (apps/ios/modules/
- * solunivo-apple-calendar). A dev client built before the module existed
+ * maytide-apple-calendar). A dev client built before the module existed
  * reports 'unavailable' instead of crashing at import.
  */
 const native = loadAppleCalendarModule();

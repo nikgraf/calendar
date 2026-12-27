@@ -92,7 +92,7 @@ export function NotificationsSections() {
   return (
     <>
       {inLesson && permission === 'undetermined' && events.settings ? (
-        <Section footer="iOS asks once whether Solunivo may notify you.">
+        <Section footer="iOS asks once whether Maytide may notify you.">
           <ActionRow
             leading={<LeadingSymbol color={colors.primary} name="bell.badge" />}
             onPress={() => events.save({ enabled: true })}
@@ -103,7 +103,7 @@ export function NotificationsSections() {
       ) : null}
       {blocked ? (
         <Section
-          footer="Allow Solunivo under Settings › Notifications, or none of the notifications below can reach you."
+          footer="Allow Maytide under Settings › Notifications, or none of the notifications below can reach you."
           testID="notifications-denied"
         >
           <Row
@@ -129,7 +129,7 @@ export function NotificationsSections() {
               </Footer>
               <Footer>
                 Remove When Over takes an event’s notification out of Notification Center once the
-                event has ended, the next time Solunivo runs.
+                event has ended, the next time Maytide runs.
               </Footer>
               <Footer>
                 Invitations notifies you when a Google invitation arrives that awaits your answer,
@@ -187,7 +187,7 @@ export function NotificationsSections() {
               </Footer>
               <Footer>
                 Remove When Done takes a task’s notification out of Notification Center once it is
-                checked off, or a minute after it is deleted, the next time Solunivo runs.
+                checked off, or a minute after it is deleted, the next time Maytide runs.
               </Footer>
               {tasks.failure ? (
                 <Footer testID="task-notifications-failed" tone="danger">

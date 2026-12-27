@@ -1,7 +1,7 @@
-// Solunivo speech bridge: dictation over SpeechAnalyzer, one listening at a time.
+// Maytide speech bridge: dictation over SpeechAnalyzer, one listening at a time.
 //
 // ONE source for two native hosts — the macOS helper (SPM executable) and
-// the iOS Expo module `solunivo-speech` — each of which symlinks this file
+// the iOS Expo module `maytide-speech` — each of which symlinks this file
 // into its target. The host owns the microphone and hands its audio in
 // (`append`, any format); this file owns the recognisers. Two listen while
 // the phrase is said and report their words as they change: `quick`

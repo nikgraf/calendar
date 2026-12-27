@@ -31,7 +31,7 @@ export interface AgentRequestView {
 }
 
 /**
- * The `solunivo` command on PATH: a symlink at `path` to the app's bundled
+ * The `maytide` command on PATH: a symlink at `path` to the app's bundled
  * relay wrapper. `notOffered` in a run from source, which has no wrapper.
  */
 export type CommandLink =
@@ -42,7 +42,7 @@ export type CommandLink =
   | { readonly kind: 'installed'; readonly path: string }
   /** A link to another copy's wrapper (`target`, perhaps gone): Install replaces it, Remove removes it. */
   | { readonly kind: 'otherCopy'; readonly path: string; readonly target: string }
-  /** Something that is not Solunivo's: left alone. */
+  /** Something that is not Maytide's: left alone. */
   | { readonly kind: 'taken'; readonly path: string }
   /**
    * The app runs from a randomized read-only mount (App Translocation), so
@@ -58,7 +58,7 @@ export interface AgentsState {
   readonly agents: ReadonlyArray<AgentView>;
   /** How an agent starts the relay on this Mac (for the copyable config). */
   readonly command: RelayCommand;
-  /** The `solunivo` command on PATH. */
+  /** The `maytide` command on PATH. */
   readonly commandLink: CommandLink;
   /** Why the gateway is not listening although agents exist. */
   readonly error?: string;

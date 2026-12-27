@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: A shared text becomes one thread of drafts; the pager steps through them, Add all writes them; without the model, its notice
 tags:
   - ci
@@ -21,8 +21,8 @@ tags:
     file: ../common/switch-view.yaml
     env:
       VIEW: 'Day'
-- openLink: 'solunivo-dev://capture-fixture?text=Standup%20%7C%20%2B0%20%7C%2009%3A00-10%3A00%20%7C%20Room%204%0APlanning%20%7C%20%2B1%20%7C%2009%3A00-10%3A00'
-# The "Open in Solunivo Dev?" alert, confirmed once — inline, not through
+- openLink: 'maytide-dev://capture-fixture?text=Standup%20%7C%20%2B0%20%7C%2009%3A00-10%3A00%20%7C%20Room%204%0APlanning%20%7C%20%2B1%20%7C%2009%3A00-10%3A00'
+# The "Open in Maytide Dev?" alert, confirmed once — inline, not through
 # confirm-open.yaml, whose clean-up taps every "Cancel" on screen and the
 # editor that opens has one: a leftover alert is cancelled only while an
 # "Open" (an alert) is still up.
@@ -212,7 +212,7 @@ tags:
       # share ends in the model's notice at the top, its download offered,
       # and no editor opens. Close takes it away. No "Cancel" is on screen
       # now but the alert's, so leftovers are cancelled as flow 28 does.
-      - openLink: 'solunivo-dev://capture-fixture?assistant=absent&text=Standup%20%7C%20%2B0%20%7C%2009%3A00-10%3A00'
+      - openLink: 'maytide-dev://capture-fixture?assistant=absent&text=Standup%20%7C%20%2B0%20%7C%2009%3A00-10%3A00'
       - extendedWaitUntil:
           visible: 'Open'
           timeout: 15000

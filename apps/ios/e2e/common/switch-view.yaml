@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Switch the calendar to the view named VIEW (shared)
 ---
 # The header's view button opens a native menu titled "View"; its items

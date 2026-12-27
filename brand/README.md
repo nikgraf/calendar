@@ -34,6 +34,7 @@ and open `http://127.0.0.1:8765/maytide-brand-kit/preview/`.
 - The **24** stands for a full day, not today's date. Center it in Inter Bold and clip it to the ivory paper so the mint fold covers the lower right of the 4. Keep the blush backing continuous.
 - Apply geometry changes to Beta's blue fold and the dark Dev icon too. Keep the strip between cutouts in the monochrome mark.
 - Mac icons keep transparency. The iOS exporter uses named SVG shapes to fill an opaque square. Check the crop after edits. Let iOS mask the corners. An icon change needs a native build.
+- Where an app shows its own logo, use the icon, never a calendar symbol: `maytide.svg` on the Mac, `icon.png` on iOS, rounded and with the soft shadow the opaque export drops (`SetupWelcome.tsx`).
 - Choose a horizontal or stacked lockup by **background** (`light` or `dark`). Scale uniformly. Do not add strokes or rearrange the parts.
 - The horizontal icon is 1.15 times the visible wordmark height. The gap is 0.33 times that height. Measure that height, and every center, from the top of the letters to the line they stand on: the “y” hangs below it and counts for neither. Align visible centers, ignoring shadows and padding. Use Inter SemiBold with its own kerning and −0.013 em tracking.
 - Leave a quarter of the icon height clear around a lockup, or half the capital height around a wordmark. Start at 200 px wide for horizontal, 100 px for stacked, 90 px for a wordmark and 32 px for the icon. Check smaller sizes at actual scale.

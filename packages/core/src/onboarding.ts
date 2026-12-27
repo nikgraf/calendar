@@ -231,19 +231,19 @@ export const lessonCopy = (id: LessonRowId, device: OnboardingDevice): LessonCop
       };
     case 'create':
       return {
-        intro: `Describe an event the way you would say it. Solunivo reads the words on ${here} and answers with the event, ready to save. Change it the same way: “at 1 instead”, “make it Thursday”.`,
+        intro: `Describe an event the way you would say it. Maytide reads the words on ${here} and answers with the event, ready to save. Change it the same way: “at 1 instead”, “make it Thursday”.`,
         subtitle: 'Describe an event; get it back ready to save',
         title: 'Create with AI',
       };
     case 'search':
       return {
-        intro: `Ask about your events and to-dos the way you would say it. Solunivo reads the question on ${here}, looks it up, and answers with what it found.`,
+        intro: `Ask about your events and to-dos the way you would say it. Maytide reads the question on ${here}, looks it up, and answers with what it found.`,
         subtitle: `Ask in a sentence — “${LESSON_ASK_QUESTION}”`,
         title: 'Ask your calendar',
       };
     case 'alerts':
       return {
-        intro: `Solunivo schedules alerts on ${here} itself. Nothing goes through a server, and the times come from each event.`,
+        intro: `Maytide schedules alerts on ${here} itself. Nothing goes through a server, and the times come from each event.`,
         subtitle: `Event, task and birthday reminders on ${here}`,
         title: 'Alerts',
       };
@@ -263,7 +263,7 @@ export const lessonCopy = (id: LessonRowId, device: OnboardingDevice): LessonCop
       };
     case 'otherDevice':
       return {
-        intro: `Show this code to Solunivo on ${other}: its welcome offers “Copy from your ${DEVICE_NAME[device]}”, and Settings › Settings File reads a code any time. The code holds account addresses and calendar choices, never passwords or tokens; each Google account signs in once there.`,
+        intro: `Show this code to Maytide on ${other}: its welcome offers “Copy from your ${DEVICE_NAME[device]}”, and Settings › Settings File reads a code any time. The code holds account addresses and calendar choices, never passwords or tokens; each Google account signs in once there.`,
         subtitle: 'Copy this setup over with a code',
         title: `Set up ${other}`,
       };

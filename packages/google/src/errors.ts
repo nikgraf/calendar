@@ -25,7 +25,7 @@ export class RateLimitedError extends Schema.TaggedError<
 >()('RateLimitedError', {
   retryAfterMs: Schema.optional(Schema.Finite),
 }) {
-  override readonly message = 'Google asked Solunivo to wait before its next request.';
+  override readonly message = 'Google asked Maytide to wait before its next request.';
 }
 
 /** 410 GONE on an incremental sync — the sync token is invalid; full resync. */
@@ -33,7 +33,7 @@ export class SyncTokenExpiredError extends Schema.TaggedError<
   SyncTokenExpiredError,
   { readonly brand: unique symbol }
 >()('SyncTokenExpiredError', { calendarId: Schema.String }) {
-  override readonly message = 'Google no longer has what Solunivo asked for.';
+  override readonly message = 'Google no longer has what Maytide asked for.';
 }
 
 /** 412 Precondition Failed — the If-Match etag no longer matches. */
@@ -63,7 +63,7 @@ export class ApiUnavailableError extends Schema.TaggedError<
 >()('ApiUnavailableError', { cause: Schema.String, status: Schema.optional(Schema.Finite) }) {
   override get message(): string {
     return this.status === undefined
-      ? "Solunivo couldn't reach Google."
+      ? "Maytide couldn't reach Google."
       : `Google isn't working right now (${this.status}).`;
   }
 }

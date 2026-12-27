@@ -19,7 +19,7 @@ import {
 import { type AppVariant, packagedVariant } from './variantNames.ts';
 
 /**
- * `solunivo-cli`: the relay an agent starts. It holds no logic — it
+ * `maytide-cli`: the relay an agent starts. It holds no logic — it
  * authenticates to the running app over its Unix socket and then either
  * pipes stdio (MCP) or prints the reply to one command. Everything else,
  * the tools and their permission checks included, lives in the app.
@@ -28,7 +28,7 @@ import { type AppVariant, packagedVariant } from './variantNames.ts';
  * Electron binary as Node, so it needs no Node install.
  */
 
-/** What this relay was run as: `solunivo` through the PATH link, else `solunivo-cli`. */
+/** What this relay was run as: `maytide` through the PATH link, else `maytide-cli`. */
 const NAME = cliName(process.env[AGENT_CLI_NAME_ENV]);
 const command = (rest: string): string => `  ${`${NAME} ${rest}`.padEnd(37)} `;
 
@@ -39,7 +39,7 @@ ${command('<tool> [--flag value …]')}Call one tool; the result is printed as J
   ${NAME} --version
 
 The agent token is read from the ${AGENT_TOKEN_ENV} environment variable; create an
-agent in Solunivo → Settings → Agents to get one. Solunivo must be running.
+agent in Maytide → Settings → Agents to get one. Maytide must be running.
 `;
 
 const LAUNCH_WAIT_MS = 15_000;
@@ -122,7 +122,7 @@ const connectToApp = async (): Promise<Socket> => {
     }
   }
   return fail(
-    `could not reach Solunivo at ${path}. The app must be running and have at least one agent (Settings → Agents).`,
+    `could not reach Maytide at ${path}. The app must be running and have at least one agent (Settings → Agents).`,
   );
 };
 
@@ -173,11 +173,11 @@ const lineReader = (socket: Socket) => {
   };
 };
 
-const UNEXPECTED_REPLY = 'unexpected reply from Solunivo.';
+const UNEXPECTED_REPLY = 'unexpected reply from Maytide.';
 
 const parse = (line: string | undefined): unknown => {
   if (line === undefined) {
-    return fail('Solunivo closed the connection.');
+    return fail('Maytide closed the connection.');
   }
   try {
     return JSON.parse(line);
@@ -199,14 +199,14 @@ const main = async (): Promise<void> => {
     return;
   }
   if (argv.length === 0 || argv[0] === '--help' || argv[0] === '-h') {
-    // The tool list is the app's to print (`solunivo-cli tools`); this must work without it.
+    // The tool list is the app's to print (`maytide-cli tools`); this must work without it.
     process.stdout.write(USAGE);
     return;
   }
   const token = process.env[AGENT_TOKEN_ENV];
   if (!token) {
     fail(
-      `${AGENT_TOKEN_ENV} is not set. Create an agent in Solunivo → Settings → Agents and pass its token in that environment variable.`,
+      `${AGENT_TOKEN_ENV} is not set. Create an agent in Maytide → Settings → Agents and pass its token in that environment variable.`,
       2,
     );
     return;

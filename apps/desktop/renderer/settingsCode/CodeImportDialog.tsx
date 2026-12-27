@@ -86,7 +86,7 @@ export function CodeImportDialog({
         <div>
           <h3 className="font-medium">Copy from a code</h3>
           <p className="mt-1 text-sm text-ink-secondary">
-            On the iPhone, open Solunivo › Settings › Settings File › Show Code for Your Mac.
+            On the iPhone, open Maytide › Settings › Settings File › Show Code for Your Mac.
           </p>
           <div className="mt-3">
             <ReadCodePanel

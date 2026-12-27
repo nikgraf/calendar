@@ -79,7 +79,7 @@ export const SPIKE_MODELS: ReadonlyArray<SpikeModel> = [
     bytes: PUBLISHED_MODEL.bytes,
     file: PUBLISHED_MODEL.file,
     licence: 'Apache-2.0',
-    name: `Solunivo Assistant ${PUBLISHED_MODEL.version}`,
+    name: `Maytide Assistant ${PUBLISHED_MODEL.version}`,
     quantizedBy: 'this project (nikgraf/calendar-models)',
     url: PUBLISHED_MODEL.url,
   },
@@ -244,7 +244,7 @@ export const describeAnswer = (result: SpikeAnswer): string => {
     .join(' · ');
 };
 
-/** Bytes of the process, read around the steps of a run (`solunivo-process-memory`). */
+/** Bytes of the process, read around the steps of a run (`maytide-process-memory`). */
 export interface SpikeMemory {
   /** What iOS said the app may still take, with the model loaded; 0 where it does not say. */
   readonly availableLoaded: number;

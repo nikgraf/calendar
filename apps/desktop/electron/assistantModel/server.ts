@@ -49,7 +49,7 @@ export const answerRequest = (prompt: string): Record<string, unknown> => {
 
 /** This launch's socket: short, since a UNIX socket's path holds at most 104 bytes. */
 export const socketPathFor = (folder: string, pid: number): string =>
-  join(folder, `solunivo-llama-${String(pid)}.sock`);
+  join(folder, `maytide-llama-${String(pid)}.sock`);
 
 const alive = (pid: number): boolean => {
   try {
@@ -91,7 +91,7 @@ export const reapLeftovers = ({
   rmSync(pidFile, { force: true });
   try {
     for (const name of readdirSync(socketFolder)) {
-      const owner = /^solunivo-llama-(\d+)\.sock$/u.exec(name)?.[1];
+      const owner = /^maytide-llama-(\d+)\.sock$/u.exec(name)?.[1];
       if (owner !== undefined && !alive(Number(owner))) {
         rmSync(join(socketFolder, name), { force: true });
       }

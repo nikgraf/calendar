@@ -12,7 +12,7 @@ interface Level {
 }
 
 /**
- * The native module as `modules/solunivo-speech` declares it: what the
+ * The native module as `modules/maytide-speech` declares it: what the
  * adapter asked, and the words it can send. Absent: a binary built
  * without the module.
  */

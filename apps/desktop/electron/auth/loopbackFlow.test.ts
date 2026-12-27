@@ -162,7 +162,7 @@ describe('runGoogleSignIn', () => {
     refusal = { reason: { code: 'no-browser' } };
     const object = failureOf(await (await start()).outcome);
     expect(object.message).toBe(
-      "Solunivo couldn't open your browser. Check your default browser in System Settings, then try again.",
+      "Maytide couldn't open your browser. Check your default browser in System Settings, then try again.",
     );
     expect(object.detail).toContain('no-browser');
 

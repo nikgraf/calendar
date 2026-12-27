@@ -146,7 +146,7 @@ export const mcpConfigSnippet = (relay: RelayCommand, token: string): string =>
         [relay.name]: Object.fromEntries<unknown>([
           ['command', relay.command],
           ['args', [...relay.args, 'mcp']],
-          ['env', { SOLUNIVO_AGENT_TOKEN: token }],
+          ['env', { MAYTIDE_AGENT_TOKEN: token }],
         ]),
       },
     },
@@ -160,7 +160,7 @@ const shellQuote = (value: string): string =>
 /** A first command to try from a shell. */
 export const cliExample = (relay: RelayCommand, token: string): string =>
   [
-    `SOLUNIVO_AGENT_TOKEN=${shellQuote(token)}`,
+    `MAYTIDE_AGENT_TOKEN=${shellQuote(token)}`,
     shellQuote(relay.command),
     ...relay.args.map(shellQuote),
     'list_calendars',

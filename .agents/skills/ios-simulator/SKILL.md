@@ -18,7 +18,7 @@ a PR on a phone) are in [PROBES.md](PROBES.md).
 ```sh
 cd apps/ios
 UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][]] | .[0].udid // empty')
-APP=com.solunivo.app.dev   # every e2e and dev build is the dev variant
+APP=app.maytide.dev   # every e2e and dev build is the dev variant
 FP=$(APP_VARIANT=development node e2e/ci/fingerprint.ts)
 SCRATCH=<your scratch directory>   # logs, set-aside databases, probe files
 ```
@@ -84,7 +84,7 @@ Install either one over a clean slate:
 
 ```sh
 xcrun simctl uninstall "$UDID" $APP
-SIMULATOR_UDID=$UDID bash e2e/ci/prepare-simulator.sh install build/<dir>/Solunivo.app
+SIMULATOR_UDID=$UDID bash e2e/ci/prepare-simulator.sh install build/<dir>/Maytide.app
 ```
 
 `prepare-simulator.sh install` grants Reminders, Contacts and Calendars,
@@ -107,9 +107,9 @@ bash e2e/ci/fetch-eas-build.sh "$FP" e2e-simulator build/e2e-app --wait-only
 EXPO_PUBLIC_CALENDAR_GEO=off EXPO_PUBLIC_CALENDAR_GOOGLE=fixture \
   EXPO_PUBLIC_CALENDAR_MODEL=fixture EXPO_PUBLIC_CALENDAR_ONBOARDING=off \
   EXPO_PUBLIC_CALENDAR_NOTIFICATIONS=off \
-  bash e2e/ci/repack-app.sh build/e2e-app/Solunivo.app build/e2e-repacked/Solunivo.app
+  bash e2e/ci/repack-app.sh build/e2e-app/Maytide.app build/e2e-repacked/Maytide.app
 xcrun simctl uninstall "$UDID" $APP
-SIMULATOR_UDID=$UDID bash e2e/ci/prepare-simulator.sh install build/e2e-repacked/Solunivo.app
+SIMULATOR_UDID=$UDID bash e2e/ci/prepare-simulator.sh install build/e2e-repacked/Maytide.app
 SIMULATOR_UDID=$UDID node e2e/ci/run-flows.ts permissions e2e/flows/04a-device-permissions.yaml
 MAESTRO_REQUIRE_FIXTURES=true SIMULATOR_UDID=$UDID node e2e/ci/run-flows.ts shard1 $(node e2e/ci/shard-flows.mjs 1 2)
 ```
@@ -137,12 +137,12 @@ MAESTRO_REQUIRE_FIXTURES=true SIMULATOR_UDID=$UDID node e2e/ci/run-flows.ts shar
 ```sh
 bash e2e/ci/fetch-eas-build.sh "$FP" development-simulator build/devclient --wait-only
 xcrun simctl uninstall "$UDID" $APP
-SIMULATOR_UDID=$UDID bash e2e/ci/prepare-simulator.sh install build/devclient/Solunivo.app
+SIMULATOR_UDID=$UDID bash e2e/ci/prepare-simulator.sh install build/devclient/Maytide.app
 EXPO_PUBLIC_CALENDAR_GOOGLE=fixture EXPO_PUBLIC_CALENDAR_MODEL=fixture \
   EXPO_PUBLIC_CALENDAR_ONBOARDING=off EXPO_PUBLIC_CALENDAR_NOTIFICATIONS=off \
   EXPO_PUBLIC_CALENDAR_GEO=off \
   nohup pnpm start --clear > "$SCRATCH/metro.log" 2>&1 &
-xcrun simctl openurl "$UDID" 'solunivo-dev://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081'
+xcrun simctl openurl "$UDID" 'maytide-dev://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081'
 ```
 
 - The `start` script sets `APP_VARIANT=development`, which Metro needs to
@@ -179,7 +179,7 @@ From lightest to heaviest:
    mkdir -p "$SCRATCH/db-aside" && mv "$LIB"/calendar.db* "$SCRATCH/db-aside/"
    ```
 
-   Reach for it when the app says "Solunivo can't open the data on this
+   Reach for it when the app says "Maytide can't open the data on this
    iPhone" after another branch's JS ran (a migration this JS lacks: `sqlite3
    -readonly "$LIB/calendar.db" 'select * from effect_sql_migrations'`;
    before #505 the Calendar tab sat on "Opening your calendar…"). To see
@@ -196,7 +196,7 @@ From lightest to heaviest:
 3. **The device.** `xcrun simctl shutdown "$UDID"; xcrun simctl erase
    "$UDID"`, boot, install. Needed because the device's Calendar and
    Reminders (EventKit) survive an uninstall, and because only a freshly
-   erased device shows the "Open in Solunivo Dev?" alert for an opened
+   erased device shows the "Open in Maytide Dev?" alert for an opened
    link (the path flow 22 takes on CI).
 
 **Leftovers from a flow cut short.** Flows clean up at their end, so a run
@@ -208,7 +208,7 @@ screenshot for leftover data before suspecting the app:
   time zone matches “Honolulu”" and `time-zone-option-Pacific-Honolulu`
   is not found. Swipe its row left and tap
   `time-zone-remove-Pacific-Honolulu`.
-- flow 09 leaves "Solunivo e2e reminder to delete" rows, which are
+- flow 09 leaves "Maytide e2e reminder to delete" rows, which are
   EventKit reminders (a reinstall keeps them). Delete them with a
   selector that allows the row's "!!! " prefix and ", due …" suffix.
 - flow 07 leaves its event in Mock Calendar, and flow 21 then counts one
@@ -257,7 +257,7 @@ change to one of them lasts until the next launch.
   the folder `--test-output-dir <dir>` names.
 - Scratch flows live in the scratchpad, never in `e2e/flows/` (CI shards
   every `ci` flow there, and a directory runs in any order). They start
-  with `appId: com.solunivo.app.dev` and reach the shared subflows by
+  with `appId: app.maytide.dev` and reach the shared subflows by
   absolute path (`runFlow: <checkout>/apps/ios/e2e/common/launch.yaml`).
   One that drives an app already on screen starts with `launchApp: {
   stopApp: false }`; without a launch, its "Search" tap opened Spotlight
@@ -265,10 +265,10 @@ change to one of them lasts until the next launch.
 - Run nothing heavy beside a Maestro run whose result matters: next to the
   desktop e2e suite, flows took twice as long and lost taps.
 - A hang: when the app's CPU stays above 90 % for ~18 s (`ps -axo
-  %cpu=,comm= | grep -i solunivo`), stop Maestro instead of waiting out its
+  %cpu=,comm= | grep -i maytide`), stop Maestro instead of waiting out its
   30 s "main thread busy" retries, and read the loop with lldb
   ([PROBES.md](PROBES.md)).
-- A crash report lands in `~/Library/Logs/DiagnosticReports/Solunivo*.ips`
+- A crash report lands in `~/Library/Logs/DiagnosticReports/Maytide*.ips`
   a minute or so after the process died; Maestro's simulator log shows
   only the exit.
 
