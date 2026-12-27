@@ -778,6 +778,44 @@ describe('A model server that stops answering while dictation is on', () => {
       ollama.server.close();
     }
   }, 90_000);
+
+  it('does not answer words still being read as the Ask lesson’s demo would', async () => {
+    const ollama = await fakeOllama();
+    const app = await launchApp(seed, {
+      microphone: { phrases: ['lunch | | latest'], readMs: 4000 },
+      modelProvider: {
+        baseUrl: `http://127.0.0.1:${String(ollama.port)}`,
+        kind: 'ollama',
+        model: MODEL,
+      },
+    });
+    try {
+      const { cdp } = app;
+      await cdp.clickTestId('search-toggle');
+      await cdp.type('[data-testid="search-input"]', 'lunch | | latest');
+      await cdp.clickTestId('search-ask');
+      await cdp.waitUntil(
+        ($) => $.has('[data-testid="ask-turn"]') && !$.has('[data-testid="ask-pending"]'),
+      );
+      await cdp.clickTestId('ask-mic');
+      await cdp.waitUntil(($) =>
+        $.text('[data-testid="ask-pending"]').includes('lunch | | latest'),
+      );
+      // Stopped, the words are read for a while, and the model goes meanwhile.
+      await cdp.clickTestId('ask-mic');
+      ollama.tags = [];
+      await cdp.evaluate(focusWindow);
+      await cdp.waitUntil(($) => $.has('[data-testid="assistant-model-notice"]'));
+      expect(await cdp.evaluate(($) => $.count('[data-testid="ask-turn"]'))).toBe(1);
+      await cdp.waitUntil(($) => $.count('[data-testid="ask-turn"]') === 2);
+      expect(
+        await cdp.evaluate(($) => $.all('[data-testid="ask-turn"]').at(-1)?.textContent ?? ''),
+      ).not.toContain('try rephrasing');
+    } finally {
+      await app.stop();
+      ollama.server.close();
+    }
+  }, 90_000);
 });
 
 // The server chosen does not answer (nothing listens on port 1), and the

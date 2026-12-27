@@ -31,8 +31,10 @@ export const useAskMode = ({
   const assistant = useAssistant();
   const ready = assistant.status === 'ready';
   const thread = useAskThread({
-    // The Ask lesson's question has an answer before the model answers.
-    ask: (ready ? assistant.jobs : lessonJobs).ask,
+    // The Ask lesson's question has an answer before the model answers. Any
+    // other gets the model's own reason why not, not the demo's.
+    ask: (input) =>
+      (!ready && input.question === LESSON_ASK_QUESTION ? lessonJobs : assistant.jobs).ask(input),
     backend,
     calendars,
     onAct,
