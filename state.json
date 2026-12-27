@@ -472,7 +472,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 24,
+  "last": 25,
   "prs": [
     522,
     531,
@@ -502,6 +502,12 @@
         "apps/ios/src/ui/settings/MirrorPage.tsx"
       ],
       "since": "2026-12-27T13:51:11.314Z"
+    },
+    "025": {
+      "files": [
+        "apps/desktop/renderer/calendar/panel/AskPanel.tsx"
+      ],
+      "since": "2026-12-27T14:51:05.538Z"
     }
   },
   "stalled": [],
