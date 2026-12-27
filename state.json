@@ -485,6 +485,51 @@
       "pr": 564,
       "report": "reports/025.md",
       "verdict": "fixed"
+    },
+    "apps/ios/src/ui/settings/MirrorsPage.tsx": {
+      "commits": [
+        "c12b7e902a7e4639fcc437095e17270f63673e0b"
+      ],
+      "date": "2026-12-27",
+      "job": "026",
+      "notes": [
+        "Save a new mirror, press Cancel and then Add Mirror again before the save is through: the finished save closes the second editor, with anything typed in it. A new mirror is saved on the iPhone alone, normally well before anyone gets that far. The fix is to close only the editor that was saved, one line in this file, or to turn Cancel off while a save runs in MirrorEditSheet.tsx, which is still to be checked."
+      ],
+      "report": "reports/026.md",
+      "verdict": "rare bug"
+    },
+    "apps/ios/src/ui/settings/PrPreviewPage.tsx": {
+      "commits": [
+        "c12b7e902a7e4639fcc437095e17270f63673e0b"
+      ],
+      "date": "2026-12-27",
+      "job": "026",
+      "report": "reports/026.md",
+      "verdict": "correct"
+    },
+    "apps/ios/src/ui/settings/SpeechSpikePage.tsx": {
+      "commits": [
+        "c12b7e902a7e4639fcc437095e17270f63673e0b"
+      ],
+      "date": "2026-12-27",
+      "job": "026",
+      "notes": [
+        "Internal measuring page: leave the app in the moment a run reads this iPhone's names, and Parakeet is still loaded for a run that is already over, which can take minutes before the page is free again. Nothing is lost. The fix is to look once more, after the names are read, whether the run was cut."
+      ],
+      "report": "reports/026.md",
+      "verdict": "rare bug"
+    },
+    "apps/ios/src/ui/settings/TimeZonePickerSheet.tsx": {
+      "commits": [
+        "c12b7e902a7e4639fcc437095e17270f63673e0b"
+      ],
+      "date": "2026-12-27",
+      "job": "026",
+      "notes": [
+        "Holds as long as iOS passes no tap to a sheet that is sliding away, which was not tried on a device. Otherwise a double tap on a zone would add a second one, the first of the full list. Swiping left removes it, and the fix would be to ignore taps once the sheet is closed."
+      ],
+      "report": "reports/026.md",
+      "verdict": "correct"
     }
   },
   "last": 26,
