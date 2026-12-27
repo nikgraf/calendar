@@ -542,7 +542,7 @@
       "verdict": "correct"
     }
   },
-  "last": 28,
+  "last": 29,
   "prs": [
     522,
     531,
@@ -568,7 +568,14 @@
     567,
     568
   ],
-  "running": {},
+  "running": {
+    "029": {
+      "files": [
+        "apps/desktop/renderer/onboarding/SetupDialog.tsx"
+      ],
+      "since": "2026-12-27T20:51:06.952Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
