@@ -457,6 +457,13 @@ These choices still shape Maytide. For how they work, see the
 
 ## People, tasks and Apple accounts
 
+- **Asking macOS again in the setup** (2026-12-27, #567). An Apple step whose
+  permission was refused offers "Try again" beside Continue, as Settings ›
+  Accounts does. Access allowed in System Settings connects nothing by itself:
+  only the request creates the account. No button where a device policy or a
+  build without the bridge decides. Rejected: reading the permission again when
+  the window comes back and connecting without a press. Open: on the iPhone a
+  refused step still has only Continue.
 - **Guests** (2026-12-06, #401, #413). Rank contact suggestions, but let the
   user choose. Even a strong match can invite the wrong person. Notify guests
   of changes, including removals.
