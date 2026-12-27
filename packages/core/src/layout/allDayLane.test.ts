@@ -1,5 +1,70 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { capAllDayLane, freeLaneRow, laneRowsByDay, layoutAllDayLane } from './allDayLane.ts';
+import { plainDateToUtcMs } from '../time/convert.ts';
+import { weekStart } from '../time/ranges.ts';
+import { Temporal } from '../time/temporal.ts';
+import { EventRecord } from '../types.ts';
+import {
+  allDayEventSpan,
+  capAllDayLane,
+  freeLaneRow,
+  laneRowsByDay,
+  layoutAllDayLane,
+} from './allDayLane.ts';
+import { bufferedDays } from './dayStrip.ts';
+
+const monday = weekStart(Temporal.PlainDate.from('2026-07-08'));
+// Saturday to the Tuesday after next Sunday: 11 columns.
+const strip = bufferedDays(monday, 7, 2);
+const iso = (days: number) => monday.add({ days }).toString();
+const event = (start: number, end: number, dates = true) =>
+  EventRecord.make({
+    accountId: 'acc',
+    calendarId: 'cal',
+    ...(dates ? { endDate: iso(end), startDate: iso(start) } : {}),
+    endUtc: plainDateToUtcMs(iso(end)),
+    etag: '"1"',
+    id: 'evt',
+    isAllDay: true,
+    startUtc: plainDateToUtcMs(iso(start)),
+    status: 'confirmed',
+    syncedAt: 1,
+    syncStatus: 'synced',
+    title: 'Fair',
+    updatedAt: 1,
+  });
+
+const columns = (start: number, end: number, dates = true) => {
+  const span = allDayEventSpan(event(start, end, dates), strip);
+  return span && [span.startDayIndex, span.endDayIndex];
+};
+
+describe('allDayEventSpan', () => {
+  it('is the event’s own days, clipped to the strip', () => {
+    expect(columns(0, 1)).toEqual([2, 3]);
+    expect(columns(1, 4)).toEqual([3, 6]);
+    expect(columns(-9, -1)).toEqual([0, 1]);
+    expect(columns(8, 20)).toEqual([10, 11]);
+    expect(columns(-9, 20)).toEqual([0, 11]);
+  });
+
+  it('is nothing for an event before or after the strip', () => {
+    // The day after the last one drawn, and one of the next week.
+    expect(columns(9, 10)).toBeNull();
+    expect(columns(12, 15)).toBeNull();
+    expect(columns(-3, -2)).toBeNull();
+    expect(allDayEventSpan(event(0, 1), [])).toBeNull();
+  });
+
+  it('gives a day whose end is its start that one day', () => {
+    expect(columns(0, 0)).toEqual([2, 3]);
+    expect(columns(-2, -2)).toEqual([0, 1]);
+    expect(columns(-3, -3)).toBeNull();
+  });
+
+  it('reads the days off the instants when the dates are missing', () => {
+    expect(columns(1, 3, false)).toEqual([3, 5]);
+  });
+});
 
 describe('layoutAllDayLane', () => {
   it('packs non-overlapping chips into one row and overlapping ones below', () => {

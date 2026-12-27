@@ -568,13 +568,21 @@ describe('calendar desktop e2e', () => {
     // a round trip restores the exact geometry — no cumulative drift.
     const gridY = ($: PageKit) =>
       Math.round($.el('[data-testid="week-scroller"]')!.getBoundingClientRect().y);
+    // The lane follows the days on screen until the week settles. On a Sunday,
+    // with every chip in the last column, a read before that is a few px off.
+    const settled = () =>
+      cdp.waitUntil(
+        ($) => $.el('[data-testid="week-view"]')!.style.getPropertyValue('--pan-x') === '0px',
+      );
     const yBefore = await cdp.evaluate(gridY);
     await cdp.wheelBurst('[data-testid="week-scroller"]', { count: 12, deltaX: 240 });
     await cdp.waitUntil(() => document.body.textContent.includes('all-day'));
     await cdp.wheelBurst('[data-testid="week-scroller"]', { count: 12, deltaX: -240 });
+    await settled();
     const yBack = await cdp.evaluate(gridY);
     await cdp.clickButtonWithText('Today');
     await cdp.waitUntil(($) => $.has('[title^="Standup meeting"]'));
+    await settled();
     const yToday = await cdp.evaluate(gridY);
     expect(yBack).toBe(yBefore);
     expect(yToday).toBe(yBefore);

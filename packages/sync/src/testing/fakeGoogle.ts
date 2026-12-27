@@ -944,7 +944,14 @@ export class FakeGoogle {
     }
     if (method === 'DELETE' && entry.primary !== true) {
       if (entry.dataOwner !== undefined && entry.dataOwner === this.organizer?.email) {
-        return reply(403, { error: { code: 403, message: 'Forbidden' } });
+        return reply(403, {
+          error: {
+            code: 403,
+            errors: [{ reason: 'cannotUnsubscribeFromOwnedCalendar' }],
+            message:
+              'The data owner of a calendar cannot remove such a calendar from their calendar list.',
+          },
+        });
       }
       this.removeCalendar(calendarId);
       return reply(204);

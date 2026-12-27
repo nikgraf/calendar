@@ -4,6 +4,7 @@ import {
   calendarKey,
   cleanSearchQuery,
   EMPTY_SEARCH_QUERY,
+  foldFilterText,
   type NamedEntry,
   namesStartedBy,
   searchDateLabel,
@@ -80,18 +81,26 @@ export const setSearchFieldText = (state: SearchFieldState, text: string): Searc
   return { ...state, query: { ...filters, terms: searchQueryFromText(text).terms }, text };
 };
 
-/** A token edited by hand (its popover, the Filters sheet): the filters as edited, the words kept. */
+/**
+ * A token edited by hand (its popover, the Filters sheet): the filters as
+ * edited, the words kept. The place stays as typed, its spaces too: the
+ * field being typed in shows it, and one trimmed at every key could never
+ * hold a second word. Whoever reads the query cleans it.
+ */
 export const setSearchFieldQuery = (
   state: SearchFieldState,
   query: SearchQuery,
-): SearchFieldState => ({
-  ...state,
-  query: cleanSearchQuery({
+): SearchFieldState => {
+  const clean = cleanSearchQuery({
     ...query,
     exact: state.query.exact,
     terms: state.query.terms,
-  }),
-});
+  });
+  return {
+    ...state,
+    query: clean.location === undefined ? clean : { ...clean, location: query.location },
+  };
+};
 
 /** "Search for lunhc": the words as typed, no near spelling. */
 export const searchFieldExactly = (state: SearchFieldState): SearchFieldState => ({
@@ -225,10 +234,11 @@ export const searchFieldSuggestions = ({
     });
   }
   for (const kind of ['person', 'place'] as const) {
-    const taken = kind === 'person' ? (query.people ?? []) : [query.location ?? ''];
+    const set = kind === 'person' ? (query.people ?? []) : [query.location ?? ''];
+    const taken = new Set(set.map(foldFilterText));
     for (const offered of (results?.suggestions ?? []).filter((entry) => entry.kind === kind)) {
       const words = startedWords(named(offered.label, offered.value), terms);
-      if (words !== undefined && !taken.includes(offered.value)) {
+      if (words !== undefined && !taken.has(foldFilterText(offered.value))) {
         rows.push({
           id: `${kind}:${offered.value}`,
           kind,

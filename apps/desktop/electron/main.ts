@@ -115,8 +115,21 @@ app.on('web-contents-created', (_event, contents) => {
   });
 });
 
+/**
+ * A window that holds its close for a save (`ReminderTimeInput`) cancels
+ * the quit that asked for it, and closes a moment later: the quit goes on
+ * then. A window opened in between means the app is in use again.
+ */
+let quitAsked = false;
+app.on('before-quit', () => {
+  quitAsked = true;
+});
+app.on('browser-window-created', () => {
+  quitAsked = false;
+});
+
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
+  if (quitAsked || process.platform !== 'darwin') {
     app.quit();
   }
 });

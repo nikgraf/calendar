@@ -7,7 +7,7 @@ import {
   engineZoneId,
   type EventRecord,
   eventMatchesFilters,
-  foldSearchText,
+  foldFilterText,
   isBlankSearchQuery,
   type NamedEntry,
   namesStartedBy,
@@ -58,12 +58,12 @@ const seriesRange = (
 const suggestionsFor = (corpus: SearchCorpus, query: SearchQuery): Array<SearchSuggestion> => {
   const taken = new Set(
     [...(query.people ?? []), ...(query.location === undefined ? [] : [query.location])].map(
-      (value) => foldSearchText(value.trim()),
+      foldFilterText,
     ),
   );
   const offered = (kind: SearchSuggestion['kind'], names: ReadonlyArray<NamedEntry>) => {
     const found = namesStartedBy(
-      names.filter((name) => !taken.has(foldSearchText(name.value.trim()))),
+      names.filter((name) => !taken.has(foldFilterText(name.value))),
       query.terms,
       SUGGESTION_LIMIT,
     );

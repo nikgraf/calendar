@@ -296,6 +296,22 @@ export const getCalendarListEntry = (
     `${CALENDAR_BASE}/users/me/calendarList/${encodeURIComponent(calendarId)}`,
   );
 
+/** calendarList.insert: puts a calendar that is already there, a public one say, in the account's list. */
+export const subscribeCalendar = (access: RestAccess, calendarId: string): Promise<void> =>
+  withRateLimitRetry(() =>
+    request<void>(access, 'POST', `${CALENDAR_BASE}/users/me/calendarList`, { id: calendarId }),
+  );
+
+/** calendarList.delete: takes it out of the list again; the calendar itself stays. */
+export const unsubscribeCalendar = (access: RestAccess, calendarId: string): Promise<void> =>
+  withRateLimitRetry(() =>
+    request<void>(
+      access,
+      'DELETE',
+      `${CALENDAR_BASE}/users/me/calendarList/${encodeURIComponent(calendarId)}`,
+    ),
+  );
+
 export const createTaskList = (
   access: RestAccess,
   title: string,

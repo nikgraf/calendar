@@ -78,8 +78,9 @@ See [task scenarios](../packages/sync/src/live/tasks.live.ts).
 
 ### Calendars
 
-- Per Google's reference, each secondary calendar has one `dataOwner`. Only it can delete the calendar, and it cannot unsubscribe from it. The `owner` role is not enough. A primary calendar names no data owner and cannot be deleted. Not verified live.
-- `calendar.app.created` reaches only calendars the app made: a color change on any other needs `calendar` or `calendar.calendarlist`. Not verified live.
+- Per Google's reference, each secondary calendar has one `dataOwner`. Only it can delete the calendar; the `owner` role is not enough, and a primary calendar names no data owner and cannot be deleted (none of these three verified live). It cannot unsubscribe from it: `403 cannotUnsubscribeFromOwnedCalendar`.
+- Right after `calendars.delete` the calendar's list entry answers `404`, but for some seconds its events and `calendars.patch` still answer `200` and a second delete `400 badRequest`. Within 15 seconds in a probe, all answer `404`.
+- `calendar.app.created` reaches only calendars the app made: a color change on any other needs `calendar` or `calendar.calendarlist`. Not verified live. With `calendar` it works on a public calendar the app did not make ([live scenario](../packages/sync/src/live/manageCalendars.live.ts)).
 - `calendars.patch` renames for everyone. A `summaryOverride` set in Google Calendar still wins in that account's list.
 
 ### Contacts and OAuth

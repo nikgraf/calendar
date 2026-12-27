@@ -640,22 +640,35 @@ const make: Effect.Effect<MirrorsShape, never, MakeServices> = Effect.gen(functi
 
     save: (definition) =>
       Effect.gen(function* () {
+        const store = Effect.gen(function* () {
+          const savedAt = yield* Clock.currentTimeMillis;
+          const saved = yield* saveMirror(definition, savedAt);
+          // A mirror made here runs here; one that arrives by import stays
+          // off until it is switched on.
+          const local = yield* updateMirrorLocal(saved.id, (current) =>
+            current === DEFAULT_MIRROR_LOCAL ? { enabled: true } : current,
+          );
+          return { local, saved };
+        });
+        const stored = Effect.map(readMirrors, (mirrors) =>
+          mirrors.find((mirror) => mirror.id === definition.id),
+        );
         // A mirror that moves to another calendar takes its copies out of
         // the old one first; nothing would ever reach them there again.
-        const previous = (yield* readMirrors).find((mirror) => mirror.id === definition.id);
-        if (
+        const move = Effect.gen(function* () {
+          const previous = yield* stored;
+          // Deleted while this waited for its turn: saving would bring it back.
+          if (previous === undefined) {
+            return yield* MirrorSaveError.make({ message: 'This mirror has been deleted.' });
+          }
+          yield* removeCopiesOf(previous);
+          return yield* store;
+        });
+        const previous = yield* stored;
+        const moves =
           previous !== undefined &&
-          mirrorRefKey(previous.destination) !== mirrorRefKey(definition.destination)
-        ) {
-          yield* gate.withPermits(1)(removeCopiesOf(previous));
-        }
-        const savedAt = yield* Clock.currentTimeMillis;
-        const saved = yield* saveMirror(definition, savedAt);
-        // A mirror made here runs here; one that arrives by import stays
-        // off until it is switched on.
-        const local = yield* updateMirrorLocal(saved.id, (current) =>
-          current === DEFAULT_MIRROR_LOCAL ? { enabled: true } : current,
-        );
+          mirrorRefKey(previous.destination) !== mirrorRefKey(definition.destination);
+        const { local, saved } = yield* moves ? gate.withPermits(1)(move) : store;
         yield* kick;
         return { definition: saved, enabled: local.enabled, status: mirrorStatusOf(local) };
       }).pipe(

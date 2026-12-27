@@ -748,6 +748,11 @@ describe('search handler', () => {
       expect(
         (yield* search({ people: ['sarah.keller@example.com'], terms: ['sar'] })).suggestions,
       ).toEqual([]);
+      // The place as its one-line field gives it back.
+      expect(
+        (yield* search({ location: 'Figlmüller Wollzeile 5, 1010 Wien', terms: ['figl'] }))
+          .suggestions,
+      ).toEqual([]);
       expect((yield* search({ kind: 'task', terms: ['sar'] })).suggestions).toEqual([]);
     }).pipe(Effect.provide(testLayer())),
   );
