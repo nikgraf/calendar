@@ -1,12 +1,12 @@
 # Hook checks
 
-**56 of 185 files with React state are checked at their current version.** Updated 2026-12-27 17:02 UTC.
+**49 of 185 files with React state are checked at their current version.** Updated 2026-12-27 17:51 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-Nothing.
+- **027**: `EditorHost.tsx` (since 2026-12-27 17:51 UTC)
 
 ## Pull requests waiting for you
 
@@ -55,21 +55,19 @@ Nothing.
 - `SpeechSpikePage.tsx`: Internal measuring page: leave the app in the moment a run reads this iPhone's names, and Parakeet is still loaded for a run that is already over, which can take minutes before the page is free again. Nothing is lost. The fix is to look once more, after the names are read, whether the run was cut. ([report](reports/026.md))
 - `TimeZonePickerSheet.tsx`: Holds as long as iOS passes no tap to a sheet that is sliding away, which was not tried on a device. Otherwise a double tap on a zone would add a second one, the first of the full list. Swiping left removes it, and the fix would be to ignore taps once the sheet is closed. ([report](reports/026.md))
 
-## Checked (56)
+## Checked (49)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
 | `packages/app-state/src/threadEditor.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/useEventDrag.ts` | fixed | 2026-12-24 | `65709618` | [#527](https://github.com/nikgraf/calendar/pull/527) |
 | `packages/app-state/src/editorModel.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
-| `apps/ios/src/ui/EditorHost.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/CalendarApp.tsx` | checked by its PR | | | [#546](https://github.com/nikgraf/calendar/pull/546) |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `2a8373f6` | [#547](https://github.com/nikgraf/calendar/pull/547) |
 | `apps/ios/src/ui/MonthGrid.tsx` | [rare bug](reports/007.md) | 2026-12-26 | `54c78875` |  |
 | `packages/app-state/src/taskEditorModel.ts` | [fixed](reports/008.md) | 2026-12-26 | `87964f5c` | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
-| `apps/desktop/renderer/onboarding/SetupDialog.tsx` | fixed | 2026-12-24 | `a7cc7236` | [#528](https://github.com/nikgraf/calendar/pull/528) |
 | `packages/app-state/src/hooks.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/ios/src/ui/AskScreen.tsx` | [fixed](reports/010.md) | 2026-12-26 | `9d46893b` | [#551](https://github.com/nikgraf/calendar/pull/551) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
@@ -77,8 +75,6 @@ Nothing.
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | fixed | 2026-12-24 | `136aca94` | [#521](https://github.com/nikgraf/calendar/pull/521) |
 | `apps/ios/src/ui/EventEditSheet.tsx` | [fixed](reports/011.md) | 2026-12-26 | `8d1828dc` | [#552](https://github.com/nikgraf/calendar/pull/552) |
 | `apps/ios/src/ui/assistant/useViewSwitch.ts` | [rare bug](reports/012.md) | 2026-12-26 | `92a46e7b` |  |
-| `apps/desktop/renderer/MirrorsSection.tsx` | [fixed](reports/018.md) | 2026-12-26 | `cb668642` | [#558](https://github.com/nikgraf/calendar/pull/558) |
-| `apps/ios/src/ui/settings/useSettingsTransfer.ts` | correct | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | [fixed](reports/014.md) | 2026-12-26 | `200bc2ca` | [#554](https://github.com/nikgraf/calendar/pull/554) |
 | `apps/desktop/renderer/ui/SlidingColumn.tsx` | [rare bug](reports/015.md) | 2026-12-26 | `2d6766ef` |  |
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
@@ -87,12 +83,10 @@ Nothing.
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | [rare bug](reports/019.md) | 2026-12-26 | `2666be81` |  |
 | `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/calendar/WeekView.tsx` | [fixed](reports/020.md) | 2026-12-27 | `76e11c63` | [#560](https://github.com/nikgraf/calendar/pull/560) |
-| `apps/desktop/renderer/agents/AgentsSection.tsx` | [fixed](reports/021.md) | 2026-12-27 | `6d511425` | [#559](https://github.com/nikgraf/calendar/pull/559) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantModel.ts` | [rare bug](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | [correct](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
 | `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | [fixed](reports/025.md) | 2026-12-27 | `ad612e8a` | [#564](https://github.com/nikgraf/calendar/pull/564) |
-| `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | [rare bug](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
@@ -110,16 +104,21 @@ Nothing.
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
-| `apps/desktop/renderer/agents/CommandLinkLine.tsx` | [correct](reports/021.md) | 2026-12-27 | `6d511425` | [#559](https://github.com/nikgraf/calendar/pull/559) |
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/MirrorsPage.tsx` | [rare bug](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (129), riskiest first
+## Still to check (136), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
+| `apps/ios/src/ui/EditorHost.tsx` | 110 | changed since 2026-12-24 |
+| `apps/desktop/renderer/onboarding/SetupDialog.tsx` | 64 | changed since 2026-12-24 |
+| `apps/desktop/renderer/MirrorsSection.tsx` | 47 | changed since 2026-12-26 |
+| `apps/ios/src/ui/settings/useSettingsTransfer.ts` | 47 | changed since 2026-12-24 |
+| `apps/desktop/renderer/agents/AgentsSection.tsx` | 35 | changed since 2026-12-27 |
+| `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | 29 | changed since 2026-12-27 |
 | `apps/desktop/renderer/ModelSection.tsx` | 28 |  |
 | `apps/desktop/renderer/settingsCode/useQrCamera.ts` | 28 |  |
 | `packages/app-state/src/createdItem.ts` | 28 |  |
@@ -223,6 +222,7 @@ Nothing.
 | `apps/ios/src/ui/settings/AdvancedPage.tsx` | 4 |  |
 | `apps/ios/src/ui/settings/NotificationsPage.tsx` | 4 |  |
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | 4 |  |
+| `apps/desktop/renderer/agents/CommandLinkLine.tsx` | 3 | changed since 2026-12-27 |
 | `apps/desktop/renderer/agents/useAgentsState.ts` | 3 |  |
 | `apps/desktop/renderer/calendar/sidebar/UpdateCard.tsx` | 3 |  |
 | `apps/desktop/renderer/ui/LoadFailed.tsx` | 3 |  |
