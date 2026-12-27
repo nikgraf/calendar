@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Dictation: the microphone streamed into Apple's SpeechAnalyzer, its words as they are said — local Expo module",
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN ../../../../LICENSE",
   "author": "Nik Graf",
   "main": "index.ts"
 }

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "What a measurement run needs of the process: its memory, and a screen that stays on — local Expo module",
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN ../../../../LICENSE",
   "author": "Nik Graf",
   "main": "index.ts"
 }
