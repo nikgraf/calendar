@@ -19,7 +19,7 @@ import {
   type TaskRecord,
   taskDropAt,
 } from '@calendar/core';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { TaskCheck } from '../TaskCheck.tsx';
 import type { useEventDrag } from '../useEventDrag.ts';
 
@@ -138,6 +138,14 @@ export function TaskInbox({
   const refocusRef = useRef<{ readonly key: string; readonly until: number } | null>(null);
   const [line, setLine] = useState<DropLine | null>(null);
   const { getPointer, subscribeGhost } = drag;
+  /** A row's own button, as it is drawn now. */
+  const titleOf = useCallback(
+    (key: string) =>
+      scrollerRef.current?.querySelector<HTMLElement>(
+        `[data-task-key="${CSS.escape(key)}"] [data-row-title]`,
+      ),
+    [],
+  );
 
   // The drag hook publishes the pointer of a row drag (the ghost's), and
   // null once it ends or is abandoned.
@@ -162,21 +170,30 @@ export function TaskInbox({
       refocusRef.current = null;
       return;
     }
-    const button = scrollerRef.current?.querySelector<HTMLElement>(
-      `[data-task-key="${CSS.escape(refocus.key)}"] [data-row-title]`,
-    );
+    const button = titleOf(refocus.key);
     if (button && document.activeElement !== button) {
       button.focus();
     }
-  }, [inbox]);
-  // A press anywhere is the user moving on.
+  }, [inbox, titleOf]);
+  // A press anywhere is the user moving on, and so is the focus taken to
+  // anything else: Tab, the editor Enter opens, the search field. A row
+  // drawn anew only drops the focus, which reports none taken.
   useEffect(() => {
     const release = () => {
       refocusRef.current = null;
     };
+    const onFocusIn = (focus: FocusEvent) => {
+      if (refocusRef.current !== null && focus.target !== titleOf(refocusRef.current.key)) {
+        release();
+      }
+    };
+    window.addEventListener('focusin', onFocusIn);
     window.addEventListener('pointerdown', release, true);
-    return () => window.removeEventListener('pointerdown', release, true);
-  }, []);
+    return () => {
+      window.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('pointerdown', release, true);
+    };
+  }, [titleOf]);
 
   const place = (task: TaskRecord, placement: TaskPlacement) =>
     void reorderTask({

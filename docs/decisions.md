@@ -414,6 +414,11 @@ These choices still shape Solunivo. For how they work, see the
   as one, and any change to the field drops it. Before, every new answer
   cleared it, which lost an arrow pressed right after typing. Rejected: only
   dropping it on each keystroke, which leaves that and a sync that moves it.
+- **A place filter is kept as typed, and compared on one line** (2026-12-27,
+  #562). Whoever searches trims it; a line break in a saved place reads as a
+  space, in the search and where it decides whether a place is already a
+  filter. Before, the Mac and the iPhone dropped each space as it was typed.
+  Rejected: a copy of the text in each app's form, which could drift apart.
 - **A sync pass that changed nothing tells nobody** (2026-12-17, #485).
   Writes a pass repeats (calendar and task lists, pulled tasks, Reminders
   snapshots, stale-row deletes) notify only when a row changed, so search

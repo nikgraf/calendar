@@ -91,6 +91,13 @@ describe('the search field', () => {
     expect(setSearchFieldText(state, 'dinner').query).toEqual({ kind: 'task', terms: ['dinner'] });
   });
 
+  it('keeps a place as it is typed, so that a second word can follow the space', () => {
+    const kept = ['Café ', 'Café H', '  '].map(
+      (location) => setSearchFieldQuery(typed(''), { location, terms: [] }).query.location,
+    );
+    expect(kept).toEqual(['Café ', 'Café H', undefined]);
+  });
+
   it('searches the words exactly until they change', () => {
     const exact = searchFieldExactly(typed('lunhc'));
     expect(exact.query.exact).toBe(true);
@@ -178,6 +185,10 @@ describe('searchFieldSuggestions', () => {
       terms: [],
     });
     expect(kinds(state)).toEqual([]);
+    // The place as its field gives it back while it is typed in: on one line, a space at its end.
+    const placed = { location: 'Figlmüller Wollzeile 5 ', terms: [] };
+    expect(kinds(typed('figl'))).toEqual(['place:Figlmüller']);
+    expect(kinds(setSearchFieldQuery(typed('figl'), placed))).toEqual([]);
     expect(kinds(typed(''))).toEqual([]);
   });
 });

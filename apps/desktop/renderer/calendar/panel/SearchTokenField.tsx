@@ -1,6 +1,7 @@
 import {
   type CalendarInfo,
   calendarKey,
+  placeOnOneLine,
   type SearchFilterField,
   searchChipId,
   searchFilterChips,
@@ -31,6 +32,8 @@ const FIELDS: ReadonlyArray<{ readonly field: SearchFilterField; readonly label:
 ];
 
 const POPOVER_WIDTH = 272;
+/** The last day a date field takes. Without one Chromium lets the year run to six digits, which no date here can hold. */
+const LAST_DAY = '9999-12-31';
 
 type Editing = {
   readonly anchor: { readonly x: number; readonly y: number };
@@ -108,6 +111,7 @@ export function SearchTokenField({
                 autoFocus
                 className={`${FIELD_CLASS} w-40`}
                 data-testid="search-filter-from"
+                max={LAST_DAY}
                 onChange={(input) =>
                   onChange({
                     ...withoutSearchFilter(query, 'dates'),
@@ -124,6 +128,7 @@ export function SearchTokenField({
               <input
                 className={`${FIELD_CLASS} w-40`}
                 data-testid="search-filter-to"
+                max={LAST_DAY}
                 onChange={(input) =>
                   onChange({
                     ...withoutSearchFilter(query, 'dates'),
@@ -250,7 +255,7 @@ export function SearchTokenField({
               )
             }
             placeholder="A place the event is at"
-            value={query.location ?? ''}
+            value={placeOnOneLine(query.location ?? '')}
           />
         );
       case 'people':
