@@ -1302,6 +1302,8 @@ export interface App {
    * window is moved to the pane and its client reused.
    */
   readonly openSettings: (pane: SettingsPane) => Promise<Cdp>;
+  /** Asks the app to quit, as ⌘Q does, and returns whether it was gone within ten seconds. */
+  readonly quit: () => Promise<boolean>;
   /** The isolated app's debugging endpoint, for external drivers such as Bombadil. */
   readonly remoteDebugger: string;
   /**
@@ -1973,6 +1975,18 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
         await page.evaluate(fakeCamera);
       }
       return page;
+    },
+    quit: async () => {
+      // Electron answers SIGTERM with a normal quit, `before-quit` included.
+      child.kill();
+      const deadline = Date.now() + 10_000;
+      while (child.exitCode === null && child.signalCode === null) {
+        if (Date.now() > deadline) {
+          return false;
+        }
+        await sleep(50);
+      }
+      return true;
     },
     setCapturing: (active: boolean) => {
       // The marker captureHint.ts polls under CALENDAR_CAPTURE_WATCH=fixture.

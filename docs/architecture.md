@@ -214,6 +214,7 @@ destination is the record of work already done. A stopped run can start again.
 - Google uses a deterministic `mtdemr` ID plus `maytide.mirror` in private properties. Apple uses an `x-maytide-mirror:` URL. Markers contain hashes and a revision, not source names. Never register that URL scheme.
 - Write directly under `SyncEngine.exclusive`, not through the user queue. Use Google `PUT` so removed fields disappear. On `409`, inspect the existing copy before writing. Apple commits batches. Pause if another device wrote a newer revision.
 - With an unchanged definition, a delete above the larger of ten copies or 30% waits ten minutes or for **Run now**. A third identical create or update within a day pauses that device. Deletes do not count toward this limit.
+- Moving a mirror to another calendar removes its old copies and stores it under the same lock a deletion holds. A move whose mirror was deleted while it waited is refused.
 
 Sync completion and midnight in the mirror's zone trigger checks. Definitions
 travel with settings. Imported mirrors start off. Status, enablement and the

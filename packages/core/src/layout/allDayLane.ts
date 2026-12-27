@@ -1,3 +1,8 @@
+import { eventIdentity } from '../eventIdentity.ts';
+import { utcMsToPlainDate } from '../time/convert.ts';
+import { Temporal } from '../time/temporal.ts';
+import type { EventRecord } from '../types.ts';
+
 /**
  * All-day lane packing: multi-day chips span day columns; each chip takes the
  * first row where its day span is free (greedy interval packing).
@@ -13,6 +18,35 @@ export interface AllDaySpan {
 export interface PlacedSpan extends AllDaySpan {
   readonly row: number;
 }
+
+/**
+ * The columns an all-day event takes in a strip of days, clipped to it;
+ * `null` when it is on none of them. A strip is handed such events too:
+ * while its own are read, those of the strip shown before, from either side
+ * of it; and, in a zone behind UTC, those of the day after it (all-day events
+ * are stored at UTC midnight, which is still the strip's last evening there).
+ * Dates are read as `isEventOnDay` reads them.
+ */
+export const allDayEventSpan = (
+  event: EventRecord,
+  strip: ReadonlyArray<Temporal.PlainDate>,
+): AllDaySpan | null => {
+  const [first] = strip;
+  if (first === undefined) {
+    return null;
+  }
+  const indexOf = (isoDate: string): number => first.until(Temporal.PlainDate.from(isoDate)).days;
+  const start = indexOf(event.startDate ?? utcMsToPlainDate(event.startUtc));
+  // A single day can arrive with its end on the day itself, not the next.
+  const end = Math.max(indexOf(event.endDate ?? utcMsToPlainDate(event.endUtc)), start + 1);
+  return start < strip.length && end > 0
+    ? {
+        endDayIndex: Math.min(end, strip.length),
+        id: eventIdentity(event),
+        startDayIndex: Math.max(start, 0),
+      }
+    : null;
+};
 
 export const layoutAllDayLane = (
   spans: ReadonlyArray<AllDaySpan>,

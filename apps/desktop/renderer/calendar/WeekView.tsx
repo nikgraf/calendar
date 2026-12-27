@@ -6,6 +6,7 @@ import {
   useViewPreferences,
 } from '@calendar/app-state';
 import {
+  allDayEventSpan,
   type BirthdayOccurrence,
   bufferedDays,
   calendarTaskKey,
@@ -41,7 +42,6 @@ import {
   type TimedBox,
   TIMED_TASK_LAYOUT_MINUTES,
   timedTaskSlot,
-  utcMsToPlainDate,
   zoneSlug,
 } from '@calendar/core';
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -352,7 +352,6 @@ export function WeekView({
   const timedDrafts = drafts.filter((draft) => !draft.isAllDay && draft.kind !== 'was');
   const traces = drafts.filter((draft) => !draft.isAllDay && draft.kind === 'was');
   const [stripFirst] = strip;
-  const stripLast = strip.at(-1);
   const draftSpans = drafts.flatMap((draft) => {
     if (
       !stripFirst ||
@@ -418,27 +417,7 @@ export function WeekView({
       taskSpans,
       birthdaySpans,
       draftSpans,
-      allDayEvents.flatMap((event) => {
-        if (!stripFirst || !stripLast) {
-          return [];
-        }
-        const startIndex = event.startDate ? dayIndexOf(event.startDate, strip) : -1;
-        const endIso = event.endDate ?? utcMsToPlainDate(event.endUtc);
-        const endDate = Temporal.PlainDate.from(endIso);
-        return [
-          {
-            endDayIndex:
-              Temporal.PlainDate.compare(endDate, stripLast) > 0
-                ? strip.length
-                : Math.max(stripFirst.until(endDate).days, 0),
-            id: eventIdentity(event),
-            startDayIndex:
-              startIndex === -1 && event.startDate
-                ? Math.min(stripFirst.until(Temporal.PlainDate.from(event.startDate)).days, 0)
-                : startIndex,
-          },
-        ];
-      }),
+      allDayEvents.flatMap((event) => allDayEventSpan(event, strip) ?? []),
     ),
     strip.length,
   );
