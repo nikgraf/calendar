@@ -444,6 +444,32 @@
       "job": "023",
       "report": "reports/023.md",
       "verdict": "correct"
+    },
+    "apps/ios/src/ui/settings/DiagnosticsPage.tsx": {
+      "commits": [
+        "c12b7e902a7e4639fcc437095e17270f63673e0b",
+        "c8d66241ef68fba2a1229b85726a95aff9cf100f"
+      ],
+      "date": "2026-12-27",
+      "job": "024",
+      "pr": 563,
+      "report": "reports/024.md",
+      "verdict": "correct"
+    },
+    "apps/ios/src/ui/settings/MirrorPage.tsx": {
+      "commits": [
+        "c12b7e902a7e4639fcc437095e17270f63673e0b",
+        "c8d66241ef68fba2a1229b85726a95aff9cf100f"
+      ],
+      "date": "2026-12-27",
+      "job": "024",
+      "notes": [
+        "Move a mirror to another calendar, which can take minutes, press Cancel while the save runs and open its editor again: when the move is through, that editor closes with what was typed in it. After leaving the mirror's page in between, it stays open on the old calendar instead, and saving it moves the mirror back. The fix is to turn Cancel off while a save runs, as on the Mac, in MirrorEditSheet.tsx, which is still to be checked.",
+        "Delete a mirror, leave its page, and the deletion fails: nothing says so, and the mirror is still in the list. The fix is to keep running deletions above the page, which is new shared state."
+      ],
+      "pr": 563,
+      "report": "reports/024.md",
+      "verdict": "fixed"
     }
   },
   "last": 24,
@@ -466,7 +492,8 @@
     558,
     559,
     560,
-    562
+    562,
+    563
   ],
   "running": {
     "022": {

@@ -1,6 +1,6 @@
 # Hook checks
 
-**48 of 185 files with React state are checked at their current version.** Updated 2026-12-27 13:51 UTC.
+**50 of 185 files with React state are checked at their current version.** Updated 2026-12-27 14:19 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,6 +11,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#563](https://github.com/nikgraf/calendar/pull/563) Deleting a mirror on the iPhone no longer closes another screen (draft)
 - [#562](https://github.com/nikgraf/calendar/pull/562) Search filters take what is typed, and the task list leaves the focus where you moved it (draft)
 - [#559](https://github.com/nikgraf/calendar/pull/559) The Mac's agent settings keep every new token until you put it away (draft)
 
@@ -48,8 +49,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `TaskInbox.tsx`: Turning the mouse wheel in the middle of a task drag, or a sync that moves the rows just then, leaves the drop line where it was. The task then lands under the pointer, not at the line, until the pointer moves again. The fix is to draw the line again when the list scrolls or changes. ([report](reports/022.md))
 - `TaskInbox.tsx`: A double click on a task's checkbox can also complete the next task, which moves up under the pointer. Read from the code, not tried. The fix is to ignore a second click just after the rows moved. ([report](reports/022.md))
 - `assistantModel.ts`: A model server wakes up in the few seconds while the app is still checking it, and you ask it something in that time. It answers, but then the older check gives up, and the app says for up to 30 seconds that the server cannot be reached. Nothing you wrote is lost, and the next check puts it right. The fix is to drop a check's result when a newer one has already come in (createServerWatch, shared with the iPhone). ([report](reports/023.md))
+- `MirrorPage.tsx`: Move a mirror to another calendar, which can take minutes, press Cancel while the save runs and open its editor again: when the move is through, that editor closes with what was typed in it. After leaving the mirror's page in between, it stays open on the old calendar instead, and saving it moves the mirror back. The fix is to turn Cancel off while a save runs, as on the Mac, in MirrorEditSheet.tsx, which is still to be checked. ([report](reports/024.md))
+- `MirrorPage.tsx`: Delete a mirror, leave its page, and the deletion fails: nothing says so, and the mirror is still in the list. The fix is to keep running deletions above the page, which is new shared state. ([report](reports/024.md))
 
-## Checked (48)
+## Checked (50)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -84,6 +87,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/ai/assistantModel.ts` | [rare bug](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
+| `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | [correct](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
@@ -91,6 +95,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
+| `apps/ios/src/ui/settings/MirrorPage.tsx` | [fixed](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/UnsyncedPage.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -102,11 +107,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 
-## Still to check (137), riskiest first
+## Still to check (135), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | 32 |  |
 | `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | 31 |  |
 | `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | 29 |  |
 | `apps/desktop/renderer/ModelSection.tsx` | 28 |  |
@@ -179,7 +183,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/app/_layout.tsx` | 8 |  |
 | `apps/ios/src/ui/assistant/MicHalo.tsx` | 8 |  |
 | `apps/ios/src/ui/CaptureBanner.tsx` | 8 |  |
-| `apps/ios/src/ui/settings/MirrorPage.tsx` | 8 |  |
 | `apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx` | 8 |  |
 | `apps/ios/src/ui/setup/SetupContext.tsx` | 8 |  |
 | `apps/desktop/renderer/BirthdayRemindersSection.tsx` | 7 |  |
