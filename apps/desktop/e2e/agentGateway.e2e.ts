@@ -961,6 +961,50 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     }
   });
 
+  it('Settings → Agents: putting a token away disarms the requests that slide up', async () => {
+    const work = await calendarRef(app, ASKER, 'Work');
+    const ask = runAgentCli(app, ASKER, newEvent(work, 'Asked supper', 20));
+    const cdp = await app.openSettings('agents');
+    const enabled = (testId: string) =>
+      cdp.waitUntil(
+        ($, target: string) => $.el<HTMLButtonElement>(target)?.disabled === false,
+        `[data-testid="${testId}"]`,
+      );
+    const name = `Passing ${Date.now()}`;
+    const row = `[data-agent-name="${name}"]`;
+    try {
+      await cdp.waitUntil(($) => $.has('[data-testid="agent-pending-row"]'));
+      await cdp.type('[data-testid="agent-name"]', name);
+      await click(cdp, '[data-testid="agent-create"]');
+      await enabled('agent-token-done');
+      await enabled('agent-pending-approve');
+      await click(cdp, '[data-testid="agent-token-done"]');
+      expect(
+        await cdp.evaluate(($) => [
+          $.has('[data-testid="agent-token-panel"]'),
+          $.el<HTMLButtonElement>('[data-testid="agent-pending-approve"]')?.disabled,
+        ]),
+      ).toEqual([false, true]);
+
+      await enabled('agent-pending-decline');
+      await click(cdp, '[data-testid="agent-pending-decline"]');
+      expect((await ask).code).toBe(1);
+      await cdp.waitUntil(
+        ($, target: string) => $.el<HTMLButtonElement>(target)?.disabled === false,
+        `${row} [data-testid="agent-remove"]`,
+      );
+      await click(cdp, `${row} [data-testid="agent-remove"]`);
+      await cdp.waitUntil(
+        ($, target: string) => $.has(target),
+        `${row} [data-testid="agent-confirm-yes"]`,
+      );
+      await click(cdp, `${row} [data-testid="agent-confirm-yes"]`);
+      await cdp.waitUntil(($, target: string) => !$.has(target), row);
+    } finally {
+      await app.closeSettings();
+    }
+  });
+
   it('Settings → Agents: a calendar that became read-only still shows the access given to it', async () => {
     const cdp = await app.openSettings('agents');
     const row = '[data-agent-name="Writer"]';

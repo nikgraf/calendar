@@ -436,9 +436,11 @@ export function AgentsSection() {
     attempt(async () => {
       await window.calendarBridge.agentsDecide(request.id, decision);
     });
-  // Answering one request moves the next into its place under the
-  // pointer; every row disarms whenever the list changes (PendingChoice).
-  const pendingIds = state.pending.map((request) => request.id).join(' ');
+  const tokensOnShow = tokens.map((entry) => entry.token).join(' ');
+  // Answering one request, or putting a token above away, moves another
+  // request under the pointer; every row disarms whenever the requests or
+  // the tokens change (PendingChoice).
+  const pendingKey = [...state.pending.map((request) => request.id), tokensOnShow].join(' ');
 
   return (
     <section className="rounded-popover bg-surface-subtle p-4" data-testid="agents-section">
@@ -540,7 +542,7 @@ export function AgentsSection() {
           command={state.command}
           key={shown.token}
           onDone={() => dropToken(shown.agentId)}
-          onShow={tokens.map((entry) => entry.token).join(' ')}
+          onShow={tokensOnShow}
           shown={shown}
         />
       ))}
@@ -593,8 +595,8 @@ export function AgentsSection() {
                 </ul>
                 <PendingChoice
                   busy={busy}
-                  // Remounted whenever the list changes, so it starts disarmed.
-                  key={pendingIds}
+                  // Remounted whenever either list changes, so it starts disarmed.
+                  key={pendingKey}
                   onApprove={() => void decide(request, 'approve')}
                   onDecline={() => void decide(request, 'deny')}
                 />
@@ -636,9 +638,9 @@ export function AgentsSection() {
 
 /**
  * Decline / Approve for one waiting request, inert for ARM_DELAY_MS after
- * it mounts — as in the approval dialog. Keyed by the whole list: when an
- * answered request leaves and the next slides up, the second click of a
- * double click lands on buttons that are not armed yet.
+ * it mounts — as in the approval dialog. Keyed by the whole list and the
+ * tokens shown above it: when one of either leaves and a request slides up,
+ * the second click of a double click lands on buttons that are not armed yet.
  */
 function PendingChoice({
   busy,
