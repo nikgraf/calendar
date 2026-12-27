@@ -13,8 +13,7 @@ These choices still shape Maytide. For how they work, see the
   stored is read, so people sign in again, and mirror copies those builds made
   show as ordinary events unless deleted first. Rejected: moving old profiles
   over and reading old mirror markers, code to keep forever for a handful of
-  installs. The repo and its `@calendar/*` packages keep their names. Open:
-  TestFlight waits for an App Store Connect app under the new ID.
+  installs. The repo and its `@calendar/*` packages keep their names.
 - **Separate installs** (2026-12-08, #100, #423). Mac users can run Maytide,
   Beta and Dev side by side. iOS has production and Dev. Separate profiles let
   people test changes without opening their usual database in a newer build.
