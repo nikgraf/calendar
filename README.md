@@ -7,7 +7,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **022**: `TaskInbox.tsx`, `SearchTokenField.tsx` (since 2026-12-27 03:18 UTC)
-- **023**: `assistantModel.ts`, `assistantSessions.ts` (since 2026-12-27 13:04 UTC)
 
 ## Pull requests waiting for you
 
