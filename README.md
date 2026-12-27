@@ -1,6 +1,6 @@
 # Hook checks
 
-**46 of 185 files with React state are checked at their current version.** Updated 2026-12-27 13:07 UTC.
+**48 of 185 files with React state are checked at their current version.** Updated 2026-12-27 13:22 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -47,8 +47,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `BirthdayDetail.tsx`: Leave the birthday dialog open past midnight: its countdown ("In 3 days") stays at yesterday's number until it is opened again. The fix is to hand it the app's current day, one prop. ([report](reports/020.md))
 - `TaskInbox.tsx`: Turning the mouse wheel in the middle of a task drag, or a sync that moves the rows just then, leaves the drop line where it was. The task then lands under the pointer, not at the line, until the pointer moves again. The fix is to draw the line again when the list scrolls or changes. ([report](reports/022.md))
 - `TaskInbox.tsx`: A double click on a task's checkbox can also complete the next task, which moves up under the pointer. Read from the code, not tried. The fix is to ignore a second click just after the rows moved. ([report](reports/022.md))
+- `assistantModel.ts`: A model server wakes up in the few seconds while the app is still checking it, and you ask it something in that time. It answers, but then the older check gives up, and the app says for up to 30 seconds that the server cannot be reached. Nothing you wrote is lost, and the next check puts it right. The fix is to drop a check's result when a newer one has already come in (createServerWatch, shared with the iPhone). ([report](reports/023.md))
 
-## Checked (46)
+## Checked (48)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -82,6 +83,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/agents/AgentsSection.tsx` | [fixed](reports/021.md) | 2026-12-27 | `6d511425` | [#559](https://github.com/nikgraf/calendar/pull/559) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
+| `apps/desktop/renderer/ai/assistantModel.ts` | [rare bug](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
@@ -90,6 +92,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
+| `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/UnsyncedPage.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | [rare bug](reports/020.md) | 2026-12-27 | `76e11c63` | [#560](https://github.com/nikgraf/calendar/pull/560) |
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -99,11 +102,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 
-## Still to check (139), riskiest first
+## Still to check (137), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/ai/assistantModel.ts` | 33 |  |
 | `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | 32 |  |
 | `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | 31 |  |
 | `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | 29 |  |
@@ -180,7 +182,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/MirrorPage.tsx` | 8 |  |
 | `apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx` | 8 |  |
 | `apps/ios/src/ui/setup/SetupContext.tsx` | 8 |  |
-| `apps/desktop/renderer/ai/assistantSessions.ts` | 7 |  |
 | `apps/desktop/renderer/BirthdayRemindersSection.tsx` | 7 |  |
 | `apps/desktop/renderer/Dialog.tsx` | 7 |  |
 | `apps/ios/src/ui/settingsCode/CodeScanner.tsx` | 7 |  |

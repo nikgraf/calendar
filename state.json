@@ -423,6 +423,27 @@
       "pr": 562,
       "report": "reports/022.md",
       "verdict": "fixed"
+    },
+    "apps/desktop/renderer/ai/assistantModel.ts": {
+      "commits": [
+        "c12b7e902a7e4639fcc437095e17270f63673e0b"
+      ],
+      "date": "2026-12-27",
+      "job": "023",
+      "notes": [
+        "A model server wakes up in the few seconds while the app is still checking it, and you ask it something in that time. It answers, but then the older check gives up, and the app says for up to 30 seconds that the server cannot be reached. Nothing you wrote is lost, and the next check puts it right. The fix is to drop a check's result when a newer one has already come in (createServerWatch, shared with the iPhone)."
+      ],
+      "report": "reports/023.md",
+      "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/ai/assistantSessions.ts": {
+      "commits": [
+        "c12b7e902a7e4639fcc437095e17270f63673e0b"
+      ],
+      "date": "2026-12-27",
+      "job": "023",
+      "report": "reports/023.md",
+      "verdict": "correct"
     }
   },
   "last": 23,
