@@ -101,6 +101,17 @@ describe('managing calendars (fake Google)', { retry: 0 }, () => {
       .filter((calendar) => calendar.accountId === 'acc-e2e')
       .map((calendar) => calendar.summary)
       .sort();
+  /** The window follows the database: its dialog closes and its rows move a moment later. */
+  const settled = (shown: ReadonlyArray<string>) =>
+    settings.waitUntil(
+      ($, wanted: ReadonlyArray<string>) =>
+        !$.has('[role="dialog"]') &&
+        $.all('[data-testid^="calendar-options-"]')
+          .map((button) => button.getAttribute('aria-label'))
+          .sort()
+          .join() === wanted.map((name) => `${name}: options`).join(),
+      shown,
+    );
   // The harness's pointer has the left button only.
   const rightClick = (id: string) =>
     app.cdp.evaluate(($, calendarId: string) => {
@@ -136,6 +147,7 @@ describe('managing calendars (fake Google)', { retry: 0 }, () => {
     ).toContain('They stay for everyone else.');
     await press(settings, 'calendar-dialog-confirm');
     await expect.poll(names, POLL).toEqual(['Team', 'Work']);
+    await settled(['Old', 'Team']);
   });
 
   it('makes a calendar in the account it was asked for in, and renames it', async () => {
@@ -144,7 +156,7 @@ describe('managing calendars (fake Google)', { retry: 0 }, () => {
     await settings.evaluate(($) => $.setValue('[data-testid="new-calendar-title"]', 'Trips'));
     await press(settings, 'calendar-dialog-confirm');
     await expect.poll(names, POLL).toEqual(['Team', 'Trips', 'Work']);
-    await settings.waitUntil(($) => !$.has('[data-testid="new-calendar-title"]'));
+    await settled(['Old', 'Team', 'Trips']);
 
     await press(settings, `calendar-options-${TEAM}`);
     await press(settings, 'calendar-menu-rename');
@@ -152,6 +164,7 @@ describe('managing calendars (fake Google)', { retry: 0 }, () => {
     await settings.evaluate(($) => $.setValue('[data-testid="rename-calendar-title"]', 'Crew'));
     await press(settings, 'calendar-dialog-confirm');
     await expect.poll(names, POLL).toEqual(['Crew', 'Trips', 'Work']);
+    await settled(['Crew', 'Old', 'Trips']);
   });
 
   it('offers no new calendar in an account that is signed out', async () => {
