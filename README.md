@@ -6,7 +6,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Running now
 
-- **029**: `SetupDialog.tsx` (since 2026-12-27 20:51 UTC)
 - **030**: `EventEditSheet.tsx` (since 2026-12-27 20:51 UTC)
 
 ## Pull requests waiting for you

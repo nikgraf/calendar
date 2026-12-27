@@ -569,12 +569,6 @@
     568
   ],
   "running": {
-    "029": {
-      "files": [
-        "apps/desktop/renderer/onboarding/SetupDialog.tsx"
-      ],
-      "since": "2026-12-27T20:51:06.952Z"
-    },
     "030": {
       "files": [
         "apps/ios/src/ui/EventEditSheet.tsx"
