@@ -28,7 +28,7 @@ let wrapper: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'command-link-'));
   dir = join(root, 'bin');
-  wrapper = join(root, 'Solunivo.app/Contents/Resources/solunivo-cli');
+  wrapper = join(root, 'Maytide.app/Contents/Resources/maytide-cli');
 });
 afterEach(() => {
   chmodSync(root, 0o755);
@@ -38,8 +38,8 @@ afterEach(() => {
   rmSync(root, { force: true, recursive: true });
 });
 
-const place = () => ({ dir, name: 'solunivo', wrapper });
-const link = () => join(dir, 'solunivo');
+const place = () => ({ dir, name: 'maytide', wrapper });
+const link = () => join(dir, 'maytide');
 
 /** Never reached: the folder is writable. */
 const noAdmin: AdminRunner = () => Promise.reject(new Error('admin asked'));
@@ -55,13 +55,13 @@ const fakeAdmin =
     }
     whileAsking();
     return new Promise((resolve, reject) =>
-      execFile('/bin/sh', ['-c', script, 'solunivo', ...args], (error, _out, stderr) =>
+      execFile('/bin/sh', ['-c', script, 'maytide', ...args], (error, _out, stderr) =>
         error ? reject(new Error(stderr)) : resolve('done'),
       ),
     );
   };
 
-describe('the solunivo command on PATH', () => {
+describe('the maytide command on PATH', () => {
   it('installs into a writable folder without asking, and removes it again', async () => {
     expect(await readCommandLink(place())).toEqual({ kind: 'absent', path: link() });
     expect(await installCommandLink(place(), noAdmin)).toBe('done');
@@ -76,7 +76,7 @@ describe('the solunivo command on PATH', () => {
     const calls: Array<ReadonlyArray<string>> = [];
     expect(await installCommandLink(place(), fakeAdmin(calls))).toBe('done');
     expect(calls).toEqual([
-      [expect.stringContaining('add the solunivo command'), dir, wrapper, link()],
+      [expect.stringContaining('add the maytide command'), dir, wrapper, link()],
     ]);
     expect(readlinkSync(link())).toBe(wrapper);
     chmodSync(dir, 0o555);
@@ -86,7 +86,7 @@ describe('the solunivo command on PATH', () => {
   });
 
   it('a link another program puts there while the password dialog is open stays', async () => {
-    const theirs = '/opt/homebrew/Cellar/solunivo/1.0/bin/solunivo';
+    const theirs = '/opt/homebrew/Cellar/maytide/1.0/bin/maytide';
     const plant = () => {
       rmSync(link(), { force: true });
       symlinkSync(theirs, link());
@@ -95,7 +95,7 @@ describe('the solunivo command on PATH', () => {
     chmodSync(dir, 0o555);
     const calls: Array<ReadonlyArray<string>> = [];
     await expect(installCommandLink(place(), fakeAdmin(calls, plant))).rejects.toThrow(
-      /not Solunivo’s/u,
+      /not Maytide’s/u,
     );
     expect(readlinkSync(link())).toBe(theirs);
 
@@ -104,7 +104,7 @@ describe('the solunivo command on PATH', () => {
     symlinkSync(wrapper, link());
     chmodSync(dir, 0o555);
     await expect(removeCommandLink(place(), fakeAdmin(calls, plant))).rejects.toThrow(
-      /not Solunivo’s/u,
+      /not Maytide’s/u,
     );
     expect(readlinkSync(link())).toBe(theirs);
     expect(calls).toHaveLength(2);
@@ -112,8 +112,8 @@ describe('the solunivo command on PATH', () => {
 
   it('a link that only looks like another copy’s stays', async () => {
     // Named like the wrapper, but no app; and one that leads out of its app.
-    const loose = join(root, 'evil/Contents/Resources/solunivo-cli');
-    const bundled = join(root, 'Evil.app/Contents/Resources/solunivo-cli');
+    const loose = join(root, 'evil/Contents/Resources/maytide-cli');
+    const bundled = join(root, 'Evil.app/Contents/Resources/maytide-cli');
     const script = join(root, 'script');
     writeFileSync(script, '#!/bin/sh\n');
     mkdirSync(join(root, 'evil/Contents/Resources'), { recursive: true });
@@ -132,7 +132,7 @@ describe('the solunivo command on PATH', () => {
       rmSync(link());
       chmodSync(dir, 0o555);
       await expect(installCommandLink(place(), fakeAdmin([], plant))).rejects.toThrow(
-        /not Solunivo’s/u,
+        /not Maytide’s/u,
       );
       expect(readlinkSync(link())).toBe(target);
       rmSync(link());
@@ -141,7 +141,7 @@ describe('the solunivo command on PATH', () => {
 
   it('a link it may not follow is unreadable, not another copy’s', async () => {
     const locked = join(root, 'locked');
-    const target = join(locked, 'Other.app/Contents/Resources/solunivo-cli');
+    const target = join(locked, 'Other.app/Contents/Resources/maytide-cli');
     mkdirSync(dir);
     mkdirSync(locked);
     symlinkSync(target, link());
@@ -156,7 +156,7 @@ describe('the solunivo command on PATH', () => {
   });
 
   it('the script replaces and removes another copy’s link, dangling or not', async () => {
-    const other = join(root, 'Old.app/Contents/Resources/solunivo-cli');
+    const other = join(root, 'Old.app/Contents/Resources/maytide-cli');
     mkdirSync(dir);
     for (const exists of [false, true]) {
       if (exists) {
@@ -192,8 +192,8 @@ describe('the solunivo command on PATH', () => {
   });
 
   it('replaces another copy’s link, even a dangling one', async () => {
-    const other = '/Applications/Old Solunivo.app/Contents/Resources/solunivo-cli';
-    await installCommandLink({ dir, name: 'solunivo', wrapper: other }, noAdmin);
+    const other = '/Applications/Old Maytide.app/Contents/Resources/maytide-cli';
+    await installCommandLink({ dir, name: 'maytide', wrapper: other }, noAdmin);
     expect(await readCommandLink(place())).toEqual({
       kind: 'otherCopy',
       path: link(),
@@ -218,27 +218,27 @@ describe('the solunivo command on PATH', () => {
   it('offers nothing from a translocated app', async () => {
     const translocated = {
       dir,
-      name: 'solunivo',
+      name: 'maytide',
       wrapper:
-        '/private/var/folders/x/AppTranslocation/ABC/d/Solunivo.app/Contents/Resources/solunivo-cli',
+        '/private/var/folders/x/AppTranslocation/ABC/d/Maytide.app/Contents/Resources/maytide-cli',
     };
     expect(await readCommandLink(translocated)).toEqual({ kind: 'translocated', path: link() });
     await expect(installCommandLink(translocated, noAdmin)).rejects.toThrow(/Applications/u);
   });
 
-  it('the installed link runs the bundled wrapper, which finds its bundle and is named solunivo', async () => {
+  it('the installed link runs the bundled wrapper, which finds its bundle and is named maytide', async () => {
     // A stand-in bundle: the real wrapper, and an "app binary" that prints what it was given.
-    const resources = join(root, 'Solunivo.app/Contents/Resources');
-    const macos = join(root, 'Solunivo.app/Contents/MacOS');
+    const resources = join(root, 'Maytide.app/Contents/Resources');
+    const macos = join(root, 'Maytide.app/Contents/MacOS');
     mkdirSync(resources, { recursive: true });
     mkdirSync(macos, { recursive: true });
-    copyFileSync(join(import.meta.dirname, '../../resources/solunivo-cli'), wrapper);
+    copyFileSync(join(import.meta.dirname, '../../resources/maytide-cli'), wrapper);
     chmodSync(wrapper, 0o755);
     writeFileSync(
-      join(macos, 'solunivo'),
-      '#!/bin/sh\nprintf "%s|%s|%s|%s\\n" "$SOLUNIVO_CLI_NAME" "$SOLUNIVO_CLI_BUNDLE" "$1" "$2"\n',
+      join(macos, 'maytide'),
+      '#!/bin/sh\nprintf "%s|%s|%s|%s\\n" "$MAYTIDE_CLI_NAME" "$MAYTIDE_CLI_BUNDLE" "$1" "$2"\n',
     );
-    chmodSync(join(macos, 'solunivo'), 0o755);
+    chmodSync(join(macos, 'maytide'), 0o755);
     await installCommandLink(place(), noAdmin);
     const out = await new Promise<string>((resolve, reject) =>
       execFile(link(), ['--help'], (error, stdout, stderr) =>
@@ -247,7 +247,7 @@ describe('the solunivo command on PATH', () => {
     );
     // The wrapper's own `pwd`: the folder as reached, not its realpath.
     expect(out.trim()).toBe(
-      `solunivo|${join(root, 'Solunivo.app')}|${resources}/app/dist-electron/cli.mjs|--help`,
+      `maytide|${join(root, 'Maytide.app')}|${resources}/app/dist-electron/cli.mjs|--help`,
     );
   });
 

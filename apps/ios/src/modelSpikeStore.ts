@@ -30,7 +30,7 @@ const MEMORY_SAMPLE_MS = 500;
  */
 const STOP_AGAIN_MS = 50;
 
-/** The process's memory in bytes (`solunivo-process-memory`). */
+/** The process's memory in bytes (`maytide-process-memory`). */
 export interface DeviceMemory {
   readonly available: number;
   readonly footprint: number;

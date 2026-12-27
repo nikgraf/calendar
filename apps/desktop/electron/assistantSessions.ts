@@ -26,7 +26,7 @@ const modelName = (): string => {
   const file = process.env['CALENDAR_ASSISTANT_MODEL_FILE']?.trim();
   return file
     ? `file:${basename(file)}`
-    : `solunivo-assistant-${assistantModelManifest(process.env['CALENDAR_ASSISTANT_MANIFEST']).version}`;
+    : `maytide-assistant-${assistantModelManifest(process.env['CALENDAR_ASSISTANT_MANIFEST']).version}`;
 };
 
 /** A record this big is no thread of the Assistant's. */

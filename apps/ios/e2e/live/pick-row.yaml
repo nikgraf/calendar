@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Select the picker row named NAME (shared) — calendar or task list
 ---
 # A row reads "<name>" and carries the radio's selected state once chosen

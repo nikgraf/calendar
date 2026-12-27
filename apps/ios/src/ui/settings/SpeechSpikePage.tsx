@@ -1,8 +1,8 @@
 import { Effect } from 'effect';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
-import { loadParakeet, type ParakeetVersion } from '../../../modules/solunivo-speech/index.ts';
-import { loadProcessMemoryModule } from '../../../modules/solunivo-process-memory/index.ts';
+import { loadParakeet, type ParakeetVersion } from '../../../modules/maytide-speech/index.ts';
+import { loadProcessMemoryModule } from '../../../modules/maytide-process-memory/index.ts';
 import { loadAssistantModel, releaseAssistantModel } from '../../assistantRuntime.ts';
 import { backendClient } from '../../backend.ts';
 import { holdParakeetForSpike } from '../../parakeetRuntime.ts';
@@ -165,9 +165,9 @@ const makeStore = (): SpeechSpikeStore => {
   return made;
 };
 
-const kept = globalThis as typeof globalThis & { solunivoSpeechSpike?: SpeechSpikeStore };
-kept.solunivoSpeechSpike ??= makeStore();
-const store = kept.solunivoSpeechSpike;
+const kept = globalThis as typeof globalThis & { maytideSpeechSpike?: SpeechSpikeStore };
+kept.maytideSpeechSpike ??= makeStore();
+const store = kept.maytideSpeechSpike;
 
 const megabytes = (bytes: number | undefined): string =>
   bytes === undefined ? '–' : `${String(Math.round(bytes / 1_000_000))} MB`;

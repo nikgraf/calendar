@@ -1,5 +1,5 @@
 import { File, Paths } from 'expo-file-system';
-import { loadLaunchTimingModule } from '../modules/solunivo-launch-timing/index.ts';
+import { loadLaunchTimingModule } from '../modules/maytide-launch-timing/index.ts';
 import {
   type LaunchRecord,
   type LaunchStep,
@@ -14,7 +14,7 @@ import {
  * (see `launchTimes.ts`). Imported by `index.ts` right after the polyfill,
  * so its evaluation is when the app's JavaScript started.
  *
- * The native side (`solunivo-launch-timing`) says when this launch began
+ * The native side (`maytide-launch-timing`) says when this launch began
  * and which earlier ones were closed before their JavaScript ran; those go
  * in as launches with no step. Nothing is recorded for a reload
  * (the bundle runs again in the same process: PR Preview's Load), a launch

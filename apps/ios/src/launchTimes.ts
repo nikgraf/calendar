@@ -9,7 +9,7 @@
  */
 
 import { isRecord } from '@calendar/core/guards';
-import type { TakenLaunches } from '../modules/solunivo-launch-timing/index.ts';
+import type { TakenLaunches } from '../modules/maytide-launch-timing/index.ts';
 
 /** The steps of a launch, in the order a launch reaches them. */
 export const LAUNCH_STEPS = ['script', 'firstFrame', 'calendar'] as const;

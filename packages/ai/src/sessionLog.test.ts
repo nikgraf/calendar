@@ -70,7 +70,7 @@ describe('appendSession', () => {
 
 describe('labels', () => {
   it('names the export by its day and counts the sessions', () => {
-    expect(sessionExportName('2026-11-26')).toBe('solunivo-assistant-sessions-2026-11-26.jsonl');
+    expect(sessionExportName('2026-11-26')).toBe('maytide-assistant-sessions-2026-11-26.jsonl');
     expect([0, 1, 12].map(sessionCountLabel)).toEqual([
       'No sessions kept',
       '1 session kept',

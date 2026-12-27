@@ -1,4 +1,4 @@
-// Solunivo geo bridge: place search, geocoding and map images over MapKit.
+// Maytide geo bridge: place search, geocoding and map images over MapKit.
 //
 // ONE source for two native hosts — the macOS helper (SPM executable) and
 // the iOS Expo module — each of which symlinks this file into its target.

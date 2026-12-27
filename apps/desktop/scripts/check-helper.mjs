@@ -14,7 +14,7 @@ const warn = (message) => {
 };
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const binary = join(root, 'helper/.build/release/solunivo-model-helper');
+const binary = join(root, 'helper/.build/release/maytide-model-helper');
 const sourceRoots = [
   join(root, 'helper/Sources'),
   join(root, 'helper/Package.swift'),

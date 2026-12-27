@@ -24,8 +24,8 @@ import {
 } from '@calendar/app-state';
 import { isRecord } from '@calendar/core';
 import { useSyncExternalStore } from 'react';
-import { loadModelDownloadModule } from '../modules/solunivo-model-download/index.ts';
-import { loadProcessMemoryModule } from '../modules/solunivo-process-memory/index.ts';
+import { loadModelDownloadModule } from '../modules/maytide-model-download/index.ts';
+import { loadProcessMemoryModule } from '../modules/maytide-process-memory/index.ts';
 import {
   type AssistantDownload,
   type AssistantDownloadDeps,
@@ -322,8 +322,8 @@ const makeRuntime = (): AssistantRuntime => {
   };
 };
 
-const holder = globalThis as typeof globalThis & { solunivoAssistantModel?: AssistantRuntime };
-const runtime = (): AssistantRuntime => (holder.solunivoAssistantModel ??= makeRuntime());
+const holder = globalThis as typeof globalThis & { maytideAssistantModel?: AssistantRuntime };
+const runtime = (): AssistantRuntime => (holder.maytideAssistantModel ??= makeRuntime());
 
 export const assistantDownload = (): AssistantDownload => runtime().download;
 

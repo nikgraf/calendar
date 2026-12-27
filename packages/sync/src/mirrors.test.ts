@@ -247,7 +247,7 @@ describe('calendar mirrors', () => {
 
         const [copy] = world.google.eventsOf(DEST);
         expect(world.google.eventsOf(DEST)).toHaveLength(1);
-        expect(copy?.id).toBe(`slnvmr${mirrorKeyHash('mirror-1', `g|${WORK}|a`)}`);
+        expect(copy?.id).toBe(`mtdemr${mirrorKeyHash('mirror-1', `g|${WORK}|a`)}`);
         expect(copy).toMatchObject({ location: 'Room 4', summary: 'Meeting a' });
         // Nothing the definition does not name: no description, no guests, no reminders.
         expect(copy?.description).toBeUndefined();

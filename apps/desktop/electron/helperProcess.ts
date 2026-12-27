@@ -75,11 +75,11 @@ const RESTART_BACKOFF_MS = 5000;
 
 const helperPath = (): string | null => {
   const candidates = app.isPackaged
-    ? [join(process.resourcesPath, 'solunivo-model-helper')]
+    ? [join(process.resourcesPath, 'maytide-model-helper')]
     : [
         // Dev: the SPM build output, either configuration.
-        join(__dirname, '..', 'helper', '.build', 'release', 'solunivo-model-helper'),
-        join(__dirname, '..', 'helper', '.build', 'debug', 'solunivo-model-helper'),
+        join(__dirname, '..', 'helper', '.build', 'release', 'maytide-model-helper'),
+        join(__dirname, '..', 'helper', '.build', 'debug', 'maytide-model-helper'),
       ];
   return candidates.find((candidate) => existsSync(candidate)) ?? null;
 };

@@ -1,4 +1,4 @@
-// Solunivo Reminders bridge: EventKit reminders as plain JSON.
+// Maytide Reminders bridge: EventKit reminders as plain JSON.
 //
 // ONE source for two native hosts — the macOS helper (SPM executable) and
 // the iOS Expo module — each of which symlinks this file into its target.

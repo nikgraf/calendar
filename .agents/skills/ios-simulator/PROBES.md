@@ -55,7 +55,7 @@ lost. Then, cheapest first:
 
    ```sh
    xcrun simctl spawn "$UDID" log stream --level debug --style compact --predicate \
-     'process == "SolunivoDev" AND (composedMessage CONTAINS "[dbg]"
+     'process == "MaytideDev" AND (composedMessage CONTAINS "[dbg]"
        OR composedMessage CONTAINS "send gesture actions"
        OR composedMessage CONTAINS "send control actions")'
    ```
@@ -102,7 +102,7 @@ ffprobe -v error -show_entries frame=pts_time -of csv=p=0 out.mp4 > times.txt
 ## Diagnosing a hang with lldb
 
 A main-thread layout loop can be read live, without stopping the app for
-long. Find the pid (`ps -axo pid,%cpu,comm | grep -i solunivo`), then
+long. Find the pid (`ps -axo pid,%cpu,comm | grep -i maytide`), then
 write a command file:
 
 ```

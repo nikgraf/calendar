@@ -5,11 +5,11 @@ import {
   type RemindersClientShape,
 } from '@calendar/reminders';
 import { Layer } from 'effect';
-import { loadRemindersModule } from '../modules/solunivo-reminders/index.ts';
+import { loadRemindersModule } from '../modules/maytide-reminders/index.ts';
 
 /**
  * RemindersClient over the local Expo module (apps/ios/modules/
- * solunivo-reminders). A dev client built before the module existed
+ * maytide-reminders). A dev client built before the module existed
  * reports 'unavailable' instead of crashing at import.
  */
 const native = loadRemindersModule();

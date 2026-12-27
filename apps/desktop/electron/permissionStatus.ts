@@ -15,5 +15,5 @@ export const permissionStatus = <E>(
     Effect.tapError((error) =>
       Effect.logWarning('permission status not read', { app, error: failureText(error) }),
     ),
-    Effect.mapError(() => `Solunivo couldn't check its access to ${app}.`),
+    Effect.mapError(() => `Maytide couldn't check its access to ${app}.`),
   );

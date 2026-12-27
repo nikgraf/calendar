@@ -233,7 +233,7 @@ describe('a request for access that fails', () => {
     await cdp.clickTestId('setup-allow-calendar');
     await setupNote(
       cdp,
-      'Calendar: Access denied — allow Solunivo under System Settings › Privacy & Security › Calendars.',
+      'Calendar: Access denied — allow Maytide under System Settings › Privacy & Security › Calendars.',
     );
     expect(await cdp.evaluate(($) => $.has('[data-testid="setup-continue"]'))).toBe(true);
   });

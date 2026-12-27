@@ -29,7 +29,7 @@ const HELPER = join(
   'helper',
   '.build',
   'release',
-  'solunivo-model-helper',
+  'maytide-model-helper',
 );
 
 const isoToday = localIsoDaysAgo(0);
@@ -150,20 +150,20 @@ describe.skipIf(!REAL)('Apple Reminders through the real helper', () => {
     await cdp.clickButtonWithText('Reminder');
     await cdp.waitUntil(() => document.body.textContent.includes('New reminder'));
     await cdp.waitUntil(($) => $.has('select[aria-label="Task list"]'));
-    await setTitle('Solunivo ci reminder');
+    await setTitle('Maytide ci reminder');
     await cdp.evaluate(($) => {
       $.all('[role="radio"]')
         .find((r) => r.textContent.trim() === 'High')!
         .click();
     });
     await cdp.clickButtonWithText('Save');
-    await cdp.waitUntil(($) => $.has('[title="Solunivo ci reminder"]'));
+    await cdp.waitUntil(($) => $.has('[title="Maytide ci reminder"]'));
     // EventKit assigned the id (no temp id, no queued op): the row is the
     // bridge's own answer, mirrored.
     await expect
       .poll(async () => {
         const row = (await readTasks(app.userDataDir)).find(
-          (task) => task.title === 'Solunivo ci reminder',
+          (task) => task.title === 'Maytide ci reminder',
         );
         return (
           row && { id: row.id.startsWith('local-'), priority: row.priority, provider: row.provider }
@@ -172,18 +172,18 @@ describe.skipIf(!REAL)('Apple Reminders through the real helper', () => {
       .toEqual({ id: false, priority: 'high', provider: 'apple' });
     expect(await readPendingOpsCount(app.userDataDir)).toBe(0);
 
-    await openChip('Solunivo ci reminder');
-    await setTitle('Solunivo ci reminder edited');
+    await openChip('Maytide ci reminder');
+    await setTitle('Maytide ci reminder edited');
     await cdp.clickButtonWithText('Save');
-    await cdp.waitUntil(($) => $.has('[title="Solunivo ci reminder edited"]'));
+    await cdp.waitUntil(($) => $.has('[title="Maytide ci reminder edited"]'));
 
-    await openChip('Solunivo ci reminder edited');
+    await openChip('Maytide ci reminder edited');
     await cdp.clickButtonWithText('Delete');
     await cdp.confirmDelete();
-    await cdp.waitUntil(($) => !$.has('[title="Solunivo ci reminder edited"]'));
+    await cdp.waitUntil(($) => !$.has('[title="Maytide ci reminder edited"]'));
     await expect
       .poll(async () =>
-        (await readTasks(app.userDataDir)).some((task) => task.title.startsWith('Solunivo ci')),
+        (await readTasks(app.userDataDir)).some((task) => task.title.startsWith('Maytide ci')),
       )
       .toBe(false);
   });
@@ -211,7 +211,7 @@ describe.skipIf(!REAL)('Apple Reminders through the real helper', () => {
     };
     // Unique per attempt: a retry must not find (or delete) a reminder an
     // earlier attempt left behind.
-    const title = `Solunivo ci weekends ${String(Date.now())}`;
+    const title = `Maytide ci weekends ${String(Date.now())}`;
     const row = async () => (await readTasks(app.userDataDir)).find((task) => task.title === title);
 
     const cell = await cdp.evaluate(($) => {
@@ -271,13 +271,13 @@ describe.skipIf(!REAL)('Apple Reminders through the real helper', () => {
     const { cdp } = app;
     const list = (await readTaskLists(app.userDataDir)).find((entry) => !entry.readOnly);
     expect(list, 'a writable Reminders list').toBeDefined();
-    const title = `Solunivo ci place ${String(Date.now())}`;
+    const title = `Maytide ci place ${String(Date.now())}`;
     const place = {
       lat: expect.closeTo(48.2, 4),
       lng: expect.closeTo(16.37, 4),
       proximity: 'enter',
       radius: 150,
-      title: 'Solunivo ci home',
+      title: 'Maytide ci home',
     };
     // Made as Reminders.app would: an alert before the day and one on arriving.
     const created = (await callHelper('reminders.create', {
@@ -286,7 +286,7 @@ describe.skipIf(!REAL)('Apple Reminders through the real helper', () => {
         alarms: [-15],
         dueDate: isoToday,
         locationAlarms: [
-          { lat: 48.2, lng: 16.37, proximity: 'enter', radius: 150, title: 'Solunivo ci home' },
+          { lat: 48.2, lng: 16.37, proximity: 'enter', radius: 150, title: 'Maytide ci home' },
         ],
         title,
       },
@@ -311,7 +311,7 @@ describe.skipIf(!REAL)('Apple Reminders through the real helper', () => {
         await cdp.waitForValue(
           ($) => $.el('[data-testid="reminder-location-alarm"]')?.textContent ?? null,
         ),
-      ).toBe('This reminder alerts when arriving at Solunivo ci home — change it in Reminders.');
+      ).toBe('This reminder alerts when arriving at Maytide ci home — change it in Reminders.');
       await cdp.evaluate(($) => $.setValue('[data-testid="reminder-alarm"]', '-60'));
       await cdp.clickButtonWithText('Save');
       await expect
@@ -331,13 +331,13 @@ describe.skipIf(!REAL)('Apple Reminders through the real helper', () => {
     // EKEventStoreChanged push runs a delta pass within seconds.
     const created = (await callHelper('reminders.create', {
       listId: list!.id,
-      reminder: { dueDate: isoToday, title: 'Solunivo ci push' },
+      reminder: { dueDate: isoToday, title: 'Maytide ci push' },
     })) as { reminder: { id: string } };
     try {
-      await cdp.waitUntil({ timeoutMs: 15_000 }, ($) => $.has('[title="Solunivo ci push"]'));
+      await cdp.waitUntil({ timeoutMs: 15_000 }, ($) => $.has('[title="Maytide ci push"]'));
     } finally {
       await callHelper('reminders.delete', { id: created.reminder.id });
     }
-    await cdp.waitUntil({ timeoutMs: 15_000 }, ($) => !$.has('[title="Solunivo ci push"]'));
+    await cdp.waitUntil({ timeoutMs: 15_000 }, ($) => !$.has('[title="Maytide ci push"]'));
   });
 });

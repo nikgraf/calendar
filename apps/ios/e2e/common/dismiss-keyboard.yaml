@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Dismiss a form field's keyboard on the plain label LABEL (shared)
 ---
 # A field's keyboard covers the rows below it, and Maestro's visibility

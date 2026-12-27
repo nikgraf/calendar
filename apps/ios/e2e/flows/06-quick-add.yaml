@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: The Assistant makes a new event from a phrase and changes it by the next
 tags:
   - ci

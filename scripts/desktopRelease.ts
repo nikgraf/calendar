@@ -34,13 +34,12 @@ export const betaVersion = (base: string, commits: number): string => {
 /**
  * The zip a release carries for this variant and version. No space, which
  * GitHub would turn into a dot, and no `-darwin`, `-mac` or `-osx`: the
- * 0.1.0 builds still ask update.electronjs.org every hour, which hands a
- * Mac any zip of the latest release named so, and a release would move
- * them into a new, empty profile without the switch the docs ask for
- * (docs/distribution.md → Installing).
+ * 0.1.0 test builds still ask update.electronjs.org every hour, which
+ * hands a Mac any zip of the latest release named so. They carry another
+ * bundle id, so the update could only fail.
  */
 export const zipName = (variant: 'beta' | 'production', version: string): string =>
-  `${variant === 'beta' ? 'Solunivo-Beta' : 'Solunivo'}-${version}-arm64.zip`;
+  `${variant === 'beta' ? 'Maytide-Beta' : 'Maytide'}-${version}-arm64.zip`;
 
 /**
  * How many commits a Beta's version counts: main's, up to where HEAD
@@ -93,7 +92,7 @@ export const releaseManifest = ({
     2,
   )}\n`;
 
-const BETA_ZIP = /^Solunivo-Beta-(\d+)\.(\d+)\.(\d+)-beta\.(\d+)-arm64\.zip$/u;
+const BETA_ZIP = /^Maytide-Beta-(\d+)\.(\d+)\.(\d+)-beta\.(\d+)-arm64\.zip$/u;
 
 /** A Beta zip's version as four numbers, which order it: X, Y, Z, then the Beta number. */
 const betaParts = (name: string): ReadonlyArray<number> =>
@@ -121,7 +120,7 @@ const numbersOf = (version: string): ReadonlyArray<number> =>
   (version.match(/\d+/gu) ?? []).map(Number);
 
 /**
- * What the release job does with Solunivo at `version`, from what GitHub
+ * What the release job does with Maytide at `version`, from what GitHub
  * holds now: `existing` is the release `v<version>` (`gh release create`
  * makes a draft, uploads, then publishes, so a draft is a run cut short),
  * `latest` the version of the release marked latest. A published release
@@ -148,7 +147,7 @@ export const productionPublish = ({
 };
 
 /**
- * Whether a push to main builds and releases Solunivo at `now`, the
+ * Whether a push to main builds and releases Maytide at `now`, the
  * version in apps/desktop/package.json at the pushed commit. The release
  * marked latest decides, not the push's diff: GitHub replaces a run that
  * waits in main's concurrency group with the next push's, so the run of

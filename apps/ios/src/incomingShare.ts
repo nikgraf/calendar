@@ -117,7 +117,7 @@ export const takeIncomingShare = (
 };
 
 /**
- * The e2e flows' stand-in for a share: `solunivo-dev://capture-fixture?text=…`,
+ * The e2e flows' stand-in for a share: `maytide-dev://capture-fixture?text=…`,
  * fixture model only. `assistant=absent&` may come before the text
  * (`EditorHost` reads it); the text is always last.
  */
@@ -135,7 +135,7 @@ export const fixtureShareFromUrl = (url: string): CaptureSource | undefined => {
 
 /**
  * A settings code in what was shared (the Mac's "Copy as text", sent to
- * Solunivo from Notes or Messages): it goes to the code reader, never to
+ * Maytide from Notes or Messages): it goes to the code reader, never to
  * the AI as an event to read.
  */
 export const settingsCodeOf = (source: CaptureSource): string | null =>

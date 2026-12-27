@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: The first run, the Getting started card, a lesson, and Settings › Getting Started
 tags:
   - ci
@@ -10,8 +10,8 @@ tags:
 # setup. A bundle without the fixture ignores the link, and the flow
 # passes without asserting.
 - runFlow: ../common/launch.yaml
-- openLink: 'solunivo-dev://onboarding-fixture'
-# The "Open in Solunivo Dev?" alert, confirmed once and any leftover
+- openLink: 'maytide-dev://onboarding-fixture'
+# The "Open in Maytide Dev?" alert, confirmed once and any leftover
 # cancelled while an "Open" is still up (see flow 22: the steps below
 # have no Cancel of their own to lose, but the editor later does).
 - extendedWaitUntil:
@@ -73,7 +73,7 @@ tags:
           visible:
             id: 'setup-google'
           timeout: 5000
-      - assertVisible: '.*fixture@solunivo.test.*'
+      - assertVisible: '.*fixture@maytide.test.*'
       - tapOn:
           id: 'setup-add-google'
       - extendedWaitUntil:

@@ -12,7 +12,7 @@ import { SetupButton, SetupNote, SetupPoint, SetupScreen } from './SetupScreen.t
 /**
  * The welcome's other door: a setup copied from the Mac by its settings
  * code — scanned from the Mac's screen, pasted (Universal Clipboard), or
- * handed in from outside (a share, the Camera app's "Open in Solunivo").
+ * handed in from outside (a share, the Camera app's "Open in Maytide").
  * A settings file still imports from here. The import shows what it would
  * do first, as Settings File does; what came over, and what this iPhone
  * still has to do itself, is the next screen.
@@ -51,7 +51,7 @@ export function SetupCopy() {
           />
         </>
       }
-      lead="On the Mac, open Solunivo › Settings › Settings File and show the code, then scan it here."
+      lead="On the Mac, open Maytide › Settings › Settings File and show the code, then scan it here."
       onSkip={() => finish('skipped')}
       testID="setup-copy"
       title="Copy from your Mac"

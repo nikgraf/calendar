@@ -74,7 +74,7 @@ The Assistant's file runs on the `llama-server` the Mac app bundles
 asks it:
 
 ```bash
-apps/desktop/llama/.build/llama-server -m solunivo-assistant-q8_0.gguf -c 4096 -n 1024 -np 1 -ngl 99 --port 8090 --offline --reasoning off
+apps/desktop/llama/.build/llama-server -m maytide-assistant-q8_0.gguf -c 4096 -n 1024 -np 1 -ngl 99 --port 8090 --offline --reasoning off
 MODEL_BENCH=1 E2E=1 MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1 MODEL_BENCH_OPENAI=assistant-v1 pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
 ```
 
@@ -320,7 +320,7 @@ edits by hand, by field, or abandoned; dictated, typed or both) and what
 became of each turn. The second writes that thread as a draft case,
 tagged `phone`: its taken turns as they were heard, the last held to
 where the saved item stands (`dayOffset` from the day it was said). It
-writes to `~/solunivo-session-cases/` unless `--out` names another
+writes to `~/maytide-session-cases/` unless `--out` names another
 folder, never into `cases/`: an export holds real names, places and
 contacts. Before a draft is committed a person replaces every real name
 and place with made-up ones (contacts from `contacts.json`), writes the
@@ -1071,7 +1071,7 @@ Hugging Face, at the commits the app pins; it prints its progress and
 `{"result":{},"id":1}` when both models are there, then Ctrl-C):
 
 ```bash
-(echo '{"id":1,"method":"parakeet.download","params":{"folder":"<absolute folder>"}}'; cat) | apps/desktop/helper/.build/release/solunivo-model-helper
+(echo '{"id":1,"method":"parakeet.download","params":{"folder":"<absolute folder>"}}'; cat) | apps/desktop/helper/.build/release/maytide-model-helper
 ```
 
 The table's last lines say how many heard turns pass, how many

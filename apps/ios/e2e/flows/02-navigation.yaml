@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: View switching, each timeline view pages by swipe, Month and Agenda by arrow, Today in all
 tags:
   - ci

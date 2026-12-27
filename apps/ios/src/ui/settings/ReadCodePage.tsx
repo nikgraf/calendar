@@ -24,7 +24,7 @@ export function ReadCodePage() {
   );
   return (
     <SettingsPage testID="settings-page-read-code">
-      <Section footer="On the Mac, open Solunivo › Settings › Settings File and choose Show Code.">
+      <Section footer="On the Mac, open Maytide › Settings › Settings File and choose Show Code.">
         <RowSlot>
           <View style={styles.reader}>
             <CodeScanner onCode={reader.scan} onStart={reader.reset} />

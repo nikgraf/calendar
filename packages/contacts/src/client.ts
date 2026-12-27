@@ -25,7 +25,7 @@ export class ContactsAccessError extends Schema.TaggedError<
   authorization: ContactsAuthorization,
 }) {
   override readonly message =
-    'Solunivo has no access to Contacts. Allow it under Privacy & Security in the system settings.';
+    'Maytide has no access to Contacts. Allow it under Privacy & Security in the system settings.';
 }
 
 /** No native Contacts bridge on this build/platform (helper missing, module absent). */

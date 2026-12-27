@@ -154,7 +154,7 @@ describe('createUpdateStore', () => {
     emit().checking();
     emit().available();
     emit().failed(
-      'Code signature at URL file:///tmp/update/Solunivo.app/ did not pass validation: invalid',
+      'Code signature at URL file:///tmp/update/Maytide.app/ did not pass validation: invalid',
     );
     expect(store.getState()).toEqual({ kind: 'idle' });
     store.checkScheduled();

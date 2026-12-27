@@ -15,19 +15,19 @@ import { type AppVariant, variantNames } from '../variantNames.ts';
 export const AGENT_PROTOCOL_VERSION = 1;
 
 /** The agent's bearer token. Read from the environment only — never argv, never logged. */
-export const AGENT_TOKEN_ENV = 'SOLUNIVO_AGENT_TOKEN';
+export const AGENT_TOKEN_ENV = 'MAYTIDE_AGENT_TOKEN';
 /** Overrides the socket path (the e2e harness points it under its temp profile). */
 export const AGENT_SOCKET_ENV = 'CALENDAR_AGENT_SOCKET';
 /** Set by the bundled wrapper: the .app the relay ships in (and may launch). */
-export const AGENT_BUNDLE_ENV = 'SOLUNIVO_CLI_BUNDLE';
+export const AGENT_BUNDLE_ENV = 'MAYTIDE_CLI_BUNDLE';
 /**
- * Set by the bundled wrapper: the name it was run as — `solunivo` through
+ * Set by the bundled wrapper: the name it was run as — `maytide` through
  * the PATH link Settings › Agents installs — for usage text and errors.
  */
-export const AGENT_CLI_NAME_ENV = 'SOLUNIVO_CLI_NAME';
-const DEFAULT_CLI_NAME = 'solunivo-cli';
+export const AGENT_CLI_NAME_ENV = 'MAYTIDE_CLI_NAME';
+const DEFAULT_CLI_NAME = 'maytide-cli';
 
-/** The name usage text calls the relay: a plain command name, else `solunivo-cli`. */
+/** The name usage text calls the relay: a plain command name, else `maytide-cli`. */
 export const cliName = (value: unknown): string =>
   typeof value === 'string' && /^[\w.-]{1,64}$/u.test(value) ? value : DEFAULT_CLI_NAME;
 
@@ -66,7 +66,7 @@ export interface AgentCliReply {
 /**
  * Where the gateway listens. Each variant (production, Beta, a dev build)
  * has its own socket so all can run at once; the directory is the app's
- * own (`~/.solunivo`, next to the settings file) and private to the user.
+ * own (`~/.maytide`, next to the settings file) and private to the user.
  */
 export const agentSocketPath = (options: {
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -74,4 +74,4 @@ export const agentSocketPath = (options: {
   readonly variant: AppVariant;
 }): string =>
   options.env[AGENT_SOCKET_ENV] ??
-  join(options.home, '.solunivo', 'run', variantNames(options.variant).agentSocket);
+  join(options.home, '.maytide', 'run', variantNames(options.variant).agentSocket);

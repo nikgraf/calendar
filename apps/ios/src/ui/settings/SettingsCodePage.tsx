@@ -10,7 +10,7 @@ export function SettingsCodePage() {
   return (
     <SettingsPage testID="settings-page-code">
       <Footer>
-        On the Mac, open Solunivo › Settings › Settings File › Copy from iPhone…, then hold this
+        On the Mac, open Maytide › Settings › Settings File › Copy from iPhone…, then hold this
         screen up to its camera — or copy the text and paste it there.
       </Footer>
       <SettingsCodePanel reveal={false} />

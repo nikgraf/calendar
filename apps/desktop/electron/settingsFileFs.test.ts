@@ -35,19 +35,19 @@ describe('nodeSettingsFileFs', () => {
 
   beforeEach(() => {
     // realpath: macOS temp dirs sit behind /var → /private/var.
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'solunivo-fs-')));
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'maytide-fs-')));
   });
 
   afterEach(() => {
     rmSync(root, { force: true, recursive: true });
   });
 
-  /** home/.solunivo/solunivo.jsonc → repo/solunivo.jsonc, as a dotfiles manager links it. */
+  /** home/.maytide/maytide.jsonc → repo/maytide.jsonc, as a dotfiles manager links it. */
   const linkedSetup = (content: string | null) => {
-    const target = join(root, 'repo', 'solunivo.jsonc');
-    const link = join(root, 'home', '.solunivo', 'solunivo.jsonc');
+    const target = join(root, 'repo', 'maytide.jsonc');
+    const link = join(root, 'home', '.maytide', 'maytide.jsonc');
     mkdirSync(join(root, 'repo'));
-    mkdirSync(join(root, 'home', '.solunivo'), { recursive: true });
+    mkdirSync(join(root, 'home', '.maytide'), { recursive: true });
     if (content !== null) {
       writeFileSync(target, content);
     }
@@ -75,7 +75,7 @@ describe('nodeSettingsFileFs', () => {
     const { link, target } = linkedSetup(null);
     expect(fs.readText(link)).toBeNull();
     expect(fs.realPath(link)).toBe(target);
-    const missing = join(root, 'nowhere', 'solunivo.jsonc');
+    const missing = join(root, 'nowhere', 'maytide.jsonc');
     expect(fs.realPath(missing)).toBe(missing);
   });
 
@@ -94,7 +94,7 @@ describe('settings file sync on the real file system', () => {
   let sync: SettingsFileSync | null = null;
 
   beforeEach(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'solunivo-sync-')));
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'maytide-sync-')));
   });
 
   afterEach(() => {
@@ -135,12 +135,12 @@ describe('settings file sync on the real file system', () => {
 
   it('applies a folder and file created after the start', async () => {
     const { start, state } = backend();
-    const path = join(root, '.solunivo', 'solunivo.jsonc');
+    const path = join(root, '.maytide', 'maytide.jsonc');
     const running = start(path);
     await running.start();
     expect(running.status().exists).toBe(false);
 
-    mkdirSync(join(root, '.solunivo'));
+    mkdirSync(join(root, '.maytide'));
     writeFileSync(path, '// mine\n{ "version": 1, "view": { "allDayLaneCollapsed": true } }\n');
     await vi.waitFor(() => expect(state.imports).toHaveLength(1), { timeout: 5000 });
     expect(state.imports[0]).toEqual({ version: 1, view: { allDayLaneCollapsed: true } });
@@ -150,10 +150,10 @@ describe('settings file sync on the real file system', () => {
 
   it('keeps a symlinked file a symlink across write-backs and reloads edits at the target', async () => {
     const { start, state } = backend();
-    const target = join(root, 'repo', 'solunivo.jsonc');
-    const link = join(root, 'home', '.solunivo', 'solunivo.jsonc');
+    const target = join(root, 'repo', 'maytide.jsonc');
+    const link = join(root, 'home', '.maytide', 'maytide.jsonc');
     mkdirSync(join(root, 'repo'));
-    mkdirSync(join(root, 'home', '.solunivo'), { recursive: true });
+    mkdirSync(join(root, 'home', '.maytide'), { recursive: true });
     writeFileSync(target, '// repo copy\n{ "version": 1 }\n');
     symlinkSync(target, link);
 

@@ -83,7 +83,7 @@ describe('settings code: shown in Settings › Settings File, read by paste', ()
     await settings.clickTestId('settings-code-show');
     await settings.waitUntil(($) => $.has('[data-testid="settings-code-qr"]'));
     const code = await textOf(settings, 'settings-code-text');
-    expect(code).toMatch(/^SOLUNIVO:1:[A-Z2-7]+$/);
+    expect(code).toMatch(/^MAYTIDE:1:[A-Z2-7]+$/);
     const document = Effect.runSync(decodeSettingsCode(code));
     const [carried] = document.accounts ?? [];
     expect(carried).toMatchObject({ email: 'e2e@example.com', kind: 'google' });
@@ -106,7 +106,7 @@ describe('settings code: shown in Settings › Settings File, read by paste', ()
     expect(await settings.evaluate(($) => $.el('[data-testid="code-camera"]')!.hidden)).toBe(true);
     await settings.evaluate(paste, 'HELLO', '[data-testid="code-paste"]');
     await settings.waitUntil(($) =>
-      $.text('[data-testid="code-notice"]').includes('isn’t a Solunivo code'),
+      $.text('[data-testid="code-notice"]').includes('isn’t a Maytide code'),
     );
     await settings.evaluate(paste, `Here it is:\n${otherCode}\n`, '[data-testid="code-paste"]');
     await settings.waitUntil(($) => $.has('[data-testid="code-import-preview"]'));

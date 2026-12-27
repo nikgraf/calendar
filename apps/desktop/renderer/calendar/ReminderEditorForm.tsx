@@ -135,7 +135,7 @@ export function ReminderEditorForm({
       )}
       {taskModel.recurrenceUnsupported ? (
         <p className="text-xs text-ink-secondary">
-          This reminder repeats on a schedule Solunivo cannot edit — change it in Reminders.
+          This reminder repeats on a schedule Maytide cannot edit — change it in Reminders.
         </p>
       ) : taskModel.dated ? (
         // Only a reminder with a due day repeats.

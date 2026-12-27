@@ -26,7 +26,7 @@ export class RemindersAccessError extends Schema.TaggedError<
   authorization: RemindersAuthorization,
 }) {
   override readonly message =
-    'Solunivo has no access to Reminders. Allow it under Privacy & Security in the system settings.';
+    'Maytide has no access to Reminders. Allow it under Privacy & Security in the system settings.';
 }
 
 /** No native Reminders bridge on this build/platform (helper missing, module absent). */

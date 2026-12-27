@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fetch the EAS simulator build of a profile for a native fingerprint into
-# an output directory (as <out>/Solunivo.app), requesting one first when
+# an output directory (as <out>/Maytide.app), requesting one first when
 # this fingerprint has none. CI never compiles the app itself: EAS owns
 # native builds (see docs/distribution.md), and the Actions cache in the
 # workflows keeps the result so only a changed fingerprint reaches this
@@ -120,5 +120,5 @@ tar -xzf "$OUT/app.tar.gz" -C "$OUT"
 rm "$OUT/app.tar.gz"
 APP=$(find "$OUT" -maxdepth 2 -name '*.app' | head -1)
 test -n "$APP" || { echo "::error::archive held no .app"; exit 1; }
-[ "$APP" = "$OUT/Solunivo.app" ] || mv "$APP" "$OUT/Solunivo.app"
-echo "$PROFILE build ready at $OUT/Solunivo.app"
+[ "$APP" = "$OUT/Maytide.app" ] || mv "$APP" "$OUT/Maytide.app"
+echo "$PROFILE build ready at $OUT/Maytide.app"

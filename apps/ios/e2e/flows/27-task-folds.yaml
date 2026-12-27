@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Today's overdue and undated tasks fold into a chip each that opens their list
 tags:
   - ci

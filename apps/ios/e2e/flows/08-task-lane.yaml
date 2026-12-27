@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Task chips render in the all-day lane and round-trip the editor
 tags:
   - ci
@@ -28,36 +28,36 @@ tags:
           file: ../common/type-text.yaml
           env:
             FIELD: 'task-title'
-            TEXT: 'Solunivo e2e task to delete'
+            TEXT: 'Maytide e2e task to delete'
       - tapOn:
           id: 'event-save'
       - extendedWaitUntil:
           notVisible: 'New Task'
           timeout: 20000
       - extendedWaitUntil:
-          visible: 'Solunivo e2e task to delete'
+          visible: 'Maytide e2e task to delete'
           timeout: 10000
       # Check it off and back on via the labeled checkbox — exercises the
       # toggle while leaving the account unchanged even if the delete
       # below fails. Its label names what a tap does, so the second tap
       # also proves the first one landed.
-      - tapOn: 'Complete Solunivo e2e task to delete'
-      - tapOn: 'Reopen Solunivo e2e task to delete'
+      - tapOn: 'Complete Maytide e2e task to delete'
+      - tapOn: 'Reopen Maytide e2e task to delete'
       # A tap opens the detail; completion needs no form.
-      - tapOn: 'Solunivo e2e task to delete'
+      - tapOn: 'Maytide e2e task to delete'
       - extendedWaitUntil:
           visible:
             id: 'task-detail-title'
-            text: 'Solunivo e2e task to delete'
+            text: 'Maytide e2e task to delete'
           timeout: 10000
       - assertNotVisible:
           id: 'editor-form'
       - tapOn:
           id: 'task-detail-complete'
       - extendedWaitUntil:
-          visible: 'Reopen Solunivo e2e task to delete'
+          visible: 'Reopen Maytide e2e task to delete'
           timeout: 10000
-      - tapOn: 'Solunivo e2e task to delete'
+      - tapOn: 'Maytide e2e task to delete'
       - runFlow: ../common/open-task-editor.yaml
       # Checking off an edited form must leave a way to keep typing.
       - tapOn: 'Notes'
@@ -70,9 +70,9 @@ tags:
           id: 'task-editor-completion'
       - tapOn: 'Mark as Incomplete'
       - extendedWaitUntil:
-          visible: 'Complete Solunivo e2e task to delete'
+          visible: 'Complete Maytide e2e task to delete'
           timeout: 10000
-      - tapOn: 'Solunivo e2e task to delete'
+      - tapOn: 'Maytide e2e task to delete'
       - extendedWaitUntil:
           visible:
             id: 'task-detail'
@@ -81,15 +81,15 @@ tags:
           id: 'task-detail-delete'
       # Both the detail and the confirmation have Delete: take the alert's button.
       - extendedWaitUntil:
-          visible: 'Delete .Solunivo e2e task to delete.\?'
+          visible: 'Delete .Maytide e2e task to delete.\?'
           timeout: 10000
       - tapOn:
           text: 'Delete'
-          below: 'Delete .Solunivo e2e task to delete.\?'
+          below: 'Delete .Maytide e2e task to delete.\?'
       # Deleting an unpushed create sends nothing to Google; a pushed one
       # deletes server-side — either way the account ends clean.
       - extendedWaitUntil:
-          notVisible: 'Solunivo e2e task to delete'
+          notVisible: 'Maytide e2e task to delete'
           timeout: 20000
       - evalScript: ${output.sheetClosed = true}
 - assertTrue:

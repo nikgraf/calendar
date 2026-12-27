@@ -3,7 +3,7 @@ import { checkFingerprint, diffSources, extraSourcePaths } from './nativeFingerp
 
 const expected = {
   extraSources: ['../../packages/reminders/swift'],
-  localModules: ['modules/solunivo-reminders/ios'],
+  localModules: ['modules/maytide-reminders/ios'],
 };
 
 /** A fingerprint as `fingerprint:generate` prints it, trimmed to the sources the check reads. */
@@ -15,7 +15,7 @@ const fingerprint = (
     { id: 'expoConfig', reasons: ['expoConfig'], type: 'contents' },
     { filePath: 'assets/icon-dev.png', reasons: ['expoConfigExternalFile'], type: 'file' },
     { id: 'expoAutolinkingConfig:ios', reasons: ['expoAutolinkingIos'], type: 'contents' },
-    { filePath: 'modules/solunivo-reminders/ios', reasons: ['expoAutolinkingIos'], type: 'dir' },
+    { filePath: 'modules/maytide-reminders/ios', reasons: ['expoAutolinkingIos'], type: 'dir' },
     { id: 'rncoreAutolinkingConfig:ios', reasons: ['rncoreAutolinkingIos'], type: 'contents' },
     { filePath: '../../packages/reminders/swift', reasons: ['native-bridge'], type: 'dir' },
   ].filter((source) => !drop.includes(source.id ?? source.filePath)),
@@ -32,12 +32,12 @@ describe('checkFingerprint', () => {
   it('refuses one whose Expo autolinking call failed', () => {
     // What @expo/fingerprint returns then: neither the config nor any module.
     const checked = checkFingerprint(
-      fingerprint(['expoAutolinkingConfig:ios', 'modules/solunivo-reminders/ios']),
+      fingerprint(['expoAutolinkingConfig:ios', 'modules/maytide-reminders/ios']),
       expected,
     );
     expect(checked.kind === 'incomplete' && checked.problems).toEqual([
       'no Expo modules (expo-modules-autolinking): the expoAutolinkingConfig:ios source is missing, so their autolinking call failed',
-      'the local module modules/solunivo-reminders/ios is not hashed',
+      'the local module modules/maytide-reminders/ios is not hashed',
     ]);
   });
 
@@ -58,9 +58,9 @@ describe('checkFingerprint', () => {
   });
 
   it('refuses one that left out a local module', () => {
-    const checked = checkFingerprint(fingerprint(['modules/solunivo-reminders/ios']), expected);
+    const checked = checkFingerprint(fingerprint(['modules/maytide-reminders/ios']), expected);
     expect(checked.kind === 'incomplete' && checked.problems).toEqual([
-      'the local module modules/solunivo-reminders/ios is not hashed',
+      'the local module modules/maytide-reminders/ios is not hashed',
     ]);
   });
 
@@ -108,7 +108,7 @@ describe('diffSources', () => {
       hash: 'base',
       sources: [
         source('expoConfig', 'a1', ['expoConfig']),
-        source('modules/solunivo-geo/ios', 'b1', ['expoAutolinkingIos']),
+        source('modules/maytide-geo/ios', 'b1', ['expoAutolinkingIos']),
         source('../../node_modules/llama.rn', 'c1', ['rncoreAutolinkingIos']),
       ],
     };
@@ -117,7 +117,7 @@ describe('diffSources', () => {
       sources: [
         // Generated contents go by their id: an app config change.
         source('expoConfig', 'a2', ['expoConfig']),
-        source('modules/solunivo-geo/ios', 'b2', ['expoAutolinkingIos']),
+        source('modules/maytide-geo/ios', 'b2', ['expoAutolinkingIos']),
         // A source two reasons hold is listed with each once.
         source('../../node_modules/expo-maps', 'd1', [
           'expoAutolinkingIos',
@@ -134,7 +134,7 @@ describe('diffSources', () => {
       },
       { change: 'removed', name: '../../node_modules/llama.rn', reasons: ['rncoreAutolinkingIos'] },
       { change: 'changed', name: 'expoConfig', reasons: ['expoConfig'] },
-      { change: 'changed', name: 'modules/solunivo-geo/ios', reasons: ['expoAutolinkingIos'] },
+      { change: 'changed', name: 'modules/maytide-geo/ios', reasons: ['expoAutolinkingIos'] },
     ]);
   });
 

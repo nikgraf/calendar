@@ -63,7 +63,7 @@ interface TokenFailure {
 /** What a refresh that failed says to the user, whose change or calendar waits for it. */
 const NO_ANSWER = {
   incomplete: "Google's answer was incomplete.",
-  unreachable: "Solunivo couldn't reach Google.",
+  unreachable: "Maytide couldn't reach Google.",
 } as const;
 /** With Google's own code, as for a refused sign-in (`signInRefused`). */
 const notRenewed = (code: string): string => `Google didn't renew the sign-in (${code}).`;

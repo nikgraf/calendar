@@ -30,7 +30,7 @@ export type ToolOutcome =
 export type ToolCaller = (name: ToolName, input: unknown) => Promise<ToolOutcome>;
 
 const INSTRUCTIONS = [
-  "Solunivo is the user's calendar app: Google Calendar, Apple Calendar, Google Tasks and Apple Reminders in one place.",
+  "Maytide is the user's calendar app: Google Calendar, Apple Calendar, Google Tasks and Apple Reminders in one place.",
   'What you can see and change is set per calendar and per task list by the user; list_calendars and list_task_lists report your access.',
   'Address items by the `ref` values these tools return.',
   'A write may answer {status: "pending_approval", requestId}: the user is being asked in the app. Do not repeat the write; poll get_request.',
@@ -49,7 +49,7 @@ const advertised = (name: ToolName): StandardSchemaWithJSON => {
     '~standard': {
       jsonSchema: { input: () => ({ ...jsonSchema }), output: () => ({ ...jsonSchema }) },
       validate: (value) => ({ value }),
-      vendor: 'solunivo',
+      vendor: 'maytide',
       version: 1,
     },
   };
@@ -57,7 +57,7 @@ const advertised = (name: ToolName): StandardSchemaWithJSON => {
 
 const makeServer = (version: string, call: ToolCaller): McpServer => {
   const server = new McpServer(
-    { name: 'solunivo', title: 'Solunivo', version },
+    { name: 'maytide', title: 'Maytide', version },
     { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
   );
   for (const name of TOOL_NAMES) {

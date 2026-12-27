@@ -3,7 +3,7 @@
 # refuses to show permission prompts when these entitlements are missing.
 set -euo pipefail
 
-APP="${1:?path to Solunivo.app}"
+APP="${1:?path to Maytide.app}"
 ENTITLEMENTS=$(mktemp)
 trap 'rm -f "$ENTITLEMENTS"' EXIT
 
@@ -19,7 +19,7 @@ require_entitlements() {
   done
 }
 
-for binary in "$APP" "$APP/Contents/Resources/solunivo-model-helper"; do
+for binary in "$APP" "$APP/Contents/Resources/maytide-model-helper"; do
   require_entitlements "$binary" com.apple.security.personal-information.addressbook com.apple.security.personal-information.calendars
 done
 # The app itself opens the camera (the settings code reader); the helper
