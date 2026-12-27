@@ -356,6 +356,24 @@ describe('Converting tasks against the fake Google API', () => {
     await expect
       .poll(synced)
       .toEqual({ pack: ['task-shirts', 'task-umbrella'], pending: 0, top: ['task-socks'] });
+    await expect
+      .poll(() => cdp.evaluate(rows))
+      .toEqual(['task-pack', '  task-shirts', '  task-umbrella', 'task-socks']);
+    await expect.poll(() => cdp.evaluate(focused)).toBe('panel-task-task-socks');
+
+    // Tab right after: the focus stays where it went, through the redraws of the write and the push.
+    await pressCommand(']');
+    await cdp.pressTab();
+    const moved = await cdp.evaluate(focused);
+    expect(moved).not.toBe('panel-task-task-socks');
+    await expect.poll(synced).toEqual({
+      pack: ['task-shirts', 'task-umbrella', 'task-socks'],
+      pending: 0,
+      top: [],
+    });
+    // The rail draws what was pushed a moment after the database holds it.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(await cdp.evaluate(focused)).toBe(moved);
     if (hidden) {
       await clickTestId('panel-toggle');
       await cdp.waitUntil(($) => !$.has('[data-panel-kind="rail"]'));

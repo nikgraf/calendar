@@ -3,6 +3,7 @@ import {
   errorMessage,
   type MirrorDraft,
   refLabel,
+  useAction,
   useBackendMutations,
   useMirrors,
 } from '@calendar/app-state';
@@ -12,7 +13,7 @@ import {
   MIRROR_PRESET_COPY,
   mirrorPresetOf,
 } from '@calendar/core';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useState } from 'react';
 import { Alert } from 'react-native';
 import {
@@ -34,11 +35,12 @@ import { MirrorEditSheet } from './MirrorEditSheet.tsx';
  */
 export function MirrorPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
+  const navigation = useNavigation();
   const mirrors = useMirrors();
   const mutations = useBackendMutations();
   const [editing, setEditing] = useState<MirrorDraft | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const deleting = useAction();
   const view = mirrors.find((candidate) => candidate.definition.id === id);
 
   if (!view) {
@@ -56,12 +58,16 @@ export function MirrorPage() {
       (error: unknown) => setFailure(errorMessage(error)),
     );
   const edit = () => setEditing(draftOf(definition));
-  // Back to the list once it is gone; a failure keeps the page up and says so.
+  // Removing the copies can take minutes. Back to the list once it is
+  // gone, but only from this page: whoever left it is on another screen,
+  // maybe an editor, and that one stays. A failure keeps the page up.
   const remove = (removeCopies: boolean) =>
-    void mutations.deleteMirror({ id: definition.id, removeCopies }).then(
-      () => router.back(),
-      (error: unknown) => setFailure(errorMessage(error)),
-    );
+    void deleting.run(async () => {
+      await mutations.deleteMirror({ id: definition.id, removeCopies });
+      if (navigation.isFocused()) {
+        navigation.goBack();
+      }
+    });
   const confirmDelete = () =>
     Alert.alert(
       `Delete “${definition.name}”?`,
@@ -132,11 +138,20 @@ export function MirrorPage() {
       <Section>
         <ActionRow onPress={edit} testID={`mirror-edit-${definition.id}`} title="Edit Mirror…" />
       </Section>
-      <Section>
+      <Section
+        footer={
+          deleting.error ? (
+            <Footer testID="mirror-delete-failed" tone="danger">
+              {deleting.error}
+            </Footer>
+          ) : null
+        }
+      >
         <ActionRow
+          disabled={deleting.busy}
           onPress={confirmDelete}
           testID={`mirror-delete-${definition.id}`}
-          title="Delete Mirror…"
+          title={deleting.busy ? 'Deleting…' : 'Delete Mirror…'}
           tone="destructive"
         />
       </Section>

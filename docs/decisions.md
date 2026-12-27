@@ -414,6 +414,11 @@ These choices still shape Solunivo. For how they work, see the
   as one, and any change to the field drops it. Before, every new answer
   cleared it, which lost an arrow pressed right after typing. Rejected: only
   dropping it on each keystroke, which leaves that and a sync that moves it.
+- **A place filter is kept as typed, and compared on one line** (2026-12-27,
+  #562). Whoever searches trims it; a line break in a saved place reads as a
+  space, in the search and where it decides whether a place is already a
+  filter. Before, the Mac and the iPhone dropped each space as it was typed.
+  Rejected: a copy of the text in each app's form, which could drift apart.
 - **A sync pass that changed nothing tells nobody** (2026-12-17, #485).
   Writes a pass repeats (calendar and task lists, pulled tasks, Reminders
   snapshots, stale-row deletes) notify only when a row changed, so search
@@ -626,12 +631,26 @@ These choices still shape Solunivo. For how they work, see the
   can change. Rejected: refusing links to a missing copy, as the audit asked,
   since a deleted copy leaves one behind and Settings must be able to replace
   it. Open: a copy is known by its path, not its code signature.
+- **Editing mirrors on the Mac** (2026-12-26, #558). One editor at a time:
+  Edit is off while one is open, and Cancel is off while a save runs, since
+  the save can't be called back. A move that waited behind its mirror's
+  deletion is refused. Rejected: asking whether to discard changes, and
+  locking the Delete dialog, which can take minutes and would not help the
+  iPhone. Open: the iPhone's editor still has the slow-save and months bugs,
+  and moving a mirror twice within a day pauses it.
 - **New agent tokens stay on show** (2026-12-26, #559). Each new token stays
   in Settings until its Done, or until its agent is removed. Done, Approve
   and Decline are off for a moment after the panels move. A calendar that
   became read-only keeps offering the level it was given, since the agent
   can still read it. Rejected: blocking Add until the last token is put
   away. Open: closing Settings still drops tokens that were not copied.
+- **Deleting a mirror on the iPhone** (2026-12-27, #563). The page says
+  Deleting… and goes back only while it is the screen on top. A deletion can
+  take minutes, and its late step back closed whatever was open by then.
+  Rejected: going back at once, as removing an account does, since a failure
+  would then have no page to show on. Open: one that fails after its page was
+  left says nothing; the mirror is still in the list. Cancel in the iPhone's
+  editor should wait for its save, as on the Mac.
 
 ## Brand and website
 

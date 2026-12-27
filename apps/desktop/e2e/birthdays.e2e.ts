@@ -350,4 +350,16 @@ describe('contact birthdays', () => {
     await cdp.waitUntil(($) => !$.has('[role="dialog"][aria-label="Birthday"]'));
     expect(await stored()).toEqual([]);
   });
+
+  // Last: the app is gone after it.
+  it('quits with a time still being typed, and saves it first', async () => {
+    const page = await app.openSettings('notifications');
+    await page.waitUntil(($) => $.has('input[aria-label="Time on the day"]'));
+    await page.evaluate(($) => $.setValue('input[aria-label="Time on the day"]', '06:20'));
+    expect(await app.quit()).toBe(true);
+    expect(await readDeviceSetting(app.userDataDir, 'birthdayReminders')).toEqual({
+      enabled: false,
+      reminders: [at(0, '06:20'), at(7, '18:30')],
+    });
+  });
 });

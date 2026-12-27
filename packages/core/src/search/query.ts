@@ -42,7 +42,7 @@ export const EMPTY_SEARCH_QUERY: SearchQuery = { terms: [] };
 
 const filled = (values: ReadonlyArray<string> | undefined): ReadonlyArray<string> | undefined => {
   const kept = (values ?? []).map((value) => value.trim()).filter((value) => value !== '');
-  return kept.length > 0 ? kept : undefined;
+  return kept.length > 0 ? [...new Set(kept)] : undefined;
 };
 
 const text = (value: string | undefined): string | undefined => {
@@ -51,8 +51,9 @@ const text = (value: string | undefined): string | undefined => {
 };
 
 /**
- * The query with its blanks dropped — empty lists, blank text — so two
- * queries that search the same thing are the same value (and the same key).
+ * The query with its blanks and repeats dropped — empty lists, blank text,
+ * a name given twice — so two queries that search the same thing are the
+ * same value (and the same key), and each of its tokens is one of a kind.
  */
 export const cleanSearchQuery = (query: SearchQuery): SearchQuery => {
   const calendars = filled(query.calendars);
@@ -152,8 +153,18 @@ export const eventInDateRange = (
   return (to === undefined || first <= to) && (from === undefined || last >= from);
 };
 
+/**
+ * A place as a one-line field shows it. Many hold their name and address
+ * on two lines, and a field that drops the break runs the two together.
+ */
+export const placeOnOneLine = (place: string): string => place.replaceAll(/\s*[\r\n]+\s*/gu, ' ');
+
+/** A place or a name as filters compare it: folded, and any run of spaces or line breaks as one space (`placeOnOneLine`). */
+export const foldFilterText = (value: string): string =>
+  foldSearchText(value).replaceAll(/\s+/gu, ' ').trim();
+
 const holds = (haystack: string | undefined, needle: string): boolean =>
-  haystack !== undefined && foldSearchText(haystack).includes(foldSearchText(needle));
+  haystack !== undefined && foldFilterText(haystack).includes(foldFilterText(needle));
 
 /**
  * The event answers every filter of the query (its words are matched

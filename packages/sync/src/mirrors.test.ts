@@ -29,7 +29,7 @@ import {
 } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer, type Scope } from 'effect';
+import { Effect, Fiber, Layer, type Scope } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
@@ -937,6 +937,41 @@ describe('calendar mirrors', () => {
         expect(copies(world.google).map((copy) => copy.title)).toEqual(['Family dinner']);
         expect(yield* mirrors.list).toEqual([]);
         expect(yield* mac(readMirrorLocals)).toEqual({});
+      }),
+    ),
+  );
+
+  it.effect('a move saved while its mirror is being deleted does not bring it back', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR));
+        world.google.putEvent(WORK, meeting('b', NOW + 4 * HOUR));
+        const mac = yield* makeDevice(world).pipe(
+          Effect.provideService(MirrorWritePace, '1 minute'),
+        );
+        const mirrors = yield* mac(Mirrors);
+        yield* mirrors.save(mirror());
+        const run = yield* mirrors.run().pipe(Effect.forkChild);
+        yield* TestClock.adjust('5 minutes');
+        yield* Fiber.join(run);
+        expect(world.google.eventsOf(DEST)).toHaveLength(2);
+        const removal = yield* mirrors.remove('mirror-1', true).pipe(Effect.forkChild);
+        // One copy is gone, and the removal waits before the next.
+        yield* Effect.repeat(Effect.yieldNow, {
+          until: () => world.google.eventsOf(DEST).length === 1,
+        });
+        const move = yield* mirrors
+          .save(mirror({ destination: { kind: 'apple', source: 'iCloud', title: 'Family' } }))
+          .pipe(Effect.result, Effect.forkChild);
+        yield* Effect.repeat(Effect.yieldNow, { times: 20 });
+        expect(yield* mirrors.list).toHaveLength(1);
+        yield* TestClock.adjust('5 minutes');
+        yield* Fiber.join(removal);
+        const moved = yield* Fiber.join(move);
+        expect(yield* mirrors.list).toEqual([]);
+        expect(moved).toMatchObject({ failure: { message: 'This mirror has been deleted.' } });
+        expect(yield* mac(readMirrorLocals)).toEqual({});
+        expect(world.google.eventsOf(DEST)).toHaveLength(0);
       }),
     ),
   );

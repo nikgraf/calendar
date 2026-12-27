@@ -1,4 +1,4 @@
-import { Account, CalendarInfo, EventRecord } from '@calendar/core';
+import { Account, CalendarInfo, EventRecord, plainDateToUtcMs, Temporal } from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp, readDeviceSetting } from './harness.ts';
 import type { PageKit } from './page.ts';
@@ -140,6 +140,73 @@ describe('time zones: a stored secondary zone', () => {
     });
     expect(fit).toEqual({ overflowing: 0, remove: true, rowInside: true });
     await cdp.clickTestId('lesson-done');
+  });
+});
+
+describe('time zones: all-day events west of UTC', () => {
+  let app: App;
+
+  // An all-day event is stored at UTC midnight, still the evening before in
+  // Phoenix: the days read for the grid end with the event of the day after
+  // the last one drawn. Phoenix has no DST, so the day turns at 7 AM UTC.
+  const zone = 'America/Phoenix';
+  const allDay = (title: string, days: number) => {
+    const date = Temporal.Now.plainDateISO(zone).add({ days });
+    return EventRecord.make({
+      accountId: 'acc-e2e',
+      calendarId: 'cal-work',
+      endDate: date.add({ days: 1 }).toString(),
+      endUtc: plainDateToUtcMs(date.add({ days: 1 }).toString()),
+      etag: '"e2e"',
+      id: `evt-${String(days)}`,
+      isAllDay: true,
+      startDate: date.toString(),
+      startUtc: plainDateToUtcMs(date.toString()),
+      status: 'confirmed',
+      syncedAt: 1,
+      syncStatus: 'synced',
+      title,
+      updatedAt: 1,
+    });
+  };
+
+  beforeAll(async () => {
+    app = await launchApp(
+      {
+        accounts: [account],
+        calendars: [calendar],
+        // The day view draws two days on each side of its own.
+        events: [allDay('Today’s fair', 0), allDay('Later fair', 3)],
+      },
+      { env: { TZ: zone } },
+    );
+  });
+
+  afterAll(async () => {
+    await app?.stop();
+  });
+
+  it('draws an all-day event on its own day only', async () => {
+    const { cdp } = app;
+    const chips = () => texts(cdp, '[data-testid="all-day-space"] [title$="fair"]');
+    await cdp.clickTestId('view-day');
+    // The later fair is among the week's rows, held at first, and in the day view's own read.
+    await cdp.waitUntil(
+      ($) =>
+        $.count('[data-testid="week-grid"] > [data-day]') === 5 && $.has('[title="Today’s fair"]'),
+    );
+    expect(await chips()).toEqual(['Today’s fair']);
+    // A day on, it is one of the days drawn beside the one on screen.
+    await cdp.clickTestId('nav-next');
+    await cdp.waitUntil(($) => $.has('[data-testid="all-day-space"] [title="Later fair"]'));
+    expect(
+      await cdp.evaluate(($) => {
+        const chip = $.el('[data-testid="all-day-space"] [title="Later fair"]')!;
+        const column = $.all('[data-testid="week-grid"] > [data-day]').at(-1)!;
+        const [drawn, day] = [chip.getBoundingClientRect(), column.getBoundingClientRect()];
+        return drawn.left >= day.left && drawn.right <= day.right + 1;
+      }),
+    ).toBe(true);
   });
 });
 
