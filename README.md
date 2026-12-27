@@ -1,6 +1,6 @@
 # Hook checks
 
-**44 of 185 files with React state are checked at their current version.** Updated 2026-12-27 01:19 UTC.
+**44 of 185 files with React state are checked at their current version.** Updated 2026-12-27 02:18 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,6 +11,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#560](https://github.com/nikgraf/calendar/pull/560) All-day events show only on their own days in the Mac's week and day views (draft)
 - [#559](https://github.com/nikgraf/calendar/pull/559) The Mac's agent settings keep every new token until you put it away (draft)
 - [#558](https://github.com/nikgraf/calendar/pull/558) The Mac's mirror settings keep what you typed (draft)
 - [#557](https://github.com/nikgraf/calendar/pull/557) The Mac app quits while a reminder time is still being typed (draft)
