@@ -328,3 +328,23 @@ it('no longer asks an editor the sheet has moved on from', async () => {
   }>;
   expect(next.props.render(item).props.hold).toBeUndefined();
 });
+
+// The question stays up while a Save lands, and with nothing held any more a
+// second reminder opens at once.
+it('goes on to the latest reminder only, however late the question is answered', async () => {
+  const leave = holdingEditor();
+  state.tap!(reminder);
+  await vi.waitFor(() => expect(leave).toHaveBeenCalledOnce());
+  leave.mockImplementation((then) => then());
+  state.tap!({
+    accountId: 'fixture',
+    dueDate: '2026-12-27',
+    kind: 'task',
+    listId: 'list',
+    taskId: 'milk',
+  });
+  await vi.waitFor(() => expect(leave).toHaveBeenCalledTimes(2));
+  leave.mock.calls[0]![0]();
+  render();
+  expect(shownKind()).toBe('task-detail');
+});

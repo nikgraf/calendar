@@ -349,13 +349,23 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
   };
   // The editor on show, asked before something from outside takes its
   // place: a tapped notification, a share or a settings code goes on once
-  // the person discards what the editor holds, as after Cancel.
+  // the person discards what the editor holds, as after Cancel. Only the
+  // latest request goes on: a Save can land under the question, and the
+  // next one then goes at once, before the first is answered.
   const editorHold = useRef<EditorHold>(null);
+  const requests = useRef(0);
   const leaveEditor = (then: () => void) => {
+    requests.current += 1;
+    const request = requests.current;
+    const latest = () => {
+      if (request === requests.current) {
+        then();
+      }
+    };
     if (editorHold.current) {
-      editorHold.current.leave(then);
+      editorHold.current.leave(latest);
     } else {
-      then();
+      latest();
     }
   };
   const { jobs } = useAssistant();
