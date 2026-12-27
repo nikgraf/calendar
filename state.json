@@ -421,13 +421,6 @@
     560
   ],
   "running": {
-    "020": {
-      "files": [
-        "apps/desktop/renderer/calendar/WeekView.tsx",
-        "apps/desktop/renderer/calendar/BirthdayDetail.tsx"
-      ],
-      "since": "2026-12-26T23:16:10.915Z"
-    },
     "022": {
       "files": [
         "apps/desktop/renderer/calendar/panel/TaskInbox.tsx",
