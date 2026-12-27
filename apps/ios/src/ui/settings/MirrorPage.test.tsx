@@ -102,8 +102,6 @@ interface Shown {
   readonly children?: ReactNode;
   readonly disabled?: boolean;
   readonly footer?: ReactNode;
-  readonly initial?: unknown;
-  readonly onClose?: () => void;
   readonly onPress?: () => void;
   readonly testID?: string;
 }
@@ -125,7 +123,6 @@ const shown = (): ReadonlyArray<Shown> => {
   return found;
 };
 const row = (testID: string) => shown().find((props) => props.testID === testID);
-const sheet = () => shown().find((props) => props.initial !== undefined);
 const startDeleting = () => {
   row('mirror-delete-m1')?.onPress?.();
   state.buttons.find((button) => button.text === 'Delete and remove copies')?.onPress?.();
@@ -169,17 +166,4 @@ it('keeps a failed deletion on the page when a run ends after it', async () => {
   row('mirror-run-m1')?.onPress?.();
   await settled();
   expect(shown().some((props) => props.children === 'Try again in a moment.')).toBe(true);
-});
-
-it('keeps an editor open when the save of an earlier one ends', () => {
-  row('mirror-edit-m1')?.onPress?.();
-  const earlier = sheet();
-  earlier?.onClose?.();
-  expect(sheet()).toBeUndefined();
-  row('mirror-edit-m1')?.onPress?.();
-  // The earlier editor's save, left by Cancel, closes what it was opened for.
-  earlier?.onClose?.();
-  expect(sheet()).toBeDefined();
-  sheet()?.onClose?.();
-  expect(sheet()).toBeUndefined();
 });

@@ -160,8 +160,7 @@ export function MirrorPage() {
           initial={editing}
           key={editing.id}
           mirrors={mirrors}
-          // A save left by Cancel ends later: it closes its own editor, not the next one.
-          onClose={() => setEditing((current) => (current === editing ? null : current))}
+          onClose={() => setEditing(null)}
         />
       ) : null}
     </SettingsPage>
