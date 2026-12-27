@@ -17,6 +17,7 @@ import {
   RejectedChangeRepo,
   reposLayer,
   runMigrations,
+  SyncStateRepo,
 } from '@calendar/db';
 import {
   GOOGLE_SCOPES,
@@ -38,6 +39,7 @@ import { readNewEventSettings, writeNewEventSettings } from './deviceSettings.ts
 import { SyncEngine } from './engine.ts';
 import { readMirrors, writeMirrors } from './mirrorSettings.ts';
 import { EventMutations } from './mutations.ts';
+import { createCalendar } from './newCalendar.ts';
 import { FakeGoogle } from './testing/fakeGoogle.ts';
 
 /**
@@ -174,6 +176,14 @@ const event = (calendarId: string, id: string, accountId = 'acc-1') =>
     updatedAt: 1,
     visibility: 'default',
   });
+const googleEvent = (id: string) => ({
+  end: { dateTime: '1970-01-01T02:00:00Z' },
+  id,
+  start: { dateTime: '1970-01-01T01:00:00Z' },
+  status: 'confirmed' as const,
+  summary: 'Planning',
+});
+const eventsOf = (id: string) => `/calendars/${encodeURIComponent(id)}/events`;
 /** Waiting in backoff, so no drain takes it first. */
 const queued = (op: Partial<PendingOp> & Pick<PendingOp, 'id' | 'kind'>) =>
   PendingOp.make({
@@ -267,10 +277,37 @@ describe('renameCalendar', () => {
         const refused = yield* Effect.flip(renameCalendar({ ...family, title: 'Private' }));
         expect(refused.message).toContain('There is already a calendar “Private”');
         expect(apple.state.calendars.get('ek-family')?.title).toBe('Family');
-        // Nothing names this one: two of a name are the person's business.
-        yield* renameCalendar({ ...family, calendarId: 'ek-private', title: 'Family' });
+        // Nor may another take the name it is found by, renamed or new.
+        const taking = { ...family, calendarId: 'ek-private', title: 'Family' };
+        const taken = [renameCalendar(taking), createCalendar({ kind: 'apple', title: 'Family' })];
+        for (const attempt of taken) {
+          const error = yield* Effect.flip(attempt);
+          expect(error.message).toContain('There is already a calendar “Family”');
+        }
+        expect(apple.state.calendars.get('ek-private')?.title).toBe('Private');
+        expect(apple.state.calls).not.toContain('createCalendar');
+        // Found by nothing, two of a name are the person's business.
+        yield* writeNewEventSettings({ calendar: 'lastUsed' });
+        yield* renameCalendar(taking);
         expect(apple.state.calendars.get('ek-private')?.title).toBe('Family');
-        expect((yield* readNewEventSettings).calendar).toEqual(familyRef);
+      }),
+    ),
+  );
+
+  it.effect('changes nothing when the new name would set the mirrors against each other', () =>
+    scenario(({ apple }) =>
+      Effect.gen(function* () {
+        // One reads Family; the other copies into a Home this device does not have.
+        const home = { kind: 'apple', source: 'iCloud', title: 'Home' } as const;
+        yield* writeMirrors([
+          { ...mirror, destination: privateRef, sources: [familyRef] },
+          { ...mirror, destination: home, id: 'mirror-2', sources: [privateRef] },
+        ]);
+        const before = yield* readMirrors;
+        const refused = yield* Effect.flip(renameCalendar({ ...family, title: 'Home' }));
+        expect(refused.reason).toBe('failed');
+        expect(apple.state.calendars.get('ek-family')?.title).toBe('Family');
+        expect(yield* readMirrors).toEqual(before);
       }),
     ),
   );
@@ -344,6 +381,78 @@ describe('removeCalendar', () => {
           }),
         );
         expect(yield* queueIds).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect('takes back a move made while Google was asked, in either direction', () =>
+    scenario(({ google }) =>
+      Effect.gen(function* () {
+        const calendar = yield* GoogleCalendarClient;
+        const events = yield* EventRepo;
+        const mutations = yield* EventMutations;
+        google.putEvent(ME, googleEvent('kept'));
+        google.putEvent(TEAM, googleEvent('gone'));
+        yield* (yield* SyncEngine).syncAll;
+        const move = (eventId: string, from: string, to: string) =>
+          mutations.moveEvent({
+            accountId: 'acc-1',
+            calendarId: from,
+            eventId,
+            target: { accountId: 'acc-1', calendarId: to },
+          });
+        yield* removeCalendar({ ...team, mode: 'delete' }).pipe(
+          Effect.provideService(GoogleCalendarClient, {
+            ...calendar,
+            deleteCalendar: (ref) =>
+              calendar
+                .deleteCalendar(ref)
+                .pipe(
+                  Effect.tap(() =>
+                    Effect.orDie(Effect.andThen(move('kept', ME, TEAM), move('gone', TEAM, ME))),
+                  ),
+                ),
+          }),
+        );
+        expect(yield* queueIds).toEqual([]);
+        // Google has it in the calendar it never left; the other went with its own.
+        expect((yield* events.getById('acc-1', ME, 'kept'))?.syncStatus).toBe('synced');
+        expect(yield* events.getById('acc-1', ME, 'gone')).toBeNull();
+        expect(yield* events.getById('acc-1', TEAM, 'kept')).toBeNull();
+      }),
+    ),
+  );
+
+  it.effect('keeps no list token from a list that still names it', () =>
+    scenario(({ google }) =>
+      Effect.gen(function* () {
+        const listToken = Effect.gen(function* () {
+          return (yield* (yield* SyncStateRepo).get('acc-1', 'calendarList'))?.syncToken ?? null;
+        });
+        expect(yield* listToken).not.toBeNull();
+        google.namesRemovedCalendars = true;
+        yield* removeCalendar({ ...team, mode: 'delete' });
+        yield* (yield* SyncEngine).syncAll;
+        expect(yield* listToken).toBeNull();
+      }),
+    ),
+  );
+
+  it.effect('is not read by a pass already under way', () =>
+    scenario(({ google }) =>
+      Effect.gen(function* () {
+        const engine = yield* SyncEngine;
+        const run = Effect.runSyncWith(yield* Effect.context());
+        const before = google.requests.length;
+        google.onRequest = ({ url }) => {
+          if (url.includes(eventsOf(ME))) {
+            run(engine.calendarRemoved(team));
+          }
+        };
+        yield* engine.syncAll;
+        const read = google.requests.slice(before).map((call) => call.url);
+        expect(read.some((url) => url.includes(eventsOf(ME)))).toBe(true);
+        expect(read.some((url) => url.includes(eventsOf(TEAM)))).toBe(false);
       }),
     ),
   );

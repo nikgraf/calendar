@@ -1,6 +1,6 @@
 import type { AppleCalendarClient } from '@calendar/apple-calendar';
 import { isAppleCalendarAccount } from '@calendar/core';
-import { type AccountRepo, CalendarRepo } from '@calendar/db';
+import { type AccountRepo, CalendarRepo, type DeviceSettingsRepo } from '@calendar/db';
 import type { GoogleCalendarClient, TokenStore } from '@calendar/google';
 import {
   type CalendarChangeError,
@@ -126,6 +126,7 @@ export const planCreateCalendar = (
       | AgentRepo
       | AppleCalendarClient
       | CalendarRepo
+      | DeviceSettingsRepo
       | GoogleCalendarClient
       | SyncEngine
       | TokenStore

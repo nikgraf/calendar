@@ -8,7 +8,7 @@ import {
   errorMessage,
   type MirrorCalendarRef,
   mirrorRefKey,
-  type MirrorSourceRef,
+  mirrorsIssue,
   type PendingOp,
   portableCalendarRef,
 } from '@calendar/core';
@@ -18,11 +18,13 @@ import { Clock, Effect, Schema } from 'effect';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { readNewEventSettings, writeNewEventSettings } from './deviceSettings.ts';
 import { SyncEngine } from './engine.ts';
-import { readMirrors, saveMirror } from './mirrorSettings.ts';
+import { readMirrors, withCalendarRenamed, writeMirrors } from './mirrorSettings.ts';
 import { EventMutations } from './mutations.ts';
 import {
   CalendarChangeError,
   googleAccountForCalendars,
+  namedCalendars,
+  nameInUse,
   notAllowedToChange,
 } from './newCalendar.ts';
 
@@ -81,47 +83,12 @@ const asChangeError = <A, E, R>(effect: Effect.Effect<A, CalendarChangeError | E
     ),
   );
 
-/** Mirrors and the default calendar that name the calendar, given its new name. */
-const renameRefs = (from: MirrorCalendarRef, to: MirrorCalendarRef) =>
-  Effect.gen(function* () {
-    const now = yield* Clock.currentTimeMillis;
-    const key = mirrorRefKey(from);
-    const renamed = <Ref extends MirrorSourceRef>(ref: Ref): MirrorCalendarRef | Ref =>
-      mirrorRefKey(ref) === key ? to : ref;
-    for (const mirror of yield* readMirrors) {
-      if ([mirror.destination, ...mirror.sources].some((ref) => mirrorRefKey(ref) === key)) {
-        const named = {
-          ...mirror,
-          destination: renamed(mirror.destination),
-          sources: mirror.sources.map(renamed),
-        };
-        yield* saveMirror(named, now);
-      }
-    }
-    const { calendar } = yield* readNewEventSettings;
-    if (calendar !== 'lastUsed' && mirrorRefKey(calendar) === key) {
-      yield* writeNewEventSettings({ calendar: to });
-    }
-  });
-
-/** Whether a mirror or the default calendar names it. */
-const isNamed = (ref: MirrorCalendarRef) =>
-  Effect.gen(function* () {
-    const key = mirrorRefKey(ref);
-    const { calendar } = yield* readNewEventSettings;
-    return (
-      (calendar !== 'lastUsed' && mirrorRefKey(calendar) === key) ||
-      (yield* readMirrors).some((mirror) =>
-        [mirror.destination, ...mirror.sources].some((other) => mirrorRefKey(other) === key),
-      )
-    );
-  });
-
 /**
  * Gives a calendar of one's own another name, for everyone who sees it.
  * An Apple calendar is found again by its name (`mirrorRefKey`), so the
- * mirrors and the default calendar that name it follow. Two of one name
- * would leave them guessing: that rename is refused before it is made.
+ * mirrors and the default calendar that name it follow. A rename that
+ * would leave one of them guessing between two calendars of one name, or
+ * the mirrors at odds with each other, is refused before it is made.
  */
 export const renameCalendar = (target: CalendarTarget & { readonly title: string }) =>
   asChangeError(
@@ -140,16 +107,27 @@ export const renameCalendar = (target: CalendarTarget & { readonly title: string
       const calendarRepo = yield* CalendarRepo;
       const stored = yield* calendarRepo.list(account.id);
       const apple = calendar.provider === 'apple';
-      const ref = portableCalendarRef(calendar, account);
+      const from = portableCalendarRef(calendar, account);
+      const to = from === undefined ? undefined : { ...from, title };
+      const named = (yield* namedCalendars).map(mirrorRefKey);
+      const isNamed = (ref: MirrorCalendarRef | undefined): boolean =>
+        ref !== undefined && named.includes(mirrorRefKey(ref));
       // A namesake keeps the name the refs use: whose they are is unknown.
       const follows =
-        ref !== undefined &&
-        (!apple || appleTwinsOf(calendar, calendar.summary, stored).length === 0) &&
-        (yield* isNamed(ref));
-      if (apple && follows && appleTwinsOf(calendar, title, stored).length > 0) {
-        return yield* failed(
-          `There is already a calendar “${title}”. A mirror or your default calendar uses “${calendar.summary}” and could not tell the two apart.`,
-        );
+        isNamed(from) && (!apple || appleTwinsOf(calendar, calendar.summary, stored).length === 0);
+      if (apple && (follows || isNamed(to)) && appleTwinsOf(calendar, title, stored).length > 0) {
+        return yield* nameInUse(title);
+      }
+      const now = yield* Clock.currentTimeMillis;
+      const renamed = Effect.map(readMirrors, (mirrors) =>
+        follows && from !== undefined && to !== undefined
+          ? withCalendarRenamed(mirrors, from, to, now)
+          : mirrors,
+      );
+      const planned = yield* renamed;
+      const issue = follows ? mirrorsIssue(planned) : undefined;
+      if (issue !== undefined) {
+        return yield* failed(issue);
       }
       if (apple) {
         yield* (yield* AppleCalendarClient).renameCalendar({ calendarId: calendar.id, title });
@@ -164,8 +142,14 @@ export const renameCalendar = (target: CalendarTarget & { readonly title: string
         );
       }
       yield* calendarRepo.setSummary(account.id, calendar.id, title);
-      if (ref !== undefined && follows) {
-        yield* renameRefs(ref, { ...ref, title });
+      if (follows && from !== undefined && to !== undefined) {
+        // Read again: Google took a moment, and a mirror may have changed.
+        const mirrors = yield* renamed;
+        yield* writeMirrors(mirrors);
+        const { calendar: chosen } = yield* readNewEventSettings;
+        if (chosen !== 'lastUsed' && mirrorRefKey(chosen) === mirrorRefKey(from)) {
+          yield* writeNewEventSettings({ calendar: to });
+        }
       }
     }),
   );
@@ -258,7 +242,16 @@ export const removeCalendar = (target: CalendarTarget & { readonly mode: Calenda
             );
             yield* engine.calendarRemoved(calendarRef);
           }
-          // Read again: an edit made while the provider was asked goes too.
+          // Read again for what was changed while the provider was asked. A
+          // move cannot have been sent under the hold: taken back, its item
+          // is where the provider has it, gone with the calendar or kept.
+          yield* Effect.forEach(
+            (yield* pendingOps.listAll).filter(
+              (op) => op.kind === 'move' && carriesItem(op, calendar, []),
+            ),
+            (op) => Effect.ignore(mutations.discardPendingOp(op.id)),
+            { concurrency: 1, discard: true },
+          );
           yield* Effect.forEach(
             (yield* pendingOps.listAll).filter(
               (op) => op.accountId === account.id && op.calendarId === calendar.id,

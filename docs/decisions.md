@@ -272,6 +272,16 @@ These choices still shape Solunivo. For how they work, see the
   and wait. Rejected: a fiber per request, which repeated the same work, and a
   busy flag, which drops a request made during a run. Open: the RPC protocol
   still starts a fiber per message.
+- **Calendars are made, renamed and deleted in the app** (2026-12-26,
+  `todo/calendar-management-permissions`). Ask Google for the full `calendar`
+  scope (Nik). It also covers sharing, which the app never changes, and may be
+  harder to justify at verification. Rejected: the narrower `calendar.calendars`
+  and `calendar.calendarlist` beside today's scopes. Changes go to the provider
+  at once, not through the queue: a refusal shows where the person asked.
+  Deleting drops queued edits, the default calendar and agent grants; mirrors
+  stay and say it is missing. It waits while an item is on its way in or out.
+  Agents cannot rename or delete. Open: Google's answers are from its reference,
+  not a live run, and EventKit does not say whose a shared calendar is.
 
 ## Calendar: editing, gestures, views
 
@@ -607,8 +617,8 @@ These choices still shape Solunivo. For how they work, see the
   the agent can already write. Grant changes apply to the saved grant in one
   transaction, so an approval and a Settings edit can't undo each other.
   Rejected: a "may create calendars" switch, and leaving the new calendar at
-  the agent's default level. Open: renaming or deleting a calendar, and the
-  time zone Google gives a new calendar.
+  the agent's default level. Open: the time
+  zone Google gives a new calendar.
 - **Apple events marked free** (2026-12-22, #507). Only EventKit's `free`
   leaves an event's time open; busy, tentative, unavailable and calendars
   that keep no availability block it. A move or a split carries the mark,

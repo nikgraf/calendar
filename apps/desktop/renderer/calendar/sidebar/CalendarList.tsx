@@ -79,6 +79,10 @@ export function CalendarList({
       taskListId: list.id,
     });
 
+  /** As in Settings: a signed-out account takes no new calendar. */
+  const canMakeIn = (accountId: string): boolean =>
+    accounts.some((account) => account.id === accountId && account.status === 'ok');
+
   const calendarRow = (calendar: CalendarInfo) => (
     <button
       aria-pressed={calendar.isVisible}
@@ -88,6 +92,10 @@ export function CalendarList({
       onClick={() => toggle(calendar)}
       onContextMenu={(menuEvent) => {
         menuEvent.preventDefault();
+        // Signed out, and not one to delete: nothing to offer.
+        if (calendar.removal === undefined && !canMakeIn(calendar.accountId)) {
+          return;
+        }
         setMenu({ anchor: { x: menuEvent.clientX, y: menuEvent.clientY }, calendar });
       }}
       type="button"
@@ -222,7 +230,12 @@ export function CalendarList({
         </button>
       )}
       {connectNote ? <p className="px-2 py-1 text-xs text-warning">{connectNote}</p> : null}
-      <CalendarMenu at={menu} offerNew onChoose={setDialog} onClose={() => setMenu(null)} />
+      <CalendarMenu
+        at={menu}
+        offerNew={menu !== null && canMakeIn(menu.calendar.accountId)}
+        onChoose={setDialog}
+        onClose={() => setMenu(null)}
+      />
       {/* On the body: the sliding sidebar would keep it under the calendar. */}
       {dialog
         ? createPortal(

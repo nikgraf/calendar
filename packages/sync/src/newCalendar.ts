@@ -5,10 +5,12 @@ import {
   APPLE_DEFAULT_SOURCE,
   errorMessage,
 } from '@calendar/core';
-import { AccountRepo } from '@calendar/db';
+import { AccountRepo, CalendarRepo, DeviceSettingsRepo } from '@calendar/db';
 import { GoogleCalendarClient, grantsCalendarManagement, TokenStore } from '@calendar/google';
 import { Effect, Schema } from 'effect';
+import { readNewEventSettings } from './deviceSettings.ts';
 import { SyncEngine } from './engine.ts';
+import { readMirrors } from './mirrorSettings.ts';
 
 /**
  * A calendar the app makes for the user: from Settings, as a mirror's
@@ -27,6 +29,26 @@ export class CalendarChangeError extends Schema.Error<
   /** 'needsSignIn': the Google account is signed out or did not allow changing calendars. */
   reason: Schema.Literals(['failed', 'needsSignIn']),
 }) {}
+
+/** The calendars the mirrors and the default calendar name. */
+export const namedCalendars = Effect.gen(function* () {
+  const { calendar } = yield* readNewEventSettings;
+  const mirrors = yield* readMirrors;
+  return [
+    ...(calendar === 'lastUsed' ? [] : [calendar]),
+    ...mirrors.flatMap((mirror) => [mirror.destination, ...mirror.sources]),
+  ];
+});
+
+/**
+ * An Apple calendar is found again by its name (`mirrorRefKey`), so a
+ * second one of a name that is in use would leave it guessing.
+ */
+export const nameInUse = (title: string): CalendarChangeError =>
+  CalendarChangeError.make({
+    message: `There is already a calendar “${title}”, and a mirror or your default calendar finds it by its name. Choose another name.`,
+    reason: 'failed',
+  });
 
 export type NewCalendarTarget =
   | { readonly accountId: string; readonly kind: 'google'; readonly title: string }
@@ -87,11 +109,26 @@ export const createCalendar = (
 ): Effect.Effect<
   NewCalendar,
   CalendarChangeError,
-  AccountRepo | AppleCalendarClient | GoogleCalendarClient | SyncEngine | TokenStore
+  | AccountRepo
+  | AppleCalendarClient
+  | CalendarRepo
+  | DeviceSettingsRepo
+  | GoogleCalendarClient
+  | SyncEngine
+  | TokenStore
 > =>
   Effect.gen(function* () {
     const engine = yield* SyncEngine;
     if (target.kind === 'apple') {
+      const taken = (yield* (yield* CalendarRepo).list(APPLE_CALENDAR_ACCOUNT_ID)).some(
+        (calendar) => calendar.summary === target.title,
+      );
+      if (
+        taken &&
+        (yield* namedCalendars).some((ref) => ref.kind === 'apple' && ref.title === target.title)
+      ) {
+        return yield* nameInUse(target.title);
+      }
       const created = yield* (yield* AppleCalendarClient).createCalendar({ title: target.title });
       yield* engine.syncAll;
       return {

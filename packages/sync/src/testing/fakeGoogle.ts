@@ -892,12 +892,6 @@ export class FakeGoogle {
   }
 
   /**
-   * calendarList.get and .patch: the account's entry for one calendar. A
-   * patch takes the colors it is sent (Google's casing of them is not
-   * recorded; the app stores them lowercase either way). One without
-   * `colorRgbFormat=true` is not recorded, and is reported as such.
-   */
-  /**
    * calendars.patch and calendars.delete. Google's reference gives the
    * delete to the data owner alone and never of a primary calendar; the
    * reason in its refusal is not recorded.
@@ -926,6 +920,13 @@ export class FakeGoogle {
     return reply(403, { error: { code: 403, message: 'Forbidden' } });
   }
 
+  /**
+   * calendarList.get, .patch and .delete: the account's entry for one
+   * calendar, which a delete unsubscribes it from. A patch takes the
+   * colors it is sent (Google's casing of them is not recorded; the app
+   * stores them lowercase either way). One without `colorRgbFormat=true`
+   * is not recorded, and is reported as such.
+   */
   private calendarListEntryRoute(
     method: string,
     url: URL,
