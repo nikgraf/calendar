@@ -399,7 +399,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 21,
+  "last": 22,
   "prs": [
     522,
     531,
@@ -427,6 +427,13 @@
         "apps/desktop/renderer/calendar/BirthdayDetail.tsx"
       ],
       "since": "2026-12-26T23:16:10.915Z"
+    },
+    "022": {
+      "files": [
+        "apps/desktop/renderer/calendar/panel/TaskInbox.tsx",
+        "apps/desktop/renderer/calendar/panel/SearchTokenField.tsx"
+      ],
+      "since": "2026-12-27T03:18:07.413Z"
     }
   },
   "stalled": [],
