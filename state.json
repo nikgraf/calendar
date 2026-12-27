@@ -397,6 +397,32 @@
       "pr": 560,
       "report": "reports/020.md",
       "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/calendar/panel/TaskInbox.tsx": {
+      "commits": [
+        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d",
+        "ff3d3b641fa13cd76b98b7ee85948eba2c47ba22"
+      ],
+      "date": "2026-12-27",
+      "job": "022",
+      "notes": [
+        "Turning the mouse wheel in the middle of a task drag, or a sync that moves the rows just then, leaves the drop line where it was. The task then lands under the pointer, not at the line, until the pointer moves again. The fix is to draw the line again when the list scrolls or changes.",
+        "A double click on a task's checkbox can also complete the next task, which moves up under the pointer. Read from the code, not tried. The fix is to ignore a second click just after the rows moved."
+      ],
+      "pr": 562,
+      "report": "reports/022.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/panel/SearchTokenField.tsx": {
+      "commits": [
+        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d",
+        "ff3d3b641fa13cd76b98b7ee85948eba2c47ba22"
+      ],
+      "date": "2026-12-27",
+      "job": "022",
+      "pr": 562,
+      "report": "reports/022.md",
+      "verdict": "fixed"
     }
   },
   "last": 23,
@@ -418,7 +444,8 @@
     557,
     558,
     559,
-    560
+    560,
+    562
   ],
   "running": {
     "022": {

@@ -1,6 +1,6 @@
 # Hook checks
 
-**44 of 185 files with React state are checked at their current version.** Updated 2026-12-27 13:05 UTC.
+**46 of 185 files with React state are checked at their current version.** Updated 2026-12-27 13:07 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,6 +11,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#562](https://github.com/nikgraf/calendar/pull/562) Search filters take what is typed, and the task list leaves the focus where you moved it (draft)
 - [#559](https://github.com/nikgraf/calendar/pull/559) The Mac's agent settings keep every new token until you put it away (draft)
 
 ## Rare bugs and open questions, your call
@@ -44,8 +45,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `EditorPanel.tsx`: With a model server chosen that does not respond and no model of the Mac's own, press ⌘N and type to the Assistant within about four seconds of starting the app: when the check gives up, the editor jumps to Form in the middle of the sentence. What was typed is still under the Assistant tab, and closing asks first; keys pressed after the jump are lost. The fix is one condition: stay on the Assistant, which says why it cannot answer, when its field holds words. The field turns off either way. ([report](reports/019.md))
 - `AgentsSection.tsx`: Change an agent's access when the app cannot save it (a full disk, say): the message shows, but the menu keeps the new choice until the access editor is opened again, so it can show less access than the agent has. The fix is to take the edit back when its save fails, a few lines. ([report](reports/021.md))
 - `BirthdayDetail.tsx`: Leave the birthday dialog open past midnight: its countdown ("In 3 days") stays at yesterday's number until it is opened again. The fix is to hand it the app's current day, one prop. ([report](reports/020.md))
+- `TaskInbox.tsx`: Turning the mouse wheel in the middle of a task drag, or a sync that moves the rows just then, leaves the drop line where it was. The task then lands under the pointer, not at the line, until the pointer moves again. The fix is to draw the line again when the list scrolls or changes. ([report](reports/022.md))
+- `TaskInbox.tsx`: A double click on a task's checkbox can also complete the next task, which moves up under the pointer. Read from the code, not tried. The fix is to ignore a second click just after the rows moved. ([report](reports/022.md))
 
-## Checked (44)
+## Checked (46)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -78,6 +81,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/WeekView.tsx` | [fixed](reports/020.md) | 2026-12-27 | `76e11c63` | [#560](https://github.com/nikgraf/calendar/pull/560) |
 | `apps/desktop/renderer/agents/AgentsSection.tsx` | [fixed](reports/021.md) | 2026-12-27 | `6d511425` | [#559](https://github.com/nikgraf/calendar/pull/559) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
+| `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
@@ -92,13 +96,13 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/agents/CommandLinkLine.tsx` | [correct](reports/021.md) | 2026-12-27 | `6d511425` | [#559](https://github.com/nikgraf/calendar/pull/559) |
+| `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 
-## Still to check (141), riskiest first
+## Still to check (139), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | 34 |  |
 | `apps/desktop/renderer/ai/assistantModel.ts` | 33 |  |
 | `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | 32 |  |
 | `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | 31 |  |
@@ -211,7 +215,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/NotificationsPage.tsx` | 4 |  |
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | 4 |  |
 | `apps/desktop/renderer/agents/useAgentsState.ts` | 3 |  |
-| `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | 3 |  |
 | `apps/desktop/renderer/calendar/sidebar/UpdateCard.tsx` | 3 |  |
 | `apps/desktop/renderer/ui/LoadFailed.tsx` | 3 |  |
 | `apps/ios/src/ui/StartupFailure.tsx` | 3 |  |
