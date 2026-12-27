@@ -368,6 +368,27 @@
       "job": "021",
       "report": "reports/021.md",
       "verdict": "correct"
+    },
+    "apps/desktop/renderer/calendar/WeekView.tsx": {
+      "commits": [
+        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d"
+      ],
+      "date": "2026-12-27",
+      "job": "020",
+      "report": "reports/020.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/BirthdayDetail.tsx": {
+      "commits": [
+        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d"
+      ],
+      "date": "2026-12-27",
+      "job": "020",
+      "notes": [
+        "Leave the birthday dialog open past midnight: its countdown (\"In 3 days\") stays at yesterday's number until it is opened again. The fix is to hand it the app's current day, one prop."
+      ],
+      "report": "reports/020.md",
+      "verdict": "rare bug"
     }
   },
   "last": 21,
