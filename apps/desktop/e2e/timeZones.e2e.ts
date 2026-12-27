@@ -60,11 +60,6 @@ const seed = {
   ],
 };
 
-const pause = (ms: number) =>
-  new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
-
 const text = (cdp: App['cdp'], selector: string) =>
   cdp.evaluate(($, match: string) => $.el(match)?.textContent ?? null, selector);
 
@@ -195,12 +190,11 @@ describe('time zones: all-day events west of UTC', () => {
     const { cdp } = app;
     const chips = () => texts(cdp, '[data-testid="all-day-space"] [title$="fair"]');
     await cdp.clickTestId('view-day');
-    // The read for the day view's own days, not the week's rows held until then.
+    // The later fair is among the week's rows, held at first, and in the day view's own read.
     await cdp.waitUntil(
       ($) =>
         $.count('[data-testid="week-grid"] > [data-day]') === 5 && $.has('[title="Today’s fair"]'),
     );
-    await pause(300);
     expect(await chips()).toEqual(['Today’s fair']);
     // A day on, it is one of the days drawn beside the one on screen.
     await cdp.clickTestId('nav-next');
@@ -209,9 +203,10 @@ describe('time zones: all-day events west of UTC', () => {
       await cdp.evaluate(($) => {
         const chip = $.el('[data-testid="all-day-space"] [title="Later fair"]')!;
         const column = $.all('[data-testid="week-grid"] > [data-day]').at(-1)!;
-        return Math.round(chip.getBoundingClientRect().left - column.getBoundingClientRect().left);
+        const [drawn, day] = [chip.getBoundingClientRect(), column.getBoundingClientRect()];
+        return drawn.left >= day.left && drawn.right <= day.right + 1;
       }),
-    ).toBeLessThan(5);
+    ).toBe(true);
   });
 });
 
