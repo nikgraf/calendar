@@ -15,8 +15,18 @@ These choices still shape Maytide. For how they work, see the
   (more accounts and mirrors are too little to pay for, and the Assistant and
   the agent gateway are for everyone), a subscription, and one purchase for
   both apps, which needs an entitlement carried between devices without a
-  server. Open: the trial's length, what read-only still does, and priority
-  support as a yearly plan or a business licence.
+  server. Open: the trial's length (31 days at most, #570), what read-only
+  still does, and priority support as a yearly plan or a business licence.
+- **Source to read and try, not open source** (2026-12-27, #570). The repo
+  is under the PolyForm Free Trial License 1.0.0: anyone may build and change
+  Maytide to evaluate it for less than 32 days, and nobody may distribute it.
+  The terms of sale will license a buyer to build from source on the platform
+  bought, and on the iPhone to switch the purchase check off in their own
+  build. No outside pull requests. Rejected: an open-source licence, a grant
+  that cannot be withdrawn for an app that is the whole product; PolyForm
+  Shield, which lets anyone keep a self-built copy unpaid; a licence written
+  for us. Open: the terms of sale, and Nik confirming Naisho GmbH as the
+  copyright holder.
 - **The apps are called Maytide** (2026-12-26, #561). They take the website's
   name with the bundle IDs `app.maytide` and `app.maytide.desktop`, a new Expo
   project and new Google clients. A clean break: nothing the test builds
