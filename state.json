@@ -562,15 +562,6 @@
         "apps/desktop/renderer/calendar/panel/AskPanel.tsx"
       ],
       "since": "2026-12-27T14:51:05.538Z"
-    },
-    "026": {
-      "files": [
-        "apps/ios/src/ui/settings/SpeechSpikePage.tsx",
-        "apps/ios/src/ui/settings/PrPreviewPage.tsx",
-        "apps/ios/src/ui/settings/TimeZonePickerSheet.tsx",
-        "apps/ios/src/ui/settings/MirrorsPage.tsx"
-      ],
-      "since": "2026-12-27T15:51:10.268Z"
     }
   },
   "stalled": [],
