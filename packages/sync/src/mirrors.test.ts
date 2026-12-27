@@ -399,6 +399,32 @@ describe('calendar mirrors', () => {
     ),
   );
 
+  it.effect('a mirror run in a background launch asks for no pass of its own', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR));
+        const mac = yield* makeDevice(world);
+        const phone = yield* makeDevice(world);
+        const saved = yield* mac(Effect.flatMap(Mirrors, (mirrors) => mirrors.save(mirror())));
+        yield* mac(runMirrors());
+        yield* phone(adopt(saved.definition));
+        yield* TestClock.adjust('6 minutes');
+        const reads = () => world.google.requests.filter((request) => request.method === 'GET');
+        const before = reads().length;
+        // The pull before it was cut short: the calendars are too old to
+        // copy from. A pass asked for here has no bound on its time, and
+        // the mirrors would wait behind it.
+        yield* phone(Effect.flatMap(Mirrors, (mirrors) => mirrors.run({ budget: '20 seconds' })));
+        yield* Effect.repeat(Effect.yieldNow, { times: 50 });
+        expect(reads()).toHaveLength(before);
+        // With the app in front, the same run has them read at once.
+        yield* phone(runMirrors());
+        yield* Effect.repeat(Effect.yieldNow, { times: 50 });
+        expect(reads().length).toBeGreaterThan(before);
+      }),
+    ),
+  );
+
   it.effect('the calendars a mirror uses are asked often enough for it, however quiet', () =>
     scenario((world) =>
       Effect.gen(function* () {

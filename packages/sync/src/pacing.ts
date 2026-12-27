@@ -54,30 +54,44 @@ export interface Pulled {
 }
 
 /**
- * Why a pass runs: the timer (`paced`), the person coming back to the app
- * or the machine waking (`returned`: whatever is older than its `min`), or
- * a pass that must read everything (`all`: Sync Now, a new calendar, the
- * iPhone's background refresh).
+ * When more than the pace was last asked for: `all` by a pass that reads
+ * everything (Sync Now, a new calendar, the iPhone's background refresh),
+ * `returned` by the person coming back to the app or the machine waking.
+ * A scope not pulled since is still owed that, by whichever pass comes
+ * next: at once for `all`, and for `returned` once its last pull is `min`
+ * old. So a pull that failed, a pass cut short and a scope that was too
+ * young to ask again are not left to wait out their quiet time.
  */
-export type Urgency = 'all' | 'paced' | 'returned';
+export interface Asked {
+  readonly all: number | null;
+  readonly returned: number | null;
+}
 
-const URGENCY_RANK: Record<Urgency, number> = { all: 2, paced: 0, returned: 1 };
+export const NEVER_ASKED: Asked = { all: null, returned: null };
 
-/** The one of two reasons for a pass that asks for more. */
-export const stronger = (one: Urgency, other: Urgency): Urgency =>
-  URGENCY_RANK[one] >= URGENCY_RANK[other] ? one : other;
+/** A clock set back must not leave a stamp ahead of every pull to come. */
+const notAfter = (at: number | null, nowMs: number): number | null =>
+  at === null ? null : Math.min(at, nowMs);
+
+/** `asked` as a pass starting now takes it: `everything` when it reads all. */
+export const askedAt = (asked: Asked, nowMs: number, everything: boolean): Asked => ({
+  all: everything ? nowMs : notAfter(asked.all, nowMs),
+  returned: notAfter(asked.returned, nowMs),
+});
 
 export const isDue = (options: {
+  readonly asked: Asked;
   /** A scope something needs fresher than its pace: never older than this. */
   readonly ceilingMs: number | undefined;
+  /** The pass reads everything, one pulled a moment ago too. */
+  readonly everything: boolean;
   readonly nowMs: number;
   readonly pace: Pace;
   readonly pulled: Pulled | undefined;
-  readonly urgency: Urgency;
 }): boolean => {
-  const { ceilingMs, nowMs, pace, pulled, urgency } = options;
+  const { asked, ceilingMs, everything, nowMs, pace, pulled } = options;
   const pulledAt = pulled?.pulledAt ?? null;
-  if (urgency === 'all' || pulled === undefined || pulledAt === null) {
+  if (everything || pulled === undefined || pulledAt === null) {
     return true;
   }
   const age = nowMs - pulledAt;
@@ -85,10 +99,15 @@ export const isDue = (options: {
   if (age < 0) {
     return true;
   }
+  if (asked.all !== null && pulledAt < asked.all) {
+    return true;
+  }
   const quiet = Math.max(0, nowMs - pulled.changedAt);
-  const paced =
-    urgency === 'returned' ? pace.min : Math.min(pace.max, Math.max(pace.min, quiet / QUIET_SHARE));
-  return age >= Math.min(paced, ceilingMs ?? Number.POSITIVE_INFINITY);
+  const wait =
+    asked.returned !== null && pulledAt < asked.returned
+      ? pace.min
+      : Math.min(pace.max, Math.max(pace.min, quiet / QUIET_SHARE));
+  return age >= Math.min(wait, ceilingMs ?? Number.POSITIVE_INFINITY);
 };
 
 /** A pull that succeeded. A first pull counts as a change: its scope starts at `min`. */

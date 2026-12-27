@@ -459,7 +459,12 @@ const make: Effect.Effect<MirrorsShape, never, MakeServices> = Effect.gen(functi
     readonly force: boolean;
   }) =>
     Effect.gen(function* () {
-      yield* keepSourcesFresh;
+      // Not in a background launch: naming a calendar the cut-short pull
+      // did not reach asks for another pass, with no bound on its time,
+      // and the mirrors would wait behind it past their budget.
+      if (options.budget === undefined) {
+        yield* keepSourcesFresh;
+      }
       const started = yield* Clock.currentTimeMillis;
       const deadlineMs =
         options.budget === undefined

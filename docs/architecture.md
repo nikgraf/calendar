@@ -171,9 +171,9 @@ the soonest again. It is always read when:
 - it was never read, or its sync state is missing or not `idle` (a failed or cut-short pull, a calendar that came back);
 - a queued change writes to it, or one left the queue since the last pass, however it left;
 - the pass reads everything (`syncAll`): Sync now, an invitation answer, a new calendar and the background refresh;
-- the person came back to the app (`requestSyncNow`) and it was last read at least its soonest time ago;
-- a mirror uses it. Mirrors name their calendars and task accounts with `keepFresh`. Those are read within half of the mirrors' five minutes, and at once when a new mirror names older data;
-- a pass that read everything, or one for a return to the app, failed or was cut short for its account. The next pass reads what that one owed.
+- the person came back to the app (`requestSyncNow`) and it was last read at least its soonest time ago. One read more recently is read by the first pass after it is that old;
+- a mirror uses it. Mirrors name their calendars and task accounts with `keepFresh`. Those are read within half of the mirrors' five minutes, and at once when a new mirror names older data. A background launch's mirror run names nothing: a pass it asked for would outlast its budget;
+- a pass that reads everything, or one for a return to the app, failed on it or ended before it. The engine keeps when each was last asked for, and whichever pass comes next reads what was not read since.
 
 The calendar palette is read only when a calendar-list page has an entry to
 color. Pacing state lives in memory, so every launch reads everything once.

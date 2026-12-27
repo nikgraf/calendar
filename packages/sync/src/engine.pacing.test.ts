@@ -242,6 +242,11 @@ describe('Pacing Google pulls', () => {
       yield* settle;
       expect(fake.askedAt('cal-1', 4140)).toEqual([BETWEEN]);
       expect(fake.askedAt('calendars', 4140)).toEqual([BETWEEN]);
+      // But the person is back and may have changed something elsewhere
+      // in that half minute: the timer's next pass asks, and only that one.
+      yield* runUntil(BETWEEN + 360);
+      expect(fake.askedAt('cal-1', BETWEEN)).toEqual([BETWEEN + 90]);
+      expect(fake.askedAt('calendars', BETWEEN)).toEqual([BETWEEN + 90]);
     }).pipe(Effect.provide(fake.layer));
   });
 
@@ -423,6 +428,8 @@ describe('Pacing Google pulls', () => {
       yield* runUntil(BETWEEN + 270);
       expect(fake.askedAt('cal-1', 4140)).toEqual([BETWEEN + 10, BETWEEN + 90]);
       expect(fake.askedAt('cal-2', 4140)).toEqual([BETWEEN + 90]);
+      // Only what the full pass did not read: the list it did read is not asked again.
+      expect(fake.askedAt('calendars', 4140)).toEqual([BETWEEN + 10]);
     }).pipe(Effect.provide(fake.layer));
   });
 

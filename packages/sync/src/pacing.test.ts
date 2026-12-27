@@ -1,43 +1,56 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
   afterPull,
+  type Asked,
+  askedAt,
   afterWrite,
   CALENDAR_LIST_SCOPE,
   DEFAULT_SYNC_PACES,
   isDue,
+  NEVER_ASKED,
   type Pulled,
   scopesOfOp,
   TASKS_PACE_SCOPE,
-  stronger,
   UNPACED,
-  type Urgency,
 } from './pacing.ts';
 
 const MINUTE = 60_000;
 const pace = DEFAULT_SYNC_PACES.calendars;
 
+const NOW = 100 * 60 * MINUTE;
+
 /** Whether a scope last pulled `age` ago and quiet for `quiet` is due. */
 const due = (
   age: number,
   quiet: number,
-  options: { readonly ceilingMs?: number; readonly urgency?: Urgency } = {},
-): boolean => {
-  const nowMs = 100 * 60 * MINUTE;
-  return isDue({
+  options: {
+    readonly asked?: Partial<Asked>;
+    readonly ceilingMs?: number;
+    readonly everything?: boolean;
+  } = {},
+): boolean =>
+  isDue({
+    asked: { ...NEVER_ASKED, ...options.asked },
     ceilingMs: options.ceilingMs,
-    nowMs,
+    everything: options.everything ?? false,
+    nowMs: NOW,
     pace,
-    pulled: { changedAt: nowMs - quiet, pulledAt: nowMs - age },
-    urgency: options.urgency ?? 'paced',
+    pulled: { changedAt: NOW - quiet, pulledAt: NOW - age },
   });
-};
 
 describe('isDue', () => {
   it('a scope never pulled is due, whatever the pass is for', () => {
-    for (const urgency of ['all', 'paced', 'returned'] as const) {
-      expect(isDue({ ceilingMs: undefined, nowMs: 0, pace, pulled: undefined, urgency })).toBe(
-        true,
-      );
+    for (const everything of [true, false]) {
+      expect(
+        isDue({
+          asked: NEVER_ASKED,
+          ceilingMs: undefined,
+          everything,
+          nowMs: 0,
+          pace,
+          pulled: undefined,
+        }),
+      ).toBe(true);
     }
   });
 
@@ -59,12 +72,29 @@ describe('isDue', () => {
   });
 
   it('coming back to the app asks whatever is older than the shortest wait', () => {
-    expect(due(1.5 * MINUTE, 24 * 60 * MINUTE, { urgency: 'returned' })).toBe(true);
-    expect(due(1.5 * MINUTE - 1, 24 * 60 * MINUTE, { urgency: 'returned' })).toBe(false);
+    const asked = { returned: NOW };
+    expect(due(1.5 * MINUTE, 24 * 60 * MINUTE, { asked })).toBe(true);
+    expect(due(1.5 * MINUTE - 1, 24 * 60 * MINUTE, { asked })).toBe(false);
+  });
+
+  it('and one too young then is asked once it is that old, by whichever pass comes', () => {
+    // Pulled 40 seconds before the return, which is 50 seconds back.
+    const asked = { returned: NOW - 50_000 };
+    expect(due(1.5 * MINUTE, 24 * 60 * MINUTE, { asked })).toBe(true);
+    // Pulled since the return: back at its pace.
+    expect(due(1.5 * MINUTE, 24 * 60 * MINUTE, { asked: { returned: NOW - 2 * MINUTE } })).toBe(
+      false,
+    );
   });
 
   it('a pass that reads everything asks one pulled a moment ago too', () => {
-    expect(due(0, 0, { urgency: 'all' })).toBe(true);
+    expect(due(0, 0, { everything: true })).toBe(true);
+  });
+
+  it('what such a pass did not get to is asked by the next, however young', () => {
+    expect(due(10_000, 24 * 60 * MINUTE, { asked: { all: NOW - 5000 } })).toBe(true);
+    // Pulled since: back at its pace.
+    expect(due(5000, 24 * 60 * MINUTE, { asked: { all: NOW - 10_000 } })).toBe(false);
   });
 
   it('a ceiling shortens the wait and never lengthens it', () => {
@@ -79,8 +109,38 @@ describe('isDue', () => {
 
   it('a change of ours that was sent makes its scope due at the next pass', () => {
     expect(
-      isDue({ ceilingMs: undefined, nowMs: 10, pace, pulled: afterWrite(10), urgency: 'paced' }),
+      isDue({
+        asked: NEVER_ASKED,
+        ceilingMs: undefined,
+        everything: false,
+        nowMs: 10,
+        pace,
+        pulled: afterWrite(10),
+      }),
     ).toBe(true);
+  });
+});
+
+describe('askedAt', () => {
+  it('a pass that reads everything stamps its start', () => {
+    expect(askedAt({ all: 1000, returned: 2000 }, 5000, true)).toEqual({
+      all: 5000,
+      returned: 2000,
+    });
+  });
+
+  it('any other pass leaves the stamps as they are', () => {
+    expect(askedAt({ all: 1000, returned: null }, 5000, false)).toEqual({
+      all: 1000,
+      returned: null,
+    });
+  });
+
+  it('a stamp ahead of the clock comes back to it: the clock went back', () => {
+    expect(askedAt({ all: 9000, returned: 8000 }, 5000, false)).toEqual({
+      all: 5000,
+      returned: 5000,
+    });
   });
 });
 
@@ -140,27 +200,16 @@ describe('scopesOfOp', () => {
 describe('UNPACED', () => {
   it('asks every scope at every pass, one read a moment ago too', () => {
     for (const each of [UNPACED.calendars, UNPACED.contacts, UNPACED.tasks]) {
-      for (const urgency of ['paced', 'returned'] as const) {
-        expect(
-          isDue({
-            ceilingMs: undefined,
-            nowMs: 10 * 60 * MINUTE,
-            pace: each,
-            pulled: { changedAt: 0, pulledAt: 10 * 60 * MINUTE - 1000 },
-            urgency,
-          }),
-        ).toBe(true);
-      }
+      expect(
+        isDue({
+          asked: NEVER_ASKED,
+          ceilingMs: undefined,
+          everything: false,
+          nowMs: NOW,
+          pace: each,
+          pulled: { changedAt: 0, pulledAt: NOW - 1000 },
+        }),
+      ).toBe(true);
     }
-  });
-});
-
-describe('stronger', () => {
-  it('keeps the reason that asks for more', () => {
-    expect(stronger('paced', 'returned')).toBe('returned');
-    expect(stronger('returned', 'paced')).toBe('returned');
-    expect(stronger('returned', 'all')).toBe('all');
-    expect(stronger('all', 'paced')).toBe('all');
-    expect(stronger('paced', 'paced')).toBe('paced');
   });
 });

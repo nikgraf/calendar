@@ -72,16 +72,17 @@ import { makeHeldTasks } from './heldTasks.ts';
 import {
   afterPull,
   afterWrite,
+  type Asked,
+  askedAt,
   CALENDAR_LIST_SCOPE,
   DEFAULT_SYNC_PACES,
   isDue,
+  NEVER_ASKED,
   type Pace,
   type Pulled,
   scopesOfOp,
-  stronger,
   type SyncPacesShape,
   TASKS_PACE_SCOPE,
-  type Urgency,
 } from './pacing.ts';
 import {
   makeApplyTaskOrder,
@@ -143,11 +144,11 @@ type SyncError = AppleCalendarError | GoogleRequestError | RemindersError | SqlE
 /** One account's scope, as the key of what is known of its pulls. */
 const paceKey = (accountId: string, scope: string): string => `${accountId}\n${scope}`;
 
-/** One account in one pass: why the pass runs, and the scopes its queued changes write to. */
+/** One account in one pass: whether it reads everything, and the scopes its queued changes write to. */
 interface PassAt {
   readonly account: Account;
+  readonly everything: boolean;
   readonly held: ReadonlySet<string>;
-  readonly urgency: Urgency;
 }
 
 const TRANSIENT_RETRIES = 5;
@@ -228,7 +229,8 @@ export interface SyncEngineShape {
    * machine woke, an account reconnected: queued changes waiting out a
    * backoff (up to 30 minutes) are made due first, so they go in it
    * rather than sit it out, and every Google scope not asked within its
-   * pace's shortest wait is asked, however quiet it was. The timed pass
+   * pace's shortest wait is asked, however quiet it was; one asked more
+   * recently is asked by the first pass after that wait. The timed pass
    * keeps the backoff and the pace.
    */
   readonly requestSyncNow: Effect.Effect<void>;
@@ -307,12 +309,9 @@ const make: Effect.Effect<
   let ceilings: ReadonlyMap<string, number> = new Map();
   // The scopes queued changes wrote to at the last pass (see syncPass).
   let heldLast: ReadonlySet<string> = new Set();
-  // What a pass was to read beyond the pace (`returned`, `all`) and did
-  // not finish reading: for a pass that ended before its accounts, and
-  // for each account whose own pass failed or was cut short. The next
-  // pass reads it, whatever that one runs for.
-  let unfinished: Urgency = 'paced';
-  const owed = new Map<string, Urgency>();
+  // When more than the pace was last asked for (pacing.ts): a scope not
+  // pulled since is read by whichever pass comes next.
+  let asked: Asked = NEVER_ASKED;
   /**
    * Runs `pull`, which answers whether it brought anything, when its
    * scope is due: by its pace, because a queued change of ours writes to
@@ -320,8 +319,8 @@ const make: Effect.Effect<
    * or because it has no settled sync state — never pulled, emptied by a
    * calendar that came back or contacts that were dropped, or left by a
    * pull that failed or was cut short. A pull that fails records nothing:
-   * what was due stays due, and what only this pass's urgency made due is
-   * `owed` to the next (syncPass).
+   * what was due stays due, and so does what a full pass or a return to
+   * the app asked for (`asked`).
    */
   const paced = <E>(
     at: PassAt,
@@ -340,11 +339,12 @@ const make: Effect.Effect<
         !unsettled &&
         !at.held.has(scope) &&
         !isDue({
+          asked,
           ceilingMs: ceilings.get(key),
+          everything: at.everything,
           nowMs,
           pace,
           pulled: pulls.get(key),
-          urgency: at.urgency,
         })
       ) {
         return;
@@ -1645,15 +1645,15 @@ const make: Effect.Effect<
 
   /**
    * One pass: queued changes go out, Apple's stores are read, and each
-   * Google account is asked for the scopes that are due for `urgency`.
+   * Google account is asked for the scopes that are due, or for all of
+   * them (`everything`).
    */
-  const syncPass = (urgency: Urgency): Effect.Effect<void> =>
+  const syncPass = (everything: boolean): Effect.Effect<void> =>
     gate
       .withPermits(1)(
         Effect.gen(function* () {
           const nowMs = yield* Clock.currentTimeMillis;
-          const wanted = stronger(urgency, unfinished);
-          unfinished = wanted;
+          asked = askedAt(asked, nowMs, everything);
           // Once a pass, also with nothing to sync: a rejected change leaves
           // its list after 30 days though no other joins it and the app
           // stays open.
@@ -1680,16 +1680,6 @@ const make: Effect.Effect<
           }
           heldLast = heldNow;
           const accounts = yield* accountRepo.list;
-          // From here each account carries what it is owed itself.
-          for (const account of accounts) {
-            const more = stronger(wanted, owed.get(account.id) ?? 'paced');
-            if (account.provider !== 'apple' && account.status === 'ok' && more !== 'paced') {
-              owed.set(account.id, more);
-            } else {
-              owed.delete(account.id);
-            }
-          }
-          unfinished = 'paced';
           for (const account of accounts) {
             if (account.provider === 'apple') {
               // Always attempted: the status check is what heals a
@@ -1711,19 +1701,7 @@ const make: Effect.Effect<
             const held = new Set(
               queued.filter((op) => op.accountId === account.id).flatMap(scopesOfOp),
             );
-            // Mac awake before its network, a request that fails: the
-            // scopes a return to the app or Sync now asked for are not
-            // young enough for the timer's next pass to leave them.
-            yield* syncAccount({
-              account,
-              held,
-              urgency: owed.get(account.id) ?? 'paced',
-            }).pipe(
-              Effect.tap(() =>
-                Effect.sync(() => {
-                  owed.delete(account.id);
-                }),
-              ),
+            yield* syncAccount({ account, everything, held }).pipe(
               Effect.catchTag('ReauthRequiredError', () =>
                 accountRepo.setStatus(account.id, 'reauth_required'),
               ),
@@ -1803,7 +1781,7 @@ const make: Effect.Effect<
   const start: Effect.Effect<void> = yield* Effect.cached(
     Effect.gen(function* () {
       const interval = yield* SyncInterval;
-      yield* Effect.forkIn(Effect.repeat(syncPass('paced'), Schedule.spaced(interval)), scope);
+      yield* Effect.forkIn(Effect.repeat(syncPass(false), Schedule.spaced(interval)), scope);
       yield* Effect.forkIn(
         appleCalendarClient.changes.pipe(
           Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
@@ -1821,18 +1799,8 @@ const make: Effect.Effect<
     }),
   );
 
-  // What the next requested pass is for: `returned` once someone asked
-  // with `requestSyncNow`, and `paced` again when that pass starts.
-  let requested: Urgency = 'paced';
-  const { request: requestSync } = yield* makeTrigger(
-    'sync pass',
-    Effect.suspend(() => {
-      const urgency = requested;
-      requested = 'paced';
-      return syncPass(urgency);
-    }),
-  );
-  const syncAll = syncPass('all');
+  const { request: requestSync } = yield* makeTrigger('sync pass', syncPass(false));
+  const syncAll = syncPass(true);
 
   return {
     exclusive: (effect) => gate.withPermits(1)(effect),
@@ -1865,8 +1833,10 @@ const make: Effect.Effect<
     requestSyncNow: Effect.andThen(
       mutations.retryPendingOps,
       Effect.andThen(
-        Effect.sync(() => {
-          requested = 'returned';
+        // Stamped now, not when the pass runs: what a pass already running
+        // reads before this moment is read once more.
+        Effect.map(Clock.currentTimeMillis, (nowMs) => {
+          asked = { ...asked, returned: nowMs };
         }),
         requestSync,
       ),
