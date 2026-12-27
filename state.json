@@ -90,12 +90,13 @@
     "apps/ios/src/ui/EditorHost.tsx": {
       "commits": [
         "a5fb4adae81a399586cdcae57103fd9ec671f508",
-        "ccc4ed3ea856b7413b4753a74d0f14749df95b35"
+        "b71df0a12a1d73ecdb01e6ea479d4373e6c97940"
       ],
       "date": "2026-12-27",
       "job": "027",
       "notes": [
-        "Scan a settings code while a sheet is open and tap something on the calendar in the half second the sheet slides away: the code is dropped, or its reader opens on top of what was tapped. Scanning again helps. The fix is one slot for what waits behind a closing sheet, which a later tap clears."
+        "Scan a settings code while a sheet is open and tap something on the calendar in the half second the sheet slides away: the code is dropped, or its reader opens on top of what was tapped. Scanning again helps. The fix is one slot for what waits behind a closing sheet, which a later tap clears.",
+        "Share something over an edited editor, press Keep Editing, then tap an invitation and discard: the shared events open over the invitation's card. Nothing is lost, the card is there once they are closed. The fix is new state that tells the host how long an invitation is being looked at."
       ],
       "pr": 568,
       "report": "reports/027.md",

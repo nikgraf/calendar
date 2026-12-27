@@ -1,6 +1,6 @@
 # Hook checks
 
-**51 of 185 files with React state are checked at their current version.** Updated 2026-12-27 18:32 UTC.
+**51 of 185 files with React state are checked at their current version.** Updated 2026-12-27 18:40 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -26,6 +26,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `editorModel.ts`: Make a repeating event all-day, give it another last day and move it to another calendar, all in one Save for all events. If only the move fails, the rest is already saved, and pressing Save again is refused with “An all-day repeating event moves one occurrence at a time”. Nothing is lost: close the editor and move the event from there. The fix is to compare with what the first Save wrote. ([report](reports/004.md))
 - `taskEditorModel.ts`: Switching an event whose repeat end day was emptied to a reminder shows "Never" there, so Save would write a repeat without an end. The form shows it. The fix is to carry the typed repeat fields over with the kind. ([report](reports/008.md))
 - `EditorHost.tsx`: Scan a settings code while a sheet is open and tap something on the calendar in the half second the sheet slides away: the code is dropped, or its reader opens on top of what was tapped. Scanning again helps. The fix is one slot for what waits behind a closing sheet, which a later tap clears. ([report](reports/027.md))
+- `EditorHost.tsx`: Share something over an edited editor, press Keep Editing, then tap an invitation and discard: the shared events open over the invitation's card. Nothing is lost, the card is there once they are closed. The fix is new state that tells the host how long an invitation is being looked at. ([report](reports/027.md))
 - `useMonthScroll.ts`: In a window too short for six weeks (about 480 px high or less), the month view opens on the month's first week, so a day late in the month, today included, can be below the edge until you press Today. From reading the code. The fix is to open as Today does, one call. ([report](reports/006.md))
 - `useMonthScroll.ts`: In such a short window, change its height and then save a new event in a week the change hid or uncovered: the list may not move to it, or moves without need. From reading the code. The fix is to say the weeks on screen after a resize too. ([report](reports/006.md))
 - `useMonthScroll.ts`: Save a new event for another month while the list is still scrolling, and a scroll lands in the same few milliseconds: the list can go to the month scrolled past instead. The event is saved. Seen in the model only. The fix is to commit the day and the jump in one step. ([report](reports/006.md))
@@ -66,7 +67,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/threadEditor.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/useEventDrag.ts` | fixed | 2026-12-24 | `65709618` | [#527](https://github.com/nikgraf/calendar/pull/527) |
 | `packages/app-state/src/editorModel.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
-| `apps/ios/src/ui/EditorHost.tsx` | [fixed](reports/027.md) | 2026-12-27 | `ccc4ed3e` | [#568](https://github.com/nikgraf/calendar/pull/568) |
+| `apps/ios/src/ui/EditorHost.tsx` | [fixed](reports/027.md) | 2026-12-27 | `b71df0a1` | [#568](https://github.com/nikgraf/calendar/pull/568) |
 | `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/CalendarApp.tsx` | checked by its PR | | | [#546](https://github.com/nikgraf/calendar/pull/546) |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `2a8373f6` | [#547](https://github.com/nikgraf/calendar/pull/547) |
