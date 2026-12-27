@@ -43,8 +43,6 @@ export function SwipeGuard({
 
 /** What the host asks the editor on show before it puts something else in its place. */
 export interface EditorHold {
-  /** Closing now would lose something. */
-  readonly holds: boolean;
   /**
    * Goes on with `then`, at once while nothing is held, else once the
    * person discards; Keep Editing drops it. With the question up already,
@@ -107,7 +105,7 @@ export const useDiscard = ({
       void ask(then);
     }
   };
-  useImperativeHandle(hold, () => ({ holds, leave }));
+  useImperativeHandle(hold, () => ({ leave }));
   return {
     cancel: () => {
       if (holds) {

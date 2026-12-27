@@ -64,7 +64,6 @@ it('leaves an editor that holds nothing at once', () => {
   const { hold } = Editor(false);
   const then = vi.fn();
   hold.leave(then);
-  expect(hold.holds).toBe(false);
   expect(then).toHaveBeenCalledOnce();
   expect(state.asked).toBe(0);
 });

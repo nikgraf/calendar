@@ -205,7 +205,7 @@ const holdingEditor = () => {
     render: (item: unknown) => ReactElement<{ hold: RefObject<EditorHold | null> }>;
   }>;
   const leave = vi.fn<EditorHold['leave']>();
-  fade.props.render(fade.props.item).props.hold.current = { holds: true, leave };
+  fade.props.render(fade.props.item).props.hold.current = { leave };
   expect(state.router.push).toHaveBeenCalledExactlyOnceWith('/editor');
   return leave;
 };
@@ -244,8 +244,11 @@ it('keeps an editor that holds changes up when something is shared, and reads th
   expect(state.capture).toHaveBeenCalledOnce();
   expect(shownKind()).toBe('edit');
   expect(state.router.back).not.toHaveBeenCalled();
-  // The router's own way to the calendar asks, by the editor's guard.
-  expect(leave).not.toHaveBeenCalled();
+  // Discard Changes closes the editor and goes on to the share: also when a
+  // reminder had asked first, whose own way on would let the share go.
+  leave.mock.calls[0]![0]();
+  render();
+  expect(state.router.back).toHaveBeenCalledOnce();
 });
 
 it('asks an editor that holds changes before a shared settings code closes it', async () => {

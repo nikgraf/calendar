@@ -348,8 +348,8 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
     });
   };
   // The editor on show, asked before something from outside takes its
-  // place: a tapped notification or a settings code goes on once the
-  // person discards what the editor holds, as after Cancel.
+  // place: a tapped notification, a share or a settings code goes on once
+  // the person discards what the editor holds, as after Cancel.
   const editorHold = useRef<EditorHold>(null);
   const leaveEditor = (then: () => void) => {
     if (editorHold.current) {
@@ -375,17 +375,15 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
   // Something shared into the app (the share sheet, or the e2e flows' deep
   // link under the fixture model) starts a capture — over whatever sheet was
   // open, since the share is what the user is doing now. An editor that
-  // holds something stays: the router's way to `/` for the share's URL
-  // meets its guard, which asks (`SwipeGuard`), and what the share holds
-  // waits until the editor has closed (`captureMayOpen`). The extension
+  // holds something asks first, and holds up the router's way to `/` for
+  // the share's URL (`SwipeGuard`); on Keep Editing, what was shared waits
+  // until the editor has closed (`captureMayOpen`). The extension
   // stores the payload and opens the app, so it is picked up on that URL and
   // again whenever the app comes to the foreground; a store read twice is
   // empty the second time. A thread still held from an earlier share gives
   // way to it.
   const startCapture = (source: CaptureSource, onSettled?: () => void) => {
-    if (!editorHold.current?.holds) {
-      setSheet(NONE);
-    }
+    leaveEditor(() => setSheet(NONE));
     setCaptured(null);
     capture.start(source, onSettled);
   };
