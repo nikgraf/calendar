@@ -4,6 +4,7 @@ import { type AccountRepo, CalendarRepo, type DeviceSettingsRepo } from '@calend
 import type { GoogleCalendarClient, TokenStore } from '@calendar/google';
 import {
   type CalendarChangeError,
+  appleNameFree,
   createCalendar,
   googleAccountForCalendars,
   type NewCalendarTarget,
@@ -73,9 +74,12 @@ export const planCreateCalendar = (
       ? { kind: 'apple', title }
       : { accountId: account.id, kind: 'google', title };
     // Asked only when it can work: a Google account that has to sign in
-    // again first would make the user approve a sure failure.
+    // again first, or an Apple name in use, would make the user approve a
+    // sure failure.
     if (writes && target.kind === 'google') {
       yield* googleAccountForCalendars(account.id).pipe(Effect.mapError(failedWith));
+    } else if (writes) {
+      yield* appleNameFree(title).pipe(Effect.mapError(failedWith));
     }
     const accountLabel = directory.accountLabel(account.id);
     const plan = {

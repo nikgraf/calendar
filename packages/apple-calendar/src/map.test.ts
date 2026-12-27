@@ -160,6 +160,9 @@ describe('how an Apple calendar can be removed', () => {
   it.each([
     [{ isImmutable: false, type: 'calDAV' }, 'delete'],
     [{ isImmutable: false, type: 'subscription' }, 'unsubscribe'],
+    [{ allowsModifications: false, isImmutable: false, type: 'subscription' }, 'unsubscribe'],
+    // Shared with this person to look at.
+    [{ allowsModifications: false, isImmutable: false, type: 'calDAV' }, undefined],
     [{ isImmutable: true, type: 'subscription' }, undefined],
     [{ isImmutable: true, type: 'exchange' }, undefined],
     // A bridge that does not say: not offered.

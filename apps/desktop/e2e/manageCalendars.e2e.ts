@@ -73,7 +73,8 @@ const granted: AgentPolicy = {
   ],
 };
 
-describe('managing calendars (fake Google)', () => {
+// No retry: the steps share one account, and each stands on the one before.
+describe('managing calendars (fake Google)', { retry: 0 }, () => {
   let app: App;
   let settings: App['cdp'];
   beforeAll(async () => {

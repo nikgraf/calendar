@@ -105,17 +105,17 @@ const layerOf = (
     Layer.provideMerge(GoogleTasksClient.layer),
     Layer.provideMerge(GooglePeopleClient.layer),
     Layer.provideMerge(
-      TokenStore.layerMemoryWith([
-        [
-          'acc-1',
+      TokenStore.layerMemoryWith(
+        ['acc-1', 'acc-2'].map((id) => [
+          id,
           TokenSet.make({
             accessToken: 'access',
             expiresAt: 0,
             refreshToken: 'refresh',
             scopes: [...granted],
           }),
-        ],
-      ]),
+        ]),
+      ),
     ),
     Layer.provideMerge(google.layer),
   );
@@ -419,6 +419,42 @@ describe('removeCalendar', () => {
         expect((yield* events.getById('acc-1', ME, 'kept'))?.syncStatus).toBe('synced');
         expect(yield* events.getById('acc-1', ME, 'gone')).toBeNull();
         expect(yield* events.getById('acc-1', TEAM, 'kept')).toBeNull();
+      }),
+    ),
+  );
+
+  it.effect('takes back an event copied in from another account meanwhile', () =>
+    scenario(({ google }) =>
+      Effect.gen(function* () {
+        const calendar = yield* GoogleCalendarClient;
+        const engine = yield* SyncEngine;
+        const mutations = yield* EventMutations;
+        google.putEvent(ME, googleEvent('theirs'));
+        yield* (yield* AccountRepo).upsert(account('acc-2', 'google', 'other@example.com'));
+        yield* engine.syncAll;
+        const move = mutations.moveEvent({
+          accountId: 'acc-2',
+          calendarId: ME,
+          eventId: 'theirs',
+          target: { accountId: 'acc-1', calendarId: TEAM },
+        });
+        yield* removeCalendar({ ...team, mode: 'delete' }).pipe(
+          Effect.provideService(GoogleCalendarClient, {
+            ...calendar,
+            deleteCalendar: (ref) =>
+              calendar.deleteCalendar(ref).pipe(Effect.tap(() => Effect.orDie(move))),
+          }),
+        );
+        // Not the copy, and not the delete that waited for it either.
+        expect(yield* queueIds).toEqual([]);
+        yield* TestClock.adjust('20 minutes');
+        yield* mutations.processPendingOps;
+        yield* engine.syncAll;
+        const row = yield* (yield* EventRepo).getById('acc-2', ME, 'theirs');
+        expect(row?.syncStatus).toBe('synced');
+        expect(
+          google.requests.some((call) => call.method === 'DELETE' && /events/.test(call.url)),
+        ).toBe(false);
       }),
     ),
   );

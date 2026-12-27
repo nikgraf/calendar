@@ -242,19 +242,22 @@ export const removeCalendar = (target: CalendarTarget & { readonly mode: Calenda
             );
             yield* engine.calendarRemoved(calendarRef);
           }
-          // Read again for what was changed while the provider was asked. A
-          // move cannot have been sent under the hold: taken back, its item
-          // is where the provider has it, gone with the calendar or kept.
+          // Read again for what was changed while the provider was asked. An
+          // item moved in or out meanwhile was not sent under the hold: taken
+          // back, it is where the provider has it, gone with the calendar or
+          // kept. A source that cannot be made again keeps its copy queued,
+          // and the drain settles it once the calendar answers 404.
           yield* Effect.forEach(
-            (yield* pendingOps.listAll).filter(
-              (op) => op.kind === 'move' && carriesItem(op, calendar, []),
-            ),
-            (op) => Effect.ignore(mutations.discardPendingOp(op.id)),
+            (yield* pendingOps.listAll).filter((op) => carriesItem(op, calendar, [])),
+            (op) => Effect.ignore(mutations.takeBackUnsent(op.id)),
             { concurrency: 1, discard: true },
           );
           yield* Effect.forEach(
             (yield* pendingOps.listAll).filter(
-              (op) => op.accountId === account.id && op.calendarId === calendar.id,
+              (op) =>
+                op.accountId === account.id &&
+                op.calendarId === calendar.id &&
+                !carriesItem(op, calendar, []),
             ),
             (op) => pendingOps.remove(op.id),
             { concurrency: 1, discard: true },

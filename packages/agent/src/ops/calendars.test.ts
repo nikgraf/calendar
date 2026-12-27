@@ -1,5 +1,5 @@
 import { APPLE_CALENDAR_ACCOUNT_ID } from '@calendar/core';
-import { CalendarRepo, PendingOpRepo } from '@calendar/db';
+import { CalendarRepo, DeviceSettingsRepo, PendingOpRepo } from '@calendar/db';
 import { SyncEngine } from '@calendar/sync';
 import { expect, it } from '@effect/vitest';
 import { Effect, Fiber } from 'effect';
@@ -164,6 +164,28 @@ describe('create_calendar', () => {
       expect(failure.message).toContain('Sign in again');
       expect(asked).toEqual([]);
       expect(world.googleCalendars).toEqual([]);
+    }).pipe(Effect.provide(world.layer));
+  });
+
+  it.effect('an Apple name the default calendar is found by fails unasked', () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      const agent = yield* storedAgent({
+        calendars: [grantCalendar('ek-home', 'write', APPLE_CALENDAR_ACCOUNT_ID)],
+      });
+      const home = (yield* (yield* CalendarRepo).list(APPLE_CALENDAR_ACCOUNT_ID)).find(
+        (calendar) => calendar.id === 'ek-home',
+      );
+      const title = home?.summary ?? '';
+      yield* (yield* DeviceSettingsRepo).set('newEvents', {
+        calendar: { kind: 'apple', source: home?.sourceTitle ?? '', title },
+      });
+      const asked = yield* watchApprovals;
+      const failure = yield* failureOf(
+        callTool(agent, 'create_calendar', { account: 'Apple Calendar', title }),
+      );
+      expect(failure.message).toContain(`There is already a calendar “${title}”`);
+      expect(asked).toEqual([]);
     }).pipe(Effect.provide(world.layer));
   });
 

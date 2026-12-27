@@ -26,14 +26,18 @@ const DEFAULT_COLOR = '#1badf8';
 /**
  * EventKit's own word on whether the calendar can be changed, none when it
  * says nothing. A subscription is someone else's feed: removing it ends
- * the subscription. EventKit does not tell a calendar someone shared from
- * one's own, so that one reads as deletable.
+ * the subscription. Any other calendar that takes no events is someone's
+ * who shared it to look at, and stays as it is. EventKit does not tell one
+ * shared for editing from one's own, so that one reads as deletable.
  */
 const removalOf = (calendar: AppleCalendarJson): CalendarInfo['removal'] => {
   if (calendar.isImmutable !== false) {
     return undefined;
   }
-  return calendar.type === 'subscription' ? 'unsubscribe' : 'delete';
+  if (calendar.type === 'subscription') {
+    return 'unsubscribe';
+  }
+  return calendar.allowsModifications ? 'delete' : undefined;
 };
 
 export const mapAppleCalendar = (

@@ -50,6 +50,24 @@ export const nameInUse = (title: string): CalendarChangeError =>
     reason: 'failed',
   });
 
+/** Fails when a new Apple calendar may not have this name (`nameInUse`). */
+export const appleNameFree = (title: string) =>
+  Effect.gen(function* () {
+    const taken = (yield* (yield* CalendarRepo).list(APPLE_CALENDAR_ACCOUNT_ID)).some(
+      (calendar) => calendar.summary === title,
+    );
+    if (
+      taken &&
+      (yield* namedCalendars).some((ref) => ref.kind === 'apple' && ref.title === title)
+    ) {
+      return yield* nameInUse(title);
+    }
+  }).pipe(
+    Effect.catchTag('SqlError', (error) =>
+      Effect.fail(CalendarChangeError.make({ message: error.message, reason: 'failed' })),
+    ),
+  );
+
 export type NewCalendarTarget =
   | { readonly accountId: string; readonly kind: 'google'; readonly title: string }
   | { readonly kind: 'apple'; readonly title: string };
@@ -120,15 +138,7 @@ export const createCalendar = (
   Effect.gen(function* () {
     const engine = yield* SyncEngine;
     if (target.kind === 'apple') {
-      const taken = (yield* (yield* CalendarRepo).list(APPLE_CALENDAR_ACCOUNT_ID)).some(
-        (calendar) => calendar.summary === target.title,
-      );
-      if (
-        taken &&
-        (yield* namedCalendars).some((ref) => ref.kind === 'apple' && ref.title === target.title)
-      ) {
-        return yield* nameInUse(target.title);
-      }
+      yield* appleNameFree(target.title);
       const created = yield* (yield* AppleCalendarClient).createCalendar({ title: target.title });
       yield* engine.syncAll;
       return {
