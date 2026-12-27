@@ -317,8 +317,11 @@ These choices still shape Maytide. For how they work, see the
   a day or going back to “Never”, which guess. A draft keeps its typed repeat
   until a phrase gives it another rule. Open: tasks already saved with such a day
   are not repaired, and an event with an emptied end shows “Never” as a reminder.
-- **Closing an editor** (2026-12-25, #230, #232, #333, #417, #546). Ask before
-  discarding edits. On save, wait for the grid to catch up so the old event
+- **Closing an editor** (2026-12-27, #230, #232, #333, #417, #546,
+  `todo/hook-sweep-027`). Ask
+  before discarding edits, on the iPhone also when a tapped notification, a
+  share or a settings code wants the editor's place. Keep Editing drops the
+  notification or code; a share's drafts wait until the editor closes. On save, wait for the grid to catch up so the old event
   doesn't flash. A late save must never close a different editor. On the Mac, a
   save made while the question stands goes on to what was asked for, as Discard
   does, but not to the item just written or its series: that row is from before

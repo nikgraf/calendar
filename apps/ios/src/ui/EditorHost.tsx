@@ -47,6 +47,7 @@ import { modelFixture, textRecognizer } from '../model.ts';
 import { forceOnboarding } from '../onboarding.ts';
 import { deliverSettingsCode } from '../settingsCodeInbox.ts';
 import { CaptureBanner } from './CaptureBanner.tsx';
+import type { EditorHold } from './discardGuard.tsx';
 import { EventDetailSheet } from './EventDetailSheet.tsx';
 import { EventEditSheet, type EditSeed } from './EventEditSheet.tsx';
 import { type OpenRejected, RejectedDetailsContext } from './rejectedDetails.ts';
@@ -346,6 +347,17 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
       },
     });
   };
+  // The editor on show, asked before something from outside takes its
+  // place: a tapped notification or a settings code goes on once the
+  // person discards what the editor holds, as after Cancel.
+  const editorHold = useRef<EditorHold>(null);
+  const leaveEditor = (then: () => void) => {
+    if (editorHold.current) {
+      editorHold.current.leave(then);
+    } else {
+      then();
+    }
+  };
   const { jobs } = useAssistant();
   const capture = useCaptureModel({
     capture: jobs.capture,
@@ -362,13 +374,18 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
 
   // Something shared into the app (the share sheet, or the e2e flows' deep
   // link under the fixture model) starts a capture — over whatever sheet was
-  // open, since the share is what the user is doing now. The extension
+  // open, since the share is what the user is doing now. An editor that
+  // holds something stays: the router's way to `/` for the share's URL
+  // meets its guard, which asks (`SwipeGuard`), and what the share holds
+  // waits until the editor has closed (`captureMayOpen`). The extension
   // stores the payload and opens the app, so it is picked up on that URL and
   // again whenever the app comes to the foreground; a store read twice is
   // empty the second time. A thread still held from an earlier share gives
   // way to it.
   const startCapture = (source: CaptureSource, onSettled?: () => void) => {
-    setSheet(NONE);
+    if (!editorHold.current?.holds) {
+      setSheet(NONE);
+    }
     setCaptured(null);
     capture.start(source, onSettled);
   };
@@ -383,7 +400,7 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
   // navigation must land before the reader's push, not pop it — whichever
   // listener runs first. Until the reader is up, a capture's thread waits
   // (`codeAsked`, then `settingsAsked`).
-  const onSettingsCode = useEffectEvent((code: string) => {
+  const readCode = (code: string) => {
     setCodeAsked(true);
     const deliver = () => {
       setCodeAsked(false);
@@ -399,7 +416,8 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
     const pageSheet = sheet.kind === 'birthday' || sheet.kind === 'fold';
     setSheet(NONE);
     setTimeout(deliver, pageSheet ? PAGE_SHEET_DISMISS_MS : 0);
-  });
+  };
+  const onSettingsCode = useEffectEvent((code: string) => leaveEditor(() => readCode(code)));
   // The subscriptions below are made once, but `startCapture` closes over
   // this render's model, recognizer and time zone (a share after the
   // primary zone changed must resolve "tomorrow" in the new zone), so they
@@ -482,16 +500,19 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
   // and in place of whatever sheet was open — a capture's review included,
   // which would otherwise stay up beside it (two sheets cannot present) and
   // could replace the detail when its run finished, or its held thread
-  // once the detail closed. An event deleted since opens nothing and leaves
-  // the capture alone.
+  // once the detail closed. An editor that holds something asks first
+  // (`leaveEditor`). An event deleted since opens nothing and leaves the
+  // capture alone.
   const openTask = (task: TaskRecord) => setSheet({ kind: 'task-detail', task });
   const onNotificationTap = useEffectEvent((target: NotificationTarget) => {
     if (target.kind === 'task') {
       // A task notification opens its detail, checked off or not; one deleted since opens nothing.
       void findNotificationTask(backendClient, target).then((task) => {
         if (task) {
-          dismissCapture();
-          openTask(task);
+          leaveEditor(() => {
+            dismissCapture();
+            openTask(task);
+          });
         }
       });
       return;
@@ -500,22 +521,24 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
       if (!event) {
         return;
       }
-      dismissCapture();
-      const { answerEventId } = target;
-      if (answerEventId === undefined) {
-        setSheet({ event, kind: 'detail' });
-        return;
-      }
-      // An invitation's opens its day on the calendar, with the card on it
-      // and the day around it in view.
-      setSheet(NONE);
-      // Back to the calendar under whatever is up: `navigate` would push a
-      // second one over it. It takes the editor's route along, so the host
-      // must not pop that again.
-      popping.current = routeMounted.current;
-      presented.current = false;
-      router.dismissTo('/');
-      requestInvitation({ answerEventId, event });
+      leaveEditor(() => {
+        dismissCapture();
+        const { answerEventId } = target;
+        if (answerEventId === undefined) {
+          setSheet({ event, kind: 'detail' });
+          return;
+        }
+        // An invitation's opens its day on the calendar, with the card on it
+        // and the day around it in view.
+        setSheet(NONE);
+        // Back to the calendar under whatever is up: `navigate` would push a
+        // second one over it. It takes the editor's route along, so the host
+        // must not pop that again.
+        popping.current = routeMounted.current;
+        presented.current = false;
+        router.dismissTo('/');
+        requestInvitation({ answerEventId, event });
+      });
     });
   });
   useEffect(() => subscribeNotificationTaps((target) => onNotificationTap(target)), []);
@@ -583,15 +606,18 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
         />
       );
     }
+    const open = sheet.kind === 'edit' && sheet.opening === shown.opening;
     return (
       <EventEditSheet
         calendars={calendars}
+        // Only the one the sheet names is asked, not one fading out.
+        hold={open ? editorHold : undefined}
         initialKind={shown.initialKind}
         onCancel={() => setSheet(cancelEditor(shown.opening))}
         onClose={() => setSheet(closeEditor(shown.opening))}
         // Its swipe guard holds only while the sheet names this opening:
         // the host's own close (Save, Delete, a share) goes through.
-        open={sheet.kind === 'edit' && sheet.opening === shown.opening}
+        open={open}
         opensOn={shown.opensOn}
         presentation="route"
         seed={shown.seed}

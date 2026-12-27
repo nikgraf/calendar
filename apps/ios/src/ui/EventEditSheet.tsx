@@ -27,7 +27,7 @@ import {
   type TaskListInfo,
   type TaskRecord,
 } from '@calendar/core';
-import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Alert,
@@ -72,7 +72,7 @@ import { UseStepCard } from './assistant/UseStepCard.tsx';
 import { SwitchAnchorContext, useViewSwitch } from './assistant/useViewSwitch.ts';
 import { SwitchCapsule } from './assistant/SwitchCapsule.tsx';
 import { BirthdayDetail } from './BirthdayDetail.tsx';
-import { SwipeGuard, useDiscard } from './discardGuard.tsx';
+import { type EditorHold, SwipeGuard, useDiscard } from './discardGuard.tsx';
 import { useSheetStyles } from './editSheetShared.ts';
 import { EventEditForm } from './EventEditForm.tsx';
 import { FieldFlashContext, FlashView } from './FlashView.tsx';
@@ -772,6 +772,7 @@ const useTypingField = (initial: boolean, shut: boolean) => {
 export function EventEditSheet({
   birthday,
   calendars,
+  hold,
   initialKind,
   onCancel,
   onClose,
@@ -788,6 +789,8 @@ export function EventEditSheet({
   /** Present when opened from a birthday chip: a read-only detail, nothing to edit. */
   birthday?: BirthdayOccurrence | undefined;
   calendars: ReadonlyArray<CalendarInfo>;
+  /** What the host asks before something from outside takes this editor's place. */
+  hold?: Ref<EditorHold> | undefined;
   /** The kind to open on: a to-do for the Tasks tab's "+", or the detail sheet's Convert. */
   initialKind?: ItemKind | undefined;
   /**
@@ -949,6 +952,7 @@ export function EventEditSheet({
   // something: the form's changes, a share's drafts, words in the field.
   const discard = useDiscard({
     held: quick.held,
+    hold,
     onCancel: onCancel ?? onClose,
     onClose,
     open,
