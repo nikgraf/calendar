@@ -71,6 +71,7 @@ const google = (
   const asked: Array<{ readonly at: number; readonly what: string }> = [];
   const next = new Map<string, GcalEventsPage['items'] | 'broken' | 'not-found'>();
   const state = { down: false };
+  const taskLists = [{ id: 'list-1', title: 'My Tasks', updated: '2026-07-01T00:00:00.000Z' }];
   const broken = GoogleApiError.make({ message: 'no answer', status: 400 });
   const note = (what: string) =>
     Effect.map(Clock.currentTimeMillis, (at) => {
@@ -113,10 +114,7 @@ const google = (
   const tasks: GoogleTasksClientShape = {
     deleteTask: () => Effect.die('not used'),
     insertTask: () => Effect.die('not used'),
-    listTaskLists: () =>
-      Effect.as(note('task lists'), {
-        items: [{ id: 'list-1', title: 'My Tasks', updated: '2026-07-01T00:00:00.000Z' }],
-      }),
+    listTaskLists: () => Effect.map(note('task lists'), () => ({ items: [...taskLists] })),
     listTasks: () => Effect.as(note('tasks'), { items: [] }),
     moveTask: () => Effect.die('not used'),
     patchTask: () => Effect.die('not used'),
@@ -144,6 +142,7 @@ const google = (
     ),
     next,
     state,
+    taskLists,
   };
 };
 
@@ -445,6 +444,21 @@ describe('Pacing Google pulls', () => {
       expect(fake.askedAt('cal-2', 4140)).toEqual([5040, 5130]);
       expect(fake.askedAt('calendars in full', 0)).toEqual([5130]);
       expect(fake.askedAt('cal-1', 4140)).toEqual([5040]);
+    }).pipe(Effect.provide(fake.layer));
+  });
+
+  it.effect('a task list made elsewhere has the lists asked at every pass again', () => {
+    const fake = google();
+    return Effect.gen(function* () {
+      yield* seedAccount({ contacts: false, tasks: true });
+      yield* (yield* SyncEngine).start;
+      yield* settle;
+      // The lists are asked at 4320 and next at 5760.
+      yield* runUntil(4410);
+      fake.taskLists.push({ id: 'list-2', title: 'Trip', updated: '2026-07-02T00:00:00.000Z' });
+      yield* runUntil(6030);
+      // Someone is at work in the new list on another device.
+      expect(fake.askedAt('task lists', 4320)).toEqual([5760, 5850, 5940, 6030]);
     }).pipe(Effect.provide(fake.layer));
   });
 

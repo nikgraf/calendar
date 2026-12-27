@@ -1060,9 +1060,10 @@ const make: Effect.Effect<
       });
       const order: Array<TaskOrderEntry> = [];
       // Whether Google reported a change, for the pace: a task since the
-      // watermark, or a new order. The daily full listing names every task
-      // and says nothing of that.
-      let brought = false;
+      // watermark, a new order, or a list read for the first time (made
+      // on another device, where someone is filling it). The daily full
+      // listing names every task and says nothing of that.
+      let brought = watermark === null;
       let pageToken: string | undefined;
       do {
         const page = yield* withTransientRetry(
