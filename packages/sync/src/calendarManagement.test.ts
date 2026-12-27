@@ -1,4 +1,4 @@
-import { makeFakeAppleCalendarClient } from '@calendar/apple-calendar';
+import { AppleCalendarClient, makeFakeAppleCalendarClient } from '@calendar/apple-calendar';
 import {
   Account,
   APPLE_CALENDAR_ACCOUNT_ID,
@@ -12,6 +12,7 @@ import {
 import {
   AccountRepo,
   CalendarRepo,
+  DeviceSettingsRepo,
   EventRepo,
   PendingOpRepo,
   RejectedChangeRepo,
@@ -29,7 +30,7 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer, Scheduler } from 'effect';
+import { Deferred, Effect, Fiber, Layer, Scheduler } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { TestClock } from 'effect/testing';
 import { describe } from 'vite-plus/test';
@@ -334,6 +335,32 @@ describe('renameCalendar', () => {
     ),
   );
 
+  it.effect('takes along what was set to it while the provider was asked', () => {
+    const google = newGoogle();
+    const apple = newApple();
+    return Effect.gen(function* () {
+      yield* signIn;
+      const context = yield* Effect.context<DeviceSettingsRepo>();
+      const { renameCalendar: rename } = apple.client;
+      const slow = {
+        ...apple.client,
+        renameCalendar: (change: Parameters<typeof rename>[0]) =>
+          Effect.tap(rename(change), () =>
+            Effect.andThen(
+              writeMirrors([mirror]),
+              writeNewEventSettings({ calendar: familyRef }),
+            ).pipe(Effect.provideContext(context), Effect.orDie),
+          ),
+      };
+      yield* renameCalendar({ ...family, title: 'Home' }).pipe(
+        Effect.provideService(AppleCalendarClient, slow),
+      );
+      const homeRef = { ...familyRef, title: 'Home' };
+      expect((yield* readMirrors)[0]?.sources).toEqual([homeRef]);
+      expect((yield* readNewEventSettings).calendar).toEqual(homeRef);
+    }).pipe(noYield, Effect.provide(layerOf(google, apple)));
+  });
+
   it.effect('changes nothing when the new name would set the mirrors against each other', () =>
     scenario(({ apple }) =>
       Effect.gen(function* () {
@@ -547,6 +574,41 @@ describe('removeCalendar', () => {
         yield* TestClock.adjust('11 minutes');
         yield* engine.syncAll;
         expect((yield* calendarsNow).has(TEAM)).toBe(true);
+      }),
+    ),
+  );
+
+  it.effect('is not put back by a list that is being stored meanwhile', () =>
+    scenario(({ google }) =>
+      Effect.gen(function* () {
+        const engine = yield* SyncEngine;
+        const calendars = yield* CalendarRepo;
+        const { upsertMany } = calendars;
+        const started = yield* Deferred.make<void>();
+        // Holds the page back between the check and the store.
+        const held = CalendarRepo.of({
+          ...calendars,
+          upsertMany: (rows) =>
+            Deferred.succeed(started, undefined).pipe(
+              Effect.andThen(Effect.yieldNow),
+              Effect.andThen(Effect.yieldNow),
+              Effect.andThen(Effect.yieldNow),
+              Effect.andThen(upsertMany(rows)),
+            ),
+        });
+        google.namesRemovedCalendars = true;
+        yield* (yield* SyncStateRepo).remove('acc-1', 'calendarList');
+        const pass = yield* Effect.flatMap(SyncEngine, (slow) => slow.syncAll).pipe(
+          Effect.provide(SyncEngine.layer.pipe(Layer.provide(Layer.succeed(CalendarRepo, held))), {
+            local: true,
+          }),
+          Effect.forkChild,
+        );
+        yield* Deferred.await(started);
+        yield* engine.calendarRemoved(team);
+        yield* calendars.purge('acc-1', [TEAM]);
+        yield* Fiber.join(pass);
+        expect((yield* calendarsNow).has(TEAM)).toBe(false);
       }),
     ),
   );

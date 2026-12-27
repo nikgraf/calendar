@@ -122,26 +122,23 @@ export const renameCalendar = (target: CalendarTarget & { readonly title: string
       // Beside a namesake a use keeps the name: whose it is is unknown.
       const beside = twinsNamed(calendar.summary);
       const follows = {
-        byDefault: before.byDefault && !isAmbiguous({ byDefault: true, byMirror: false }, beside),
-        byMirror: before.byMirror && !isAmbiguous({ byDefault: false, byMirror: true }, beside),
+        byDefault: !isAmbiguous({ byDefault: true, byMirror: false }, beside),
+        byMirror: !isAmbiguous({ byDefault: false, byMirror: true }, beside),
       };
       const uses = {
-        byDefault: follows.byDefault || after.byDefault,
-        byMirror: follows.byMirror || after.byMirror,
+        byDefault: (before.byDefault && follows.byDefault) || after.byDefault,
+        byMirror: (before.byMirror && follows.byMirror) || after.byMirror,
       };
       if (isAmbiguous(uses, twinsNamed(title))) {
         return yield* nameInUse(title);
       }
       const now = yield* Clock.currentTimeMillis;
-      const renamed = Effect.map(readMirrors, (mirrors) =>
-        follows.byMirror && from !== undefined && to !== undefined
-          ? withCalendarRenamed(mirrors, from, to, now)
-          : mirrors,
-      );
-      const planned = yield* renamed;
-      const issue = follows.byMirror ? mirrorsIssue(planned) : undefined;
-      if (issue !== undefined) {
-        return yield* failed(issue);
+      if (from !== undefined && to !== undefined && before.byMirror && follows.byMirror) {
+        const planned = yield* readMirrors;
+        const issue = mirrorsIssue(withCalendarRenamed(planned, from, to, now));
+        if (issue !== undefined) {
+          return yield* failed(issue);
+        }
       }
       if (apple) {
         yield* (yield* AppleCalendarClient).renameCalendar({ calendarId: calendar.id, title });
@@ -156,16 +153,18 @@ export const renameCalendar = (target: CalendarTarget & { readonly title: string
         );
       }
       yield* calendarRepo.setSummary(account.id, calendar.id, title);
-      if (follows.byMirror) {
-        // Read again: Google took a moment, and a mirror may have changed.
-        const mirrors = yield* renamed;
-        yield* writeMirrors(mirrors);
+      if (from === undefined || to === undefined) {
+        return;
       }
-      if (follows.byDefault && from !== undefined && to !== undefined) {
-        const { byDefault } = yield* usesOf(from);
-        if (byDefault) {
-          yield* writeNewEventSettings({ calendar: to });
-        }
+      // Asked again: the provider took a moment, and a mirror or the default
+      // calendar may have been set to this one meanwhile.
+      const current = yield* usesOf(from);
+      if (current.byMirror && follows.byMirror) {
+        const mirrors = yield* readMirrors;
+        yield* writeMirrors(withCalendarRenamed(mirrors, from, to, now));
+      }
+      if (current.byDefault && follows.byDefault) {
+        yield* writeNewEventSettings({ calendar: to });
       }
     }),
   );

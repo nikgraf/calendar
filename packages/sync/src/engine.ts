@@ -310,36 +310,41 @@ const make: Effect.Effect<
                 syncToken: syncToken ?? undefined,
               }),
             );
-            // Read after the answer: a removal may have come meanwhile.
-            const wasRemoved = yield* removedLately;
-            const upserts = [];
-            for (const entry of page.items ?? []) {
-              // Birthdays render from the People API (with source and
-              // year); the read-only Birthdays calendar would show every
-              // one of them twice, so it is treated as deleted upstream.
-              if (entry.deleted || entry.id === GOOGLE_BIRTHDAYS_CALENDAR_ID) {
-                deletedIds.push(entry.id);
-                continue;
-              }
-              // From a replica that has not heard of the removal. No token is
-              // kept from such a list: a delta on it may never report the
-              // calendar gone.
-              if (wasRemoved(account.id, entry.id)) {
-                namesRemoved = true;
-                deletedIds.push(entry.id);
-                continue;
-              }
-              keptIds.push(entry.id);
-              upserts.push(
-                mapGcalCalendar(entry, {
-                  accountEmail: account.email,
-                  accountId: account.id,
-                  colorFromId,
-                  previousVisibility: previousVisibility.get(entry.id),
-                }),
-              );
-            }
-            yield* calendarRepo.upsertMany(upserts);
+            // Asked after the answer and stored in one transaction: a removal
+            // is recorded before this and seen, or purges what this stored.
+            yield* sql.withTransaction(
+              Effect.gen(function* () {
+                const wasRemoved = yield* removedLately;
+                const upserts = [];
+                for (const entry of page.items ?? []) {
+                  // Birthdays render from the People API (with source and
+                  // year); the read-only Birthdays calendar would show every
+                  // one of them twice, so it is treated as deleted upstream.
+                  if (entry.deleted || entry.id === GOOGLE_BIRTHDAYS_CALENDAR_ID) {
+                    deletedIds.push(entry.id);
+                    continue;
+                  }
+                  // From a replica that has not heard of the removal. No token is
+                  // kept from such a list: a delta on it may never report the
+                  // calendar gone.
+                  if (wasRemoved(account.id, entry.id)) {
+                    namesRemoved = true;
+                    deletedIds.push(entry.id);
+                    continue;
+                  }
+                  keptIds.push(entry.id);
+                  upserts.push(
+                    mapGcalCalendar(entry, {
+                      accountEmail: account.email,
+                      accountId: account.id,
+                      colorFromId,
+                      previousVisibility: previousVisibility.get(entry.id),
+                    }),
+                  );
+                }
+                yield* calendarRepo.upsertMany(upserts);
+              }),
+            );
             pageToken = page.nextPageToken;
             nextSyncToken = page.nextSyncToken ?? nextSyncToken;
           } while (pageToken !== undefined);
