@@ -413,7 +413,14 @@ describe('Search filters', () => {
       await cdp.waitUntil(fieldIs, field, text);
     };
 
-    await clear();
+    // Whatever an earlier test or try left open or set goes first.
+    if (await cdp.evaluate(($) => $.has('[aria-label="Edit filter"]'))) {
+      await cdp.pressEscape();
+      await cdp.waitUntil(($) => !$.has('[aria-label="Edit filter"]'));
+    }
+    if (await cdp.evaluate(($) => $.has('[data-testid="search-clear"]'))) {
+      await clear();
+    }
     await add('location');
     await typeKeys('search-filter-location', 'Café Hafen');
     await groupCount('upcoming', 1);

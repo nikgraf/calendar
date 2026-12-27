@@ -159,11 +159,12 @@ export const eventInDateRange = (
  */
 export const placeOnOneLine = (place: string): string => place.replaceAll(/\s*[\r\n]+\s*/gu, ' ');
 
-/** Folded, and any run of spaces or line breaks as one space: a place is searched as `placeOnOneLine` shows it. */
-const spaced = (value: string): string => foldSearchText(value).replaceAll(/\s+/gu, ' ');
+/** A place or a name as filters compare it: folded, and any run of spaces or line breaks as one space (`placeOnOneLine`). */
+export const foldFilterText = (value: string): string =>
+  foldSearchText(value).replaceAll(/\s+/gu, ' ').trim();
 
 const holds = (haystack: string | undefined, needle: string): boolean =>
-  haystack !== undefined && spaced(haystack).includes(spaced(needle));
+  haystack !== undefined && foldFilterText(haystack).includes(foldFilterText(needle));
 
 /**
  * The event answers every filter of the query (its words are matched

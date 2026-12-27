@@ -4,6 +4,7 @@ import {
   calendarKey,
   cleanSearchQuery,
   EMPTY_SEARCH_QUERY,
+  foldFilterText,
   type NamedEntry,
   namesStartedBy,
   searchDateLabel,
@@ -233,10 +234,11 @@ export const searchFieldSuggestions = ({
     });
   }
   for (const kind of ['person', 'place'] as const) {
-    const taken = kind === 'person' ? (query.people ?? []) : [query.location?.trim() ?? ''];
+    const set = kind === 'person' ? (query.people ?? []) : [query.location ?? ''];
+    const taken = new Set(set.map(foldFilterText));
     for (const offered of (results?.suggestions ?? []).filter((entry) => entry.kind === kind)) {
       const words = startedWords(named(offered.label, offered.value), terms);
-      if (words !== undefined && !taken.includes(offered.value)) {
+      if (words !== undefined && !taken.has(foldFilterText(offered.value))) {
         rows.push({
           id: `${kind}:${offered.value}`,
           kind,

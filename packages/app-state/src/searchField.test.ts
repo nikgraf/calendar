@@ -185,8 +185,8 @@ describe('searchFieldSuggestions', () => {
       terms: [],
     });
     expect(kinds(state)).toEqual([]);
-    // The place as it stands while it is typed, a space at its end.
-    const placed = { location: 'Figlmüller\nWollzeile 5 ', terms: [] };
+    // The place as its field gives it back while it is typed in: on one line, a space at its end.
+    const placed = { location: 'Figlmüller Wollzeile 5 ', terms: [] };
     expect(kinds(typed('figl'))).toEqual(['place:Figlmüller']);
     expect(kinds(setSearchFieldQuery(typed('figl'), placed))).toEqual([]);
     expect(kinds(typed(''))).toEqual([]);
