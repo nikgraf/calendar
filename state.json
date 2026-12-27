@@ -574,12 +574,6 @@
         "apps/ios/src/ui/EditorHost.tsx"
       ],
       "since": "2026-12-27T17:51:04.197Z"
-    },
-    "028": {
-      "files": [
-        "apps/desktop/renderer/onboarding/SetupDialog.tsx"
-      ],
-      "since": "2026-12-27T17:51:16.299Z"
     }
   },
   "stalled": [],
