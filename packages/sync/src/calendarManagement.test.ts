@@ -68,12 +68,12 @@ const newGoogle = (scopes: ReadonlyArray<string> = GOOGLE_SCOPES) =>
     scopes,
   });
 
-const appleCalendar = (id: string, title: string, isImmutable = false) => ({
+const appleCalendar = (id: string, title: string, isImmutable = false, sourceTitle = 'iCloud') => ({
   allowsModifications: !isImmutable,
   id,
   isDefault: false,
   isImmutable,
-  sourceTitle: 'iCloud',
+  sourceTitle,
   sourceType: 'calDAV' as const,
   title,
   type: 'calDAV' as const,
@@ -279,17 +279,57 @@ describe('renameCalendar', () => {
         expect(apple.state.calendars.get('ek-family')?.title).toBe('Family');
         // Nor may another take the name it is found by, renamed or new.
         const taking = { ...family, calendarId: 'ek-private', title: 'Family' };
-        const taken = [renameCalendar(taking), createCalendar({ kind: 'apple', title: 'Family' })];
-        for (const attempt of taken) {
-          const error = yield* Effect.flip(attempt);
-          expect(error.message).toContain('There is already a calendar “Family”');
-        }
+        const renaming = yield* Effect.flip(renameCalendar(taking));
+        const creating = yield* Effect.flip(createCalendar({ kind: 'apple', title: 'Family' }));
+        expect(renaming.message).toContain('There is already a calendar “Family”');
+        expect(creating.message).toContain('There is already a calendar “Family”');
         expect(apple.state.calendars.get('ek-private')?.title).toBe('Private');
         expect(apple.state.calls).not.toContain('createCalendar');
         // Found by nothing, two of a name are the person's business.
         yield* writeNewEventSettings({ calendar: 'lastUsed' });
         yield* renameCalendar(taking);
         expect(apple.state.calendars.get('ek-private')?.title).toBe('Family');
+      }),
+    ),
+  );
+
+  it.effect('leaves the default calendar on no name only a read-only namesake keeps', () =>
+    scenario(({ apple }) =>
+      Effect.gen(function* () {
+        apple.state.calendars.set('ek-shared', appleCalendar('ek-shared', 'Family', true));
+        yield* (yield* SyncEngine).syncAll;
+        yield* writeMirrors([mirror]);
+        yield* writeNewEventSettings({ calendar: familyRef });
+        yield* renameCalendar({ ...family, title: 'Home' });
+        // New events only ever went to the one that takes them.
+        const homeRef = { ...familyRef, title: 'Home' };
+        expect((yield* readNewEventSettings).calendar).toEqual(homeRef);
+        // The mirror may have read either.
+        expect((yield* readMirrors)[0]?.sources).toEqual([familyRef]);
+        apple.state.calendars.set('ek-other', appleCalendar('ek-other', 'Home', true));
+        yield* (yield* SyncEngine).syncAll;
+        yield* removeCalendar({ ...family, mode: 'delete' });
+        expect((yield* readNewEventSettings).calendar).toBe('lastUsed');
+      }),
+    ),
+  );
+
+  it.effect('a new calendar may have the name of one in another Apple account', () =>
+    scenario(({ apple }) =>
+      Effect.gen(function* () {
+        apple.state.calendars.set('ek-mac', appleCalendar('ek-mac', 'Work', false, 'On My Mac'));
+        yield* writeNewEventSettings({
+          calendar: { ...familyRef, source: 'On My Mac', title: 'Work' },
+        });
+        const create = createCalendar({ kind: 'apple', title: 'Work' });
+        // Without a default calendar it may be filed in either account.
+        expect((yield* Effect.flip(create)).message).toContain('already a calendar “Work”');
+        apple.state.calendars.set('ek-private', {
+          ...appleCalendar('ek-private', 'Private'),
+          isDefault: true,
+        });
+        yield* create;
+        expect(apple.state.calls).toContain('createCalendar');
       }),
     ),
   );
@@ -507,6 +547,18 @@ describe('removeCalendar', () => {
         yield* TestClock.adjust('11 minutes');
         yield* engine.syncAll;
         expect((yield* calendarsNow).has(TEAM)).toBe(true);
+      }),
+    ),
+  );
+
+  it.effect('keeps it away after the app was closed and opened again, too', () =>
+    scenario(({ google }) =>
+      Effect.gen(function* () {
+        google.namesRemovedCalendars = true;
+        yield* removeCalendar({ ...team, mode: 'delete' });
+        const opened = Effect.flatMap(SyncEngine, (engine) => engine.syncAll);
+        yield* opened.pipe(Effect.provide(SyncEngine.layer, { local: true }));
+        expect((yield* calendarsNow).has(TEAM)).toBe(false);
       }),
     ),
   );

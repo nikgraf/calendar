@@ -4,8 +4,10 @@ import {
   APPLE_CALENDAR_ACCOUNT_ID,
   APPLE_DEFAULT_SOURCE,
   errorMessage,
+  type MirrorCalendarRef,
+  mirrorRefKey,
 } from '@calendar/core';
-import { AccountRepo, CalendarRepo, DeviceSettingsRepo } from '@calendar/db';
+import { AccountRepo, DeviceSettingsRepo } from '@calendar/db';
 import { GoogleCalendarClient, grantsCalendarManagement, TokenStore } from '@calendar/google';
 import { Effect, Schema } from 'effect';
 import { readNewEventSettings } from './deviceSettings.ts';
@@ -30,15 +32,30 @@ export class CalendarChangeError extends Schema.Error<
   reason: Schema.Literals(['failed', 'needsSignIn']),
 }) {}
 
-/** The calendars the mirrors and the default calendar name. */
-export const namedCalendars = Effect.gen(function* () {
-  const { calendar } = yield* readNewEventSettings;
-  const mirrors = yield* readMirrors;
-  return [
-    ...(calendar === 'lastUsed' ? [] : [calendar]),
-    ...mirrors.flatMap((mirror) => [mirror.destination, ...mirror.sources]),
-  ];
-});
+/** What finds a calendar by the name `ref` gives it: the default calendar, a mirror. */
+export const usesOf = (ref: MirrorCalendarRef) =>
+  Effect.gen(function* () {
+    const key = mirrorRefKey(ref);
+    const { calendar } = yield* readNewEventSettings;
+    const mirrors = yield* readMirrors;
+    return {
+      byDefault: calendar !== 'lastUsed' && mirrorRefKey(calendar) === key,
+      byMirror: mirrors.some((mirror) =>
+        [mirror.destination, ...mirror.sources].some((other) => mirrorRefKey(other) === key),
+      ),
+    };
+  });
+
+/**
+ * Whether a use by name is left guessing beside these other calendars of
+ * that name. A mirror may read any of them; new events only go to one that
+ * takes them (`placeDefaultCalendar`).
+ */
+export const isAmbiguous = (
+  uses: { readonly byDefault: boolean; readonly byMirror: boolean },
+  twins: ReadonlyArray<{ readonly writable: boolean }>,
+): boolean =>
+  (uses.byMirror && twins.length > 0) || (uses.byDefault && twins.some((twin) => twin.writable));
 
 /**
  * An Apple calendar is found again by its name (`mirrorRefKey`), so a
@@ -50,21 +67,38 @@ export const nameInUse = (title: string): CalendarChangeError =>
     reason: 'failed',
   });
 
-/** Fails when a new Apple calendar may not have this name (`nameInUse`). */
+/**
+ * Fails when a new Apple calendar may not have this name (`nameInUse`).
+ * EventKit's bridge files it beside the default calendar when that account
+ * takes calendars, and otherwise in the first that does, so then every
+ * account counts.
+ */
 export const appleNameFree = (title: string) =>
   Effect.gen(function* () {
-    const taken = (yield* (yield* CalendarRepo).list(APPLE_CALENDAR_ACCOUNT_ID)).some(
-      (calendar) => calendar.summary === title,
+    const calendars = yield* (yield* AppleCalendarClient).listCalendars;
+    const beside = calendars.find(
+      (calendar) =>
+        calendar.isDefault && (calendar.sourceType === 'calDAV' || calendar.sourceType === 'local'),
     );
-    if (
-      taken &&
-      (yield* namedCalendars).some((ref) => ref.kind === 'apple' && ref.title === title)
-    ) {
-      return yield* nameInUse(title);
+    const named = calendars.filter(
+      (calendar) =>
+        calendar.title === title &&
+        (beside === undefined || calendar.sourceTitle === beside.sourceTitle),
+    );
+    for (const source of new Set(named.map((calendar) => calendar.sourceTitle))) {
+      const uses = yield* usesOf({ kind: 'apple', source: source || APPLE_DEFAULT_SOURCE, title });
+      const twins = named
+        .filter((calendar) => calendar.sourceTitle === source)
+        .map((calendar) => ({ writable: calendar.allowsModifications }));
+      if (isAmbiguous(uses, twins)) {
+        return yield* nameInUse(title);
+      }
     }
   }).pipe(
-    Effect.catchTag('SqlError', (error) =>
-      Effect.fail(CalendarChangeError.make({ message: error.message, reason: 'failed' })),
+    Effect.mapError((error) =>
+      Schema.is(CalendarChangeError)(error)
+        ? error
+        : CalendarChangeError.make({ message: errorMessage(error), reason: 'failed' }),
     ),
   );
 
@@ -129,7 +163,6 @@ export const createCalendar = (
   CalendarChangeError,
   | AccountRepo
   | AppleCalendarClient
-  | CalendarRepo
   | DeviceSettingsRepo
   | GoogleCalendarClient
   | SyncEngine

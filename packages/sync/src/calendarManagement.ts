@@ -6,7 +6,7 @@ import {
   type CalendarRemoval,
   DEFAULT_NEW_EVENT_SETTINGS,
   errorMessage,
-  type MirrorCalendarRef,
+  isCalendarWritable,
   mirrorRefKey,
   mirrorsIssue,
   type PendingOp,
@@ -23,9 +23,10 @@ import { EventMutations } from './mutations.ts';
 import {
   CalendarChangeError,
   googleAccountForCalendars,
-  namedCalendars,
+  isAmbiguous,
   nameInUse,
   notAllowedToChange,
+  usesOf,
 } from './newCalendar.ts';
 
 /**
@@ -109,23 +110,36 @@ export const renameCalendar = (target: CalendarTarget & { readonly title: string
       const apple = calendar.provider === 'apple';
       const from = portableCalendarRef(calendar, account);
       const to = from === undefined ? undefined : { ...from, title };
-      const named = (yield* namedCalendars).map(mirrorRefKey);
-      const isNamed = (ref: MirrorCalendarRef | undefined): boolean =>
-        ref !== undefined && named.includes(mirrorRefKey(ref));
-      // A namesake keeps the name the refs use: whose they are is unknown.
-      const follows =
-        isNamed(from) && (!apple || appleTwinsOf(calendar, calendar.summary, stored).length === 0);
-      if (apple && (follows || isNamed(to)) && appleTwinsOf(calendar, title, stored).length > 0) {
+      const twinsNamed = (name: string) =>
+        apple
+          ? appleTwinsOf(calendar, name, stored).map((twin) => ({
+              writable: isCalendarWritable(twin),
+            }))
+          : [];
+      const unused = { byDefault: false, byMirror: false };
+      const before = from === undefined ? unused : yield* usesOf(from);
+      const after = to === undefined ? unused : yield* usesOf(to);
+      // Beside a namesake a use keeps the name: whose it is is unknown.
+      const beside = twinsNamed(calendar.summary);
+      const follows = {
+        byDefault: before.byDefault && !isAmbiguous({ byDefault: true, byMirror: false }, beside),
+        byMirror: before.byMirror && !isAmbiguous({ byDefault: false, byMirror: true }, beside),
+      };
+      const uses = {
+        byDefault: follows.byDefault || after.byDefault,
+        byMirror: follows.byMirror || after.byMirror,
+      };
+      if (isAmbiguous(uses, twinsNamed(title))) {
         return yield* nameInUse(title);
       }
       const now = yield* Clock.currentTimeMillis;
       const renamed = Effect.map(readMirrors, (mirrors) =>
-        follows && from !== undefined && to !== undefined
+        follows.byMirror && from !== undefined && to !== undefined
           ? withCalendarRenamed(mirrors, from, to, now)
           : mirrors,
       );
       const planned = yield* renamed;
-      const issue = follows ? mirrorsIssue(planned) : undefined;
+      const issue = follows.byMirror ? mirrorsIssue(planned) : undefined;
       if (issue !== undefined) {
         return yield* failed(issue);
       }
@@ -142,12 +156,14 @@ export const renameCalendar = (target: CalendarTarget & { readonly title: string
         );
       }
       yield* calendarRepo.setSummary(account.id, calendar.id, title);
-      if (follows && from !== undefined && to !== undefined) {
+      if (follows.byMirror) {
         // Read again: Google took a moment, and a mirror may have changed.
         const mirrors = yield* renamed;
         yield* writeMirrors(mirrors);
-        const { calendar: chosen } = yield* readNewEventSettings;
-        if (chosen !== 'lastUsed' && mirrorRefKey(chosen) === mirrorRefKey(from)) {
+      }
+      if (follows.byDefault && from !== undefined && to !== undefined) {
+        const { byDefault } = yield* usesOf(from);
+        if (byDefault) {
           yield* writeNewEventSettings({ calendar: to });
         }
       }
@@ -188,7 +204,7 @@ const forgetDefault = (account: Account, calendar: CalendarInfo) =>
     const stored = yield* (yield* CalendarRepo).list(account.id);
     if (
       calendar.provider === 'google' ||
-      appleTwinsOf(calendar, calendar.summary, stored).length === 0
+      !appleTwinsOf(calendar, calendar.summary, stored).some(isCalendarWritable)
     ) {
       yield* writeNewEventSettings(DEFAULT_NEW_EVENT_SETTINGS);
     }

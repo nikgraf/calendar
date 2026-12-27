@@ -66,6 +66,7 @@ import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { AppleCalendarEvents, deviceTimeZone } from './appleCalendarEvents.ts';
 import { applyPendingVisibility as applyImportedVisibility } from './importedVisibility.ts';
+import { readRemovedCalendars, writeRemovedCalendars } from './deviceSettings.ts';
 import { EventMutations } from './mutations.ts';
 import { makeHeldEvents } from './heldEvents.ts';
 import { makeHeldTasks } from './heldTasks.ts';
@@ -174,7 +175,7 @@ export interface SyncEngineShape {
   readonly calendarRemoved: (calendar: {
     readonly accountId: string;
     readonly calendarId: string;
-  }) => Effect.Effect<void>;
+  }) => Effect.Effect<void, SqlError>;
   /**
    * Runs `effect` while no sync pass does, and holds the next pass off
    * until it is done. A calendar mirror writes its Google copies and their
@@ -246,6 +247,7 @@ const make: Effect.Effect<
   const calendarRepo = yield* CalendarRepo;
   const contactRepo = yield* ContactRepo;
   const eventRepo = yield* EventRepo;
+  const deviceSettingsRepo = yield* DeviceSettingsRepo;
   const pendingOpRepo = yield* PendingOpRepo;
   const rejectedChangeRepo = yield* RejectedChangeRepo;
   const taken = { eventRepo, pendingOpRepo };
@@ -266,10 +268,13 @@ const make: Effect.Effect<
   const applyPendingVisibility = (account: Account): Effect.Effect<void, SqlError> =>
     Effect.asVoid(Effect.provide(applyImportedVisibility(account), pendingVisibilityContext));
 
-  /** Calendars the app removed, to when the list is believed about them again. */
-  const removedUntil = new Map<string, number>();
-  const wasRemoved = (accountId: string, calendarId: string, now: number): boolean =>
-    (removedUntil.get(`${accountId}:${calendarId}`) ?? 0) > now;
+  /** Whether the app removed the calendar so lately that Google's list may still name it. */
+  const removedLately: Effect.Effect<(accountId: string, calendarId: string) => boolean, SqlError> =
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const removed = yield* readRemovedCalendars(now);
+      return (accountId: string, calendarId: string) => `${accountId}:${calendarId}` in removed;
+    }).pipe(Effect.provideService(DeviceSettingsRepo, deviceSettingsRepo));
 
   const syncCalendarList = (account: Account): Effect.Effect<void, SyncError> =>
     Effect.gen(function* () {
@@ -305,6 +310,8 @@ const make: Effect.Effect<
                 syncToken: syncToken ?? undefined,
               }),
             );
+            // Read after the answer: a removal may have come meanwhile.
+            const wasRemoved = yield* removedLately;
             const upserts = [];
             for (const entry of page.items ?? []) {
               // Birthdays render from the People API (with source and
@@ -317,7 +324,7 @@ const make: Effect.Effect<
               // From a replica that has not heard of the removal. No token is
               // kept from such a list: a delta on it may never report the
               // calendar gone.
-              if (wasRemoved(account.id, entry.id, now)) {
+              if (wasRemoved(account.id, entry.id)) {
                 namesRemoved = true;
                 deletedIds.push(entry.id);
                 continue;
@@ -1488,8 +1495,8 @@ const make: Effect.Effect<
           holdingQueue(
             Effect.gen(function* () {
               // Removed while this pass was at the calendars before it.
-              const now = yield* Clock.currentTimeMillis;
-              if (!wasRemoved(account.id, calendar.id, now)) {
+              const wasRemoved = yield* removedLately;
+              if (!wasRemoved(account.id, calendar.id)) {
                 yield* syncEvents(account, calendar.id, calendar.timeZone);
               }
             }),
@@ -1652,9 +1659,14 @@ const make: Effect.Effect<
 
   return {
     calendarRemoved: ({ accountId, calendarId }) =>
-      Effect.map(Clock.currentTimeMillis, (now) => {
-        removedUntil.set(`${accountId}:${calendarId}`, now + REMOVED_CALENDAR_MS);
-      }),
+      Effect.gen(function* () {
+        const now = yield* Clock.currentTimeMillis;
+        const removed = yield* readRemovedCalendars(now);
+        yield* writeRemovedCalendars({
+          ...removed,
+          [`${accountId}:${calendarId}`]: now + REMOVED_CALENDAR_MS,
+        });
+      }).pipe(Effect.provideService(DeviceSettingsRepo, deviceSettingsRepo)),
     exclusive: (effect) => gate.withPermits(1)(effect),
     requestSync,
     requestSyncNow: Effect.andThen(mutations.retryPendingOps, requestSync),
