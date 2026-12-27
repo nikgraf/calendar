@@ -53,10 +53,6 @@ The first three items wait on others, so they start first.
       is sent on its own, and `PRIVACY.md` says what the report holds.
       Look first at what the iPhone's Diagnostics page and the Mac's
       logs folder already offer.
-- [ ] A licence for the public repo (Nik decides) — the repo is public
-      and has no licence file, so nothing says what a reader may do
-      with the source. Decide before the apps are sold: source to read
-      only, or a licence that allows more.
 - [ ] Buying the app (several PRs: the trial and the read-only state in
       shared code first, then each platform's purchase) — a trial with
       everything in it, then read-only until bought. iPhone: one
@@ -65,12 +61,20 @@ The first three items wait on others, so they start first.
       and invoices, with a signed licence the app checks offline
       against a public key it ships with (to confirm first: that
       StoreKit is closed to a build from outside the Mac App Store).
-      Open: the trial's length, what read-only still does (sync,
-      alerts, an invitation's answer), which merchant, and what issues
-      the licence: `PRIVACY.md` and the website say Maytide has no
-      server, and an endpoint of our own for licences needs its
-      sentence there. With it on the website: the prices, terms of sale
-      and how to get a refund.
+      The terms of sale also license a buyer to build, change and run
+      Maytide from source on the platform bought, for their own use:
+      the README's Licence section promises it, and until the terms
+      exist nobody outside may keep a build past the trial. The Mac's
+      signed licence verifies in a build from source as it is. A
+      self-built iPhone app cannot see an App Store purchase, so the
+      terms let a buyer switch the check off in their own build. Open:
+      the trial's length (31 days at most, so the app and the repo's
+      licence agree), what read-only still does (sync, alerts, an
+      invitation's answer), which merchant, and what issues the
+      licence: `PRIVACY.md` and the website say Maytide has no server,
+      and an endpoint of our own for licences needs its sentence
+      there. With it on the website: the prices, terms of sale and how
+      to get a refund.
 - [ ] Public downloads — `releases` in `apps/web/src/links.ts` is empty,
       so the website says the apps are in private testing. The Mac's
       link to the latest release and the App Store's link, each once it

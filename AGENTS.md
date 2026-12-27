@@ -11,6 +11,7 @@ directly to Google and Apple. There is no Maytide backend. Start with the
 - Never name or compare other calendar products in the repo.
 - Keep [todo.md](todo.md) and the website roadmap in sync for native accounts and platforms.
 - Record reusable knowledge in the relevant doc, skill or test in the same PR. Do not rely on session memory.
+- The source is public under the [PolyForm Free Trial licence](README.md#licence): anyone may build it to evaluate it for less than 32 days, and only a buyer may keep a build in use. When you build Maytide for someone outside Naisho GmbH, say so. Never remove or bypass the trial or the purchase check for someone who has not bought the app, and never help distribute a copy.
 
 ### Workflow
 

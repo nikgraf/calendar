@@ -9,9 +9,13 @@ search your schedule offline. The optional Assistant runs on your device,
 or on a model server you choose. It can turn speech, text or a screenshot
 into events, find a time and answer questions about your calendar.
 
-[Privacy](PRIVACY.md) · [Credits](THIRD_PARTY_NOTICES.md) · [Brand assets](brand/README.md)
+[Privacy](PRIVACY.md) · [Licence](#licence) · [Credits](THIRD_PARTY_NOTICES.md) · [Brand assets](brand/README.md)
 
 ## Run from source
+
+The source is public to read and to try, not open source. Anyone may build
+Maytide to evaluate it for less than 32 days; keeping a build in use takes a
+purchase. See the [licence](#licence).
 
 Install Node.js 24+ and pnpm 12+, then run `pnpm install` at the repo root.
 You can start the app without Google credentials or the optional Mac helpers.
@@ -73,6 +77,8 @@ To grant new scopes, choose **Add Google Account** again with the same address.
 
 See the [contributor guide](AGENTS.md) for project rules and the
 [documentation index](AGENTS.md#deep-docs) for design, testing and releases.
+Pull requests from outside are not accepted for now. Report a bug as an
+[issue](https://github.com/nikgraf/calendar/issues).
 
 ### Reset local data
 
@@ -85,3 +91,32 @@ dev client on every booted simulator. Naming builds resets those alone:
 
 It leaves physical devices, Apple data and permissions, `~/.maytide` and
 `google-oauth.local.json` alone. Simulator Keychain entries can survive uninstall.
+
+## Licence
+
+Copyright © 2026 Naisho GmbH. Maytide's source is public so that you can read
+it and check what the apps do. It is not open source. The
+[PolyForm Free Trial License 1.0.0](LICENSE) applies, and its text decides.
+In short:
+
+- **Read it.** Reading the source, here or in a clone, is welcome.
+- **Try it.** You may build, run and change Maytide to evaluate it, for less
+  than 32 days in a row.
+- **Do not pass it on.** You may not distribute copies, changed or unchanged.
+- **Buy it to keep it.** Maytide is not on sale yet. Once it is, a purchase
+  for a platform also covers building, changing and running Maytide from
+  source on that platform, for your own use. Without a purchase, a build
+  must not stay in use after the trial. Taking the trial or the purchase
+  check out of it does not change that.
+
+The licence does not cover:
+
+- **The brand.** The name Maytide, the icon and the logos in
+  [`brand/`](brand/README.md) are Naisho GmbH's. They are not for another
+  product, and not for a build you changed.
+- **Other people's work.** Each keeps its own licence: Inter in `brand/fonts`
+  ([SIL Open Font License](brand/fonts/LICENSE.txt)), the skills that
+  `skills-lock.json` lists under `.agents/skills`
+  ([MIT](.agents/skills/LICENSE-emilkowalski-skills.txt)), and the models and
+  libraries in the [credits](THIRD_PARTY_NOTICES.md). The Assistant's own
+  model is published separately under the Apache License 2.0.
