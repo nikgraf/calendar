@@ -8,7 +8,8 @@ import {
   type Pulled,
   scopesOfOp,
   TASKS_PACE_SCOPE,
-  unpaced,
+  stronger,
+  UNPACED,
   type Urgency,
 } from './pacing.ts';
 
@@ -136,19 +137,30 @@ describe('scopesOfOp', () => {
   });
 });
 
-describe('unpaced', () => {
-  it('asks every scope at every pass of the interval', () => {
-    const paces = unpaced(30_000);
-    for (const each of [paces.calendars, paces.contacts, paces.tasks]) {
-      expect(
-        isDue({
-          ceilingMs: undefined,
-          nowMs: 10 * 60 * MINUTE,
-          pace: each,
-          pulled: { changedAt: 0, pulledAt: 10 * 60 * MINUTE - 30_000 },
-          urgency: 'paced',
-        }),
-      ).toBe(true);
+describe('UNPACED', () => {
+  it('asks every scope at every pass, one read a moment ago too', () => {
+    for (const each of [UNPACED.calendars, UNPACED.contacts, UNPACED.tasks]) {
+      for (const urgency of ['paced', 'returned'] as const) {
+        expect(
+          isDue({
+            ceilingMs: undefined,
+            nowMs: 10 * 60 * MINUTE,
+            pace: each,
+            pulled: { changedAt: 0, pulledAt: 10 * 60 * MINUTE - 1000 },
+            urgency,
+          }),
+        ).toBe(true);
+      }
     }
+  });
+});
+
+describe('stronger', () => {
+  it('keeps the reason that asks for more', () => {
+    expect(stronger('paced', 'returned')).toBe('returned');
+    expect(stronger('returned', 'paced')).toBe('returned');
+    expect(stronger('returned', 'all')).toBe('all');
+    expect(stronger('all', 'paced')).toBe('all');
+    expect(stronger('paced', 'paced')).toBe('paced');
   });
 });

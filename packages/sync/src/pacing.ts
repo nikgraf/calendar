@@ -36,9 +36,10 @@ export const DEFAULT_SYNC_PACES: SyncPacesShape = {
 };
 
 /** Every scope at every pass, as before pacing: for a suite that watches a pull land. */
-export const unpaced = (intervalMs: number): SyncPacesShape => {
-  const pace = { max: intervalMs, min: intervalMs };
-  return { calendars: pace, contacts: pace, tasks: pace };
+export const UNPACED: SyncPacesShape = {
+  calendars: { max: 0, min: 0 },
+  contacts: { max: 0, min: 0 },
+  tasks: { max: 0, min: 0 },
 };
 
 /** A pull waits this share of the time its scope has been quiet. */
@@ -59,6 +60,12 @@ export interface Pulled {
  * iPhone's background refresh).
  */
 export type Urgency = 'all' | 'paced' | 'returned';
+
+const URGENCY_RANK: Record<Urgency, number> = { all: 2, paced: 0, returned: 1 };
+
+/** The one of two reasons for a pass that asks for more. */
+export const stronger = (one: Urgency, other: Urgency): Urgency =>
+  URGENCY_RANK[one] >= URGENCY_RANK[other] ? one : other;
 
 export const isDue = (options: {
   /** A scope something needs fresher than its pace: never older than this. */

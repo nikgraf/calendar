@@ -171,13 +171,14 @@ the soonest again. It is always read when:
 - it was never read, or its sync state is missing or not `idle` (a failed or cut-short pull, a calendar that came back);
 - a queued change writes to it, or one left the queue since the last pass, however it left;
 - the pass reads everything (`syncAll`): Sync now, an invitation answer, a new calendar and the background refresh;
-- the person came back to the app (`requestSyncNow`) and it was last read 90 seconds ago or more;
-- a mirror uses it. Mirrors name their calendars and task accounts with `keepFresh`, and those are read within half of the mirrors' five minutes.
+- the person came back to the app (`requestSyncNow`) and it was last read at least its soonest time ago;
+- a mirror uses it. Mirrors name their calendars and task accounts with `keepFresh`. Those are read within half of the mirrors' five minutes, and at once when a new mirror names older data;
+- a pass that read everything, or one for a return to the app, failed or was cut short for its account. The next pass reads what that one owed.
 
 The calendar palette is read only when a calendar-list page has an entry to
 color. Pacing state lives in memory, so every launch reads everything once.
 The live suites' shorter interval (`CALENDAR_SYNC_INTERVAL_MS`,
-`EXPO_PUBLIC_CALENDAR_SYNC_INTERVAL_MS`) also sets every pace to it.
+`EXPO_PUBLIC_CALENDAR_SYNC_INTERVAL_MS`) also switches pacing off.
 While the app stays open and untouched, a change made elsewhere to a quiet
 calendar can take up to its latest time to show. Reads through the agent
 gateway see the same data.

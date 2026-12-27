@@ -78,6 +78,7 @@ import {
   type Pace,
   type Pulled,
   scopesOfOp,
+  stronger,
   type SyncPacesShape,
   TASKS_PACE_SCOPE,
   type Urgency,
@@ -131,7 +132,7 @@ export const SyncInterval = Context.Reference<Duration.Input>('sync/SyncInterval
 /**
  * How long a quiet calendar, the task lists and the contacts wait between
  * pulls (pacing.ts). The suites that override `SyncInterval` set it to
- * `unpaced`, so every pass asks everything as their waits expect.
+ * `UNPACED`, so every pass asks everything as their waits expect.
  */
 export const SyncPaces = Context.Reference<SyncPacesShape>('sync/SyncPaces', {
   defaultValue: () => DEFAULT_SYNC_PACES,
@@ -306,14 +307,21 @@ const make: Effect.Effect<
   let ceilings: ReadonlyMap<string, number> = new Map();
   // The scopes queued changes wrote to at the last pass (see syncPass).
   let heldLast: ReadonlySet<string> = new Set();
+  // What a pass was to read beyond the pace (`returned`, `all`) and did
+  // not finish reading: for a pass that ended before its accounts, and
+  // for each account whose own pass failed or was cut short. The next
+  // pass reads it, whatever that one runs for.
+  let unfinished: Urgency = 'paced';
+  const owed = new Map<string, Urgency>();
   /**
    * Runs `pull`, which answers whether it brought anything, when its
    * scope is due: by its pace, because a queued change of ours writes to
    * it (`held`: the pull is what settles a write whose answer was lost),
    * or because it has no settled sync state — never pulled, emptied by a
    * calendar that came back or contacts that were dropped, or left by a
-   * pull that failed or was cut short. A pull that fails records nothing,
-   * so the next pass tries again.
+   * pull that failed or was cut short. A pull that fails records nothing:
+   * what was due stays due, and what only this pass's urgency made due is
+   * `owed` to the next (syncPass).
    */
   const paced = <E>(
     at: PassAt,
@@ -1644,6 +1652,8 @@ const make: Effect.Effect<
       .withPermits(1)(
         Effect.gen(function* () {
           const nowMs = yield* Clock.currentTimeMillis;
+          const wanted = stronger(urgency, unfinished);
+          unfinished = wanted;
           // Once a pass, also with nothing to sync: a rejected change leaves
           // its list after 30 days though no other joins it and the app
           // stays open.
@@ -1670,6 +1680,16 @@ const make: Effect.Effect<
           }
           heldLast = heldNow;
           const accounts = yield* accountRepo.list;
+          // From here each account carries what it is owed itself.
+          for (const account of accounts) {
+            const more = stronger(wanted, owed.get(account.id) ?? 'paced');
+            if (account.provider !== 'apple' && account.status === 'ok' && more !== 'paced') {
+              owed.set(account.id, more);
+            } else {
+              owed.delete(account.id);
+            }
+          }
+          unfinished = 'paced';
           for (const account of accounts) {
             if (account.provider === 'apple') {
               // Always attempted: the status check is what heals a
@@ -1691,7 +1711,19 @@ const make: Effect.Effect<
             const held = new Set(
               queued.filter((op) => op.accountId === account.id).flatMap(scopesOfOp),
             );
-            yield* syncAccount({ account, held, urgency }).pipe(
+            // Mac awake before its network, a request that fails: the
+            // scopes a return to the app or Sync now asked for are not
+            // young enough for the timer's next pass to leave them.
+            yield* syncAccount({
+              account,
+              held,
+              urgency: owed.get(account.id) ?? 'paced',
+            }).pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  owed.delete(account.id);
+                }),
+              ),
               Effect.catchTag('ReauthRequiredError', () =>
                 accountRepo.setStatus(account.id, 'reauth_required'),
               ),
@@ -1805,10 +1837,12 @@ const make: Effect.Effect<
   return {
     exclusive: (effect) => gate.withPermits(1)(effect),
     keepFresh: ({ calendars, taskAccounts, withinMs }) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
+        const nowMs = yield* Clock.currentTimeMillis;
         // Asked at half the bound: a pass that comes a tick late, or takes
         // a while, still holds it.
         const wait = withinMs / 2;
+        const before = ceilings;
         ceilings = new Map([
           ...calendars.map(
             (calendar) =>
@@ -1816,6 +1850,16 @@ const make: Effect.Effect<
           ),
           ...taskAccounts.map((accountId) => [paceKey(accountId, TASKS_PACE_SCOPE), wait] as const),
         ]);
+        // A mirror just saved or switched on, over a scope last read
+        // longer ago than that: read now, not at the timer's next pass,
+        // or the mirror waits that long for data it trusts.
+        const stale = [...ceilings.keys()].some((key) => {
+          const pulledAt = pulls.get(key)?.pulledAt ?? null;
+          return !before.has(key) && (pulledAt === null || nowMs - pulledAt >= wait);
+        });
+        if (stale) {
+          yield* requestSync;
+        }
       }),
     requestSync,
     requestSyncNow: Effect.andThen(

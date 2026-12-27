@@ -9,6 +9,7 @@ import { Account } from '@calendar/core';
 import { AccountRepo, PendingOpRepo, reposLayer, runMigrations } from '@calendar/db';
 import {
   ApiUnavailableError,
+  GoogleApiError,
   type GcalCalendarListPage,
   type GcalEventsPage,
   GoogleCalendarClient,
@@ -57,7 +58,9 @@ const timedItem = (id: string, hour: number) => ({
 /**
  * Google with two calendars, one task list and no contacts, that notes
  * what it was asked and when (in seconds on the test clock). `next` is
- * what a calendar's next pull brings, or `'not-found'` for a 404.
+ * what a calendar's next pull brings, `'not-found'` for a 404 or
+ * `'broken'` for a failure that says nothing. While `down`, the calendar
+ * list fails too.
  */
 const google = (
   options: {
@@ -66,7 +69,9 @@ const google = (
   } = {},
 ) => {
   const asked: Array<{ readonly at: number; readonly what: string }> = [];
-  const next = new Map<string, GcalEventsPage['items'] | 'not-found'>();
+  const next = new Map<string, GcalEventsPage['items'] | 'broken' | 'not-found'>();
+  const state = { down: false };
+  const broken = GoogleApiError.make({ message: 'no answer', status: 400 });
   const note = (what: string) =>
     Effect.map(Clock.currentTimeMillis, (at) => {
       asked.push({ at: at / 1000, what });
@@ -78,19 +83,27 @@ const google = (
     insertCalendar: () => Effect.die('not used'),
     insertEvent: () => Effect.die('not used'),
     listCalendars: ({ syncToken }) =>
-      Effect.as(
-        note(syncToken ? 'calendars' : 'calendars in full'),
-        syncToken
-          ? { items: [], nextSyncToken: 'list-2' }
-          : { items: calendars, nextSyncToken: 'list-1' },
+      Effect.flatMap(note(syncToken ? 'calendars' : 'calendars in full'), () =>
+        state.down
+          ? Effect.fail(broken)
+          : Effect.succeed(
+              syncToken
+                ? { items: [], nextSyncToken: 'list-2' }
+                : { items: calendars, nextSyncToken: 'list-1' },
+            ),
       ),
     listEvents: ({ calendarId }) =>
-      Effect.flatMap(note(calendarId), () => {
+      Effect.gen(function* () {
+        yield* note(calendarId);
         const items = next.get(calendarId) ?? [];
         next.delete(calendarId);
-        return items === 'not-found'
-          ? Effect.fail(NotFoundError.make({ resource: calendarId }))
-          : Effect.succeed({ items, nextSyncToken: 'events-1' });
+        if (items === 'broken') {
+          return yield* broken;
+        }
+        if (items === 'not-found') {
+          return yield* NotFoundError.make({ resource: calendarId });
+        }
+        return { items, nextSyncToken: 'events-1' };
       }),
     moveEvent: () => Effect.die('unexpected move'),
     patchCalendarListEntry: () => Effect.die('unexpected calendarList patch'),
@@ -130,6 +143,7 @@ const google = (
       Layer.provideMerge(Layer.succeed(GooglePeopleClient, people)),
     ),
     next,
+    state,
   };
 };
 
@@ -263,9 +277,11 @@ describe('Pacing Google pulls', () => {
         eventId: 'evt-1',
       });
       yield* settle;
-      yield* runUntil(4950);
-      expect(fake.askedAt('cal-1', 4140)).toEqual([4320, 4410, 4500, 4590, 4680, 4770, 4860, 4950]);
-      expect(fake.askedAt('cal-2', 4140)).toEqual([]);
+      // Two hours on, the tries are half an hour apart: the last at 9990.
+      yield* runUntil(GIVEN_UP);
+      const everyPass = Array.from({ length: 17 }, (_, pass) => 10_080 + pass * 90);
+      expect(fake.askedAt('cal-1', 9990)).toEqual(everyPass);
+      expect(fake.askedAt('cal-2', 9990)).toEqual([10_440, 11_340]);
     }).pipe(Effect.provide(fake.layer));
   });
 
@@ -333,6 +349,80 @@ describe('Pacing Google pulls', () => {
       yield* engine.keepFresh({ calendars: [], taskAccounts: [], withinMs: 5 * 60_000 });
       yield* runUntil(9000);
       expect(fake.askedAt('cal-2', 7200)).toEqual([8100, 9000]);
+    }).pipe(Effect.provide(fake.layer));
+  });
+
+  it.effect('a mirror named over a calendar read long ago has it read at once', () => {
+    const fake = google();
+    return Effect.gen(function* () {
+      const engine = yield* started;
+      // Last read at 4140, next due at 5040.
+      yield* runUntil(4410);
+      const mirrored = {
+        calendars: [{ accountId: 'acc-1', calendarId: 'cal-2' }],
+        taskAccounts: [],
+        withinMs: 5 * 60_000,
+      };
+      yield* engine.keepFresh(mirrored);
+      yield* settle;
+      expect(fake.askedAt('cal-2', 4140)).toEqual([4410]);
+      expect(fake.askedAt('cal-1', 4140)).toEqual([]);
+      // Named again by the mirror's next pass: nothing new to read.
+      yield* TestClock.adjust('10 seconds');
+      yield* engine.keepFresh(mirrored);
+      yield* settle;
+      expect(fake.askedAt('cal-2', 4140)).toEqual([4410]);
+    }).pipe(Effect.provide(fake.layer));
+  });
+
+  it.effect('the task lists a mirror reads are asked within half its bound too', () => {
+    const fake = google();
+    return Effect.gen(function* () {
+      yield* seedAccount({ contacts: false, tasks: true });
+      const engine = yield* SyncEngine;
+      yield* engine.start;
+      yield* settle;
+      yield* engine.keepFresh({ calendars: [], taskAccounts: ['acc-1'], withinMs: 5 * 60_000 });
+      yield* runUntil(7200);
+      const at = fake.askedAt('task lists');
+      const gaps = at.slice(1).map((time, index) => time - (at[index] ?? 0));
+      expect(Math.max(...gaps)).toBe(180);
+      expect(fake.askedAt('cal-1')).toEqual(QUIET);
+    }).pipe(Effect.provide(fake.layer));
+  });
+
+  it.effect('what a return to the app could not read is read at the next pass', () => {
+    const fake = google();
+    return Effect.gen(function* () {
+      const engine = yield* started;
+      yield* runUntil(BETWEEN);
+      // The Mac woke before its network: the calendar list fails.
+      fake.state.down = true;
+      yield* engine.requestSyncNow;
+      yield* settle;
+      fake.state.down = false;
+      yield* runUntil(BETWEEN + 270);
+      // The timer's next pass reads what the return asked for, and with
+      // that done the calendars are back at their pace.
+      expect(fake.askedAt('calendars', 4140)).toEqual([BETWEEN, BETWEEN + 90]);
+      expect(fake.askedAt('cal-1', 4140)).toEqual([BETWEEN + 90]);
+      expect(fake.askedAt('cal-2', 4140)).toEqual([BETWEEN + 90]);
+    }).pipe(Effect.provide(fake.layer));
+  });
+
+  it.effect('a calendar after one that failed in a full pass is read at the next', () => {
+    const fake = google();
+    return Effect.gen(function* () {
+      const engine = yield* started;
+      yield* runUntil(BETWEEN);
+      yield* TestClock.adjust('10 seconds');
+      fake.next.set('cal-1', 'broken');
+      yield* engine.syncAll;
+      // The account's pass ended at the first calendar.
+      expect(fake.askedAt('cal-2', 4140)).toEqual([]);
+      yield* runUntil(BETWEEN + 270);
+      expect(fake.askedAt('cal-1', 4140)).toEqual([BETWEEN + 10, BETWEEN + 90]);
+      expect(fake.askedAt('cal-2', 4140)).toEqual([BETWEEN + 90]);
     }).pipe(Effect.provide(fake.layer));
   });
 

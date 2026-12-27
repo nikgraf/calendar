@@ -27,7 +27,7 @@ import {
   SyncEngine,
   SyncInterval,
   SyncPaces,
-  unpaced,
+  UNPACED,
 } from '@calendar/sync';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { app, powerMonitor } from 'electron';
@@ -96,7 +96,7 @@ export const startBackendHost = (controls: Effect.Effect<HostHandlers>): Backend
     syncIntervalMs > 0
       ? Layer.mergeAll(
           Layer.succeed(SyncInterval, Duration.millis(syncIntervalMs)),
-          Layer.succeed(SyncPaces, unpaced(syncIntervalMs)),
+          Layer.succeed(SyncPaces, UNPACED),
         )
       : Layer.empty,
   );

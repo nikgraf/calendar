@@ -33,7 +33,7 @@ import {
   SyncEngine,
   SyncInterval,
   SyncPaces,
-  unpaced,
+  UNPACED,
 } from '@calendar/sync';
 import { layer as sqliteLayer } from '@effect/sql-sqlite-react-native/SqliteClient';
 import Constants from 'expo-constants';
@@ -132,7 +132,7 @@ const platformLayer = Layer.mergeAll(
   syncIntervalMs > 0
     ? Layer.mergeAll(
         Layer.succeed(SyncInterval, Duration.millis(syncIntervalMs)),
-        Layer.succeed(SyncPaces, unpaced(syncIntervalMs)),
+        Layer.succeed(SyncPaces, UNPACED),
       )
     : Layer.empty,
 );
