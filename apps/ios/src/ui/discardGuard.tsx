@@ -1,6 +1,6 @@
 import { DISCARD_ANSWERS } from '@calendar/app-state';
 import { usePreventRemove } from 'expo-router';
-import { useRef } from 'react';
+import { type Ref, useImperativeHandle, useRef } from 'react';
 import { ActionSheetIOS } from 'react-native';
 
 /**
@@ -41,16 +41,28 @@ export function SwipeGuard({
   return null;
 }
 
+/** What the host asks the editor on show before it puts something else in its place. */
+export interface EditorHold {
+  /**
+   * Goes on with `then`, at once while nothing is held, else once the
+   * person discards; Keep Editing drops it. With the question up already,
+   * its Discard Changes goes on with this.
+   */
+  readonly leave: (then: () => void) => void;
+}
+
 /**
  * The editor's ways out while it holds something (`unsaved`, or words in
  * the Assistant's field): Cancel asks before it cancels, and a swipe down
  * springs back and asks before the sheet closes — the detail Edit came
  * from too, as a swipe always closes the whole sheet. Not once the host
  * has moved on (`open` false): its own close (Save, Delete, a share) is
- * no swipe, and must not be held.
+ * no swipe, and must not be held. What replaces the editor from outside
+ * (a tapped reminder, a settings code) asks too, through `hold`.
  */
 export const useDiscard = ({
   held,
+  hold,
   onCancel,
   onClose,
   open,
@@ -59,6 +71,7 @@ export const useDiscard = ({
   writing,
 }: {
   readonly held: boolean;
+  readonly hold?: Ref<EditorHold> | undefined;
   readonly onCancel: () => void;
   readonly onClose: () => void;
   readonly open: boolean;
@@ -69,20 +82,30 @@ export const useDiscard = ({
 }) => {
   const holds = unsaved || (held && !writing);
   // One question at a time: a second tap while the sheet asks is no second question.
-  const asking = useRef(false);
+  const asking = useRef<(() => void) | null>(null);
   const ask = async (then: () => void) => {
     if (asking.current) {
       return;
     }
-    asking.current = true;
+    asking.current = then;
     try {
       if (await askDiscard(question)) {
-        then();
+        asking.current();
       }
     } finally {
-      asking.current = false;
+      asking.current = null;
     }
   };
+  const leave = (then: () => void) => {
+    if (!holds) {
+      then();
+    } else if (asking.current) {
+      asking.current = then;
+    } else {
+      void ask(then);
+    }
+  };
+  useImperativeHandle(hold, () => ({ leave }));
   return {
     cancel: () => {
       if (holds) {
