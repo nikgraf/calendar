@@ -886,8 +886,13 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     const shown = () =>
       cdp.evaluate(($) => $.all('[data-testid="agent-token"]').map((token) => token.textContent));
     const add = async (name: string): Promise<string> => {
+      // The form comes with the loaded list, and Add is off while a request runs.
+      await cdp.waitUntil(($) => $.has('[data-testid="agent-name"]'));
       const before = await shown();
       await cdp.type('[data-testid="agent-name"]', name);
+      await cdp.waitUntil(
+        ($) => $.el<HTMLButtonElement>('[data-testid="agent-create"]')?.disabled === false,
+      );
       await click(cdp, '[data-testid="agent-create"]');
       return cdp.waitForValue(
         ($, known: ReadonlyArray<string>) =>
@@ -975,6 +980,7 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     try {
       await cdp.waitUntil(($) => $.has('[data-testid="agent-pending-row"]'));
       await cdp.type('[data-testid="agent-name"]', name);
+      await enabled('agent-create');
       await click(cdp, '[data-testid="agent-create"]');
       await enabled('agent-token-done');
       await enabled('agent-pending-approve');
