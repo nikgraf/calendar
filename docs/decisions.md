@@ -289,6 +289,16 @@ These choices still shape Maytide. For how they work, see the
   and wait. Rejected: a fiber per request, which repeated the same work, and a
   busy flag, which drops a request made during a run. Open: the RPC protocol
   still starts a fiber per message.
+- **Quiet Google data is asked less often** (2026-12-27, #571). Every install
+  shares one Google Cloud project's request limits, so a pass asks Google only
+  for what is due: a calendar, the task lists or the contacts wait a quarter of
+  the time since they last changed, up to 15 minutes, 30 minutes and 6 hours.
+  Our own writes, a return to the app, Sync now and a mirror's sources are
+  read sooner. Rejected: one longer timer, which slows active calendars too;
+  reading only on wake and focus, which leaves an open window stale without
+  limit; a push relay, which needs a server. Open: the request count is not
+  measured, Tasks' 50,000 a day needs a higher limit from Google, and an
+  alert due soon does not keep its calendar read often.
 
 ## Calendar: editing, gestures, views
 
