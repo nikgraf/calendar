@@ -1,6 +1,6 @@
 # Hook checks
 
-**50 of 185 files with React state are checked at their current version.** Updated 2026-12-27 18:01 UTC.
+**50 of 185 files with React state are checked at their current version.** Updated 2026-12-27 18:24 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,6 +11,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#568](https://github.com/nikgraf/calendar/pull/568) The iPhone asks before a notification, a share or a settings code replaces an edited editor (draft)
 - [#567](https://github.com/nikgraf/calendar/pull/567) The Mac's setup can ask for Apple access again after a refusal (draft)
 - [#564](https://github.com/nikgraf/calendar/pull/564) Ask's microphone ends with its model on the Mac, and the lesson's banner stays with the lesson (draft)
 - [#559](https://github.com/nikgraf/calendar/pull/559) The Mac's agent settings keep every new token until you put it away
@@ -70,7 +71,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/MonthGrid.tsx` | [rare bug](reports/007.md) | 2026-12-26 | `54c78875` |  |
 | `packages/app-state/src/taskEditorModel.ts` | [fixed](reports/008.md) | 2026-12-26 | `87964f5c` | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
-| `apps/desktop/renderer/onboarding/SetupDialog.tsx` | [fixed](reports/028.md) | 2026-12-27 | `c78b4120` | [#567](https://github.com/nikgraf/calendar/pull/567) |
+| `apps/desktop/renderer/onboarding/SetupDialog.tsx` | [fixed](reports/028.md) | 2026-12-27 | `48a9f26c` | [#567](https://github.com/nikgraf/calendar/pull/567) |
 | `packages/app-state/src/hooks.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/ios/src/ui/AskScreen.tsx` | [fixed](reports/010.md) | 2026-12-26 | `9d46893b` | [#551](https://github.com/nikgraf/calendar/pull/551) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
