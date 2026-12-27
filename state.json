@@ -446,7 +446,7 @@
       "verdict": "correct"
     }
   },
-  "last": 23,
+  "last": 24,
   "prs": [
     522,
     531,
@@ -475,6 +475,13 @@
         "apps/desktop/renderer/calendar/panel/SearchTokenField.tsx"
       ],
       "since": "2026-12-27T03:18:07.413Z"
+    },
+    "024": {
+      "files": [
+        "apps/ios/src/ui/settings/DiagnosticsPage.tsx",
+        "apps/ios/src/ui/settings/MirrorPage.tsx"
+      ],
+      "since": "2026-12-27T13:51:11.314Z"
     }
   },
   "stalled": [],
