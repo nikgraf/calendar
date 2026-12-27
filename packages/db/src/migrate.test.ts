@@ -94,6 +94,25 @@ describe('runMigrations', () => {
     }).pipe(Effect.provide(sqlLayer())),
   );
 
+  it.effect('lists every Google calendar again once the way to remove one gets a column', () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient;
+      yield* runMigrationsWith(migrations.slice(0, 2));
+      yield* sql`INSERT INTO sync_state (account_id, scope, sync_token, status)
+        VALUES ('acc-1', 'calendarList', 'list-token', 'idle'),
+               ('acc-1', 'events:cal-1', 'events-token', 'idle')`;
+      yield* runMigrations;
+      const states = yield* sql`SELECT scope, sync_token FROM sync_state ORDER BY scope`.pipe(
+        rowsOf(Schema.Struct({ scope: Schema.String, sync_token: Schema.NullOr(Schema.String) })),
+      );
+      expect(states).toEqual([
+        { scope: 'calendarList', sync_token: null },
+        { scope: 'events:cal-1', sync_token: 'events-token' },
+      ]);
+      yield* sql`SELECT removal FROM calendars`;
+    }).pipe(Effect.provide(sqlLayer())),
+  );
+
   it.effect('lets that full pass rewrite a reminder Reminders has not changed since', () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient;

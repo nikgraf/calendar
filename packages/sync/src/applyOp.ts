@@ -2831,6 +2831,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       // The response echoes the final colors; upserting it self-heals
       // the case where a pull overwrote the optimistic value while
       // this op sat in backoff. upsertMany never touches is_visible.
+      const account = yield* accountRepo.get(op.accountId);
       const entry = yield* client.patchCalendarListEntry({
         accountId: op.accountId,
         backgroundColor: op.colorHex,
@@ -2839,6 +2840,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       });
       yield* calendarRepo.upsertMany([
         mapGcalCalendar(entry, {
+          accountEmail: account?.email ?? '',
           accountId: op.accountId,
           colorFromId: () => undefined,
           previousVisibility: undefined,

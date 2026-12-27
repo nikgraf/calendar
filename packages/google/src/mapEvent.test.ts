@@ -181,6 +181,7 @@ describe('mapGcalCalendar', () => {
         timeZone: 'Europe/Vienna',
       },
       {
+        accountEmail: 'me@example.com',
         accountId: 'acc-1',
         colorFromId: (id) => (id === '7' ? '#42d692' : undefined),
       },
@@ -195,12 +196,43 @@ describe('mapGcalCalendar', () => {
     const calendar = mapGcalCalendar(
       { accessRole: 'reader', id: 'cal-2', selected: true },
       {
+        accountEmail: 'me@example.com',
         accountId: 'acc-1',
         colorFromId: () => undefined,
         previousVisibility: false,
       },
     );
     expect(calendar.isVisible).toBe(false);
+  });
+});
+
+const removal = (entry: Parameters<typeof mapGcalCalendar>[0]) =>
+  mapGcalCalendar(entry, {
+    accountEmail: 'Me@example.com',
+    accountId: 'acc-1',
+    colorFromId: () => undefined,
+  }).removal;
+
+describe('how a Google calendar can be removed', () => {
+  const team = 'team@group.calendar.google.com';
+
+  it.each([
+    ['the primary calendar: not at all', { id: 'me@example.com', primary: true }, undefined],
+    ['its data owner: delete', { dataOwner: 'me@example.com', id: team }, 'delete'],
+    [
+      'someone else’s, also with the owner role: unsubscribe',
+      { accessRole: 'owner', dataOwner: 'kim@example.com', id: team },
+      'unsubscribe',
+    ],
+    [
+      'someone’s primary, which names no data owner: unsubscribe',
+      { accessRole: 'owner', id: 'kim@example.com' },
+      'unsubscribe',
+    ],
+    ['an own one without a data owner: delete', { accessRole: 'owner', id: team }, 'delete'],
+    ['a read-only one without a data owner', { accessRole: 'reader', id: team }, 'unsubscribe'],
+  ] as const)('%s', (_name, entry, expected) => {
+    expect(removal(entry)).toBe(expected);
   });
 });
 
@@ -476,12 +508,14 @@ describe('reminders', () => {
         ],
         id: 'cal-1',
       },
-      { accountId: 'acc-1', colorFromId: () => undefined },
+      { accountEmail: 'me@example.com', accountId: 'acc-1', colorFromId: () => undefined },
     );
     expect(calendar.defaultReminders).toEqual([popup(10), popup(30)]);
     expect(
-      mapGcalCalendar({ id: 'cal-2' }, { accountId: 'acc-1', colorFromId: () => undefined })
-        .defaultReminders,
+      mapGcalCalendar(
+        { id: 'cal-2' },
+        { accountEmail: 'me@example.com', accountId: 'acc-1', colorFromId: () => undefined },
+      ).defaultReminders,
     ).toBeUndefined();
   });
 

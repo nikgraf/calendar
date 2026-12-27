@@ -22,6 +22,7 @@ import {
   SettingsPage,
   VisibilityRow,
 } from '../GroupedList.tsx';
+import { NewCalendarRow } from './NewCalendarRow.tsx';
 import { IOS_SETTINGS_PATH, useSettingsConnections } from './SettingsContext.tsx';
 
 /** Statuses that keep a connection from working until the user changes it in iOS Settings. */
@@ -236,12 +237,12 @@ export function DevicePage() {
         ) : null}
       </Section>
 
-      {appleCalendars.length > 0 ? (
+      {appleCalendars.length > 0 || calendarAccount?.status === 'ok' ? (
         <Section header="Calendars">
           {appleCalendars.map((entry) => (
             <VisibilityRow
               color={entry.colorHex}
-              infoLabel={`${entry.summary}: color`}
+              infoLabel={`${entry.summary}: details`}
               infoTestID={`calendar-color-${entry.id}`}
               key={entry.id}
               onInfo={() =>
@@ -263,6 +264,7 @@ export function DevicePage() {
               visible={entry.isVisible}
             />
           ))}
+          {calendarAccount?.status === 'ok' ? <NewCalendarRow account={calendarAccount} /> : null}
         </Section>
       ) : null}
 

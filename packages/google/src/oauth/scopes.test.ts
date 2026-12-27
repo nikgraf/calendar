@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  CALENDAR_SCOPE,
   CONTACTS_SCOPES,
   GOOGLE_SCOPES,
   googleScopes,
-  grantsCalendarCreation,
+  grantsCalendarManagement,
   grantsContacts,
   TASKS_SCOPE,
 } from './scopes.ts';
@@ -15,9 +16,19 @@ describe('googleScopes', () => {
     expect(withoutTasks).not.toContain(TASKS_SCOPE);
     expect(withoutTasks).toEqual(GOOGLE_SCOPES.filter((scope) => scope !== TASKS_SCOPE));
     // Calendar and contacts stay: only the tasks box moved.
-    expect(withoutTasks).toContain('https://www.googleapis.com/auth/calendar.events');
+    expect(withoutTasks).toContain(CALENDAR_SCOPE);
     expect(grantsContacts(withoutTasks)).toBe(true);
-    expect(grantsCalendarCreation(withoutTasks)).toBe(true);
+    expect(grantsCalendarManagement(withoutTasks)).toBe(true);
+  });
+
+  it('sends an account signed in with the scopes of before to sign in again', () => {
+    expect(
+      grantsCalendarManagement([
+        'https://www.googleapis.com/auth/calendar.readonly',
+        'https://www.googleapis.com/auth/calendar.events',
+        'https://www.googleapis.com/auth/calendar.app.created',
+      ]),
+    ).toBe(false);
   });
 
   it('keeps the full list the fixtures and the live wire sign in with', () => {

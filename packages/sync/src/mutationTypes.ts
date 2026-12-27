@@ -584,6 +584,13 @@ export interface EventMutationsShape {
     readonly calendarId: string;
     readonly colorHex: string;
   }) => Effect.Effect<void, EventProviderError | InvalidColorError | SqlError>;
+  /**
+   * Discards a change that was never sent, as `discardPendingOp` does.
+   * Run inside `whileQueueHeld`, whose hold that one would wait for.
+   */
+  readonly takeBackUnsent: (
+    opId: string,
+  ) => Effect.Effect<void, SourceGoneError | SourceNotRestoredError | SqlError>;
   readonly updateEvent: (params: UpdateEventParams) => Effect.Effect<void, RecurringEditError>;
   readonly updateRecurring: (
     params: UpdateRecurringParams,

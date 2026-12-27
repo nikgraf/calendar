@@ -45,7 +45,9 @@ const fixtureClient = (): AppleCalendarClientShape | undefined => {
     create: (params) => afterHold(client.create(params)),
     createCalendar: (params) => afterHold(client.createCalendar(params)),
     delete: (params) => afterHold(client.delete(params)),
+    deleteCalendar: (params) => afterHold(client.deleteCalendar(params)),
     move: (params) => afterHold(client.move(params)),
+    renameCalendar: (params) => afterHold(client.renameCalendar(params)),
     setColor: (params) => afterHold(client.setColor(params)),
     update: (params) => afterHold(client.update(params)),
   };

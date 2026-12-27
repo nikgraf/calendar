@@ -44,6 +44,7 @@ import { drawsFrom } from './splitSeries.ts';
 // kicks the drain, and a delete that succeeds could be removed before the
 // test lists the queue.
 const stubClient: GoogleCalendarClientShape = {
+  deleteCalendar: () => Effect.die('not used'),
   deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   getColors: () => Effect.succeed({ calendar: {} }),
   getEvent: () => Effect.die('unexpected get'),
@@ -52,9 +53,11 @@ const stubClient: GoogleCalendarClientShape = {
   listCalendars: () => Effect.succeed({ items: [] }),
   listEvents: () => Effect.succeed({ items: [] }),
   moveEvent: () => Effect.die('unexpected move'),
+  patchCalendar: () => Effect.die('not used'),
   patchCalendarListEntry: () => Effect.die('unexpected calendarList patch'),
   patchEvent: () => Effect.die('unexpected patch'),
   replaceEvent: () => Effect.die('not used'),
+  unsubscribeCalendar: () => Effect.die('not used'),
 };
 
 const stubTasksClient: GoogleTasksClientShape = {
@@ -1164,7 +1167,7 @@ describe('discarding a change of a series', () => {
       expect(row?.status).toBe('confirmed');
       expect(row?.title).toBe('Daily (moved)');
       expect(row?.syncStatus).toBe('synced');
-    }).pipe(Effect.provide(testLayer)),
+    }).pipe(noYield, Effect.provide(testLayer)),
   );
 
   it.effect('an answer discarded under an occurrence delete keeps its tombstone pending', () =>

@@ -39,6 +39,14 @@ export interface ListEventsParams {
 }
 
 export interface GoogleCalendarClientShape {
+  /**
+   * calendars.delete: a secondary calendar with every event in it, for
+   * everyone. Only its data owner may; the primary one never goes.
+   */
+  readonly deleteCalendar: (params: {
+    readonly accountId: string;
+    readonly calendarId: string;
+  }) => Effect.Effect<void, GoogleRequestError>;
   readonly deleteEvent: (params: {
     readonly accountId: string;
     readonly baseEtag?: string | undefined;
@@ -56,9 +64,9 @@ export interface GoogleCalendarClientShape {
     readonly eventId: string;
   }) => Effect.Effect<GcalEvent, GoogleRequestError>;
   /**
-   * calendars.insert: a new secondary calendar the account owns. Needs the
-   * `calendar.app.created` scope — an account that did not allow it fails
-   * with InsufficientScopeError until it signs in again.
+   * calendars.insert: a new secondary calendar the account owns. An
+   * account that did not allow `CALENDAR_SCOPE` fails with
+   * InsufficientScopeError until it signs in again.
    */
   readonly insertCalendar: (params: {
     readonly accountId: string;
@@ -95,6 +103,12 @@ export interface GoogleCalendarClientShape {
     /** Google emails guests about the change ('none' suppresses it); ignored without attendees. */
     readonly sendUpdates?: GuestNotificationMode | undefined;
   }) => Effect.Effect<GcalEvent, GoogleRequestError>;
+  /** calendars.patch: the calendar's name, for everyone who sees it. */
+  readonly patchCalendar: (params: {
+    readonly accountId: string;
+    readonly calendarId: string;
+    readonly summary: string;
+  }) => Effect.Effect<GcalCalendar, GoogleRequestError>;
   readonly patchCalendarListEntry: (params: {
     readonly accountId: string;
     readonly backgroundColor: string;
@@ -123,6 +137,11 @@ export interface GoogleCalendarClientShape {
     readonly eventId: string;
     readonly sendUpdates?: GuestNotificationMode | undefined;
   }) => Effect.Effect<GcalEvent, GoogleRequestError>;
+  /** calendarList.delete: the calendar leaves this account's list and stays for everyone else. */
+  readonly unsubscribeCalendar: (params: {
+    readonly accountId: string;
+    readonly calendarId: string;
+  }) => Effect.Effect<void, GoogleRequestError>;
 }
 
 const eventsUrl = (calendarId: string, suffix = ''): string =>
@@ -132,7 +151,23 @@ const make: Effect.Effect<GoogleCalendarClientShape, never, HttpClient.HttpClien
   Effect.gen(function* () {
     const { executeAuthed, failForStatus, requestJson } = yield* makeRequestCore;
 
+    const removeAt = (
+      url: string,
+      { accountId, calendarId }: { readonly accountId: string; readonly calendarId: string },
+    ) =>
+      Effect.gen(function* () {
+        const response = yield* executeAuthed(
+          accountId,
+          HttpClientRequest.delete(`${BASE_URL}${url}/${encodeURIComponent(calendarId)}`),
+        );
+        if (response.status >= 400) {
+          return yield* failForStatus(response, { calendarId });
+        }
+      });
+
     const shape: GoogleCalendarClientShape = {
+      deleteCalendar: (params) => removeAt('/calendars', params),
+
       deleteEvent: ({ accountId, baseEtag, calendarId, eventId }) =>
         Effect.gen(function* () {
           let request = HttpClientRequest.delete(
@@ -229,6 +264,16 @@ const make: Effect.Effect<GoogleCalendarClientShape, never, HttpClient.HttpClien
           { calendarId, eventId },
         ),
 
+      patchCalendar: ({ accountId, calendarId, summary }) =>
+        requestJson(
+          accountId,
+          HttpClientRequest.patch(`${BASE_URL}/calendars/${encodeURIComponent(calendarId)}`).pipe(
+            HttpClientRequest.bodyJsonUnsafe({ summary }),
+          ),
+          GcalCalendar,
+          { calendarId },
+        ),
+
       patchCalendarListEntry: ({ accountId, backgroundColor, calendarId, foregroundColor }) =>
         requestJson(
           accountId,
@@ -273,6 +318,8 @@ const make: Effect.Effect<GoogleCalendarClientShape, never, HttpClient.HttpClien
           eventId,
         });
       },
+
+      unsubscribeCalendar: (params) => removeAt('/users/me/calendarList', params),
     };
 
     return shape;

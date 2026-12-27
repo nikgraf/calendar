@@ -93,6 +93,7 @@ const otherTask = (index: number) => ({
 
 /** Calendar sync is exercised elsewhere; keep it inert here. */
 const inertCalendarClient: GoogleCalendarClientShape = {
+  deleteCalendar: () => Effect.die('not used'),
   deleteEvent: () => Effect.void,
   getColors: () => Effect.succeed({ calendar: {} }),
   getEvent: () => Effect.die('unexpected get'),
@@ -101,9 +102,11 @@ const inertCalendarClient: GoogleCalendarClientShape = {
   listCalendars: () => Effect.succeed({ items: [] }),
   listEvents: () => Effect.succeed({ items: [] }),
   moveEvent: () => Effect.die('unexpected move'),
+  patchCalendar: () => Effect.die('not used'),
   patchCalendarListEntry: () => Effect.die('not used'),
   patchEvent: () => Effect.die('not used'),
   replaceEvent: () => Effect.die('not used'),
+  unsubscribeCalendar: () => Effect.die('not used'),
 };
 
 /** Contacts sync is exercised in contacts.test.ts; keep it inert here. */

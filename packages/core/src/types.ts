@@ -200,6 +200,9 @@ export class EventReminders extends Schema.Class<EventReminders, { readonly bran
   useDefault: Schema.Boolean,
 }) {}
 
+export const CalendarRemoval = Schema.Literals(['delete', 'unsubscribe']);
+export type CalendarRemoval = typeof CalendarRemoval.Type;
+
 export class CalendarInfo extends Schema.Class<CalendarInfo, { readonly brand: unique symbol }>(
   'CalendarInfo',
 )({
@@ -217,6 +220,13 @@ export class CalendarInfo extends Schema.Class<CalendarInfo, { readonly brand: u
   isVisible: Schema.Boolean,
   /** The owning account's provider (joined, never stored on the calendar row). */
   provider: TaskProvider,
+  /**
+   * How the person can get rid of the calendar. 'delete': it is theirs, so
+   * it can be renamed too, and deleting takes it from everyone. 'unsubscribe':
+   * someone else's, which only leaves this account. Absent: neither (Google's
+   * primary calendar, one EventKit does not let anyone change).
+   */
+  removal: Schema.optional(CalendarRemoval),
   /** Apple only: the EventKit source the calendar lives in ("iCloud", "On My Mac", …). */
   sourceTitle: Schema.optional(Schema.String),
   summary: Schema.String,

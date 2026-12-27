@@ -9,8 +9,10 @@ import {
 } from '@calendar/core';
 import type { GcalCalendarListEntry, GcalPerson, GcalTaskList } from '@calendar/google';
 import {
+  CALENDAR_SCOPE,
   GcalEvent,
   GcalTask,
+  GOOGLE_SCOPES,
   mapGcalEvent,
   TokenManager,
   type TokenManagerShape,
@@ -270,6 +272,31 @@ const withoutNulls = (fields: Readonly<Record<string, unknown>>): Record<string,
 
 const invalidBody = { error: { code: 400, message: 'Invalid value.' } };
 
+const READONLY_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
+const EVENTS_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+const APP_CREATED_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
+/** The id of a calendar this fake made for the app, which `APP_CREATED_SCOPE` reaches. */
+const CREATED_ID = /^created-\d+@/;
+
+/**
+ * The scopes a Calendar call is accepted with, of those the app asks for
+ * or once asked for, from the reference page of each method. What Google
+ * answers under `calendar.app.created` for a calendar the app did not make
+ * is not recorded; the reference limits the scope to the app's own.
+ */
+const scopesFor = (method: string, path: string): ReadonlyArray<string> => {
+  if (method === 'GET') {
+    return [CALENDAR_SCOPE, READONLY_SCOPE, ...(path.includes('/events') ? [EVENTS_SCOPE] : [])];
+  }
+  if (path.includes('/events')) {
+    return [CALENDAR_SCOPE, EVENTS_SCOPE];
+  }
+  const calendarId = decodeURIComponent(path.split('/').at(-1) ?? '');
+  return path.endsWith('/calendars') || CREATED_ID.test(calendarId)
+    ? [CALENDAR_SCOPE, APP_CREATED_SCOPE]
+    : [CALENDAR_SCOPE];
+};
+
 export interface FakeCall {
   /** The JSON body a write was sent with. */
   readonly body?: Record<string, unknown>;
@@ -281,11 +308,6 @@ export interface FakeCall {
 export type FakeFault = 'lost' | 'refused';
 
 export interface FakeGoogleOptions {
-  /**
-   * How calendars.insert answers: 'forbidden' is an account signed in
-   * before the app asked for the calendar-creation scope (403).
-   */
-  readonly calendarCreation?: 'allowed' | 'forbidden';
   readonly calendars: ReadonlyArray<GcalCalendarListEntry>;
   /**
    * The fake of an app, which keeps its database from one launch to the
@@ -310,6 +332,12 @@ export interface FakeGoogleOptions {
   readonly pageSize?: number;
   /** Saved contacts (people.connections); otherContacts is always empty. */
   readonly people?: ReadonlyArray<GcalPerson>;
+  /**
+   * What the account granted; absent, everything the app asks for today.
+   * A Calendar call outside it is refused (403) as Google's reference
+   * lists the scopes per method: `scopesFor`.
+   */
+  readonly scopes?: ReadonlyArray<string>;
   readonly taskLists?: ReadonlyArray<GcalTaskList>;
   /** Tasks per list page (Google's cap is 100); absent, a list is one page. */
   readonly taskPageSize?: number;
@@ -318,9 +346,9 @@ export interface FakeGoogleOptions {
 export class FakeGoogle {
   readonly requests: Array<FakeCall> = [];
   private readonly calendars: Array<GcalCalendarListEntry>;
-  private readonly calendarCreation: 'allowed' | 'forbidden';
+  private readonly scopes: ReadonlyArray<string>;
   private calendarSeq = 0;
-  private readonly removedCalendars: Array<string> = [];
+  private readonly removedCalendars: Array<GcalCalendarListEntry> = [];
   private readonly pageSize: number;
   private readonly taskPageSize: number;
   private readonly people: Array<GcalPerson>;
@@ -354,6 +382,8 @@ export class FakeGoogle {
   failTaskMoves = 0;
   /** This many task PATCH calls answer 503 first (an edit held in backoff). */
   failTaskPatches = 0;
+  /** Google's list for minutes after a delete: it goes on naming the calendar (live/calendarList.live.ts). */
+  namesRemovedCalendars = false;
   /** Runs as each request arrives, before it is answered: a change made elsewhere mid-pass. */
   onRequest: ((call: { readonly method: string; readonly url: string }) => void) | undefined;
   /**
@@ -396,7 +426,7 @@ export class FakeGoogle {
 
   constructor(options: FakeGoogleOptions) {
     this.calendars = [...options.calendars];
-    this.calendarCreation = options.calendarCreation ?? 'allowed';
+    this.scopes = options.scopes ?? GOOGLE_SCOPES;
     this.organizer =
       options.organizerEmail === undefined
         ? undefined
@@ -540,8 +570,7 @@ export class FakeGoogle {
   removeCalendar(calendarId: string): void {
     const index = this.calendars.findIndex((entry) => entry.id === calendarId);
     if (index !== -1) {
-      this.calendars.splice(index, 1);
-      this.removedCalendars.push(calendarId);
+      this.removedCalendars.push(...this.calendars.splice(index, 1));
     }
   }
 
@@ -715,9 +744,11 @@ export class FakeGoogle {
   ): HttpClientResponse.HttpClientResponse | undefined {
     const path = url.pathname;
     if (path === '/calendar/v3/users/me/calendarList') {
-      const tombstones = url.searchParams.has('syncToken')
-        ? this.removedCalendars.map((id) => ({ deleted: true, id }))
-        : [];
+      const tombstones = this.namesRemovedCalendars
+        ? this.removedCalendars
+        : url.searchParams.has('syncToken')
+          ? this.removedCalendars.map(({ id }) => ({ deleted: true, id }))
+          : [];
       return reply(200, { items: [...this.calendars, ...tombstones], nextSyncToken: 'cal-sync' });
     }
     const [, listedCalendar] =
@@ -732,28 +763,13 @@ export class FakeGoogle {
       );
     }
     const [, ownCalendar] = /^\/calendar\/v3\/calendars\/([^/]+)$/.exec(path) ?? [];
-    if (ownCalendar !== undefined && method === 'DELETE') {
-      const calendarId = decodeURIComponent(ownCalendar);
-      if (!this.calendars.some((entry) => entry.id === calendarId)) {
-        return reply(404, { error: { message: 'Not Found' } });
-      }
-      this.removeCalendar(calendarId);
-      return reply(204);
+    if (ownCalendar !== undefined) {
+      return this.ownCalendarRoute(method, decodeURIComponent(ownCalendar), body, reply);
     }
     if (path === '/calendar/v3/colors') {
       return reply(200, { calendar: {} });
     }
     if (path === '/calendar/v3/calendars' && method === 'POST') {
-      if (this.calendarCreation === 'forbidden') {
-        return reply(403, {
-          error: {
-            code: 403,
-            errors: [{ reason: 'insufficientPermissions' }],
-            message: 'Request had insufficient authentication scopes.',
-            status: 'PERMISSION_DENIED',
-          },
-        });
-      }
       // A secondary calendar the account owns; it joins calendarList at once.
       this.calendarSeq += 1;
       const entry: GcalCalendarListEntry = {
@@ -789,6 +805,16 @@ export class FakeGoogle {
     };
 
     if (url.hostname === 'www.googleapis.com') {
+      if (!scopesFor(request.method, path).some((scope) => this.scopes.includes(scope))) {
+        return reply(403, {
+          error: {
+            code: 403,
+            errors: [{ reason: 'insufficientPermissions' }],
+            message: 'Request had insufficient authentication scopes.',
+            status: 'PERMISSION_DENIED',
+          },
+        });
+      }
       const calendars = this.calendarsRoute(request.method, url, body, reply);
       if (calendars !== undefined) {
         return calendars;
@@ -866,10 +892,40 @@ export class FakeGoogle {
   }
 
   /**
-   * calendarList.get and .patch: the account's entry for one calendar. A
-   * patch takes the colors it is sent (Google's casing of them is not
-   * recorded; the app stores them lowercase either way). One without
-   * `colorRgbFormat=true` is not recorded, and is reported as such.
+   * calendars.patch and calendars.delete. Google's reference gives the
+   * delete to the data owner alone and never of a primary calendar; the
+   * reason in its refusal is not recorded.
+   */
+  private ownCalendarRoute(
+    method: string,
+    calendarId: string,
+    body: Record<string, unknown> | undefined,
+    reply: (status: number, json?: unknown) => HttpClientResponse.HttpClientResponse,
+  ): HttpClientResponse.HttpClientResponse {
+    const index = this.calendars.findIndex((entry) => entry.id === calendarId);
+    const entry = this.calendars[index];
+    if (entry === undefined) {
+      return reply(404, { error: { message: 'Not Found' } });
+    }
+    const theirs = entry.dataOwner !== undefined && entry.dataOwner !== this.organizer?.email;
+    if (method === 'DELETE' && entry.primary !== true && !theirs) {
+      this.removeCalendar(calendarId);
+      return reply(204);
+    }
+    if (method === 'PATCH' && entry.accessRole === 'owner') {
+      const summary = typeof body?.['summary'] === 'string' ? body['summary'] : entry.summary;
+      this.calendars[index] = { ...entry, summary };
+      return reply(200, { id: entry.id, summary, timeZone: entry.timeZone });
+    }
+    return reply(403, { error: { code: 403, message: 'Forbidden' } });
+  }
+
+  /**
+   * calendarList.get, .patch and .delete: the account's entry for one
+   * calendar, which a delete unsubscribes it from. A patch takes the
+   * colors it is sent (Google's casing of them is not recorded; the app
+   * stores them lowercase either way). One without `colorRgbFormat=true`
+   * is not recorded, and is reported as such.
    */
   private calendarListEntryRoute(
     method: string,
@@ -885,6 +941,20 @@ export class FakeGoogle {
     }
     if (method === 'GET') {
       return reply(200, entry);
+    }
+    if (method === 'DELETE' && entry.primary !== true) {
+      if (entry.dataOwner !== undefined && entry.dataOwner === this.organizer?.email) {
+        return reply(403, {
+          error: {
+            code: 403,
+            errors: [{ reason: 'cannotUnsubscribeFromOwnedCalendar' }],
+            message:
+              'The data owner of a calendar cannot remove such a calendar from their calendar list.',
+          },
+        });
+      }
+      this.removeCalendar(calendarId);
+      return reply(204);
     }
     if (method !== 'PATCH') {
       return reply(405, {});

@@ -96,6 +96,7 @@ const makeLayer = (sent: Array<Sent>, overrides: Partial<GoogleCalendarClientSha
     Layer.provideMerge(Layer.succeed(RemindersClient, unavailableRemindersClient('test'))),
     Layer.provideMerge(
       Layer.succeed(GoogleCalendarClient, {
+        deleteCalendar: () => Effect.die('not used'),
         deleteEvent: () => Effect.void,
         getColors: () => Effect.succeed({ calendar: {} }),
         getEvent: () => Effect.die('unexpected get'),
@@ -107,12 +108,14 @@ const makeLayer = (sent: Array<Sent>, overrides: Partial<GoogleCalendarClientSha
         listCalendars: () => Effect.succeed({ items: [] }),
         listEvents: () => Effect.succeed({ items: [] }),
         moveEvent: () => Effect.die('unexpected move'),
+        patchCalendar: () => Effect.die('not used'),
         patchCalendarListEntry: () => Effect.die('unexpected calendarList patch'),
         patchEvent: ({ event, eventId }) => {
           sent.push({ event, kind: 'patch' });
           return echo(event, eventId);
         },
         replaceEvent: () => Effect.die('not used'),
+        unsubscribeCalendar: () => Effect.die('not used'),
         ...overrides,
       }),
     ),

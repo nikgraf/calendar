@@ -14,6 +14,20 @@ import { isCalendarWritable } from './writable.ts';
 export const newEventCalendarKey = (calendar: NewEventSettings['calendar']): string =>
   calendar === 'lastUsed' ? calendar : mirrorRefKey(calendar);
 
+/** The other Apple calendars filed beside this one under `title`: a ref by that name means either. */
+export const appleTwinsOf = (
+  calendar: CalendarInfo,
+  title: string,
+  calendars: ReadonlyArray<CalendarInfo>,
+): ReadonlyArray<CalendarInfo> =>
+  calendars.filter(
+    (other) =>
+      other.accountId === calendar.accountId &&
+      other.id !== calendar.id &&
+      appleSource(other) === appleSource(calendar) &&
+      other.summary === title,
+  );
+
 /** Whether two settings choose the same calendar (a ref's title and the email's case aside). */
 export const sameNewEventSettings = (a: NewEventSettings, b: NewEventSettings): boolean =>
   newEventCalendarKey(a.calendar) === newEventCalendarKey(b.calendar);

@@ -1,12 +1,12 @@
 import { APPLE_CALENDAR_ACCOUNT_ID } from '@calendar/core';
-import { CalendarRepo, PendingOpRepo } from '@calendar/db';
+import { CalendarRepo, DeviceSettingsRepo, PendingOpRepo } from '@calendar/db';
 import { SyncEngine } from '@calendar/sync';
 import { expect, it } from '@effect/vitest';
 import { Effect, Fiber } from 'effect';
 import { describe } from 'vite-plus/test';
 import type { CalendarDto } from '../dto.ts';
 import { callTool, decideRequest } from '../gateway.ts';
-import { createAgent, updateAgent } from '../manage.ts';
+import { createAgent, dropCalendarGrants, updateAgent } from '../manage.ts';
 import { type AgentPolicy, EMPTY_POLICY } from '../policy.ts';
 import { AgentSignals } from '../signals.ts';
 import { AgentRepo, type AgentRecord } from '../store.ts';
@@ -167,6 +167,28 @@ describe('create_calendar', () => {
     }).pipe(Effect.provide(world.layer));
   });
 
+  it.effect('an Apple name the default calendar is found by fails unasked', () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      const agent = yield* storedAgent({
+        calendars: [grantCalendar('ek-home', 'write', APPLE_CALENDAR_ACCOUNT_ID)],
+      });
+      const home = (yield* (yield* CalendarRepo).list(APPLE_CALENDAR_ACCOUNT_ID)).find(
+        (calendar) => calendar.id === 'ek-home',
+      );
+      const title = home?.summary ?? '';
+      yield* (yield* DeviceSettingsRepo).set('newEvents', {
+        calendar: { kind: 'apple', source: home?.sourceTitle ?? '', title },
+      });
+      const asked = yield* watchApprovals;
+      const failure = yield* failureOf(
+        callTool(agent, 'create_calendar', { account: 'Apple Calendar', title }),
+      );
+      expect(failure.message).toContain(`There is already a calendar “${title}”`);
+      expect(asked).toEqual([]);
+    }).pipe(Effect.provide(world.layer));
+  });
+
   it.effect('denying makes nothing and grants nothing', () => {
     const world = makeWorld({ googleTokens: googleTokens() });
     return Effect.gen(function* () {
@@ -183,6 +205,20 @@ describe('create_calendar', () => {
       });
       expect(world.googleCalendars).toEqual([]);
       expect((yield* (yield* AgentRepo).get(agent.id))?.policy.calendars).toEqual([]);
+    }).pipe(Effect.provide(world.layer));
+  });
+
+  it.effect('a calendar the user removed leaves every grant, and only that calendar', () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      const both = yield* storedAgent({
+        calendars: [grantCalendar('team', 'write'), grantCalendar('work', 'read')],
+      });
+      const other = yield* storedAgent({ calendars: [grantCalendar('work', 'ask')] });
+      yield* dropCalendarGrants(grantCalendar('team', 'none'));
+      const repo = yield* AgentRepo;
+      expect((yield* repo.get(both.id))?.policy.calendars).toEqual([grantCalendar('work', 'read')]);
+      expect((yield* repo.get(other.id))?.policy.calendars).toEqual([grantCalendar('work', 'ask')]);
     }).pipe(Effect.provide(world.layer));
   });
 
