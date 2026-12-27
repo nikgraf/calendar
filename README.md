@@ -99,7 +99,8 @@ it and check what the apps do. It is not open source. The
 [PolyForm Free Trial License 1.0.0](LICENSE) applies, and its text decides.
 In short:
 
-- **Read it.** Reading the source, here or in a clone, is welcome.
+- **Read it.** Beyond the licence, Naisho GmbH lets you clone the source and
+  read it for as long as you like.
 - **Try it.** You may build, run and change Maytide to evaluate it, for less
   than 32 days in a row.
 - **Do not pass it on.** You may not distribute copies, changed or unchanged.
@@ -113,8 +114,8 @@ The licence does not cover:
 
 - **The brand.** The name Maytide, the icon and the logos in
   [`brand/`](brand/README.md) are Naisho GmbH's. They are not for another
-  product or for anything you publish. A build you change for your own use
-  under the licence may keep them.
+  product or for anything you publish. A build you change for your own use,
+  under the licence or a purchase, may keep them.
 - **Other people's work.** Each keeps its own licence: Inter in `brand/fonts`
   ([SIL Open Font License](brand/fonts/LICENSE.txt)), the skills that
   `skills-lock.json` lists under `.agents/skills`
