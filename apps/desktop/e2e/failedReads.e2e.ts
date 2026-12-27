@@ -254,7 +254,7 @@ describe('a request for access that fails', () => {
     );
   });
 
-  it('in the setup says why, and can be made again until the permission is settled', async () => {
+  it('in the setup says why, can be made again, and keeps the focus in the dialog', async () => {
     const { cdp } = app;
     await reloadAnswering(cdp, READS, 'notDetermined');
     await openAppleCalendarStep(cdp);
@@ -267,15 +267,26 @@ describe('a request for access that fails', () => {
     await cdp.clickTestId('setup-allow-calendar');
     await setupNote(cdp, REASON);
     // Settled, with why the request failed: it can still be tried again.
+    // The button that asked is off meanwhile: focus stays in the dialog, not on the page.
     await answerFromNow(cdp, 'denied');
-    await cdp.clickTestId('setup-allow-calendar');
-    await expect
-      .poll(note)
-      .toContain(
-        'Calendar: Access denied — allow Maytide under System Settings › Privacy & Security › Calendars.',
+    const ask = async () => {
+      await cdp.evaluate(($) => {
+        const button = $.el('[data-testid="setup-allow-calendar"]')!;
+        button.focus();
+        button.click();
+      });
+      await cdp.waitUntil(
+        ($) =>
+          $.text('[data-testid="setup-allow-calendar"]') === 'Try again' &&
+          document.activeElement?.getAttribute('role') === 'dialog',
       );
-    expect(await note()).toContain('CALENDAR_APPLE_CALENDAR=off');
+    };
+    await ask();
+    expect(await note()).toMatch(
+      /CALENDAR_APPLE_CALENDAR=off.*\nCalendar: Access denied — allow Maytide under System Settings › Privacy & Security › Calendars\.$/u,
+    );
     expect(await cdp.evaluate(($) => $.has('[data-testid="setup-continue"]'))).toBe(true);
+    await ask();
   });
 
   it('after copied settings leaves each permission that could not be read, and says so', async () => {

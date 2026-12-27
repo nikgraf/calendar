@@ -17,7 +17,7 @@ import {
   isSignInCancelled,
   type SetupOutcome,
 } from '@calendar/core';
-import { type ReactNode, useEffect, useReducer, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useReducer, useRef, useState } from 'react';
 import { Dialog } from '../Dialog.tsx';
 import { ReadCodePanel } from '../settingsCode/ReadCodePanel.tsx';
 import { type PendingImport, pickSettingsFile } from '../settingsTransfer.ts';
@@ -586,7 +586,7 @@ function AppleStep({
     (status === null
       ? ''
       : blocked
-        ? `${ask.error === null ? '' : `${ask.error} `}${name}: ${permission}`
+        ? `${ask.error === null ? '' : `${ask.error}\n`}${name}: ${permission}`
         : (ask.error ??
           'macOS asks once. Change your mind any time in Maytide’s Settings › Accounts.'));
   const preview =
@@ -604,41 +604,45 @@ function AppleStep({
   return (
     <StepFrame
       actions={
-        blocked ? (
-          <>
-            {status !== null && FINAL.includes(status) ? null : (
+        // Keyed: the button pressed is off while macOS is asked, which drops its
+        // focus. Once it is gone, FocusTrap takes the focus back into the dialog.
+        <Fragment key={ask.busy ? 'asking' : blocked ? 'blocked' : 'open'}>
+          {blocked ? (
+            <>
+              {status !== null && FINAL.includes(status) ? null : (
+                <Button
+                  data-testid={`setup-allow-${provider}`}
+                  disabled={ask.busy}
+                  onClick={() => void connect()}
+                >
+                  {ask.busy ? 'Asking macOS…' : 'Try again'}
+                </Button>
+              )}
+              <Button
+                data-testid="setup-continue"
+                disabled={ask.busy}
+                onClick={onNext}
+                variant="primary"
+              >
+                Continue
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button data-testid="setup-not-now" disabled={ask.busy} onClick={onNext}>
+                Not now
+              </Button>
               <Button
                 data-testid={`setup-allow-${provider}`}
-                disabled={ask.busy}
+                disabled={ask.busy || (status === null && error === null)}
                 onClick={() => void connect()}
+                variant="primary"
               >
-                {ask.busy ? 'Asking macOS…' : 'Try again'}
+                {ask.busy ? 'Asking macOS…' : `Allow access to ${name}`}
               </Button>
-            )}
-            <Button
-              data-testid="setup-continue"
-              disabled={ask.busy}
-              onClick={onNext}
-              variant="primary"
-            >
-              Continue
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button data-testid="setup-not-now" disabled={ask.busy} onClick={onNext}>
-              Not now
-            </Button>
-            <Button
-              data-testid={`setup-allow-${provider}`}
-              disabled={ask.busy || (status === null && error === null)}
-              onClick={() => void connect()}
-              variant="primary"
-            >
-              {ask.busy ? 'Asking macOS…' : `Allow access to ${name}`}
-            </Button>
-          </>
-        )
+            </>
+          )}
+        </Fragment>
       }
       lead={
         provider === 'calendar'
@@ -676,7 +680,7 @@ function AppleStep({
           </>
         )}
       </ul>
-      <p className="text-xs text-ink-secondary" data-testid="setup-apple-note">
+      <p className="text-xs whitespace-pre-line text-ink-secondary" data-testid="setup-apple-note">
         {note}
       </p>
     </StepFrame>
