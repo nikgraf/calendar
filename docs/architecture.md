@@ -1,6 +1,6 @@
 # Architecture
 
-Solunivo has no server. Each device talks to Google over HTTPS and to Apple
+Maytide has no server. Each device talks to Google over HTTPS and to Apple
 through EventKit. Both apps use the same TypeScript backend. The main design
 question is **which copy of an item is authoritative right now?**
 
@@ -212,7 +212,7 @@ destination is the record of work already done. A stopped run can start again.
 
 - Resolve every source and destination unambiguously. Ignore local visibility. Use the mirror's time zone and portable IDs. Require healthy accounts, Google data refreshed within five minutes and no pending source edits. Reject Exchange destinations and destinations with another mirror's copies.
 - Copy only allowed fields. Never copy guests or reminders. Private events show only the busy label. Availability merges overlaps and leaves out events marked free. Hide marked copies from normal reads to avoid duplicates and loops.
-- Google uses a deterministic `slnvmr` ID plus `solunivo.mirror` in private properties. Apple uses an `x-solunivo-mirror:` URL. Markers contain hashes and a revision, not source names. Never register that URL scheme.
+- Google uses a deterministic `mtdemr` ID plus `maytide.mirror` in private properties. Apple uses an `x-maytide-mirror:` URL. Markers contain hashes and a revision, not source names. Never register that URL scheme.
 - Write directly under `SyncEngine.exclusive`, not through the user queue. Use Google `PUT` so removed fields disappear. On `409`, inspect the existing copy before writing. Apple commits batches. Pause if another device wrote a newer revision.
 - With an unchanged definition, a delete above the larger of ten copies or 30% waits ten minutes or for **Run now**. A third identical create or update within a day pauses that device. Deletes do not count toward this limit.
 - Moving a mirror to another calendar removes its old copies and stores it under the same lock a deletion holds. A move whose mirror was deleted while it waited is refused.
@@ -288,7 +288,7 @@ not credentials, agent grants or onboarding state. [Import](../packages/sync/src
 updates matching sections without deleting other data or connecting Apple
 accounts. Keep unmatched visibility settings until the next provider list arrives.
 
-The Mac watches a variant-specific JSONC file under `~/.solunivo` and preserves
+The Mac watches a variant-specific JSONC file under `~/.maytide` and preserves
 comments when writing back. The [settings code](../packages/core/src/settingsCode.ts)
 compresses a portable subset for QR or text transfer. Validate size before and
 after decompression, then use the same parser as a file import. On the

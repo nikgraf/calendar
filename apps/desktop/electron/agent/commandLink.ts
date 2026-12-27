@@ -5,10 +5,10 @@ import { lstat, mkdir, readlink, realpath, symlink, unlink } from 'node:fs/promi
 import { join } from 'node:path';
 
 /**
- * The `solunivo` command on PATH (`solunivo-beta` for Beta: each variant
+ * The `maytide` command on PATH (`maytide-beta` for Beta: each variant
  * links its own name, `variantNames`): Settings › Agents links
- * `/usr/local/bin/solunivo` to the bundled relay wrapper
- * (`Contents/Resources/solunivo-cli`, which resolves symlinks), and removes
+ * `/usr/local/bin/maytide` to the bundled relay wrapper
+ * (`Contents/Resources/maytide-cli`, which resolves symlinks), and removes
  * the link again. `/usr/local/bin` is on macOS's default PATH
  * (`/etc/paths`) for every shell, so no shell profile is touched; it is
  * usually root's, so macOS asks for an administrator's password, and the
@@ -43,7 +43,7 @@ export type AdminRunner = (
 ) => Promise<AdminOutcome>;
 
 /** Where the bundled wrapper of some copy of the app would be. */
-const WRAPPER_SUFFIX = '.app/Contents/Resources/solunivo-cli';
+const WRAPPER_SUFFIX = '.app/Contents/Resources/maytide-cli';
 
 const linkPath = (place: CommandPlace): string => join(place.dir, place.name);
 
@@ -141,7 +141,7 @@ export const readCommandLink = async (place: CommandPlace): Promise<CommandLink>
  * The privileged scripts. Paths arrive as arguments, never in the text.
  * Install creates the folder when it is missing (`/usr/local/bin`, and
  * `/usr/local` with it, root's like the rest of /usr). Apart from that,
- * each one touches nothing but Solunivo's own symlink at "$link":
+ * each one touches nothing but Maytide's own symlink at "$link":
  * - OWN_FOLDER: the folder must belong to whoever runs the script (root)
  *   and not be writable by everyone. Otherwise another user could have put
  *   the link there, or swap it between the check and the change.
@@ -152,11 +152,11 @@ export const readCommandLink = async (place: CommandPlace): Promise<CommandLink>
 const ARGS = 'dir="$1"; wrapper="$2"; link="$3"';
 const OWN_FOLDER = [
   'if [ ! -O "$dir" ] || [ -n "$(/usr/bin/find -H "$dir" -prune -perm -0002)" ]; then',
-  '  echo "Other users can change $dir, so Solunivo leaves it alone." >&2; exit 4',
+  '  echo "Other users can change $dir, so Maytide leaves it alone." >&2; exit 4',
   'fi',
 ];
 const ONLY_OURS = [
-  'not_ours() { echo "$link is not Solunivo’s" >&2; exit 3; }',
+  'not_ours() { echo "$link is not Maytide’s" >&2; exit 3; }',
   `is_wrapper() { case "$1" in *${WRAPPER_SUFFIX}) ;; *) return 1 ;; esac; }`,
   'if [ -L "$link" ]; then',
   '  if [ ! "$link" -ef "$wrapper" ]; then',
@@ -179,9 +179,9 @@ const REMOVE_SCRIPT = [ARGS, ...OWN_FOLDER, ...ONLY_OURS, '/bin/rm -f "$link"'].
 const refusal = (current: CommandLink): Error => {
   switch (current.kind) {
     case 'taken':
-      return new Error(`${current.path} is another program; Solunivo leaves it alone.`);
+      return new Error(`${current.path} is another program; Maytide leaves it alone.`);
     case 'translocated':
-      return new Error('Move Solunivo to the Applications folder and open it again first.');
+      return new Error('Move Maytide to the Applications folder and open it again first.');
     case 'unreadable':
       return new Error(`${current.path} could not be read: ${current.reason}`);
     case 'absent':
@@ -217,14 +217,14 @@ export const installCommandLink = async (
       throw error;
     }
   }
-  return admin(`Solunivo wants to add the ${place.name} command to ${place.dir}.`, INSTALL_SCRIPT, [
+  return admin(`Maytide wants to add the ${place.name} command to ${place.dir}.`, INSTALL_SCRIPT, [
     place.dir,
     place.wrapper,
     path,
   ]);
 };
 
-/** Removes the command when it is Solunivo's (this copy's or another's); anything else stays. */
+/** Removes the command when it is Maytide's (this copy's or another's); anything else stays. */
 export const removeCommandLink = async (
   place: CommandPlace,
   admin: AdminRunner,
@@ -249,7 +249,7 @@ export const removeCommandLink = async (
     }
   }
   return admin(
-    `Solunivo wants to remove the ${place.name} command from ${place.dir}.`,
+    `Maytide wants to remove the ${place.name} command from ${place.dir}.`,
     REMOVE_SCRIPT,
     [place.dir, place.wrapper, path],
   );
@@ -262,7 +262,7 @@ export const removeCommandLink = async (
  */
 export const ADMIN_APPLESCRIPT: ReadonlyArray<string> = [
   'on run argv',
-  'set shellCommand to "/bin/sh -c " & quoted form of (item 2 of argv) & " solunivo"',
+  'set shellCommand to "/bin/sh -c " & quoted form of (item 2 of argv) & " maytide"',
   'repeat with i from 3 to count of argv',
   'set shellCommand to shellCommand & " " & quoted form of (item i of argv)',
   'end repeat',

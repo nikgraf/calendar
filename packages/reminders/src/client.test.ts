@@ -17,7 +17,7 @@ describe('bridgeMessage', () => {
   it('drops the throw site expo-modules-core appends', () => {
     expect(
       bridgeMessage(
-        "FunctionCallException: Calling the 'invoke' function has failed\n→ Caused by: RemindersBridgeError: accessDenied: notDetermined (at SolunivoReminders/SolunivoRemindersModule.swift:36)",
+        "FunctionCallException: Calling the 'invoke' function has failed\n→ Caused by: RemindersBridgeError: accessDenied: notDetermined (at MaytideReminders/MaytideRemindersModule.swift:36)",
       ),
     ).toBe('accessDenied: notDetermined');
     // A parenthesis of the message's own stays.
@@ -38,7 +38,7 @@ const lagging = (granted: boolean) =>
       ? Promise.resolve({ granted })
       : Promise.reject(
           new Error(
-            "FunctionCallException: Calling the 'invoke' function has failed\n→ Caused by: RemindersBridgeError: accessDenied: notDetermined (at SolunivoReminders/SolunivoRemindersModule.swift:36)",
+            "FunctionCallException: Calling the 'invoke' function has failed\n→ Caused by: RemindersBridgeError: accessDenied: notDetermined (at MaytideReminders/MaytideRemindersModule.swift:36)",
           ),
         ),
   );
@@ -54,7 +54,7 @@ describe('makeRemindersClient error mapping', () => {
       ['accessDenied: denied', 'denied'],
       // The iOS module's own words, throw site included.
       [
-        "FunctionCallException: Calling the 'invoke' function has failed\n→ Caused by: RemindersBridgeError: accessDenied: restricted (at SolunivoReminders/SolunivoRemindersModule.swift:36)",
+        "FunctionCallException: Calling the 'invoke' function has failed\n→ Caused by: RemindersBridgeError: accessDenied: restricted (at MaytideReminders/MaytideRemindersModule.swift:36)",
         'restricted',
       ],
     ] as const) {

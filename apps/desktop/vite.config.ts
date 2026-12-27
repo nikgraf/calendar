@@ -25,7 +25,7 @@ export default defineConfig({
       platform: 'node',
       shims: true,
     },
-    // The agent relay (`solunivo-cli`): node built-ins only, so it starts
+    // The agent relay (`maytide-cli`): node built-ins only, so it starts
     // fast under ELECTRON_RUN_AS_NODE and carries none of the main bundle.
     {
       deps: { alwaysBundle: [/.*/] },

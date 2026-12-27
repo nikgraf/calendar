@@ -28,7 +28,7 @@ interface LiveCredentials {
   readonly refreshToken?: string | undefined;
 }
 
-const DEFAULT_OP_ITEM = 'Solunivo Google live';
+const DEFAULT_OP_ITEM = 'Maytide Google live';
 
 const FIELDS = {
   clientId: 'GOOGLE_DESKTOP_CLIENT_ID',

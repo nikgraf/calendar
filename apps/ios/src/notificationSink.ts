@@ -48,11 +48,11 @@ export interface NotificationsModule {
 
 /**
  * The category an invitation's notification carries: its buttons answer
- * without opening the app (`modules/solunivo-invitation-answers`, which
+ * without opening the app (`modules/maytide-invitation-answers`, which
  * names the same category and buttons, keeps the answer for
  * `invitationAnswers.ts`).
  */
-export const INVITATION_CATEGORY = 'solunivo.invitation';
+export const INVITATION_CATEGORY = 'maytide.invitation';
 
 /** What the OS shows for a planned notification, and the payload read back later. */
 const contentOf = (item: PlannedNotification): NotificationRequestInput['content'] => ({

@@ -20,16 +20,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 
 const SCRIPT = join(import.meta.dirname, 'reset-local-data.sh');
 
-const APPS = ['@calendar/desktop', 'Solunivo Beta', 'Solunivo'] as const;
+const APPS = ['@calendar/desktop', 'Maytide Beta', 'Maytide'] as const;
 
 /** The update caches and defaults of each packaged build. */
 const UPDATES = [
-  'Library/Caches/com.solunivo.desktop.beta',
-  'Library/Caches/com.solunivo.desktop.beta.ShipIt',
-  'Library/Preferences/com.solunivo.desktop.beta.plist',
-  'Library/Caches/com.solunivo.desktop',
-  'Library/Caches/com.solunivo.desktop.ShipIt',
-  'Library/Preferences/com.solunivo.desktop.plist',
+  'Library/Caches/app.maytide.desktop.beta',
+  'Library/Caches/app.maytide.desktop.beta.ShipIt',
+  'Library/Preferences/app.maytide.desktop.beta.plist',
+  'Library/Caches/app.maytide.desktop',
+  'Library/Caches/app.maytide.desktop.ShipIt',
+  'Library/Preferences/app.maytide.desktop.plist',
 ] as const;
 
 let root: string;
@@ -99,17 +99,17 @@ describe('reset-local-data.sh', () => {
   it('resets the dev build alone by default', () => {
     const result = run();
     expect(result.status, result.stderr).toBe(0);
-    expect(kept()).toEqual(['Solunivo Beta', 'Solunivo']);
+    expect(kept()).toEqual(['Maytide Beta', 'Maytide']);
     expect(deletedKeys()).toEqual(['@calendar/desktop Safe Storage']);
-    expect(uninstalled()).toEqual(['com.solunivo.app.dev']);
+    expect(uninstalled()).toEqual(['app.maytide.dev']);
     expect(keptUpdates()).toEqual([...UPDATES]);
     expect(existsSync(join(root, 'tmp', 'calendar-e2e-1'))).toBe(false);
   });
 
   it('resets Beta alone when named', () => {
     expect(run('--beta').status).toBe(0);
-    expect(kept()).toEqual(['@calendar/desktop', 'Solunivo']);
-    expect(deletedKeys()).toEqual(['Solunivo Beta Safe Storage']);
+    expect(kept()).toEqual(['@calendar/desktop', 'Maytide']);
+    expect(deletedKeys()).toEqual(['Maytide Beta Safe Storage']);
     expect(keptUpdates()).toEqual(UPDATES.filter((path) => !path.includes('.beta')));
     // Beta has no iOS app: no simulator is looked at.
     expect(readFileSync(log, 'utf8')).not.toContain('xcrun');
@@ -118,17 +118,17 @@ describe('reset-local-data.sh', () => {
 
   it('resets production alone when named, with its simulator app', () => {
     expect(run('--production').status).toBe(0);
-    expect(kept()).toEqual(['@calendar/desktop', 'Solunivo Beta']);
-    expect(deletedKeys()).toEqual(['Solunivo Safe Storage']);
-    expect(uninstalled()).toEqual(['com.solunivo.app']);
+    expect(kept()).toEqual(['@calendar/desktop', 'Maytide Beta']);
+    expect(deletedKeys()).toEqual(['Maytide Safe Storage']);
+    expect(uninstalled()).toEqual(['app.maytide']);
     expect(keptUpdates()).toEqual(UPDATES.filter((path) => path.includes('.beta')));
   });
 
   it('adds the dev build to a named one with --dev', () => {
     expect(run('--dev', '--production').status).toBe(0);
-    expect(kept()).toEqual(['Solunivo Beta']);
-    expect(deletedKeys()).toEqual(['@calendar/desktop Safe Storage', 'Solunivo Safe Storage']);
-    expect(uninstalled()).toEqual(['com.solunivo.app.dev', 'com.solunivo.app']);
+    expect(kept()).toEqual(['Maytide Beta']);
+    expect(deletedKeys()).toEqual(['@calendar/desktop Safe Storage', 'Maytide Safe Storage']);
+    expect(uninstalled()).toEqual(['app.maytide.dev', 'app.maytide']);
   });
 
   it('resets every build with --all', () => {

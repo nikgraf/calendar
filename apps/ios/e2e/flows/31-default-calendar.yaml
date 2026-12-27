@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Settings › Calendar picks the default calendar, and a new event starts in it
 tags:
   - ci

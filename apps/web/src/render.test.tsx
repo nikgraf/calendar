@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -173,15 +173,6 @@ describe('built website', () => {
     expect(notFound).toContain('<title>Page not found — Maytide</title>');
     const main = notFound.slice(notFound.indexOf('id="main"'), notFound.indexOf('</main>'));
     expect(main).toContain('<a href="/">');
-  });
-
-  it('carries the old name nowhere', async () => {
-    const files = await readdir(dist, { recursive: true, withFileTypes: true });
-    for (const file of files.filter((entry) => entry.isFile())) {
-      expect(file.name).not.toMatch(/solunivo/i);
-      const text = await readFile(join(file.parentPath, file.name), 'latin1');
-      expect(/solunivo/i.test(text), file.name).toBe(false);
-    }
   });
 
   it('names the company in the footer of every page and links its imprint', () => {

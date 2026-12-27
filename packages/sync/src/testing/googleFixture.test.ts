@@ -25,7 +25,7 @@ import { type GoogleFixture, googleFixtureLayer, seedFixtureAccounts } from './g
 
 const fixture: GoogleFixture = {
   accounts: [
-    { email: 'fixture@solunivo.test', id: 'fixture-google', tasksEnabled: true },
+    { email: 'fixture@maytide.test', id: 'fixture-google', tasksEnabled: true },
     { email: 'imported@example.com', id: 'signed-out', signedOut: true, tasksEnabled: true },
   ],
   taskLists: [{ id: 'mock-list', title: 'Mock Tasks' }],
@@ -71,7 +71,7 @@ const appLayer = launchLayer(fixture, ':memory:');
  * anchored to the day the app started on.
  */
 const seriesFixture = (day: string): GoogleFixture => ({
-  accounts: [{ email: 'fixture@solunivo.test', id: 'fixture-google', tasksEnabled: false }],
+  accounts: [{ email: 'fixture@maytide.test', id: 'fixture-google', tasksEnabled: false }],
   calendars: [
     { accessRole: 'owner', id: 'mock-calendar', primary: true, summary: 'Mock Calendar' },
   ],

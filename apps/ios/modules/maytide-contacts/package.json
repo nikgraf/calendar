@@ -1,0 +1,9 @@
+{
+  "name": "maytide-contacts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Device Contacts (CNContactStore) bridge for Maytide — local Expo module",
+  "license": "UNLICENSED",
+  "author": "Nik Graf",
+  "main": "index.ts"
+}

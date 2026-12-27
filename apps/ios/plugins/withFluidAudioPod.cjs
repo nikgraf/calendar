@@ -1,5 +1,5 @@
 // FluidAudio (Parakeet, which reads dictation's phrases: packages/ai/swift/
-// ParakeetBridge.swift in modules/solunivo-speech) is pinned here to the
+// ParakeetBridge.swift in modules/maytide-speech) is pinned here to the
 // commit the measurements ran (2026-11-23, #378), as in the Mac helper's
 // Package.swift: its
 // releases on CocoaPods trunk stop at 0.7.8, far behind the podspec in

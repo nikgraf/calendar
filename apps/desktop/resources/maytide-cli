@@ -1,0 +1,26 @@
+#!/bin/sh
+# maytide-cli — how other agents on this Mac reach Maytide (MCP + CLI).
+#
+# A thin relay: it connects to the running app's Unix socket and pipes.
+# It runs the relay script with the app's own Electron binary as Node, so
+# no Node install is needed. Shipped as Contents/Resources/maytide-cli.
+
+# The name it was run as (`maytide` through the link Settings › Agents
+# installs), for the relay's usage text and errors.
+NAME="$(basename "$0")"
+
+# Resolve symlinks, so the script still finds its bundle when linked onto PATH.
+SELF="$0"
+while [ -L "$SELF" ]; do
+  LINK="$(readlink "$SELF")"
+  case "$LINK" in
+    /*) SELF="$LINK" ;;
+    *) SELF="$(dirname "$SELF")/$LINK" ;;
+  esac
+done
+
+RESOURCES="$(cd "$(dirname "$SELF")" && pwd)"
+BUNDLE="$(cd "$RESOURCES/../.." && pwd)"
+
+MAYTIDE_CLI_BUNDLE="$BUNDLE" MAYTIDE_CLI_NAME="$NAME" ELECTRON_RUN_AS_NODE=1 \
+  exec "$BUNDLE/Contents/MacOS/maytide" "$RESOURCES/app/dist-electron/cli.mjs" "$@"

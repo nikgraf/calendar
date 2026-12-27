@@ -54,7 +54,7 @@ export function CalendarPage() {
   const readOnly = calendar.provider === 'apple' && calendar.accessRole === 'reader';
   const apple = account !== undefined && isAppleCalendarAccount(account);
   const footer = readOnly
-    ? 'Calendar does not let Solunivo change this calendar, so its color stays as it is.'
+    ? 'Calendar does not let Maytide change this calendar, so its color stays as it is.'
     : apple
       ? 'The color changes in the Calendar app too.'
       : 'The color changes in Google Calendar too.';

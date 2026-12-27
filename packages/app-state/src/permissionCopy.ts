@@ -8,7 +8,7 @@
 export const remindersStatusCopy = (status: string, settingsPath: string): string => {
   switch (status) {
     case 'denied':
-      return `Access denied — allow Solunivo under ${settingsPath} › Reminders.`;
+      return `Access denied — allow Maytide under ${settingsPath} › Reminders.`;
     case 'fullAccess':
       return 'Access granted.';
     case 'notDetermined':
@@ -29,7 +29,7 @@ export const contactsStatusCopy = (status: string, settingsPath: string): string
     case 'authorized':
       return 'Access granted — people from your address book appear as you type an invitee.';
     case 'denied':
-      return `Access denied — allow Solunivo under ${settingsPath} › Contacts.`;
+      return `Access denied — allow Maytide under ${settingsPath} › Contacts.`;
     case 'limited':
       return 'Partial access granted.';
     case 'notDetermined':
@@ -46,7 +46,7 @@ export const contactsStatusCopy = (status: string, settingsPath: string): string
 export const appleCalendarStatusCopy = (status: string, settingsPath: string): string => {
   switch (status) {
     case 'denied':
-      return `Access denied — allow Solunivo under ${settingsPath} › Calendars.`;
+      return `Access denied — allow Maytide under ${settingsPath} › Calendars.`;
     case 'fullAccess':
       return 'Access granted.';
     case 'notDetermined':

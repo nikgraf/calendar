@@ -238,7 +238,7 @@ describe('repos', () => {
       const start = Date.parse('2026-07-02T12:00:00Z');
       yield* events.upsertMany([
         timedEvent({ transparency: 'transparent', visibility: 'private' }),
-        timedEvent({ id: 'slnvmrcopy', mirror: 'tag.1000.hash', title: 'Busy' }),
+        timedEvent({ id: 'mtdemrcopy', mirror: 'tag.1000.hash', title: 'Busy' }),
       ]);
       const window = yield* events.getWindow(start - 1, start + 1);
       // The original is drawn; its copy is not.
@@ -251,7 +251,7 @@ describe('repos', () => {
 
       const copies = yield* events.listMirrorCopies('acc-1', 'cal-1', start, start + 1);
       expect(copies.map((event) => [event.id, event.mirror])).toEqual([
-        ['slnvmrcopy', 'tag.1000.hash'],
+        ['mtdemrcopy', 'tag.1000.hash'],
       ]);
       // The range is by start, end exclusive.
       expect(yield* events.listMirrorCopies('acc-1', 'cal-1', start + 1, start + 2)).toEqual([]);
@@ -272,7 +272,7 @@ describe('repos', () => {
         const start = Date.parse('2026-07-02T12:00:00Z');
         yield* events.upsertMany([
           timedEvent(),
-          timedEvent({ id: 'slnvmrcopy', mirror: 'tag.1000.hash' }),
+          timedEvent({ id: 'mtdemrcopy', mirror: 'tag.1000.hash' }),
           timedEvent({ id: 'evt-gone', status: 'cancelled' }),
           timedEvent({ calendarId: 'cal-2', id: 'evt-other' }),
           timedEvent({ id: 'series', recurrence: ['RRULE:FREQ=WEEKLY'] }),

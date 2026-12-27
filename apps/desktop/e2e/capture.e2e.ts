@@ -375,7 +375,7 @@ describe('Capture’s notice once the model’s download lands', () => {
   let app: App;
   let server: Server;
   // A stand-in for the model: the download checks only its size and SHA-256.
-  const file = Buffer.from('solunivo e2e model');
+  const file = Buffer.from('maytide e2e model');
   beforeAll(async () => {
     server = createServer((_request, response) => {
       response.writeHead(200, { 'content-length': String(file.length) });

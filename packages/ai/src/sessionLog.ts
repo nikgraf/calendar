@@ -258,9 +258,8 @@ export const parseSessions = (
   return { sessions, skipped };
 };
 
-/** An export's file name: `solunivo-assistant-sessions-2026-11-26.jsonl`. */
-export const sessionExportName = (day: string): string =>
-  `solunivo-assistant-sessions-${day}.jsonl`;
+/** An export's file name: `maytide-assistant-sessions-2026-11-26.jsonl`. */
+export const sessionExportName = (day: string): string => `maytide-assistant-sessions-${day}.jsonl`;
 
 /** "No sessions kept", "1 session kept", "12 sessions kept": the row beside Export. */
 export const sessionCountLabel = (count: number): string =>

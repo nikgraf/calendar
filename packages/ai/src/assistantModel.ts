@@ -31,9 +31,9 @@ export interface AssistantModelManifest {
  */
 export const PUBLISHED_MODEL: AssistantModelManifest = {
   bytes: 833_590_240,
-  file: 'solunivo-assistant-q8_0.gguf',
+  file: 'maytide-assistant-q8_0.gguf',
   sha256: '0c498ac513afba72ed3dd49fb472b4d85ff3195b8dc05d1710700dfb5b6493ce',
-  url: 'https://github.com/nikgraf/calendar-models/releases/download/v8/solunivo-assistant-q8_0.gguf',
+  url: 'https://github.com/nikgraf/calendar-models/releases/download/v8/maytide-assistant-q8_0.gguf',
   version: 'v8',
 };
 
@@ -69,7 +69,7 @@ export const assistantModelManifest = (
 
 /**
  * The model's name on a device, its version in front: a release that keeps
- * the file's name ("solunivo-assistant-q8_0.gguf") never finds the last
+ * the file's name ("maytide-assistant-q8_0.gguf") never finds the last
  * one's file in its place, and a device can tell another version's files
  * from its own.
  */

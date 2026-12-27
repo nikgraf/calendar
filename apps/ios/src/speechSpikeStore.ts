@@ -1,5 +1,5 @@
 import { failureText } from '@calendar/core';
-import type { ParakeetHeard, ParakeetVersion } from '../modules/solunivo-speech/index.ts';
+import type { ParakeetHeard, ParakeetVersion } from '../modules/maytide-speech/index.ts';
 import type { SpikeClip } from './speechSpikeClips.ts';
 import { type GroupScore, scoreClip, scoreGroup } from './speechSpikeScore.ts';
 import type { DeviceMemory } from './modelSpikeStore.ts';
@@ -25,7 +25,7 @@ export interface ClipFiles {
   readonly share: (name: string, text: string) => Promise<void>;
 }
 
-/** Parakeet's half of `solunivo-speech`, as the store calls it. */
+/** Parakeet's half of `maytide-speech`, as the store calls it. */
 export interface ParakeetPort {
   readonly load: (
     version: ParakeetVersion,

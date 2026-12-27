@@ -122,7 +122,7 @@ function AppleAccessRow({
 }
 
 /**
- * What Solunivo reads on this iPhone: Calendar, Reminders and Contacts
+ * What Maytide reads on this iPhone: Calendar, Reminders and Contacts
  * access (connect, or why not and where to fix it), the Apple calendars
  * and reminder lists to show or hide, and disconnecting either account.
  * A connect stays offered while iOS has not been asked — a privacy reset
@@ -270,7 +270,7 @@ export function DevicePage() {
 
       {reminderLists.length > 0 ? (
         <Section
-          footer="Tap a calendar or list to show or hide it in Solunivo."
+          footer="Tap a calendar or list to show or hide it in Maytide."
           header="Reminder Lists"
         >
           {reminderLists.map((list) => (

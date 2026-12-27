@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Push one page from the Settings root (shared)
 ---
 # Run on the Settings root (open-settings.yaml). PAGE is the root row's

@@ -80,7 +80,7 @@ describe('parseSettingsDocument', () => {
   });
 
   it('explains a newer version instead of a literal mismatch', () => {
-    expect(failure('{ "version": 2 }')).toContain('newer Solunivo');
+    expect(failure('{ "version": 2 }')).toContain('newer Maytide');
     expect(failure('{ "view": {} }')).toContain('"version"');
     expect(failure('[]')).toContain('JSON object');
   });
@@ -147,7 +147,7 @@ describe('parseSettingsDocument', () => {
 describe('formatSettingsDocument', () => {
   it('round-trips through parse and starts with the header', () => {
     const text = formatSettingsDocument(full);
-    expect(text.startsWith('// Solunivo settings.')).toBe(true);
+    expect(text.startsWith('// Maytide settings.')).toBe(true);
     expect(parse(text)).toEqual(full);
   });
 

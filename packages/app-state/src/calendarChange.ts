@@ -91,7 +91,7 @@ export const removeCalendarQuestion = ({
       ...labels,
       canRemove: false,
       message:
-        'Solunivo could not check for changes that have not reached Google yet, so they could be lost. Try again in a moment.',
+        'Maytide could not check for changes that have not reached Google yet, so they could be lost. Try again in a moment.',
     };
   }
   const unsynced =

@@ -100,7 +100,7 @@ export const planCreateCalendar = (
         );
         if (!granted) {
           return yield* AgentFailedError.make({
-            message: `The calendar “${calendar.title}” was created, but this agent could not be given access to it. The user can grant it in Solunivo → Settings → Agents.`,
+            message: `The calendar “${calendar.title}” was created, but this agent could not be given access to it. The user can grant it in Maytide → Settings → Agents.`,
             tag: 'GrantFailed',
           });
         }
@@ -111,7 +111,7 @@ export const planCreateCalendar = (
         );
         if (listed === undefined) {
           return yield* AgentFailedError.make({
-            message: `The calendar “${calendar.title}” was created and this agent may write to it, but Solunivo does not list it yet. Call list_calendars again in a minute for its ref; do not create it again.`,
+            message: `The calendar “${calendar.title}” was created and this agent may write to it, but Maytide does not list it yet. Call list_calendars again in a minute for its ref; do not create it again.`,
             tag: 'NotListed',
           });
         }

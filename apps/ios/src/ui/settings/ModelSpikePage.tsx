@@ -1,7 +1,7 @@
 import { Temporal } from '@calendar/core';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
-import { loadProcessMemoryModule } from '../../../modules/solunivo-process-memory/index.ts';
+import { loadProcessMemoryModule } from '../../../modules/maytide-process-memory/index.ts';
 import { describeAnswer, SPIKE_MODELS, SPIKE_TIME_ZONE, summarize } from '../../modelSpike.ts';
 import { SPIKE_CASES } from '../../modelSpikeCases.ts';
 import { createSpikeStore, type SpikeFiles, type SpikeStore } from '../../modelSpikeStore.ts';
@@ -12,7 +12,7 @@ import { type ThemeColors, useStyles } from '../theme.ts';
 /**
  * Native modules are loaded lazily and inside a try: a static import of a
  * module whose pod is missing crashes the app at launch on a binary built
- * before it. See modules/solunivo-speech/index.ts for the same rule.
+ * before it. See modules/maytide-speech/index.ts for the same rule.
  */
 const loadNative = () => {
   try {
@@ -108,9 +108,9 @@ const makeStore = (): SpikeStore => {
   return made;
 };
 
-const kept = globalThis as typeof globalThis & { solunivoModelSpike?: SpikeStore };
-kept.solunivoModelSpike ??= makeStore();
-const store = kept.solunivoModelSpike;
+const kept = globalThis as typeof globalThis & { maytideModelSpike?: SpikeStore };
+kept.maytideModelSpike ??= makeStore();
+const store = kept.maytideModelSpike;
 
 const SHORT_RUN = 20;
 

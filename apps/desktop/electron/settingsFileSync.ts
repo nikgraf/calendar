@@ -54,7 +54,7 @@ export const settingsFilePath = (options: {
   readonly variant: AppVariant;
 }): string =>
   options.env[SETTINGS_FILE_ENV] ??
-  join(options.home, '.solunivo', variantNames(options.variant).settingsFile);
+  join(options.home, '.maytide', variantNames(options.variant).settingsFile);
 
 /** The bookkeeping row in device_settings: what the file held when it was last applied. */
 export const SETTINGS_FILE_KEY = 'settingsFile';

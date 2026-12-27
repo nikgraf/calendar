@@ -47,7 +47,7 @@ export function DefaultCalendarPage() {
   );
   return (
     <SettingsPage testID="settings-page-default-calendar">
-      <Section footer="New events and the Assistant’s drafts start in this calendar; the editor can still put one in another. Last Used is the one you last saved a new event in since Solunivo opened.">
+      <Section footer="New events and the Assistant’s drafts start in this calendar; the editor can still put one in another. Last Used is the one you last saved a new event in since Maytide opened.">
         <CheckRow
           checked={place.kind === 'lastUsed'}
           onPress={() => choose('lastUsed')}

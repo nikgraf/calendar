@@ -86,7 +86,7 @@ const appleUnreadable = (
   const names = apple.map((entry) => `“${entry.calendar.summary}”`).join(', ');
   const cause =
     error._tag === 'AppleCalendarAccessError'
-      ? 'Solunivo has no access to Calendars (System Settings › Privacy & Security › Calendars)'
+      ? 'Maytide has no access to Calendars (System Settings › Privacy & Security › Calendars)'
       : 'Apple Calendar did not answer';
   return AgentFailedError.make({
     message: `${cause}, so the events of ${names} are unknown. Name the other calendars in \`calendars\` to answer without them.`,
@@ -304,7 +304,7 @@ export const searchContacts = (policy: AgentPolicy, input: ToolInput<'search_con
     if (!policy.contacts) {
       return yield* AgentPermissionDeniedError.make({
         message:
-          'This agent has no access to contacts. The user can allow it in Solunivo → Settings → Agents.',
+          'This agent has no access to contacts. The user can allow it in Maytide → Settings → Agents.',
         reason: 'contacts',
       });
     }

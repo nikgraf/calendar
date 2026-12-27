@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 
-/** Marks a string as a Solunivo agent token (for humans and secret scanners). */
-export const TOKEN_PREFIX = 'sol_';
+/** Marks a string as a Maytide agent token (for humans and secret scanners). */
+export const TOKEN_PREFIX = 'may_';
 
 const toBase64Url = (bytes: Uint8Array): string => {
   let binary = '';
@@ -16,7 +16,7 @@ export const generateToken = (): string =>
   `${TOKEN_PREFIX}${toBase64Url(crypto.getRandomValues(new Uint8Array(32)))}`;
 
 export const isTokenShaped = (value: unknown): value is string =>
-  typeof value === 'string' && /^sol_[\w-]{43}$/u.test(value);
+  typeof value === 'string' && /^may_[\w-]{43}$/u.test(value);
 
 /**
  * SHA-256 of a token, hex. A plain digest is enough because the input is

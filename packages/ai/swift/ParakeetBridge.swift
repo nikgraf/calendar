@@ -1,9 +1,9 @@
-// Solunivo Parakeet bridge: NVIDIA's Parakeet (moondream's post-trained
+// Maytide Parakeet bridge: NVIDIA's Parakeet (moondream's post-trained
 // Ultra, in FluidAudio's Core ML port) reads a finished dictation phrase
 // once more, with the names the user is likely to say as its vocabulary.
 //
 // ONE source for two native hosts, beside SpeechBridge.swift — the macOS
-// helper (SPM executable) and the iOS Expo module `solunivo-speech` —
+// helper (SPM executable) and the iOS Expo module `maytide-speech` —
 // each of which symlinks this file into its target. The host says where
 // the model's files live (`configure`), downloads them when the user
 // agreed (`download`), and switches the reading on (`use`): from then on
@@ -589,7 +589,7 @@ private final class WifiWatch: @unchecked Sendable {
       self.lock.withLock { self.stopped = true }
       work.cancel()
     }
-    monitor.start(queue: DispatchQueue(label: "solunivo.parakeet.wifi"))
+    monitor.start(queue: DispatchQueue(label: "maytide.parakeet.wifi"))
   }
 
   func stop() {

@@ -8,7 +8,7 @@ import {
   type SpeechToText,
   type WordsSource,
 } from '@calendar/ai';
-import { loadSpeechModule, type SpeechRead } from '../modules/solunivo-speech/index.ts';
+import { loadSpeechModule, type SpeechRead } from '../modules/maytide-speech/index.ts';
 import { recordDictationError } from './crashLog.ts';
 import { dictationLanguage, secondLanguage } from './dictationLanguages.ts';
 import { voiceProcessing } from './voiceProcessing.ts';
@@ -286,7 +286,7 @@ const phraseIn = (read: SpeechRead | undefined): PhraseRead | undefined =>
 
 /**
  * Apple's on-device SpeechAnalyzer through the app's own module
- * (`modules/solunivo-speech`): the microphone streams into it, its
+ * (`modules/maytide-speech`): the microphone streams into it, its
  * recognisers' words come back while a phrase is said, the microphone's
  * level beside them, and the phrase is read whole when it ends, the
  * microphone left open (`read`) or closed with it (`finish`). Audio never

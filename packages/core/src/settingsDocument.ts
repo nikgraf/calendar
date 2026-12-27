@@ -20,7 +20,7 @@ import { PortableViewPreferences } from './viewPreferences.ts';
 
 /**
  * The portable settings document: what Export writes, Import reads and the
- * desktop's watched `~/.solunivo/solunivo.jsonc` mirrors. Every section is
+ * desktop's watched `~/.maytide/maytide.jsonc` mirrors. Every section is
  * optional — an import applies the sections present and leaves the rest
  * alone — and nothing in it is secret: accounts are a sign-in checklist
  * (provider + email + per-calendar preferences), never tokens. Google
@@ -225,7 +225,7 @@ export const parseSettingsDocument = (
       return yield* SettingsParseError.make({
         message:
           typeof version === 'number' && version > SETTINGS_DOCUMENT_VERSION
-            ? `This file was written by a newer Solunivo (version ${version}); update the app to import it.`
+            ? `This file was written by a newer Maytide (version ${version}); update the app to import it.`
             : `Missing or unsupported "version" (expected ${SETTINGS_DOCUMENT_VERSION}).`,
       });
     }
@@ -261,7 +261,7 @@ export const withCanonicalZones = (document: SettingsDocument): SettingsDocument
 const encodeDocument = (document: SettingsDocument): Record<string, unknown> => ({ ...document });
 
 export const SETTINGS_FILE_HEADER = [
-  '// Solunivo settings. Edit freely; the app applies changes when the file is saved',
+  '// Maytide settings. Edit freely; the app applies changes when the file is saved',
   '// and writes back when settings change in the app. Never contains tokens or',
   '// passwords: a Google account listed here shows up as "Sign in again".',
 ].join('\n');

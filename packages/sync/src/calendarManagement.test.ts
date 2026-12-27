@@ -726,7 +726,7 @@ describe('removeCalendar', () => {
 
 describe('an account signed in with the scopes of before', () => {
   const needsSignIn = {
-    message: `${ME} has not allowed Solunivo to create and change calendars. Sign in again to allow it.`,
+    message: `${ME} has not allowed Maytide to create and change calendars. Sign in again to allow it.`,
     reason: 'needsSignIn',
   };
 

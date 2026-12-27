@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Close Settings from any of its pages, back on the calendar (shared)
 ---
 # Done sits on the root page only: go back until the root shows (a page

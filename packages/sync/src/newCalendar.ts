@@ -125,7 +125,7 @@ export type NewCalendar =
 
 export const notAllowedToChange = (email: string): CalendarChangeError =>
   CalendarChangeError.make({
-    message: `${email} has not allowed Solunivo to create and change calendars. Sign in again to allow it.`,
+    message: `${email} has not allowed Maytide to create and change calendars. Sign in again to allow it.`,
     reason: 'needsSignIn',
   });
 

@@ -8,7 +8,7 @@ import { type QrCameraState, useQrCamera } from './useQrCamera.ts';
 const CAMERA_NOTE: Record<Exclude<QrCameraState, 'live'>, string | null> = {
   asking: 'Starting the camera…',
   denied:
-    'Camera access is off — allow Solunivo in System Settings › Privacy & Security › Camera, or paste the code.',
+    'Camera access is off — allow Maytide in System Settings › Privacy & Security › Camera, or paste the code.',
   failed: 'The camera stopped reading — paste the code instead.',
   idle: null,
   unavailable: null,
@@ -43,7 +43,7 @@ export function ReadCodePanel({
   const read = async (raw: string, from: 'camera' | 'paste') => {
     const code = extractSettingsCode(raw);
     if (code === null) {
-      setNotice(raw.trim() ? 'That isn’t a Solunivo code.' : null);
+      setNotice(raw.trim() ? 'That isn’t a Maytide code.' : null);
       return;
     }
     if (busy || tried.current === code || (from === 'camera' && code === declined)) {
@@ -121,7 +121,7 @@ export function ReadCodePanel({
             setText(pasted);
             void read(pasted, 'paste');
           }}
-          placeholder="SOLUNIVO:1:…"
+          placeholder="MAYTIDE:1:…"
           spellCheck={false}
           value={text}
         />

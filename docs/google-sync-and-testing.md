@@ -1,6 +1,6 @@
 # Google, EventKit and testing
 
-Use this guide for provider behavior. For how Solunivo handles it, see
+Use this guide for provider behavior. For how Maytide handles it, see
 [architecture](architecture.md). For test commands, jump to [unit tests](#unit-tests),
 [desktop](#desktop-e2e), [iOS](#ios-e2e), [live Google](#live-google-suite) or [CI](#ci).
 
@@ -152,7 +152,7 @@ the iOS 27.2 simulator, not an iCloud or Exchange account. See the
 
 ## Testing conventions
 
-Use `@example.com` addresses, `fixture@solunivo.test` or provider-specific
+Use `@example.com` addresses, `fixture@maytide.test` or provider-specific
 resource formats. Never use personal addresses. Inject a clock or seed relative
 to today in the **display zone**. Use Temporal for wall-clock moves, not 24-hour
 increments. Try Sundays, midnight and DST boundaries. `TZ=Pacific/Kiritimati`
@@ -195,7 +195,7 @@ The last command explores editor actions. For a single built-app spec run
 
 - Use the [harness](../apps/desktop/e2e/harness.ts). It isolates the profile, disables native services, updates, downloads and onboarding, and takes input over CDP. **Google and model fixtures are opt-in** via `google` and `model`. Do not assume `HOME` is isolated. Keep `CALENDAR_SETTINGS_FILE`, `CALENDAR_AGENT_SOCKET` and `CALENDAR_COMMAND_DIR` in the temporary profile.
 - Rebuild the Swift helper after bridge changes. Only use real EventKit tests on an isolated Mac or runner: they can read and change the signed-in user's data.
-- Seed with `localDayAt`, `localIsoDaysAgo` or `localIsoOf`. Locate by `data-testid`, not styling: `solunivo/no-class-selector` fails a class selector. Use `openInspector` and `openEditor`. Keep page functions typed in `e2e/page.ts`. CDP evaluation bypasses CSP.
+- Seed with `localDayAt`, `localIsoDaysAgo` or `localIsoOf`. Locate by `data-testid`, not styling: `maytide/no-class-selector` fails a class selector. Use `openInspector` and `openEditor`. Keep page functions typed in `e2e/page.ts`. CDP evaluation bypasses CSP.
 - The harness hides scrollbars, so the last column reads the same on every Mac. Launch with `scrollbars: 'classic'` to test the layout beside one.
 - Run a spec that looks at today on a Saturday, a Sunday and a weekday. For one in the Mac's own zone, `TZ=Etc/GMT+12` and `TZ=Pacific/Kiritimati` reach the day before and the day after for part of each day. A spec that pins its zone with `env: { TZ }` ignores that: change its zone.
 - Click an event or a chip through `openInspector`, `openEditor` or `clickTaskChip`, not `locate` and `click`. The editor closes a moment after the grid shows its write. In a narrow window (CI's is 1024 px) the days then widen, and a point measured before that opens a new event on another day. These methods hold back a press that misses and measure again.
@@ -225,7 +225,7 @@ same paths. CI also sets `EXPO_PUBLIC_CALENDAR_GEO=off`. Leave it
 unset for local MapKit flows. Use `EXPO_PUBLIC_CALENDAR_PARAKEET=fixture` to
 exercise that speech path. Restart Metro after changing bundle flags.
 
-- Use `com.solunivo.app.dev`. The fixture has **Mock Calendar** and **Mock Tasks**. Reminders flows need a connected simulator list and can write real EventKit data.
+- Use `app.maytide.dev`. The fixture has **Mock Calendar** and **Mock Tasks**. Reminders flows need a connected simulator list and can write real EventKit data.
 - Extend the flow that already visits the screen. Tag CI flows `ci`. Keep flows independent: order varies, the database persists and fixture dates reset on launch. Do not put `|` in a flow name.
 - Prefer stable IDs. Text selectors match whole strings as regexes. Task IDs can change after upload. A sheet hides the controls behind it. Wait for a menu or sheet to settle before tapping.
 - Branch on a script flag when you know which path ran. A negative visibility check can wait several seconds. Verify typed text before saving. A fast passing flow may have skipped its branch.
@@ -248,7 +248,7 @@ actual email even if the token and configured address agree.
 
 1. Open Calendar and Tasks once on the test account. Use the desktop OAuth client from [setup](../README.md#set-up-google-sign-in). Testing grants expire after seven days. Use a production consent screen for recurring runs.
 2. Run `node scripts/google-live-token.mjs --write` to grant exactly the app's own scopes, so the suite fails where the app would. Check the printed account. Keep `google-live.local.json` out of Git.
-3. CI needs `GOOGLE_LIVE_EMAIL`, `GOOGLE_LIVE_REFRESH_TOKEN`, `GOOGLE_DESKTOP_CLIENT_ID` and `GOOGLE_DESKTOP_CLIENT_SECRET`. Locally, [credential lookup](../packages/sync/src/testing/liveCredentials.ts) checks each environment variable, then configured 1Password fields on `Solunivo Google live`, then the ignored files.
+3. CI needs `GOOGLE_LIVE_EMAIL`, `GOOGLE_LIVE_REFRESH_TOKEN`, `GOOGLE_DESKTOP_CLIENT_ID` and `GOOGLE_DESKTOP_CLIENT_SECRET`. Locally, [credential lookup](../packages/sync/src/testing/liveCredentials.ts) checks each environment variable, then configured 1Password fields on `Maytide Google live`, then the ignored files.
 
 Run only the level you need:
 

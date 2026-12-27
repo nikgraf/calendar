@@ -22,8 +22,8 @@ const AppliedRow = Schema.Struct({ appliedAt: Schema.Finite, hash: Schema.String
 const decodeApplied = Schema.decodeUnknownOption(AppliedRow);
 
 /**
- * The watched settings file. Default `~/.solunivo/solunivo.jsonc`
- * (`solunivo-beta.jsonc` for Beta, `solunivo-dev.jsonc` for a dev build); the e2e harness points
+ * The watched settings file. Default `~/.maytide/maytide.jsonc`
+ * (`maytide-beta.jsonc` for Beta, `maytide-dev.jsonc` for a dev build); the e2e harness points
  * CALENDAR_SETTINGS_FILE under its temp profile so a test never reads or
  * writes a developer's real file. Desktop RPC handles file dialogs and status.
  */
@@ -63,7 +63,7 @@ export const startSettingsFile = (host: BackendHost) => {
         }
         const window = BrowserWindow.fromWebContents(sender);
         const options = {
-          filters: [{ extensions: ['jsonc', 'json'], name: 'Solunivo settings' }],
+          filters: [{ extensions: ['jsonc', 'json'], name: 'Maytide settings' }],
           properties: ['openFile' as const],
         };
         const result = window
@@ -83,8 +83,8 @@ export const startSettingsFile = (host: BackendHost) => {
         }
         const window = BrowserWindow.fromWebContents(sender);
         const options = {
-          defaultPath: join(app.getPath('downloads'), 'solunivo.jsonc'),
-          filters: [{ extensions: ['jsonc', 'json'], name: 'Solunivo settings' }],
+          defaultPath: join(app.getPath('downloads'), 'maytide.jsonc'),
+          filters: [{ extensions: ['jsonc', 'json'], name: 'Maytide settings' }],
         };
         const result = window
           ? await dialog.showSaveDialog(window, options)

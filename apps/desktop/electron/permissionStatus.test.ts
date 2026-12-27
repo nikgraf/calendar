@@ -10,7 +10,7 @@ describe('an Apple permission’s state for the windows', () => {
   it('fails with a sentence when the helper does not answer, never as "unavailable"', async () => {
     const client = makeRemindersClient(() => Promise.reject(new Error('model helper exited')));
     expect(await quiet(Effect.flip(permissionStatus('Reminders', client.status)))).toBe(
-      "Solunivo couldn't check its access to Reminders.",
+      "Maytide couldn't check its access to Reminders.",
     );
   });
 

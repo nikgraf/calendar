@@ -14,7 +14,7 @@ const readOwnPackage = (): unknown => {
 /**
  * The variant this process is: dev for a run from source, else the one
  * the packaged `package.json` names (the forge config writes it from
- * `SOLUNIVO_VARIANT`). Read once, at startup.
+ * `MAYTIDE_VARIANT`). Read once, at startup.
  */
 export const APP_VARIANT: AppVariant = app.isPackaged ? packagedVariant(readOwnPackage()) : 'dev';
 

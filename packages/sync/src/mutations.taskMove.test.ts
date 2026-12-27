@@ -1298,7 +1298,7 @@ describe('a task copy toward Google that does not land', () => {
       const [copy] = yield* (yield* PendingOpRepo).listAll;
       expect(copy?.copySource?.kind).toBe('reminder');
       expect(copy?.lastError).toContain(
-        'Reminders did not take “Call mom” back, so its copy stays queued. Solunivo has no access to Reminders.',
+        'Reminders did not take “Call mom” back, so its copy stays queued. Maytide has no access to Reminders.',
       );
       expect((yield* rowAt('acc-1', 'list-1', copy!.eventId))?.title).toBe('Call mom');
       fake.state.authorization = 'fullAccess';

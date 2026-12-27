@@ -33,7 +33,7 @@ const launch = async (stored?: Record<string, unknown>) => {
   keychain.held = null;
   keychain.refuses = false;
   const provider = await import('./modelProvider.ts');
-  const dir = mkdtempSync(join(tmpdir(), 'solunivo-model-provider-'));
+  const dir = mkdtempSync(join(tmpdir(), 'maytide-model-provider-'));
   if (stored !== undefined) {
     writeFileSync(join(dir, 'model-provider.json'), JSON.stringify(stored));
   }

@@ -26,8 +26,8 @@ describe('variantNames', () => {
   });
 
   it('names the packaged apps as the forge config does', () => {
-    expect(variantNames('production').productName).toBe('Solunivo');
-    expect(variantNames('beta').productName).toBe('Solunivo Beta');
+    expect(variantNames('production').productName).toBe('Maytide');
+    expect(variantNames('beta').productName).toBe('Maytide Beta');
   });
 });
 

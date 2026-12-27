@@ -175,7 +175,7 @@ describe('prune-worktrees.sh', { timeout: 60_000 }, () => {
   it('finds the siblings of a main checkout with another name', () => {
     const tree = `${main}-done`;
     setPrs({ 'todo/done': merged(addWorktree(tree, 'todo/done')) });
-    const renamed = join(root, 'solunivo');
+    const renamed = join(root, 'maytide');
     renameSync(main, renamed);
     main = renamed;
     git(main, 'worktree', 'repair', tree);

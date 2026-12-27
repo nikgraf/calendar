@@ -10,16 +10,16 @@ import {
 import { isRecord } from '@calendar/core';
 import { Effect } from 'effect';
 import { useSyncExternalStore } from 'react';
-import { loadModelDownloadModule } from '../modules/solunivo-model-download/index.ts';
-import { loadParakeet } from '../modules/solunivo-speech/index.ts';
+import { loadModelDownloadModule } from '../modules/maytide-model-download/index.ts';
+import { loadParakeet } from '../modules/maytide-speech/index.ts';
 import { backendClient } from './backend.ts';
 import { modelFixture } from './model.ts';
 
 /**
  * Parakeet on this iPhone (`createParakeetStore`, shared with the Mac):
- * its files in the app's caches (solunivo-speech), the switch and the
+ * its files in the app's caches (maytide-speech), the switch and the
  * download asked for in `Documents/parakeet.json`, the network from
- * solunivo-model-download. Dictation reads each phrase with it once it is
+ * maytide-model-download. Dictation reads each phrase with it once it is
  * here and the switch is on; `beforeListening` hands it the names to
  * listen for as a phrase starts. `EXPO_PUBLIC_CALENDAR_PARAKEET`: `off`
  * (nothing is fetched or loaded), `fixture` (a download that finishes at
@@ -145,9 +145,9 @@ const makeStore = (): ParakeetStore => {
 };
 
 const holder = globalThis as typeof globalThis & {
-  solunivoParakeet?: { started: boolean; store: ParakeetStore };
+  maytideParakeet?: { started: boolean; store: ParakeetStore };
 };
-const runtime = () => (holder.solunivoParakeet ??= { started: false, store: makeStore() });
+const runtime = () => (holder.maytideParakeet ??= { started: false, store: makeStore() });
 
 export const parakeet = (): ParakeetStore => runtime().store;
 

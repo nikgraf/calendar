@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: The Assistant shows the places it asks about on one map, and the one taken on its card
 # No `ci` tag: the places and the map image come from real MapKit on the
 # simulator (CI's bundle sets EXPO_PUBLIC_CALENDAR_GEO=off), so this flow

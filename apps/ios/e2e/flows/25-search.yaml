@@ -1,4 +1,4 @@
-appId: com.solunivo.app.dev
+appId: app.maytide.dev
 name: Search finds events and tasks, opens them, and drops what is deleted
 tags:
   - ci
@@ -221,7 +221,7 @@ tags:
     file: ../common/type-text.yaml
     env:
       FIELD: 'event-title'
-      TEXT: 'Solunivo search e2e'
+      TEXT: 'Maytide search e2e'
 - tapOn:
     id: 'event-save'
 - extendedWaitUntil:
@@ -236,8 +236,8 @@ tags:
     file: ../common/search-for.yaml
     env:
       QUERY: 'search e2e'
-      RESULT: 'Solunivo search e2e.*'
-- tapOn: 'Solunivo search e2e.*'
+      RESULT: 'Maytide search e2e.*'
+- tapOn: 'Maytide search e2e.*'
 - extendedWaitUntil:
     visible:
       id: 'event-delete'
@@ -247,13 +247,13 @@ tags:
 # The confirmation alert (deleteQuestion). Its button is "Delete" like the
 # sheet's own behind it, which Maestro would pick first: take the alert's.
 - extendedWaitUntil:
-    visible: 'Delete .Solunivo search e2e.\?'
+    visible: 'Delete .Maytide search e2e.\?'
     timeout: 10000
 - tapOn:
     text: 'Delete'
-    below: 'Delete .Solunivo search e2e.\?'
+    below: 'Delete .Maytide search e2e.\?'
 - extendedWaitUntil:
     visible:
       id: 'search-empty'
     timeout: 20000
-- assertNotVisible: 'Solunivo search e2e.*'
+- assertNotVisible: 'Maytide search e2e.*'

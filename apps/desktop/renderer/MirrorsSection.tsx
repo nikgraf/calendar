@@ -324,7 +324,7 @@ function MirrorEditor({
             data-testid="mirror-shared-warning"
           >
             This calendar already holds {preview.otherEvents} other{' '}
-            {preview.otherEvents === 1 ? 'event' : 'events'}. Solunivo will only ever change its own
+            {preview.otherEvents === 1 ? 'event' : 'events'}. Maytide will only ever change its own
             copies, but a calendar made for this mirror keeps them apart — and is the one you share.
           </p>
         ) : null}

@@ -605,11 +605,11 @@ describe('SyncEngine over HTTP (fake Google)', () => {
       const insert = client.insertEvent({
         accountId: 'acc-1',
         calendarId: 'cal-1',
-        event: { ...timed('slnvmrabc', 9), summary: 'Copy' },
+        event: { ...timed('mtdemrabc', 9), summary: 'Copy' },
       });
       yield* insert;
       expect(yield* writeStatus(insert)).toBe(409);
-      yield* client.deleteEvent({ accountId: 'acc-1', calendarId: 'cal-1', eventId: 'slnvmrabc' });
+      yield* client.deleteEvent({ accountId: 'acc-1', calendarId: 'cal-1', eventId: 'mtdemrabc' });
       // The id stays reserved by the tombstone.
       expect(yield* writeStatus(insert)).toBe(409);
     }).pipe(Effect.provide(engineLayer(google)));
@@ -619,8 +619,8 @@ describe('SyncEngine over HTTP (fake Google)', () => {
     const google = newFake();
     return Effect.gen(function* () {
       const client = yield* GoogleCalendarClient;
-      const target = { accountId: 'acc-1', calendarId: 'cal-1', eventId: 'slnvmrdef' };
-      const { status: _status, ...body } = { ...timed('slnvmrdef', 9), summary: 'Copy' };
+      const target = { accountId: 'acc-1', calendarId: 'cal-1', eventId: 'mtdemrdef' };
+      const { status: _status, ...body } = { ...timed('mtdemrdef', 9), summary: 'Copy' };
       yield* client.insertEvent({
         ...target,
         event: {
@@ -631,11 +631,11 @@ describe('SyncEngine over HTTP (fake Google)', () => {
         },
       });
       yield* client.patchEvent({ ...target, event: { summary: 'Patched' } });
-      expect(google.eventOf('cal-1', 'slnvmrdef')?.location).toBe('Room 4');
+      expect(google.eventOf('cal-1', 'mtdemrdef')?.location).toBe('Room 4');
 
       const replaced = yield* client.replaceEvent({ ...target, event: body });
       expect(replaced.summary).toBe('Copy');
-      const stored = google.eventOf('cal-1', 'slnvmrdef');
+      const stored = google.eventOf('cal-1', 'mtdemrdef');
       expect(stored?.location).toBeUndefined();
       expect(stored?.description).toBeUndefined();
       expect(stored?.extendedProperties).toBeUndefined();
@@ -651,7 +651,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
       const gone = yield* client.replaceEvent({ ...target, event: body }).pipe(Effect.flip);
       expect(gone._tag).toBe('NotFoundError');
       yield* client.replaceEvent({ ...target, event: { ...body, status: 'confirmed' } });
-      expect(google.eventOf('cal-1', 'slnvmrdef')?.status).toBe('confirmed');
+      expect(google.eventOf('cal-1', 'mtdemrdef')?.status).toBe('confirmed');
     }).pipe(Effect.provide(engineLayer(google)));
   });
 

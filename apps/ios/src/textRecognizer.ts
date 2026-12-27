@@ -1,10 +1,10 @@
 import { TextRecognitionError, type TextRecognizer } from '@calendar/ai';
 import { isRecord } from '@calendar/core';
-import { loadOcrModule } from '../modules/solunivo-ocr/index.ts';
+import { loadOcrModule } from '../modules/maytide-ocr/index.ts';
 
 /**
  * The iOS TextRecognizer: Vision in the local Expo module
- * (apps/ios/modules/solunivo-ocr, the Swift shared with the desktop
+ * (apps/ios/modules/maytide-ocr, the Swift shared with the desktop
  * helper). A shared image is a file in the app-group container, so it goes
  * over as a URI and never through JS. A dev client built before the module
  * existed reports the gap instead of crashing at import.

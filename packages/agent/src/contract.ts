@@ -307,7 +307,7 @@ const WRITE_NOTE =
 
 export const TOOLS = {
   create_calendar: tool({
-    description: `Creates a calendar in one of the user's accounts, for events that belong together (a conference, a trip). It always waits for the user's approval in Solunivo, whatever the grant; once approved, this agent may write to the new calendar. An account where the grant lets this agent write nowhere is refused. Returns {status: "done", calendar} with the new calendar's \`ref\` for create_event once the user approves; if the user has not answered within about 25 seconds, it returns {status: "pending_approval", requestId}: do not send it again — poll get_request with the requestId.`,
+    description: `Creates a calendar in one of the user's accounts, for events that belong together (a conference, a trip). It always waits for the user's approval in Maytide, whatever the grant; once approved, this agent may write to the new calendar. An account where the grant lets this agent write nowhere is refused. Returns {status: "done", calendar} with the new calendar's \`ref\` for create_event once the user approves; if the user has not answered within about 25 seconds, it returns {status: "pending_approval", requestId}: do not send it again — poll get_request with the requestId.`,
     input: CreateCalendarInput,
     kind: 'write',
     name: 'create_calendar',

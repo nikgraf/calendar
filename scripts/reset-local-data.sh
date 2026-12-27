@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wipe Solunivo's state on this machine for the builds named: the desktop
+# Wipe Maytide's state on this machine for the builds named: the desktop
 # app's database, tokens, logs and settings and its safeStorage key in the
 # login keychain. `--dev` (the default when no build is named) adds stray
 # e2e profiles and the dev client on every booted simulator; `--production`
@@ -16,8 +16,8 @@
 # Not touched: TCC grants (Contacts/Reminders permissions), your Apple
 # Reminders and Contacts data, and apps/desktop/google-oauth.local.json.
 # Physical iOS devices: delete the app by hand (the dev client and the
-# TestFlight build are two apps, Solunivo Dev and Solunivo), and
-# ~/.solunivo (the watched settings files and the agent sockets).
+# TestFlight build are two apps, Maytide Dev and Maytide), and
+# ~/.maytide (the watched settings files and the agent sockets).
 set -euo pipefail
 
 dev=no
@@ -76,12 +76,12 @@ if [ "$dev" = yes ]; then
   done
 fi
 if [ "$beta" = yes ]; then
-  reset_desktop "Solunivo Beta"
-  reset_updates com.solunivo.desktop.beta
+  reset_desktop "Maytide Beta"
+  reset_updates app.maytide.desktop.beta
 fi
 if [ "$production" = yes ]; then
-  reset_desktop "Solunivo"
-  reset_updates com.solunivo.desktop
+  reset_desktop "Maytide"
+  reset_updates app.maytide.desktop
 fi
 
 # iOS — the app container (Documents/calendar.db, crash log, expo-updates
@@ -94,8 +94,8 @@ if { [ "$dev" = yes ] || [ "$production" = yes ]; } && command -v xcrun >/dev/nu
     || true)
   for udid in $booted; do
     ids=()
-    if [ "$dev" = yes ]; then ids+=(com.solunivo.app.dev); fi
-    if [ "$production" = yes ]; then ids+=(com.solunivo.app); fi
+    if [ "$dev" = yes ]; then ids+=(app.maytide.dev); fi
+    if [ "$production" = yes ]; then ids+=(app.maytide); fi
     for id in ${ids[@]+"${ids[@]}"}; do
       if xcrun simctl get_app_container "$udid" "$id" >/dev/null 2>&1; then
         echo "uninstalling $id from simulator $udid"

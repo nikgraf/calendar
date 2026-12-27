@@ -3,8 +3,8 @@ import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
 
 /**
  * A settings code that arrived from outside a reader — shared into the
- * app as text, opened from the Camera app's "Open in Solunivo" (the code
- * parses as a `solunivo:` URL), or the e2e flows' `capture-fixture` link —
+ * app as text, opened from the Camera app's "Open in Maytide" (the code
+ * parses as a `maytide:` URL), or the e2e flows' `capture-fixture` link —
  * held until a reader takes it. Where it goes depends on the first run:
  *
  * - a reader is on screen (the setup's copy step, Settings › Read Code):

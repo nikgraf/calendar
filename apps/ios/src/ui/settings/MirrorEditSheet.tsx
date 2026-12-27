@@ -264,9 +264,8 @@ export function MirrorEditSheet({
           {preview !== null && preview.otherEvents > 0 ? (
             <Text style={styles.warning} testID="mirror-shared-warning">
               This calendar already holds {preview.otherEvents} other{' '}
-              {preview.otherEvents === 1 ? 'event' : 'events'}. Solunivo only changes its own
-              copies, but a calendar made for this mirror keeps them apart — and is the one you
-              share.
+              {preview.otherEvents === 1 ? 'event' : 'events'}. Maytide only changes its own copies,
+              but a calendar made for this mirror keeps them apart — and is the one you share.
             </Text>
           ) : null}
 
