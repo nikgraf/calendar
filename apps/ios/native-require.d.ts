@@ -17,3 +17,10 @@ declare namespace NodeJS {
     (path: 'react-native'): typeof import('react-native');
   }
 }
+
+// Metro answers an imported image with its asset number, which `Image` takes
+// as its `source`.
+declare module '*.png' {
+  const source: number;
+  export default source;
+}

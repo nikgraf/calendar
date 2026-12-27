@@ -192,7 +192,10 @@ export function AskScreen() {
     };
   }, [focused]);
   const thread = useAskThread({
-    ask: demo ? lessonJobs.ask : assistant.jobs.ask,
+    // The demo knows the lesson's question alone: any other gets the model's
+    // own reason why not.
+    ask: (input) =>
+      (demo && input.question === LESSON_ASK_QUESTION ? lessonJobs : assistant.jobs).ask(input),
     backend: backendClient,
     calendars,
     // Words that say what to do with an answer's entry: its editor, over
