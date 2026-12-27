@@ -41,6 +41,7 @@ import { EventMutations } from './mutations.ts';
 
 /** Google must never be called for the Apple Calendar account. */
 const inertGoogle: GoogleCalendarClientShape = {
+  deleteCalendar: () => Effect.die('not used'),
   deleteEvent: () => Effect.die('unexpected deleteEvent'),
   getColors: () => Effect.succeed({ calendar: {} }),
   getEvent: () => Effect.die('unexpected get'),
@@ -49,9 +50,11 @@ const inertGoogle: GoogleCalendarClientShape = {
   listCalendars: () => Effect.succeed({ items: [] }),
   listEvents: () => Effect.succeed({ items: [] }),
   moveEvent: () => Effect.die('unexpected moveEvent'),
+  patchCalendar: () => Effect.die('not used'),
   patchCalendarListEntry: () => Effect.die('unexpected calendarList patch'),
   patchEvent: () => Effect.die('unexpected patchEvent'),
   replaceEvent: () => Effect.die('not used'),
+  unsubscribeCalendar: () => Effect.die('not used'),
 };
 
 const testLayer = (fake: ReturnType<typeof makeFakeAppleCalendarClient>) =>

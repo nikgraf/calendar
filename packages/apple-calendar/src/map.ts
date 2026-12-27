@@ -23,6 +23,19 @@ import type { AppleCalendarJson, AppleEventJson, EventWrite } from './protocol.t
 /** Fallback when EventKit reports no color (it always does in practice). */
 const DEFAULT_COLOR = '#1badf8';
 
+/**
+ * EventKit's own word on whether the calendar can be changed, none when it
+ * says nothing. A subscription is someone else's feed: removing it ends
+ * the subscription. EventKit does not tell a calendar someone shared from
+ * one's own, so that one reads as deletable.
+ */
+const removalOf = (calendar: AppleCalendarJson): CalendarInfo['removal'] => {
+  if (calendar.isImmutable !== false) {
+    return undefined;
+  }
+  return calendar.type === 'subscription' ? 'unsubscribe' : 'delete';
+};
+
 export const mapAppleCalendar = (
   calendar: AppleCalendarJson,
   context: { readonly deviceTimeZone: string; readonly previousVisibility?: boolean | undefined },
@@ -35,6 +48,7 @@ export const mapAppleCalendar = (
     isPrimary: calendar.isDefault,
     isVisible: context.previousVisibility ?? true,
     provider: 'apple',
+    removal: removalOf(calendar),
     // The bridge sends '' for a source without a title: absent, so UIs
     // can fall back with `??`.
     sourceTitle: calendar.sourceTitle || undefined,

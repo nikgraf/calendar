@@ -59,6 +59,8 @@ import {
   writeNewEventSettings,
   writeViewPreferences,
 } from './deviceSettings.ts';
+import { removeCalendar, renameCalendar } from './calendarManagement.ts';
+import type { CalendarChangeError } from './newCalendar.ts';
 import { NotificationSink } from './notificationSink.ts';
 import { describeOps } from './pendingOpSummary.ts';
 import {
@@ -96,6 +98,10 @@ const guestCandidates = Effect.gen(function* () {
   return { candidates: withPeopleMet([...google, ...device], met), met };
 });
 
+/** The tag tells the UI apart a scope that is missing from a failure. */
+const calendarFailure = (error: CalendarChangeError) =>
+  BackendError.make({ message: error.message, tag: error.reason });
+
 export type CommonBackendServices =
   | AccountRepo
   | AppleCalendarClient
@@ -111,7 +117,7 @@ export type CommonBackendServices =
   | EventMutations
   | EventRepo
   | GeoClient
-  // The calendar list's client, for a calendar an agent asks for (createCalendar).
+  // The calendar list's client, for a calendar an agent asks for (createCalendar), or one that is renamed or removed.
   | GoogleCalendarClient
   | LocationGeoRepo
   | NotificationSink
@@ -143,14 +149,9 @@ export const commonBackendHandlers = {
       yield* mutations.completeTask(params);
     }),
 
-  createMirrorCalendar: ({ target }) =>
+  createCalendar: ({ target }) =>
     Effect.flatMap(Mirrors, (mirrors) =>
-      mirrors.createCalendar(target).pipe(
-        // The tag tells the UI apart a scope that is missing from a failure.
-        Effect.mapError((error) =>
-          BackendError.make({ message: error.message, tag: error.reason }),
-        ),
-      ),
+      mirrors.createCalendar(target).pipe(Effect.mapError(calendarFailure)),
     ),
 
   deleteMirror: ({ id, removeCopies }) =>
@@ -160,6 +161,10 @@ export const commonBackendHandlers = {
 
   previewMirror: ({ definition }) =>
     Effect.flatMap(Mirrors, (mirrors) => mirrors.preview(definition)),
+
+  removeCalendar: (params) => removeCalendar(params).pipe(Effect.mapError(calendarFailure)),
+
+  renameCalendar: (params) => renameCalendar(params).pipe(Effect.mapError(calendarFailure)),
 
   runMirrorsNow: () => Effect.flatMap(Mirrors, (mirrors) => mirrors.run({ force: true })),
 

@@ -4,7 +4,6 @@ import { GOOGLE_SCOPES, TokenStore } from '@calendar/google';
 import { Clock, Effect, Layer } from 'effect';
 import { FetchHttpClient, type HttpClient } from 'effect/http';
 import type { SqlError } from 'effect/sql/SqlError';
-import { LIVE_CALENDAR_SCOPE } from './liveScratchRest.ts';
 
 /**
  * The half of the live Google suite an app host needs to sign the test
@@ -51,7 +50,7 @@ export const liveWireLayer = (
           accessToken: '',
           expiresAt: 0,
           refreshToken: seed.refreshToken,
-          scopes: [...GOOGLE_SCOPES, LIVE_CALENDAR_SCOPE],
+          scopes: [...GOOGLE_SCOPES],
         }),
       ],
     ]);

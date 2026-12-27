@@ -13,7 +13,7 @@ import {
   ApplyBatchResult,
   type BatchWrite,
   type CalendarAuthorization,
-  CreateCalendarResult,
+  CalendarResult,
   EventResult,
   EventsResult,
   type EventWrite,
@@ -73,6 +73,10 @@ export interface AppleCalendarBridgeShape {
     readonly ref: OccurrenceRef;
     readonly span: Span;
   }) => Effect.Effect<void, AppleCalendarError>;
+  /** Deletes a calendar with every event in it (EventKit unsubscribes from a subscription this way). */
+  readonly deleteCalendar: (params: {
+    readonly calendarId: string;
+  }) => Effect.Effect<void, AppleCalendarError>;
   /** Every event and occurrence overlapping [startUtc, endUtc), across all calendars. */
   readonly events: (params: {
     readonly endUtc: number;
@@ -84,6 +88,10 @@ export interface AppleCalendarBridgeShape {
     readonly calendarId: string;
     readonly id: string;
   }) => Effect.Effect<AppleEventJson, AppleCalendarError>;
+  readonly renameCalendar: (params: {
+    readonly calendarId: string;
+    readonly title: string;
+  }) => Effect.Effect<AppleCalendarJson, AppleCalendarError>;
   /** Triggers the OS prompt when undetermined; resolves to the outcome. */
   readonly requestAccess: Effect.Effect<boolean, AppleCalendarError>;
   readonly series: (params: {
@@ -229,13 +237,15 @@ export const makeAppleCalendarBridge = (
       ),
     createCalendar: ({ title }) =>
       Effect.map(
-        call(APPLE_CALENDAR_METHODS.createCalendar, CreateCalendarResult, { title }),
+        call(APPLE_CALENDAR_METHODS.createCalendar, CalendarResult, { title }),
         (r) => r.calendar,
       ),
     delete: ({ ref, span }) =>
       Effect.asVoid(
         call(APPLE_CALENDAR_METHODS.delete, Schema.Unknown, { ...refParams(ref), span }),
       ),
+    deleteCalendar: ({ calendarId }) =>
+      Effect.asVoid(call(APPLE_CALENDAR_METHODS.deleteCalendar, Schema.Unknown, { calendarId })),
     events: ({ endUtc, startUtc }) =>
       Effect.map(
         call(APPLE_CALENDAR_METHODS.events, EventsResult, { endUtc, startUtc }),
@@ -249,6 +259,11 @@ export const makeAppleCalendarBridge = (
       Effect.map(
         call(APPLE_CALENDAR_METHODS.move, EventResult, { calendarId, id }),
         (r) => r.event,
+      ),
+    renameCalendar: ({ calendarId, title }) =>
+      Effect.map(
+        call(APPLE_CALENDAR_METHODS.renameCalendar, CalendarResult, { calendarId, title }),
+        (r) => r.calendar,
       ),
     requestAccess: Effect.map(
       call(APPLE_CALENDAR_METHODS.requestAccess, RequestAccessResult),
@@ -293,11 +308,13 @@ export const unavailableAppleCalendarClient = (reason: string): AppleCalendarCli
     create: () => fail(),
     createCalendar: () => fail(),
     delete: () => fail(),
+    deleteCalendar: () => fail(),
     eventKitId: () => fail(),
     events: () => fail(),
     listCalendars: fail(),
     move: () => fail(),
     occurrence: () => fail(),
+    renameCalendar: () => fail(),
     requestAccess: fail(),
     series: () => fail(),
     setColor: () => fail(),

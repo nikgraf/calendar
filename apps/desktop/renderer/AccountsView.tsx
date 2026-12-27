@@ -12,14 +12,18 @@ import {
   type Account,
   historyStatusLabel,
   isAppleCalendarAccount,
+  isAppleRemindersAccount,
   isSignInCancelled,
 } from '@calendar/core';
 import { useState } from 'react';
 import { CalendarColorButton } from './CalendarColorButton.tsx';
+import { CalendarDialog, type CalendarDialogRequest } from './calendars/CalendarDialogs.tsx';
+import { CalendarMenu, type CalendarMenuAt } from './calendars/CalendarMenu.tsx';
 import { CALLOUT_CLASS } from './ui/calloutStyles.ts';
 import { LossConfirm } from './ui/LossConfirm.tsx';
 import { TEXT_LINK_CLASS } from './ui/buttonStyles.ts';
 import { Button } from './ui/Button.tsx';
+import { MoreIcon } from './ui/icons.tsx';
 
 /** The connected accounts and their calendars: the top of the settings window's Accounts pane. */
 export function AccountsView() {
@@ -41,6 +45,8 @@ export function AccountsView() {
   // Not `usePendingOps`: its empty fallback while loading would read as
   // "nothing unsynced". The question re-renders as the read lands.
   const pendingOps = usePendingOpsRead();
+  const [menu, setMenu] = useState<CalendarMenuAt | null>(null);
+  const [dialog, setDialog] = useState<CalendarDialogRequest | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The account whose Remove is waiting for a yes (see removeAccountQuestion). */
@@ -212,11 +218,42 @@ export function AccountsView() {
                     ) : null}
                   </label>
                   <CalendarColorButton calendar={calendar} />
+                  {calendar.removal === undefined ? (
+                    // The primary calendar has no menu; its color button keeps the column.
+                    <span aria-hidden className="w-7 shrink-0" />
+                  ) : (
+                    <Button
+                      aria-label={`${calendar.summary}: options`}
+                      className="w-7 px-0"
+                      data-testid={`calendar-options-${calendar.id}`}
+                      onClick={(clickEvent) => {
+                        const rect = clickEvent.currentTarget.getBoundingClientRect();
+                        const anchor = { above: rect.top - 4, x: rect.right, y: rect.bottom + 4 };
+                        setMenu({ anchor, calendar });
+                      }}
+                      size="xs"
+                      title="Rename or remove"
+                    >
+                      <MoreIcon size={14} />
+                    </Button>
+                  )}
                 </li>
               ))}
           </ul>
+          {account.status === 'ok' && !isAppleRemindersAccount(account) ? (
+            <Button
+              className="mt-3"
+              data-testid={`new-calendar-${account.id}`}
+              onClick={() => setDialog({ accountId: account.id, kind: 'new' })}
+              size="sm"
+            >
+              New Calendar…
+            </Button>
+          ) : null}
         </section>
       ))}
+      <CalendarMenu align="end" at={menu} onChoose={setDialog} onClose={() => setMenu(null)} />
+      {dialog ? <CalendarDialog onClose={() => setDialog(null)} request={dialog} /> : null}
     </div>
   );
 }

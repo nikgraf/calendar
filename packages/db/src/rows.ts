@@ -2,6 +2,7 @@ import {
   Account,
   Attendee,
   CalendarInfo,
+  CalendarRemoval,
   CarriedText,
   Contact,
   CopySource,
@@ -302,6 +303,8 @@ export const CalendarRow = Schema.Struct({
   id: Schema.String,
   is_primary: Schema.Finite,
   is_visible: Schema.Finite,
+  /** 'delete' | 'unsubscribe'; NULL = neither, or not pulled since the column came. */
+  removal: Schema.NullOr(Schema.String),
   /** Apple only: the EventKit source ("iCloud", "On My Mac"). */
   source_title: Schema.NullOr(Schema.String),
   summary: Schema.String,
@@ -327,6 +330,7 @@ export const calendarFromRow = (row: CalendarRow): CalendarInfo =>
     isPrimary: row.is_primary === 1,
     isVisible: row.is_visible === 1,
     provider: row.account_provider === 'apple' ? 'apple' : 'google',
+    removal: Schema.is(CalendarRemoval)(row.removal) ? row.removal : undefined,
     sourceTitle: row.source_title ?? undefined,
     summary: row.summary,
     timeZone: row.time_zone,

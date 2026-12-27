@@ -1,8 +1,6 @@
 /**
  * The live Google suites' admin side, as plain `fetch`: throwaway
- * calendars and task lists (which the app's clients deliberately cannot
- * create — the app holds `calendar.readonly` + `calendar.events`, not the
- * full `calendar` scope), the "other device" edits a test makes behind the
+ * calendars and task lists, the "other device" edits a test makes behind the
  * app's back, and the sweep that removes what a crashed run left behind.
  *
  * Effect-free and free of workspace imports on purpose: Node 24 runs this
@@ -16,9 +14,6 @@ const CALENDAR_BASE = 'https://www.googleapis.com/calendar/v3';
 const TASKS_BASE = 'https://tasks.googleapis.com/tasks/v1';
 const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const USERINFO_ENDPOINT = 'https://openidconnect.googleapis.com/v1/userinfo';
-
-/** The full Calendar scope: `calendars.insert`/`delete` need it. */
-export const LIVE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar';
 
 /**
  * A run's tag: `gh-<run>-<attempt>` on CI, `local-<pid>` on a developer's

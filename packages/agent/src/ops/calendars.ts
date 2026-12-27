@@ -3,9 +3,9 @@ import { isAppleCalendarAccount } from '@calendar/core';
 import { type AccountRepo, CalendarRepo } from '@calendar/db';
 import type { GoogleCalendarClient, TokenStore } from '@calendar/google';
 import {
+  type CalendarChangeError,
   createCalendar,
-  googleAccountForNewCalendar,
-  type NewCalendarError,
+  googleAccountForCalendars,
   type NewCalendarTarget,
   type SyncEngine,
 } from '@calendar/sync';
@@ -29,7 +29,7 @@ import type { WritePlan } from './plan.ts';
  */
 
 /** What the agent is told when the calendar cannot be made: what the user has to do, if anything. */
-const failedWith = (error: NewCalendarError) =>
+const failedWith = (error: CalendarChangeError) =>
   AgentFailedError.make({
     message: error.message,
     tag: error.reason === 'needsSignIn' ? 'NeedsSignIn' : 'Failed',
@@ -75,7 +75,7 @@ export const planCreateCalendar = (
     // Asked only when it can work: a Google account that has to sign in
     // again first would make the user approve a sure failure.
     if (writes && target.kind === 'google') {
-      yield* googleAccountForNewCalendar(account.id).pipe(Effect.mapError(failedWith));
+      yield* googleAccountForCalendars(account.id).pipe(Effect.mapError(failedWith));
     }
     const accountLabel = directory.accountLabel(account.id);
     const plan = {

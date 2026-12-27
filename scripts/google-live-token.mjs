@@ -3,9 +3,8 @@
  * Mints the live Google suite's refresh token — once, by hand, signed in
  * as the dedicated test account. RFC 8252 loopback flow like the desktop
  * app's (apps/desktop/electron/auth/loopbackFlow.ts), against the same
- * desktop OAuth client, asking for the app's scopes plus the full
- * Calendar scope the suite needs to create and delete its scratch
- * calendars.
+ * desktop OAuth client, asking for exactly the app's scopes: a call the
+ * app may not make has to fail in the suite too.
  *
  *   node scripts/google-live-token.mjs [--write]
  *
@@ -29,8 +28,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { GOOGLE_SCOPES } from '../packages/google/src/oauth/scopes.ts';
-import { LIVE_CALENDAR_SCOPE } from '../packages/sync/src/testing/liveScratchRest.ts';
+import { CALENDAR_SCOPE, GOOGLE_SCOPES } from '../packages/google/src/oauth/scopes.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -53,7 +51,6 @@ const base64url = (buffer) => buffer.toString('base64url');
 const verifier = base64url(randomBytes(32));
 const challenge = base64url(createHash('sha256').update(verifier).digest());
 const state = base64url(randomBytes(16));
-const scopes = [...GOOGLE_SCOPES, LIVE_CALENDAR_SCOPE];
 
 const CLOSING_PAGE = `<!doctype html><meta charset="utf-8"><title>Solunivo live token</title>
 <body style="font-family: system-ui; display: grid; place-items: center; height: 90vh">
@@ -100,7 +97,7 @@ const waitForCode = () =>
         prompt: 'consent select_account',
         redirect_uri: `http://127.0.0.1:${port}/callback`,
         response_type: 'code',
-        scope: scopes.join(' '),
+        scope: GOOGLE_SCOPES.join(' '),
         state,
       }).toString();
       console.error('Sign in as the live test account in the browser:\n');
@@ -139,8 +136,8 @@ if (!response.ok || !tokens.refresh_token) {
   process.exit(1);
 }
 const granted = String(tokens.scope ?? '').split(' ');
-if (!granted.includes(LIVE_CALENDAR_SCOPE)) {
-  console.error(`the full Calendar scope was not granted (got: ${granted.join(' ')})`);
+if (!granted.includes(CALENDAR_SCOPE)) {
+  console.error(`the Calendar scope was not granted (got: ${granted.join(' ')})`);
   process.exit(1);
 }
 const email = decodeIdToken(tokens.id_token).email ?? '';

@@ -39,6 +39,7 @@ const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
 
 const inertCalendarClient: GoogleCalendarClientShape = {
+  deleteCalendar: () => Effect.die('not used'),
   deleteEvent: () => Effect.void,
   getColors: () => Effect.succeed({ calendar: {} }),
   getEvent: () => Effect.die('unexpected get'),
@@ -47,9 +48,11 @@ const inertCalendarClient: GoogleCalendarClientShape = {
   listCalendars: () => Effect.succeed({ items: [] }),
   listEvents: () => Effect.succeed({ items: [] }),
   moveEvent: () => Effect.die('unexpected move'),
+  patchCalendar: () => Effect.die('not used'),
   patchCalendarListEntry: () => Effect.die('not used'),
   patchEvent: () => Effect.die('not used'),
   replaceEvent: () => Effect.die('not used'),
+  unsubscribeCalendar: () => Effect.die('not used'),
 };
 
 const inertPeopleClient: GooglePeopleClientShape = {

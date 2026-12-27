@@ -127,7 +127,7 @@ in an account named as `list_calendars` names it: the Google account's email,
 or "Apple Calendar".
 
 - **Always ask**, whatever the grant. It is the one write that widens a grant. The dialog shows the name, the account and the access the agent gets.
-- On approval, make the calendar with [`createCalendar`](../packages/sync/src/newCalendar.ts), which the mirror editor's "New calendar…" also uses: Google under the `calendar.app.created` scope, Apple in the default account. Then add a `write` entry for it to the agent's grant, so the events that follow need no approval each.
+- On approval, make the calendar with [`createCalendar`](../packages/sync/src/newCalendar.ts), which the mirror editor's "New calendar…" also uses: Google under the app's one calendar scope, Apple in the default account. Then add a `write` entry for it to the agent's grant, so the events that follow need no approval each.
 - Offer it only where the agent can already write. An account counts only through a calendar the agent can see in it, so an unseen account returns `NotFound`. An account where the agent can only read returns `PermissionDenied` without asking.
 - Don't ask for a sure failure. A signed-out Google account, or one that did not allow creating calendars, fails with `NeedsSignIn` before any dialog.
 - Add the grant entry in [`changePolicy`](../packages/agent/src/store.ts)'s transaction, on the saved grant, never an older copy. The approval replans like any other, so a grant narrowed to reading meanwhile stops it.

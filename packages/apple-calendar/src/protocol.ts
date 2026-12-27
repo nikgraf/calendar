@@ -44,6 +44,8 @@ export const AppleCalendarJson = Schema.Struct({
   id: Schema.String,
   /** EventKit's default calendar for new events. */
   isDefault: Schema.Boolean,
+  /** EKCalendar.isImmutable: its properties cannot be changed, nor can it be deleted. */
+  isImmutable: Schema.optional(Schema.Boolean),
   /** EKSource.title: "iCloud", "On My Mac", an Exchange or CalDAV account name… */
   sourceTitle: Schema.String,
   sourceType: Schema.Literals([
@@ -209,7 +211,8 @@ export const ApplyBatchResult = Schema.Struct({
 });
 export type ApplyBatchResult = typeof ApplyBatchResult.Type;
 
-export const CreateCalendarResult = Schema.Struct({ calendar: AppleCalendarJson });
+/** What `calendar.createCalendar` and `calendar.renameCalendar` answer. */
+export const CalendarResult = Schema.Struct({ calendar: AppleCalendarJson });
 
 export const StatusResult = Schema.Struct({ authorization: CalendarAuthorization });
 export const RequestAccessResult = Schema.Struct({ granted: Schema.Boolean });
@@ -236,9 +239,11 @@ export const APPLE_CALENDAR_METHODS = {
   create: 'calendar.create',
   createCalendar: 'calendar.createCalendar',
   delete: 'calendar.delete',
+  deleteCalendar: 'calendar.deleteCalendar',
   events: 'calendar.events',
   listCalendars: 'calendar.listCalendars',
   move: 'calendar.move',
+  renameCalendar: 'calendar.renameCalendar',
   requestAccess: 'calendar.requestAccess',
   series: 'calendar.series',
   setColor: 'calendar.setColor',

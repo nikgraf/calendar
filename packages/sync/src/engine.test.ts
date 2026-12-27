@@ -82,6 +82,7 @@ const timedItem = (id: string, hour: number) => ({
 const stubClient = (
   eventPages: Array<GcalEventsPage | 'not-found' | 'sync-token-expired' | 'reauth'>,
 ): GoogleCalendarClientShape => ({
+  deleteCalendar: () => Effect.die('not used'),
   deleteEvent: () => Effect.die('not used'),
   getColors: () => Effect.succeed({ calendar: {} }),
   getEvent: () => Effect.die('unexpected get'),
@@ -105,9 +106,11 @@ const stubClient = (
     return Effect.succeed(next);
   },
   moveEvent: () => Effect.die('unexpected move'),
+  patchCalendar: () => Effect.die('not used'),
   patchCalendarListEntry: () => Effect.die('unexpected calendarList patch'),
   patchEvent: () => Effect.die('not used'),
   replaceEvent: () => Effect.die('not used'),
+  unsubscribeCalendar: () => Effect.die('not used'),
 });
 
 /**

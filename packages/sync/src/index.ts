@@ -4,6 +4,7 @@ export * from './ask.ts';
 export * from './backendHandlers.ts';
 export * from './backgroundRefresh.ts';
 export * from './birthdayReminders.ts';
+export * from './calendarManagement.ts';
 export * from './eventReminders.ts';
 export * from './eventsInRange.ts';
 export * from './invitationAnswers.ts';

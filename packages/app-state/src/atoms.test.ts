@@ -58,8 +58,8 @@ const makeStubClient = () => {
     contactsNamed: () => Effect.succeed([]),
     convertEventToTask: () => fail('not stubbed'),
     convertTaskToEvent: () => fail('not stubbed'),
+    createCalendar: () => fail('not stubbed'),
     createEvent: () => fail('not stubbed'),
-    createMirrorCalendar: () => fail('not stubbed'),
     createTask: () => fail('not stubbed'),
     deleteEvent: () => fail('not stubbed'),
     deleteMirror: () => fail('not stubbed'),
@@ -128,6 +128,8 @@ const makeStubClient = () => {
     previewSettingsImport: () => fail('not stubbed'),
     previewTaskToEvent: () => fail('not stubbed'),
     removeAccount: () => Effect.void,
+    removeCalendar: () => Effect.void,
+    renameCalendar: () => Effect.void,
     reorderTask: () => Effect.void,
     resolveConflict: () => Effect.void,
     resolveLocation: ({ location }) =>

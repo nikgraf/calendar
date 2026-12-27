@@ -25,6 +25,8 @@ struct CalendarDTO: Sendable {
   let colorHex: String?
   let id: String
   let isDefault: Bool
+  /// Its name and color cannot be changed, nor can it be deleted.
+  let isImmutable: Bool
   let sourceTitle: String
   let sourceType: String
   /// Events here can be marked free (`supportedEventAvailabilities`).
@@ -35,6 +37,7 @@ struct CalendarDTO: Sendable {
   func toDictionary() -> [String: Any] {
     var out: [String: Any] = [
       "allowsModifications": allowsModifications, "id": id, "isDefault": isDefault,
+      "isImmutable": isImmutable,
       "sourceTitle": sourceTitle, "sourceType": sourceType, "supportsFree": supportsFree,
       "title": title, "type": type,
     ]
@@ -534,21 +537,24 @@ actor AppleCalendarBridge {
   func listCalendars() throws -> [CalendarDTO] {
     try requireAccess()
     let defaultId = store.defaultCalendarForNewEvents?.calendarIdentifier
-    return store.calendars(for: .event).map { calendar in
-      CalendarDTO(
-        allowsModifications: calendar.allowsContentModifications,
-        colorHex: hexColor(calendar.cgColor), id: calendar.calendarIdentifier,
-        isDefault: calendar.calendarIdentifier == defaultId,
-        sourceTitle: calendar.source?.title ?? "", sourceType: sourceTypeName(calendar.source?.sourceType),
-        supportsFree: calendar.supportedEventAvailabilities.contains(.free),
-        title: calendar.title, type: calendarTypeName(calendar.type))
-    }
+    return store.calendars(for: .event).map { calendarDTO($0, defaultId: defaultId) }
+  }
+
+  private func calendarDTO(_ calendar: EKCalendar, defaultId: String?) -> CalendarDTO {
+    CalendarDTO(
+      allowsModifications: calendar.allowsContentModifications,
+      colorHex: hexColor(calendar.cgColor), id: calendar.calendarIdentifier,
+      isDefault: calendar.calendarIdentifier == defaultId, isImmutable: calendar.isImmutable,
+      sourceTitle: calendar.source?.title ?? "",
+      sourceType: sourceTypeName(calendar.source?.sourceType),
+      supportsFree: calendar.supportedEventAvailabilities.contains(.free),
+      title: calendar.title, type: calendarTypeName(calendar.type))
   }
 
   /// A new calendar in the account new events go to by default, when that
   /// is iCloud or another CalDAV account, else on this device. Exchange is
-  /// never picked: a calendar mirror — the one caller — marks its copies
-  /// in the event URL, which Exchange does not keep.
+  /// never picked: the calendar may become a mirror's destination, which
+  /// marks its copies in the event URL, and Exchange does not keep that.
   func createCalendar(title: String) throws -> CalendarDTO {
     try requireAccess()
     let usable = { (source: EKSource) in source.sourceType == .calDAV || source.sourceType == .local }
@@ -566,17 +572,51 @@ actor AppleCalendarBridge {
       calendar.source = source
       do {
         try store.saveCalendar(calendar, commit: true)
-        return CalendarDTO(
-          allowsModifications: calendar.allowsContentModifications,
-          colorHex: hexColor(calendar.cgColor), id: calendar.calendarIdentifier, isDefault: false,
-          sourceTitle: source.title, sourceType: sourceTypeName(source.sourceType),
-          supportsFree: calendar.supportedEventAvailabilities.contains(.free),
-          title: calendar.title, type: calendarTypeName(calendar.type))
+        return calendarDTO(calendar, defaultId: nil)
       } catch {
         failure = error.localizedDescription
       }
     }
     throw AppleCalendarBridgeError.saveFailed(failure)
+  }
+
+  /// The calendar, when its properties can be changed.
+  private func changeable(_ calendarId: String) throws -> EKCalendar {
+    guard let calendar = store.calendar(withIdentifier: calendarId) else {
+      throw AppleCalendarBridgeError.notFound("calendar \(calendarId)")
+    }
+    guard !calendar.isImmutable else {
+      throw AppleCalendarBridgeError.unsupported("calendar \(calendarId) cannot be changed")
+    }
+    return calendar
+  }
+
+  func renameCalendar(calendarId: String, title: String) throws -> CalendarDTO {
+    try requireAccess()
+    let calendar = try changeable(calendarId)
+    let before = calendar.title
+    calendar.title = title
+    do {
+      try store.saveCalendar(calendar, commit: true)
+    } catch {
+      // The store keeps the object: a refused name must not show in the next list.
+      calendar.title = before
+      throw AppleCalendarBridgeError.saveFailed(error.localizedDescription)
+    }
+    return calendarDTO(
+      calendar, defaultId: store.defaultCalendarForNewEvents?.calendarIdentifier)
+  }
+
+  /// Every event goes with it. EventKit refuses some it calls changeable
+  /// (the account's last one); its reason is what the person reads.
+  func deleteCalendar(calendarId: String) throws {
+    try requireAccess()
+    let calendar = try changeable(calendarId)
+    do {
+      try store.removeCalendar(calendar, commit: true)
+    } catch {
+      throw AppleCalendarBridgeError.saveFailed(error.localizedDescription)
+    }
   }
 
   func setColor(calendarId: String, colorHex: String) throws {
@@ -1018,6 +1058,13 @@ enum AppleCalendarDispatch {
     case "calendar.createCalendar":
       let calendar = try await bridge.createCalendar(title: try text(params, "title"))
       return ["calendar": calendar.toDictionary()]
+    case "calendar.renameCalendar":
+      let calendar = try await bridge.renameCalendar(
+        calendarId: try text(params, "calendarId"), title: try text(params, "title"))
+      return ["calendar": calendar.toDictionary()]
+    case "calendar.deleteCalendar":
+      try await bridge.deleteCalendar(calendarId: try text(params, "calendarId"))
+      return [:]
     case "calendar.applyBatch":
       guard let items = params["ops"] as? [Any], items.count <= maxBatchOps else {
         throw AppleCalendarBridgeError.badRequest("ops: at most \(maxBatchOps)")

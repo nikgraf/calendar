@@ -109,6 +109,31 @@ describe('fake EventKit batches and calendars', () => {
     const listed = await run(client.listCalendars);
     expect(listed.map((calendar) => calendar.title)).toContain('Availability');
   });
+
+  it('renames a calendar and deletes it with its events, unless EventKit keeps it as it is', async () => {
+    const { client, state } = setup();
+    const { id } = await run(client.createCalendar({ title: 'Availability' }));
+    const renamed = await run(client.renameCalendar({ calendarId: id, title: 'Free time' }));
+    expect(renamed).toMatchObject({ id, title: 'Free time' });
+    await run(
+      client.create({
+        calendarId: id,
+        event: { endUtc: first + HOUR, startUtc: first, title: 'Slot' },
+      }),
+    );
+    await run(client.deleteCalendar({ calendarId: id }));
+    expect(state.calendars.has(id)).toBe(false);
+    expect([...state.series.values()].some((series) => series.event.calendarId === id)).toBe(false);
+
+    state.calendars.set('fixed', { ...state.calendars.get('cal-home')!, isImmutable: true });
+    for (const refused of [
+      client.renameCalendar({ calendarId: 'fixed', title: 'Loose' }),
+      client.deleteCalendar({ calendarId: 'fixed' }),
+    ]) {
+      const error = await run(Effect.flip(Effect.asVoid(refused)));
+      expect(error.message).toBe('This calendar is read-only.');
+    }
+  });
 });
 
 /** As `setup`, with a Home calendar that keeps the mark; Work does not. */

@@ -187,9 +187,28 @@ export const mapGcalEvent = (
  */
 export const GOOGLE_BIRTHDAYS_CALENDAR_ID = 'addressbook#contacts@group.v.calendar.google.com';
 
+/**
+ * Only a secondary calendar's data owner can delete it, whatever the
+ * access role says, and the data owner cannot unsubscribe from it. An
+ * entry without a data owner is someone's primary calendar by Google's
+ * reference; one that is still the account's own secondary calendar by its
+ * id and role counts as owned, and Google has the last word on the delete.
+ */
+const removalOf = (entry: GcalCalendarListEntry, accountEmail: string): CalendarInfo['removal'] => {
+  if (entry.primary === true) {
+    return undefined;
+  }
+  const owned =
+    entry.dataOwner === undefined
+      ? entry.accessRole === 'owner' && entry.id.endsWith('@group.calendar.google.com')
+      : entry.dataOwner.toLowerCase() === accountEmail.toLowerCase();
+  return owned ? 'delete' : 'unsubscribe';
+};
+
 export const mapGcalCalendar = (
   entry: GcalCalendarListEntry,
   context: {
+    readonly accountEmail: string;
     readonly accountId: string;
     readonly colorFromId: (colorId: string) => string | undefined;
     readonly previousVisibility?: boolean | undefined;
@@ -215,6 +234,7 @@ export const mapGcalCalendar = (
     isPrimary: entry.primary ?? false,
     isVisible: context.previousVisibility ?? entry.selected ?? true,
     provider: 'google',
+    removal: removalOf(entry, context.accountEmail),
     summary: entry.summaryOverride ?? entry.summary ?? entry.id,
     timeZone: entry.timeZone ?? 'UTC',
   });

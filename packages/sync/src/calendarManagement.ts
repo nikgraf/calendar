@@ -1,0 +1,278 @@
+import { AppleCalendarClient } from '@calendar/apple-calendar';
+import {
+  type Account,
+  appleTwinsOf,
+  type CalendarInfo,
+  type CalendarRemoval,
+  DEFAULT_NEW_EVENT_SETTINGS,
+  errorMessage,
+  type MirrorCalendarRef,
+  mirrorRefKey,
+  type MirrorSourceRef,
+  type PendingOp,
+  portableCalendarRef,
+} from '@calendar/core';
+import { AccountRepo, CalendarRepo, PendingOpRepo } from '@calendar/db';
+import { GoogleApiError, GoogleCalendarClient } from '@calendar/google';
+import { Clock, Effect, Schema } from 'effect';
+import { AppleCalendarEvents } from './appleCalendarEvents.ts';
+import { readNewEventSettings, writeNewEventSettings } from './deviceSettings.ts';
+import { SyncEngine } from './engine.ts';
+import { readMirrors, saveMirror } from './mirrorSettings.ts';
+import { EventMutations } from './mutations.ts';
+import {
+  CalendarChangeError,
+  googleAccountForCalendars,
+  notAllowedToChange,
+} from './newCalendar.ts';
+
+/**
+ * Renaming a calendar and getting rid of one. Both go to the provider at
+ * once, never through the queue: the person waits for the answer, and a
+ * refusal shows where they asked.
+ */
+
+export interface CalendarTarget {
+  readonly accountId: string;
+  readonly calendarId: string;
+}
+
+const failed = (message: string): CalendarChangeError =>
+  CalendarChangeError.make({ message, reason: 'failed' });
+
+/** The stored calendar and its account. */
+const found = ({ accountId, calendarId }: CalendarTarget) =>
+  Effect.gen(function* () {
+    const account = yield* (yield* AccountRepo).get(accountId);
+    const calendar = (yield* (yield* CalendarRepo).list(accountId)).find(
+      (candidate) => candidate.id === calendarId,
+    );
+    if (account === undefined || calendar === undefined) {
+      return yield* failed('This calendar can no longer be found.');
+    }
+    return { account, calendar };
+  });
+
+/** A Google call about a calendar, its refusals in words that say what to do. */
+const onGoogle = <A, E extends { readonly _tag: string }, R>(
+  account: Account,
+  call: Effect.Effect<A, E, R>,
+) =>
+  Effect.andThen(
+    googleAccountForCalendars(account.id),
+    call.pipe(
+      Effect.mapError((error): CalendarChangeError | E => {
+        if (error._tag === 'InsufficientScopeError') {
+          return notAllowedToChange(account.email);
+        }
+        // Google names no reason of its own for a calendar the account may not change.
+        return Schema.is(GoogleApiError)(error) && error.status === 403
+          ? failed(`Google does not let ${account.email} change this calendar.`)
+          : error;
+      }),
+    ),
+  );
+
+/** Whatever else went wrong, as the sentence the person reads. */
+const asChangeError = <A, E, R>(effect: Effect.Effect<A, CalendarChangeError | E, R>) =>
+  effect.pipe(
+    Effect.mapError((error): CalendarChangeError =>
+      Schema.is(CalendarChangeError)(error) ? error : failed(errorMessage(error)),
+    ),
+  );
+
+/** Mirrors and the default calendar that name the calendar, given its new name. */
+const renameRefs = (from: MirrorCalendarRef, to: MirrorCalendarRef) =>
+  Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    const key = mirrorRefKey(from);
+    const renamed = <Ref extends MirrorSourceRef>(ref: Ref): MirrorCalendarRef | Ref =>
+      mirrorRefKey(ref) === key ? to : ref;
+    for (const mirror of yield* readMirrors) {
+      if ([mirror.destination, ...mirror.sources].some((ref) => mirrorRefKey(ref) === key)) {
+        const named = {
+          ...mirror,
+          destination: renamed(mirror.destination),
+          sources: mirror.sources.map(renamed),
+        };
+        yield* saveMirror(named, now);
+      }
+    }
+    const { calendar } = yield* readNewEventSettings;
+    if (calendar !== 'lastUsed' && mirrorRefKey(calendar) === key) {
+      yield* writeNewEventSettings({ calendar: to });
+    }
+  });
+
+/** Whether a mirror or the default calendar names it. */
+const isNamed = (ref: MirrorCalendarRef) =>
+  Effect.gen(function* () {
+    const key = mirrorRefKey(ref);
+    const { calendar } = yield* readNewEventSettings;
+    return (
+      (calendar !== 'lastUsed' && mirrorRefKey(calendar) === key) ||
+      (yield* readMirrors).some((mirror) =>
+        [mirror.destination, ...mirror.sources].some((other) => mirrorRefKey(other) === key),
+      )
+    );
+  });
+
+/**
+ * Gives a calendar of one's own another name, for everyone who sees it.
+ * An Apple calendar is found again by its name (`mirrorRefKey`), so the
+ * mirrors and the default calendar that name it follow. Two of one name
+ * would leave them guessing: that rename is refused before it is made.
+ */
+export const renameCalendar = (target: CalendarTarget & { readonly title: string }) =>
+  asChangeError(
+    Effect.gen(function* () {
+      const title = target.title.trim();
+      const { account, calendar } = yield* found(target);
+      if (title === '') {
+        return yield* failed('A calendar needs a name.');
+      }
+      if (title === calendar.summary) {
+        return;
+      }
+      if (calendar.removal !== 'delete') {
+        return yield* failed(`“${calendar.summary}” can't be renamed.`);
+      }
+      const calendarRepo = yield* CalendarRepo;
+      const stored = yield* calendarRepo.list(account.id);
+      const apple = calendar.provider === 'apple';
+      const ref = portableCalendarRef(calendar, account);
+      // A namesake keeps the name the refs use: whose they are is unknown.
+      const follows =
+        ref !== undefined &&
+        (!apple || appleTwinsOf(calendar, calendar.summary, stored).length === 0) &&
+        (yield* isNamed(ref));
+      if (apple && follows && appleTwinsOf(calendar, title, stored).length > 0) {
+        return yield* failed(
+          `There is already a calendar “${title}”. A mirror or your default calendar uses “${calendar.summary}” and could not tell the two apart.`,
+        );
+      }
+      if (apple) {
+        yield* (yield* AppleCalendarClient).renameCalendar({ calendarId: calendar.id, title });
+      } else {
+        yield* onGoogle(
+          account,
+          (yield* GoogleCalendarClient).patchCalendar({
+            accountId: account.id,
+            calendarId: calendar.id,
+            summary: title,
+          }),
+        );
+      }
+      yield* calendarRepo.setSummary(account.id, calendar.id, title);
+      if (ref !== undefined && follows) {
+        yield* renameRefs(ref, { ...ref, title });
+      }
+    }),
+  );
+
+/**
+ * Whether the op carries an item into the calendar or out of it. Such an
+ * item exists only in the queue or is held back by it (`copySource`):
+ * with the calendar gone it could be lost, or have nowhere to go back to.
+ */
+const carriesItem = (op: PendingOp, calendar: CalendarInfo, all: ReadonlyArray<PendingOp>) => {
+  const inside = (accountId: string, calendarId: string | undefined): boolean =>
+    accountId === calendar.accountId && calendarId === calendar.id;
+  if (op.kind === 'move') {
+    return inside(op.accountId, op.calendarId) || inside(op.accountId, op.targetCalendarId);
+  }
+  const source = op.copySource;
+  if (source === undefined) {
+    return false;
+  }
+  return (
+    (op.kind === 'create' && inside(op.accountId, op.calendarId)) ||
+    (source.kind === 'appleEvent' && inside(source.event.accountId, source.event.calendarId)) ||
+    (source.kind === 'held' &&
+      all.some((held) => source.opIds.includes(held.id) && inside(held.accountId, held.calendarId)))
+  );
+};
+
+/** The person's own choice of default calendar goes with the calendar. */
+const forgetDefault = (account: Account, calendar: CalendarInfo) =>
+  Effect.gen(function* () {
+    const ref = portableCalendarRef(calendar, account);
+    const chosen = (yield* readNewEventSettings).calendar;
+    if (ref === undefined || chosen === 'lastUsed' || mirrorRefKey(chosen) !== mirrorRefKey(ref)) {
+      return;
+    }
+    const stored = yield* (yield* CalendarRepo).list(account.id);
+    if (
+      calendar.provider === 'google' ||
+      appleTwinsOf(calendar, calendar.summary, stored).length === 0
+    ) {
+      yield* writeNewEventSettings(DEFAULT_NEW_EVENT_SETTINGS);
+    }
+  });
+
+/**
+ * Deletes a calendar of one's own, or unsubscribes from someone else's.
+ * Once the provider agreed, its queued edits, events and row go, and the
+ * default calendar with it. A mirror that uses it stays and says that the
+ * calendar is missing.
+ *
+ * Under the queue's gate: an edit on its way settles first, and none is
+ * sent to a calendar that is going.
+ */
+export const removeCalendar = (target: CalendarTarget & { readonly mode: CalendarRemoval }) =>
+  asChangeError(
+    Effect.gen(function* () {
+      const engine = yield* SyncEngine;
+      const mutations = yield* EventMutations;
+      yield* mutations.whileQueueHeld(
+        Effect.gen(function* () {
+          const { account, calendar } = yield* found(target);
+          if (calendar.removal !== target.mode) {
+            return yield* failed(
+              target.mode === 'delete'
+                ? `“${calendar.summary}” can't be deleted.`
+                : `You can't unsubscribe from “${calendar.summary}”.`,
+            );
+          }
+          const pendingOps = yield* PendingOpRepo;
+          const queued = yield* pendingOps.listAll;
+          if (queued.some((op) => carriesItem(op, calendar, queued))) {
+            yield* engine.requestSyncNow;
+            return yield* failed(
+              `An item is still on its way to or from “${calendar.summary}”. Try again once it has synced.`,
+            );
+          }
+          if (calendar.provider === 'apple') {
+            yield* (yield* AppleCalendarClient).deleteCalendar({ calendarId: calendar.id });
+          } else {
+            const google = yield* GoogleCalendarClient;
+            const calendarRef = { accountId: account.id, calendarId: calendar.id };
+            yield* onGoogle(
+              account,
+              target.mode === 'delete'
+                ? google.deleteCalendar(calendarRef)
+                : google.unsubscribeCalendar(calendarRef),
+            ).pipe(
+              // Already gone, from another device: what is left is this one's.
+              Effect.catchTag('NotFoundError', () => Effect.void),
+            );
+            yield* engine.calendarRemoved(calendarRef);
+          }
+          // Read again: an edit made while the provider was asked goes too.
+          yield* Effect.forEach(
+            (yield* pendingOps.listAll).filter(
+              (op) => op.accountId === account.id && op.calendarId === calendar.id,
+            ),
+            (op) => pendingOps.remove(op.id),
+            { concurrency: 1, discard: true },
+          );
+          yield* (yield* CalendarRepo).purge(account.id, [calendar.id]);
+          yield* forgetDefault(account, calendar);
+          if (calendar.provider === 'apple') {
+            yield* (yield* AppleCalendarEvents).invalidate;
+          }
+        }),
+      );
+      yield* engine.requestSync;
+    }),
+  );

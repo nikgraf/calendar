@@ -16,23 +16,26 @@ export const grantsContacts = (scopes: ReadonlyArray<string>): boolean =>
   CONTACTS_SCOPES.every((scope) => scopes.includes(scope));
 
 /**
- * calendars.insert for secondary calendars, nothing else new: a calendar
- * mirror can create its own destination. The app still cannot change or
- * share calendars it did not create.
+ * Everything the app does with calendars: read them, write their events,
+ * create, rename, recolor, delete and unsubscribe from them. One scope for
+ * all of it (docs/decisions.md): the narrower ones stop at the calendars
+ * the app made itself. It would also allow sharing changes; the app makes
+ * none.
  */
-export const CALENDAR_CREATE_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
-/** Whether the account may create calendars: the person can leave the scope out at sign-in. */
-export const grantsCalendarCreation = (scopes: ReadonlyArray<string>): boolean =>
-  scopes.includes(CALENDAR_CREATE_SCOPE) ||
-  scopes.includes('https://www.googleapis.com/auth/calendar');
+export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar';
+/**
+ * Whether the account may create, rename, recolor and delete calendars. An
+ * account signed in before the app asked for `CALENDAR_SCOPE` may not until
+ * it signs in again.
+ */
+export const grantsCalendarManagement = (scopes: ReadonlyArray<string>): boolean =>
+  scopes.includes(CALENDAR_SCOPE);
 
 export const GOOGLE_SCOPES: ReadonlyArray<string> = [
   'openid',
   'email',
   'profile',
-  'https://www.googleapis.com/auth/calendar.readonly',
-  'https://www.googleapis.com/auth/calendar.events',
-  CALENDAR_CREATE_SCOPE,
+  CALENDAR_SCOPE,
   TASKS_SCOPE,
   ...CONTACTS_SCOPES,
 ];

@@ -80,6 +80,8 @@ import { cancelledOverrideTombstone } from './tombstone.ts';
 import { makeTrigger } from './trigger.ts';
 
 const CALENDAR_LIST_SCOPE = 'calendarList';
+/** Google's list has named a deleted calendar for up to six minutes (live/calendarList.live.ts). */
+const REMOVED_CALENDAR_MS = 15 * 60_000;
 /** updatedMin has no tombstone guarantees forever — reconcile fully daily. */
 const TASKS_FULL_PASS_INTERVAL_MS = 24 * 60 * 60 * 1000;
 /**
@@ -165,6 +167,14 @@ const withTransientRetry = <A, E extends { readonly _tag: string }, R>(
 };
 
 export interface SyncEngineShape {
+  /**
+   * The app just deleted this Google calendar, or left it. Google's list
+   * goes on naming it for minutes, so passes leave it out until then.
+   */
+  readonly calendarRemoved: (calendar: {
+    readonly accountId: string;
+    readonly calendarId: string;
+  }) => Effect.Effect<void>;
   /**
    * Runs `effect` while no sync pass does, and holds the next pass off
    * until it is done. A calendar mirror writes its Google copies and their
@@ -256,6 +266,11 @@ const make: Effect.Effect<
   const applyPendingVisibility = (account: Account): Effect.Effect<void, SqlError> =>
     Effect.asVoid(Effect.provide(applyImportedVisibility(account), pendingVisibilityContext));
 
+  /** Calendars the app removed, to when the list is believed about them again. */
+  const removedUntil = new Map<string, number>();
+  const wasRemoved = (accountId: string, calendarId: string, now: number): boolean =>
+    (removedUntil.get(`${accountId}:${calendarId}`) ?? 0) > now;
+
   const syncCalendarList = (account: Account): Effect.Effect<void, SyncError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
@@ -280,6 +295,7 @@ const make: Effect.Effect<
           const deletedIds: Array<string> = [];
           let pageToken: string | undefined;
           let nextSyncToken: string | null = null;
+          let namesRemoved = false;
 
           do {
             const page = yield* withTransientRetry(
@@ -298,9 +314,18 @@ const make: Effect.Effect<
                 deletedIds.push(entry.id);
                 continue;
               }
+              // From a replica that has not heard of the removal. No token is
+              // kept from such a list: a delta on it may never report the
+              // calendar gone.
+              if (wasRemoved(account.id, entry.id, now)) {
+                namesRemoved = true;
+                deletedIds.push(entry.id);
+                continue;
+              }
               keptIds.push(entry.id);
               upserts.push(
                 mapGcalCalendar(entry, {
+                  accountEmail: account.email,
                   accountId: account.id,
                   colorFromId,
                   previousVisibility: previousVisibility.get(entry.id),
@@ -312,7 +337,7 @@ const make: Effect.Effect<
             nextSyncToken = page.nextSyncToken ?? nextSyncToken;
           } while (pageToken !== undefined);
 
-          return { deletedIds, keptIds, nextSyncToken };
+          return { deletedIds, keptIds, nextSyncToken: namesRemoved ? null : nextSyncToken };
         });
 
       // A 410 on the token falls back to a full list, and a full list never
@@ -1460,7 +1485,15 @@ const make: Effect.Effect<
           // The pass holds the drain, like a task list's: no write lands
           // between a request and the page that answers it, and what a
           // page proves landed is settled under the same hold.
-          holdingQueue(syncEvents(account, calendar.id, calendar.timeZone)).pipe(
+          holdingQueue(
+            Effect.gen(function* () {
+              // Removed while this pass was at the calendars before it.
+              const now = yield* Clock.currentTimeMillis;
+              if (!wasRemoved(account.id, calendar.id, now)) {
+                yield* syncEvents(account, calendar.id, calendar.timeZone);
+              }
+            }),
+          ).pipe(
             // A 404 on one calendar must not stall the account's others,
             // tasks and contacts. It is not proof of deletion either: Google
             // says to retry 404s, and calendarList names a deleted calendar
@@ -1618,6 +1651,10 @@ const make: Effect.Effect<
   const { request: requestSync } = yield* makeTrigger('sync pass', syncAll);
 
   return {
+    calendarRemoved: ({ accountId, calendarId }) =>
+      Effect.map(Clock.currentTimeMillis, (now) => {
+        removedUntil.set(`${accountId}:${calendarId}`, now + REMOVED_CALENDAR_MS);
+      }),
     exclusive: (effect) => gate.withPermits(1)(effect),
     requestSync,
     requestSyncNow: Effect.andThen(mutations.retryPendingOps, requestSync),

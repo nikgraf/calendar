@@ -74,7 +74,7 @@ import {
   updateMirrorLocal,
 } from './mirrorSettings.ts';
 import { loadMirrorItems } from './mirrorSources.ts';
-import { createCalendar, type NewCalendarError, type NewCalendarTarget } from './newCalendar.ts';
+import { type CalendarChangeError, createCalendar, type NewCalendarTarget } from './newCalendar.ts';
 import { makeTrigger } from './trigger.ts';
 
 /**
@@ -121,7 +121,7 @@ export interface MirrorsShape {
   /** A new calendar to mirror into: in a Google account, or in the device's default Apple account. */
   readonly createCalendar: (
     target: NewCalendarTarget,
-  ) => Effect.Effect<MirrorCalendarRef, NewCalendarError>;
+  ) => Effect.Effect<MirrorCalendarRef, CalendarChangeError>;
   readonly list: Effect.Effect<ReadonlyArray<MirrorView>>;
   /** What a definition would write, saved or not. Reads only. */
   readonly preview: (definition: MirrorDefinition) => Effect.Effect<MirrorPreview>;

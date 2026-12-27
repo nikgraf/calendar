@@ -155,8 +155,8 @@ const MUTATION_REACTIVITY = {
   connectReminders: [ACCOUNTS_KEY, TASKLISTS_KEY, TASKS_KEY],
   convertEventToTask: [EVENTS_KEY, OPS_KEY, TASKS_KEY],
   convertTaskToEvent: [EVENTS_KEY, OPS_KEY, TASKS_KEY],
+  createCalendar: [CALENDARS_KEY],
   createEvent: [EVENTS_KEY],
-  createMirrorCalendar: [CALENDARS_KEY],
   createTask: [TASKS_KEY],
   deleteEvent: [EVENTS_KEY],
   deleteMirror: [MIRRORS_KEYS, MIRRORS_LOCAL_KEY],
@@ -194,6 +194,9 @@ const MUTATION_REACTIVITY = {
   previewSettingsImport: [],
   previewTaskToEvent: [],
   removeAccount: [ACCOUNTS_KEY, BIRTHDAYS_KEY, CALENDARS_KEY, EVENTS_KEY, TASKS_KEY, TASKLISTS_KEY],
+  removeCalendar: [CALENDARS_KEY, EVENTS_KEY, OPS_KEY, deviceSettingsKey('newEvents')],
+  // Mirrors and the default calendar follow a renamed Apple calendar.
+  renameCalendar: [CALENDARS_KEY, MIRRORS_KEYS, deviceSettingsKey('newEvents')],
   reorderTask: [TASKS_KEY, OPS_KEY],
   resolveConflict: [EVENTS_KEY, OPS_KEY],
   // Geocodes a picked place suggestion; writes only the device-local cache.

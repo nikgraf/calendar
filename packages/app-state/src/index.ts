@@ -4,6 +4,7 @@ export * from './askAct.ts';
 export * from './askThread.ts';
 export * from './addAll.ts';
 export * from './atoms.ts';
+export * from './calendarChange.ts';
 export * from './calendarNavigation.ts';
 export * from './captureModel.ts';
 export * from './draftPreview.ts';
