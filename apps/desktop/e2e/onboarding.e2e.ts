@@ -179,6 +179,22 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
     await cdp.clickTestId('ask-close');
   });
 
+  it('leaves the Ask lesson with Back: a question of the person’s own then has no lesson banner', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('getting-started-row-search');
+    await cdp.waitUntil(($) => $.el('[data-testid="lesson-banner"]')?.dataset.lesson === 'search');
+    await cdp.clickTestId('ask-back');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-input"]'));
+    if (await cdp.evaluate(($) => $.has('[data-testid="search-clear"]'))) {
+      await cdp.clickTestId('search-clear');
+    }
+    await cdp.type('[data-testid="search-input"]', 'dentist');
+    await cdp.clickTestId('search-ask');
+    await cdp.waitUntil(($) => $.text('[data-testid="ask-thread"]').includes('dentist'));
+    expect(await cdp.evaluate(($) => $.has('[data-testid="lesson-banner"]'))).toBe(false);
+    await cdp.clickTestId('ask-close');
+  });
+
   it('frames Alerts and Time zones in the side panel: a change ticks done, Done alone ticks skipped', async () => {
     const { cdp } = app;
     await cdp.clickTestId('getting-started-row-alerts');

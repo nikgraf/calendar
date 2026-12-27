@@ -116,6 +116,14 @@ export function SearchOrAsk({
       timeZone={search.timeZone}
     />
   ) : (
-    <SearchPanel {...search} onAsk={ask.start} />
+    <SearchPanel
+      {...search}
+      onAsk={(question) => {
+        // Back from the Ask lesson the panel is still the lesson's: a
+        // question of the person's own is not.
+        onLessonEnd();
+        ask.start(question);
+      }}
+    />
   );
 }

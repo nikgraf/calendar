@@ -740,6 +740,44 @@ describe('A model server that stops answering while dictation is on', () => {
       ollama.server.close();
     }
   }, 90_000);
+
+  it('ends the microphone in Ask your calendar too', async () => {
+    const ollama = await fakeOllama();
+    const app = await launchApp(seed, {
+      microphone: { phrases: ['lunch | | latest'], readMs: 1000 },
+      modelProvider: {
+        baseUrl: `http://127.0.0.1:${String(ollama.port)}`,
+        kind: 'ollama',
+        model: MODEL,
+      },
+    });
+    try {
+      const { cdp } = app;
+      await cdp.clickTestId('search-toggle');
+      await cdp.type('[data-testid="search-input"]', 'lunch | | latest');
+      await cdp.clickTestId('search-ask');
+      await cdp.waitUntil(
+        ($) => $.has('[data-testid="ask-turn"]') && !$.has('[data-testid="ask-pending"]'),
+      );
+      await cdp.clickTestId('ask-mic');
+      await cdp.waitUntil(($) => $.el('[data-testid="ask-mic"]')?.dataset.listening !== undefined);
+      // The model goes from the server, and the window comes to the front: it is checked again.
+      ollama.tags = [];
+      await cdp.evaluate(focusWindow);
+      await cdp.waitUntil(($) => $.has('[data-testid="assistant-model-notice"]'));
+      expect(await cdp.evaluate(($) => $.has('[data-testid="ask-mic"]'))).toBe(false);
+      // Back again: a microphone to press, not one that listened on.
+      ollama.tags = [`${MODEL}:latest`];
+      await cdp.evaluate(focusWindow);
+      await cdp.waitUntil(($) => $.has('[data-testid="ask-mic"]'));
+      expect(
+        await cdp.evaluate(($) => $.el('[data-testid="ask-mic"]')?.getAttribute('aria-pressed')),
+      ).toBe('false');
+    } finally {
+      await app.stop();
+      ollama.server.close();
+    }
+  }, 90_000);
 });
 
 // The server chosen does not answer (nothing listens on port 1), and the
