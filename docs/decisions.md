@@ -626,6 +626,12 @@ These choices still shape Solunivo. For how they work, see the
   can change. Rejected: refusing links to a missing copy, as the audit asked,
   since a deleted copy leaves one behind and Settings must be able to replace
   it. Open: a copy is known by its path, not its code signature.
+- **New agent tokens stay on show** (2026-12-26, #559). Each new token stays
+  in Settings until its Done, or until its agent is removed. Done, Approve
+  and Decline are off for a moment after the panels move. A calendar that
+  became read-only keeps offering the level it was given, since the agent
+  can still read it. Rejected: blocking Add until the last token is put
+  away. Open: closing Settings still drops tokens that were not copied.
 
 ## Brand and website
 
