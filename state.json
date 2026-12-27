@@ -89,10 +89,16 @@
     },
     "apps/ios/src/ui/EditorHost.tsx": {
       "commits": [
-        "c60b20adc791c240e983bfcc4a61596f75cef4d2"
+        "a5fb4adae81a399586cdcae57103fd9ec671f508",
+        "cae325b7973263d57d7060a560a9e643f8dfa83c"
       ],
-      "date": "2026-12-24",
-      "pr": 536,
+      "date": "2026-12-27",
+      "job": "027",
+      "notes": [
+        "Scan a settings code while a sheet is open and tap something on the calendar in the half second the sheet slides away: the code is dropped, or its reader opens on top of what was tapped. Scanning again helps. The fix is one slot for what waits behind a closing sheet, which a later tap clears."
+      ],
+      "pr": 568,
+      "report": "reports/027.md",
       "verdict": "fixed"
     },
     "apps/desktop/renderer/onboarding/SetupDialog.tsx": {
@@ -558,7 +564,8 @@
     562,
     563,
     564,
-    567
+    567,
+    568
   ],
   "running": {
     "027": {
