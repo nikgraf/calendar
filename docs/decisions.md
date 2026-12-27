@@ -638,6 +638,13 @@ These choices still shape Solunivo. For how they work, see the
   locking the Delete dialog, which can take minutes and would not help the
   iPhone. Open: the iPhone's editor still has the slow-save and months bugs,
   and moving a mirror twice within a day pauses it.
+- **Deleting a mirror on the iPhone** (2026-12-27, #563). The page says
+  Deleting… and goes back only while it is the screen on top. A deletion can
+  take minutes, and its late step back closed whatever was open by then.
+  Rejected: going back at once, as removing an account does, since a failure
+  would then have no page to show on. Open: one that fails after its page was
+  left says nothing; the mirror is still in the list. Cancel in the iPhone's
+  editor should wait for its save, as on the Mac.
 
 ## Brand and website
 
