@@ -6,6 +6,81 @@ lands it leaves this file and `docs/decisions.md` gets a short record of
 the decisions it settled — this file stays a backlog. Evidence named in an item dates from when it
 was written; re-verify before starting one.
 
+## Production release (1.0)
+
+What stands between private testing and a public, paid 1.0, in the order
+to start it (planned 2026-12-27). How the apps are sold is settled:
+`docs/decisions.md` → Product and distribution, "Pay once, per platform".
+The first three items wait on others, so they start first.
+
+- [ ] Google sign-in for everyone (Nik in the Google Cloud console, and
+      one PR) — the setup the README describes leaves the OAuth project
+      in Testing, where Google admits only listed test accounts, 100 at
+      most. To publish it, the calendar, tasks and contacts scopes
+      (`packages/google/src/oauth/scopes.ts`) go through Google's
+      verification: the branding with maytide.app first, then a reason
+      and a recording for each scope. To read off the console: the
+      project's publishing status and which scopes it lists as
+      sensitive. The PR: contacts left off the consent screen when not
+      asked for, as Tasks is (`googleScopes` takes only Tasks out
+      today), so the screen asks for less; and a contact address at
+      maytide.app in `PRIVACY.md` in place of the Gmail one.
+- [ ] Google's request limits for one shared project — every install
+      signs in through the same Google Cloud project, and each polls
+      every 90 seconds (`docs/architecture.md` → Sync engine). Not
+      measured: the requests one pass makes for an account with its
+      calendars, lists and contacts, and the project's limits a minute
+      and a day. Measure a pass, work out how many Macs left running
+      the limits carry, and ask Google for more before the beta if it
+      is few.
+- [ ] The name and the store (Nik, no PR) — a trademark search for
+      Maytide before money goes into the launch; in App Store Connect
+      the agreement for paid apps with tax and bank details, and the
+      Small Business Program, which is applied for and not given.
+- [ ] The App Store build's own update channel — `apps/ios/eas.json` has
+      one store profile, `testflight` on channel `main`, and every
+      JavaScript change on `main` goes over the air to it
+      (`.github/workflows/ios.yml`). The App Store build gets a profile
+      and a channel of its own, and an update reaches it only once it
+      has run on `main`'s. PR Preview (Settings › Advanced) stays out of
+      that build: a pull request's channel has no place there, and a
+      phone left on a closed one stops receiving updates.
+- [ ] A report the person sends — the apps have no analytics and no
+      crash reporting (`PRIVACY.md`), so a failure reaches us only when
+      someone writes. One action on each app that puts the logs and the
+      versions into a file or a mail the person can read first and
+      sends themselves, and a support address on the website. Nothing
+      is sent on its own, and `PRIVACY.md` says what the report holds.
+      Look first at what the iPhone's Diagnostics page and the Mac's
+      logs folder already offer.
+- [ ] A licence for the public repo (Nik decides) — the repo is public
+      and has no licence file, so nothing says what a reader may do
+      with the source. Decide before the apps are sold: source to read
+      only, or a licence that allows more.
+- [ ] Buying the app (several PRs: the trial and the read-only state in
+      shared code first, then each platform's purchase) — a trial with
+      everything in it, then read-only until bought. iPhone: one
+      purchase in the app through StoreKit, checked on the device. Mac:
+      sold on the website through a merchant of record, who handles VAT
+      and invoices, with a signed licence the app checks offline
+      against a public key it ships with (to confirm first: that
+      StoreKit is closed to a build from outside the Mac App Store).
+      Open: the trial's length, what read-only still does (sync,
+      alerts, an invitation's answer), which merchant, and what issues
+      the licence: `PRIVACY.md` and the website say Maytide has no
+      server, and an endpoint of our own for licences needs its
+      sentence there. With it on the website: the prices, terms of sale
+      and how to get a refund.
+- [ ] Public downloads — `releases` in `apps/web/src/links.ts` is empty,
+      so the website says the apps are in private testing. The Mac's
+      link to the latest release and the App Store's link, each once it
+      exists. Downloads are not counted (`docs/decisions.md` →
+      "maytide.app on Cloudflare").
+- [ ] A free public beta before 1.0 (proposed, not decided; no PR of its
+      own) — four to eight weeks on other people's accounts, where sync
+      meets calendars the fixtures and our own accounts do not have,
+      with the prices on the website from its first day.
+
 ## Tier 0 — bugs
 
 ## Tier 1 — AI features
@@ -336,4 +411,7 @@ was written; re-verify before starting one.
   Apple Calendar; the website's roadmap lists this, Microsoft and the
   three platforms here)
 - Windows support (Copilot support?)
+- Priority support as a yearly plan, or a business licence once
+  Microsoft accounts are native (support is not part of the app's price,
+  `docs/decisions.md` → "Pay once, per platform")
 - Prefetch week±1 in the range LRU (noted when the LRU landed; today the iPhone's week view loads seven days each side, its day views one or two, the desktop two)

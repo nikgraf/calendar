@@ -7,6 +7,16 @@ These choices still shape Maytide. For how they work, see the
 
 ## Product and distribution
 
+- **Pay once, per platform** (2026-12-27, #569). Everything is in the app
+  for a trial, then it is read-only until bought: once for the Mac (about
+  €35), once for the iPhone (about €15). A purchase is kept for good and
+  covers every update to version 1; a new platform is a new purchase.
+  Support is not part of the price. Rejected: a free tier with paid extras
+  (more accounts and mirrors are too little to pay for, and the Assistant and
+  the agent gateway are for everyone), a subscription, and one purchase for
+  both apps, which needs an entitlement carried between devices without a
+  server. Open: the trial's length, what read-only still does, and priority
+  support as a yearly plan or a business licence.
 - **The apps are called Maytide** (2026-12-26, #561). They take the website's
   name with the bundle IDs `app.maytide` and `app.maytide.desktop`, a new Expo
   project and new Google clients. A clean break: nothing the test builds
@@ -326,14 +336,16 @@ These choices still shape Maytide. For how they work, see the
   a day or going back to “Never”, which guess. A draft keeps its typed repeat
   until a phrase gives it another rule. Open: tasks already saved with such a day
   are not repaired, and an event with an emptied end shows “Never” as a reminder.
-- **Closing an editor** (2026-12-25, #230, #232, #333, #417, #546). Ask before
-  discarding edits. On save, wait for the grid to catch up so the old event
-  doesn't flash. A late save must never close a different editor. On the Mac, a
-  save made while the question stands goes on to what was asked for, as Discard
-  does, but not to the item just written or its series: that row is from before
-  the save. Rejected: closing and dropping the request, which lost pasted
-  events. Open: Keep Editing drops pasted events, and Discard pressed while a
-  save runs can reopen the same to-do on its old values.
+- **Closing an editor** (2026-12-27, #230, #232, #333, #417, #546, #568). Ask
+  before discarding edits, on the iPhone also when a tapped notification, a
+  share or a settings code wants the editor's place. Keep Editing drops the
+  request, but a share's drafts wait until the editor closes. On save, wait
+  for the grid so the old event doesn't flash. A late save must never close a
+  different editor. On the Mac, a save made while the question stands goes on
+  to what was asked for, as Discard does, but not to the item just written or
+  its series. Rejected: closing and dropping the request, which lost pasted
+  events. Open: on the Mac, Keep Editing drops them, and Discard during a
+  running save can reopen the same to-do on its old values.
 - **Deleting asks in a popover at the source, on Mac** (2026-12-23, #476, #515).
   The Delete key asks beside the selected event's block, the Delete button above
   itself. A second click in place can't delete: when the side panel moved the

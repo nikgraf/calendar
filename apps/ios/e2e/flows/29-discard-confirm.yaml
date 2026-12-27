@@ -1,5 +1,5 @@
 appId: app.maytide.dev
-name: Cancel and a swipe down ask before an edited editor goes
+name: Cancel, a swipe down and a share ask before an edited editor goes
 tags:
   - ci
 ---
@@ -54,3 +54,45 @@ tags:
     timeout: 10000
 - assertVisible:
     id: 'view-menu'
+
+# Something shared over an edited editor (the deep link of flow 22, which
+# only the fixture model takes) asks the same. Keep Editing leaves the
+# editor up; what the share holds opens once it has closed.
+- runFlow: ../common/open-new-event.yaml
+- tapOn:
+    id: 'event-title'
+- inputText: 'Half written'
+- runFlow:
+    file: ../common/dismiss-keyboard.yaml
+    env:
+      LABEL: 'Starts'
+- openLink: 'maytide-dev://capture-fixture?text=Standup%20%7C%20%2B0%20%7C%2009%3A00-10%3A00%0APlanning%20%7C%20%2B1%20%7C%2009%3A00-10%3A00'
+- extendedWaitUntil:
+    visible: 'Open'
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'
+- extendedWaitUntil:
+    visible: 'Are you sure you want to discard this new event?'
+    timeout: 15000
+- tapOn: 'Keep Editing'
+- extendedWaitUntil:
+    notVisible: 'Discard Changes'
+    timeout: 5000
+- assertVisible: 'New Event'
+- assertNotVisible:
+    id: 'draft-position'
+- tapOn:
+    id: 'editor-cancel'
+- extendedWaitUntil:
+    visible: 'Discard Changes'
+    timeout: 10000
+- tapOn: 'Discard Changes'
+- extendedWaitUntil:
+    visible:
+      id: 'draft-position'
+    timeout: 30000
