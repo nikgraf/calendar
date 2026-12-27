@@ -473,7 +473,8 @@
     },
     "apps/desktop/renderer/calendar/panel/AskPanel.tsx": {
       "commits": [
-        "c12b7e902a7e4639fcc437095e17270f63673e0b"
+        "c12b7e902a7e4639fcc437095e17270f63673e0b",
+        "ad612e8a014c6ecb03b585bf52332d28b0750a80"
       ],
       "date": "2026-12-27",
       "job": "025",
@@ -481,6 +482,7 @@
         "Ask a follow-up and open the Ask lesson before the answer is in: once the lesson is answered, the old question shows as \"Looking…\" until its own answer comes. Nothing is lost. The fix is to tell the field that its question was let go of.",
         "Ask something, go back, and ask something else while the model server does not answer: the panel shows the earlier question and answer, not the new question, until the server is back. The fix is in SearchOrAsk.tsx: start the new thread at once and show the question that waits."
       ],
+      "pr": 564,
       "report": "reports/025.md",
       "verdict": "fixed"
     }
@@ -506,7 +508,8 @@
     559,
     560,
     562,
-    563
+    563,
+    564
   ],
   "running": {
     "025": {

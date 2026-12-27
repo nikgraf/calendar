@@ -1,6 +1,6 @@
 # Hook checks
 
-**51 of 185 files with React state are checked at their current version.** Updated 2026-12-27 15:15 UTC.
+**51 of 185 files with React state are checked at their current version.** Updated 2026-12-27 15:19 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#564](https://github.com/nikgraf/calendar/pull/564) Ask's microphone ends with its model on the Mac, and the lesson's banner stays with the lesson (draft)
 - [#563](https://github.com/nikgraf/calendar/pull/563) Deleting a mirror on the iPhone no longer closes another screen (draft)
 - [#562](https://github.com/nikgraf/calendar/pull/562) Search filters take what is typed, and the task list leaves the focus where you moved it (draft)
 - [#559](https://github.com/nikgraf/calendar/pull/559) The Mac's agent settings keep every new token until you put it away (draft)
@@ -89,7 +90,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/ai/assistantModel.ts` | [rare bug](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | [correct](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
-| `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | [fixed](reports/025.md) | 2026-12-27 | `c12b7e90` |  |
+| `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | [fixed](reports/025.md) | 2026-12-27 | `ad612e8a` | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
