@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **046**: `parakeetRuntime.ts` (since 2026-12-28 10:51 UTC)
+- **047**: `loaded.ts`, `draftAtoms.ts` (since 2026-12-28 10:51 UTC)
 
 ## Pull requests waiting for you
 
