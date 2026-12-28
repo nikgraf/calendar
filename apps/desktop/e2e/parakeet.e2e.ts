@@ -89,9 +89,17 @@ describe('Settings › Dictation › Read With Parakeet', () => {
     );
 
     // Deleted while off: the download is offered again, and the switch stays off.
-    await settings.clickTestId('parakeet-delete');
+    // A double click only deletes, though the download comes up under its second click.
+    const remove = await settings.locate('[data-testid="parakeet-delete"]');
+    await settings.click(remove.x, remove.y);
     await settings.waitUntil(
       ($) => $.text('[data-testid="parakeet-action"]') === 'Download Speech Model (712 MB)',
+    );
+    await settings.mouse('mousePressed', remove.x, remove.y, 2);
+    await settings.mouse('mouseReleased', remove.x, remove.y, 2);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(await settings.evaluate(($) => $.text('[data-testid="parakeet-status"]'))).toBe(
+      'Not on this Mac yet. It is a one-time download.',
     );
     expect(
       await settings.evaluate(

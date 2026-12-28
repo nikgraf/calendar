@@ -19,6 +19,7 @@ import { SETTINGS_HASH } from './settingsPanes.ts';
 import { TEXT_LINK_CLASS } from './ui/buttonStyles.ts';
 import { FIELD_CLASS, LABEL_CLASS } from './ui/fieldStyles.ts';
 import { Button } from './ui/Button.tsx';
+import { firstClick } from './ui/firstClick.ts';
 
 /** What the recogniser has, for the language listened in. */
 interface SpeechLanguages {
@@ -126,7 +127,8 @@ function ParakeetSection() {
       )}
       <div className="mt-3 flex items-center gap-4">
         {copy.action === undefined ? null : (
-          <Button data-testid="parakeet-action" onClick={act}>
+          // Delete puts the download where its own button was.
+          <Button data-testid="parakeet-action" onClick={firstClick(act)}>
             {copy.action.label}
           </Button>
         )}
