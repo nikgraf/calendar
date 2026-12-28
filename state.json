@@ -879,15 +879,7 @@
     579,
     580
   ],
-  "running": {
-    "043": {
-      "files": [
-        "apps/ios/src/ui/settings/ModelChoiceSection.tsx",
-        "apps/ios/src/ui/settings/NotificationSettings.tsx"
-      ],
-      "since": "2026-12-28T07:48:19.032Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
