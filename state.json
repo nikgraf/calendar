@@ -1059,14 +1059,6 @@
     583
   ],
   "running": {
-    "049": {
-      "files": [
-        "apps/desktop/renderer/calendar/TaskFoldPopover.tsx",
-        "apps/desktop/renderer/calendar/useLaneDrag.ts",
-        "apps/desktop/renderer/calendar/TaskDoneToggle.tsx"
-      ],
-      "since": "2026-12-28T11:51:24.942Z"
-    },
     "050": {
       "files": [
         "apps/ios/src/ui/setup/SetupCopied.tsx",
