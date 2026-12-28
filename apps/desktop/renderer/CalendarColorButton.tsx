@@ -10,7 +10,8 @@ import { Popover } from './ui/Popover.tsx';
  * popover. The popover hangs from the well's right edge, under it or,
  * for a row low in the fixed-height window, above it. It opens with focus
  * on the current color: its swatch, or the Custom field for a color off
- * the palette.
+ * the palette. The Custom field's own picker stays open while the person
+ * tries colors; the one they settle on is saved.
  */
 export function CalendarColorButton({ calendar }: { calendar: CalendarInfo }) {
   const { setCalendarColor } = useGuardedMutations();
@@ -18,13 +19,23 @@ export function CalendarColorButton({ calendar }: { calendar: CalendarInfo }) {
   // EventKit refuses to recolor a calendar it will not let us write.
   const readOnly = calendar.provider === 'apple' && calendar.accessRole === 'reader';
 
-  const choose = (colorHex: string) => {
-    setAnchor(null);
+  const save = (colorHex: string) => {
     void setCalendarColor({
       accountId: calendar.accountId,
       calendarId: calendar.id,
       colorHex,
     });
+  };
+
+  // React's `onChange` is the DOM's `input`: it runs for every color passed on
+  // the way, and closing on the first one took the picker away. The DOM's
+  // `change` comes once, as the picker closes, and not when Escape gives up.
+  // The popover stays: a press on a swatch closes the picker first, and the
+  // swatch has to be there for the release.
+  const saveWhenPicked = (field: HTMLInputElement) => {
+    const onPicked = () => save(field.value);
+    field.addEventListener('change', onPicked);
+    return () => field.removeEventListener('change', onPicked);
   };
 
   return (
@@ -65,7 +76,10 @@ export function CalendarColorButton({ calendar }: { calendar: CalendarInfo }) {
               }`}
               data-initial-focus={hex === calendar.colorHex || undefined}
               key={hex}
-              onClick={() => choose(hex)}
+              onClick={() => {
+                setAnchor(null);
+                save(hex);
+              }}
               style={{ backgroundColor: hex }}
               type="button"
             />
@@ -77,9 +91,9 @@ export function CalendarColorButton({ calendar }: { calendar: CalendarInfo }) {
             aria-label="Custom color"
             className="h-6 w-10 cursor-pointer"
             data-initial-focus={!CALENDAR_PALETTE.includes(calendar.colorHex) || undefined}
-            onChange={(changeEvent) => choose(changeEvent.target.value)}
+            defaultValue={calendar.colorHex}
+            ref={saveWhenPicked}
             type="color"
-            value={calendar.colorHex}
           />
         </label>
       </Popover>

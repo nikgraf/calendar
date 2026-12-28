@@ -1,4 +1,5 @@
 import { Button } from './ui/Button.tsx';
+import { firstClick } from './ui/firstClick.ts';
 import { SegmentedControl } from './ui/SegmentedControl.tsx';
 import { useEffect, useState } from 'react';
 import type { PrivacyState } from './backend.ts';
@@ -63,12 +64,21 @@ export function PrivacySection() {
           <span data-testid="sharing-pause-status" role="status">
             {paused ? `Visible to others · ${minutesLeft} min left` : 'Sharing briefly?'}
           </span>
+          {/* Each button comes up where the other was: a double click would undo itself. */}
           {paused ? (
-            <Button data-testid="sharing-hide-now" onClick={() => choose('hidden')} size="sm">
+            <Button
+              data-testid="sharing-hide-now"
+              onClick={firstClick(() => choose('hidden'))}
+              size="sm"
+            >
               Hide now
             </Button>
           ) : (
-            <Button data-testid="sharing-show-briefly" onClick={() => choose('pause10m')} size="sm">
+            <Button
+              data-testid="sharing-show-briefly"
+              onClick={firstClick(() => choose('pause10m'))}
+              size="sm"
+            >
               Show for 10 min
             </Button>
           )}
