@@ -1020,7 +1020,7 @@
       "verdict": "nothing to model"
     }
   },
-  "last": 50,
+  "last": 51,
   "prs": [
     522,
     531,
@@ -1065,6 +1065,14 @@
         "apps/ios/src/ui/setup/SetupContext.tsx"
       ],
       "since": "2026-12-28T12:51:04.463Z"
+    },
+    "051": {
+      "files": [
+        "apps/ios/src/ui/CalendarScreen.tsx",
+        "apps/ios/src/ui/RouteFade.tsx",
+        "apps/ios/src/ui/LocationSheet.tsx"
+      ],
+      "since": "2026-12-28T13:08:33.322Z"
     }
   },
   "stalled": [],
