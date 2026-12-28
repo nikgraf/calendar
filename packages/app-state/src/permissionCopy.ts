@@ -61,3 +61,23 @@ export const appleCalendarStatusCopy = (status: string, settingsPath: string): s
       return status;
   }
 };
+
+/**
+ * What a Google sign-in asks for, in the setup's words: Calendar always,
+ * Tasks and Contacts when their boxes are ticked.
+ */
+export const googleAsksCopy = ({
+  contacts,
+  tasks,
+}: {
+  readonly contacts: boolean;
+  readonly tasks: boolean;
+}): string => {
+  if (contacts && tasks) {
+    return 'Calendar, Tasks and Contacts';
+  }
+  if (tasks) {
+    return 'Calendar and Tasks';
+  }
+  return contacts ? 'Calendar and Contacts' : 'Calendar';
+};

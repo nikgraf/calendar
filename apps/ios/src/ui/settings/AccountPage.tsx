@@ -225,6 +225,22 @@ export function AccountPage() {
         </Section>
       )}
 
+      {account.contactsEnabled || account.status !== 'ok' ? null : (
+        // Contacts left out at sign-in: signing in again re-consents and
+        // upgrades the account in place.
+        <Section
+          footer="This account has not allowed Google Contacts. Sign in once more for guest suggestions and birthdays from it."
+          header="Contacts"
+        >
+          <ActionRow
+            disabled={busy}
+            onPress={() => void addAccount({ loginHint: account.email })}
+            testID={`allow-contacts-${account.id}`}
+            title="Allow Google Contacts…"
+          />
+        </Section>
+      )}
+
       <Section>
         <ActionRow
           onPress={remove}

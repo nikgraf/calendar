@@ -30,15 +30,21 @@ export interface AuthGrant {
  * returns the authorization code; the shared TokenManager does the exchange.
  * A dismissed sheet or a refused consent fails with SignInCancelledError, which
  * the UI does not show as an error. `loginHint` (a reconnect) opens Google
- * on that account rather than the chooser; `tasks: false` (the setup's
- * Tasks box unticked) leaves the tasks scope off the consent screen.
+ * on that account rather than the chooser; `tasks: false` and
+ * `contacts: false` (the setup's Tasks or Contacts box unticked) leave
+ * those scopes off the consent screen.
  */
 export const signInWithGoogle = (
   clientId: string,
   {
+    contacts = true,
     loginHint,
     tasks = true,
-  }: { readonly loginHint?: string | undefined; readonly tasks?: boolean | undefined } = {},
+  }: {
+    readonly contacts?: boolean | undefined;
+    readonly loginHint?: string | undefined;
+    readonly tasks?: boolean | undefined;
+  } = {},
 ): Effect.Effect<AuthGrant, SignInCancelledError | SignInFailedError> =>
   Effect.gen(function* () {
     const redirectUri = redirectUriFor(clientId);
@@ -50,7 +56,7 @@ export const signInWithGoogle = (
         prompt: loginHint ? 'consent' : 'consent select_account',
       },
       redirectUri,
-      scopes: [...googleScopes({ tasks })],
+      scopes: [...googleScopes({ contacts, tasks })],
       usePKCE: true,
     };
     const { request, result } = yield* Effect.tryPromise({

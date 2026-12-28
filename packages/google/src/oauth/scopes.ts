@@ -41,11 +41,20 @@ export const GOOGLE_SCOPES: ReadonlyArray<string> = [
 ];
 
 /**
- * The scopes a sign-in asks for. Google Calendar and Google Tasks share
- * one sign-in: the setup's Tasks checkbox only decides whether the tasks
- * scope is on the consent screen (`tasks: false` leaves it out), and the
- * app derives `tasksEnabled` from what was granted either way — ticking
- * it later re-consents in place.
+ * The scopes a sign-in asks for. Google Calendar, Tasks and Contacts share
+ * one sign-in: the setup's Tasks and Contacts checkboxes only decide what
+ * is on the consent screen (`tasks: false` leaves the tasks scope out,
+ * `contacts: false` both contacts scopes), and the app derives
+ * `tasksEnabled` and `contactsEnabled` from what was granted either way.
+ * Signing in again asks for all of it and upgrades the account in place.
  */
-export const googleScopes = ({ tasks }: { readonly tasks: boolean }): ReadonlyArray<string> =>
-  tasks ? GOOGLE_SCOPES : GOOGLE_SCOPES.filter((scope) => scope !== TASKS_SCOPE);
+export const googleScopes = ({
+  contacts,
+  tasks,
+}: {
+  readonly contacts: boolean;
+  readonly tasks: boolean;
+}): ReadonlyArray<string> =>
+  GOOGLE_SCOPES.filter(
+    (scope) => (tasks || scope !== TASKS_SCOPE) && (contacts || !CONTACTS_SCOPES.includes(scope)),
+  );

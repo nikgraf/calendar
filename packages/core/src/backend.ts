@@ -383,6 +383,8 @@ export class BackendError extends Schema.Error<BackendError, { readonly brand: u
  * picking another account by mistake no longer adds that one.
  */
 export const AddAccountParams = Schema.Struct({
+  /** Ask for Google contacts too (the default); false leaves both contacts scopes off the consent screen. */
+  contacts: Schema.optional(Schema.Boolean),
   /** The account being reconnected: Google opens on it instead of the chooser. */
   loginHint: Schema.optional(Schema.String),
   /** Ask for Google Tasks too (the default); false leaves the tasks scope off the consent screen. */

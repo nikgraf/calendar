@@ -1,4 +1,5 @@
 import {
+  googleAsksCopy,
   useAccounts,
   useMirrors,
   usePendingOps,
@@ -39,7 +40,7 @@ export const accountSubtitle = (account: Account): string => {
     // No name yet: an account an import listed, never signed in on this phone.
     return account.displayName ? 'Sign in again to keep syncing' : 'Sign in to connect';
   }
-  return account.tasksEnabled ? 'Google · Calendar and Tasks' : 'Google · Calendar';
+  return `Google · ${googleAsksCopy({ contacts: account.contactsEnabled, tasks: account.tasksEnabled })}`;
 };
 
 /** "Calendar, Reminders and Contacts" — what this iPhone has connected. */

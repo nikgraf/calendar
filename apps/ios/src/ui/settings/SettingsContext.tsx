@@ -33,10 +33,12 @@ export type DeviceConnection = Exclude<Connection, 'google'>;
 interface SettingsConnections {
   /**
    * Google sign-in; `loginHint` is the account being reconnected, so
-   * Google opens on it, and `tasks: false` (the setup's Tasks box
-   * unticked) leaves the tasks scope off the consent screen.
+   * Google opens on it, and `tasks: false` or `contacts: false` (the
+   * setup's Tasks or Contacts box unticked) leaves those scopes off the
+   * consent screen.
    */
   addAccount: (options?: {
+    readonly contacts?: boolean | undefined;
     readonly loginHint?: string | undefined;
     readonly tasks?: boolean | undefined;
   }) => Promise<void>;
@@ -211,7 +213,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addAccount = useCallback(
-    async (options: { readonly loginHint?: string; readonly tasks?: boolean } = {}) => {
+    async (
+      options: {
+        readonly contacts?: boolean;
+        readonly loginHint?: string;
+        readonly tasks?: boolean;
+      } = {},
+    ) => {
       if (busyRef.current) {
         return;
       }
@@ -220,6 +228,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setError(null);
       try {
         await mutations.addAccount({
+          ...(options.contacts === undefined ? {} : { contacts: options.contacts }),
           ...(options.loginHint === undefined ? {} : { loginHint: options.loginHint }),
           ...(options.tasks === undefined ? {} : { tasks: options.tasks }),
         });

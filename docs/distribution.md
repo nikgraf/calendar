@@ -182,6 +182,34 @@ pnpm ios
 `apps/ios/ios/` is generated. After adding a module, make sure CocoaPods
 installed it before rebuilding. See [native startup problems](platform-notes.md#expo-metro-and-the-dev-client).
 
+## Google's verification
+
+Every install signs in through one Google Cloud project. Its state is in the
+console under **Google Auth Platform**; what Google asks for is in its
+[verification requirements](https://support.google.com/cloud/answer/13464321).
+
+- **Audience** shows the publishing status. In Testing only listed test
+  users sign in, 100 at most, and a grant ends after seven days. **Publish
+  app** moves the project to production; until its scopes are verified it
+  shows Google's "unverified app" warning and admits 100 new users in total.
+- **Data Access** lists the scopes by class. A sensitive scope needs the
+  review below. A restricted one would also need a yearly security assessment.
+- **Branding** comes first: the app's name, a square logo, the home page and
+  the privacy policy on a domain verified in Search Console, here
+  `maytide.app`. The home page has to describe the app and link the same
+  privacy policy. The user support email must be the signed-in Google
+  account's or a Google Group's; the developer contact can be any address.
+- **The scope review** needs the project in production and the branding
+  published. It takes a reason for each scope and one unlisted YouTube
+  recording, in English, that shows Google's consent screen with the app's
+  name and exactly the scopes the apps ask for, the client ID in the address
+  bar, every OAuth client of the project (the Mac's and the iPhone's) and
+  each scope in use. Delete clients no shipped app uses first.
+
+The scopes the apps ask for are in
+[`scopes.ts`](../packages/google/src/oauth/scopes.ts). Changing them after
+the review means a new one, and the recording has to match the build.
+
 ## Website
 
 [apps/web](../apps/web/) builds static HTML. Edit [PRIVACY.md](../PRIVACY.md)

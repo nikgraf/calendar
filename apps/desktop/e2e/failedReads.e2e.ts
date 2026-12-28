@@ -88,6 +88,11 @@ const openAppleCalendarStep = async (cdp: App['cdp']) => {
   await setupStep(cdp, 'sources');
   await cdp.clickTestId('setup-source-googleCalendar');
   await cdp.clickTestId('setup-source-googleTasks');
+  // No Google sign-in left: Google Contacts has nothing to ride on.
+  await cdp.waitUntil(($) => {
+    const contacts = $.el<HTMLInputElement>('[data-testid="setup-source-googleContacts"]');
+    return contacts?.disabled === true && !contacts.checked;
+  });
   await cdp.clickTestId('setup-continue');
   await setupStep(cdp, 'appleCalendar');
 };

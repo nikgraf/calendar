@@ -11,10 +11,11 @@ import {
   useState,
 } from 'react';
 
-/** What "What do you use?" offers; Google Calendar and Tasks share a sign-in. */
+/** What "What do you use?" offers; Google Calendar, Tasks and Contacts share a sign-in. */
 export interface SetupSources {
   readonly appleCalendar: boolean;
   readonly googleCalendar: boolean;
+  readonly googleContacts: boolean;
   readonly googleTasks: boolean;
   readonly reminders: boolean;
 }
@@ -25,14 +26,19 @@ export type SetupStep = 'apple-calendar' | 'google' | 'reminders' | 'sources';
 const DEFAULT_SOURCES: SetupSources = {
   appleCalendar: true,
   googleCalendar: true,
+  googleContacts: true,
   googleTasks: true,
   reminders: false,
 };
 
+/** Whether the ticks lead through a Google sign-in. Contacts alone do not: they ride on one. */
+export const signsInToGoogle = (sources: SetupSources): boolean =>
+  sources.googleCalendar || sources.googleTasks;
+
 /** The steps the ticks lead through, sources first. */
 export const setupSteps = (sources: SetupSources): ReadonlyArray<SetupStep> => [
   'sources',
-  ...(sources.googleCalendar || sources.googleTasks ? ['google' as const] : []),
+  ...(signsInToGoogle(sources) ? ['google' as const] : []),
   ...(sources.appleCalendar ? ['apple-calendar' as const] : []),
   ...(sources.reminders ? ['reminders' as const] : []),
 ];

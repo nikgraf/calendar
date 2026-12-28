@@ -1,4 +1,4 @@
-import { useAccounts } from '@calendar/app-state';
+import { googleAsksCopy, useAccounts } from '@calendar/app-state';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionRow, Avatar, Footer, LeadingSymbol, Row, Rows } from '../GroupedList.tsx';
 import { accountSubtitle, avatarColors, initialOf } from '../settings/SettingsRoot.tsx';
@@ -10,8 +10,8 @@ import { SetupButton, SetupNote, SetupPoint, SetupScreen } from './SetupScreen.t
 /**
  * The Google step: every account signed in so far, and "Add another
  * account" for the next — several before Continue. The sign-in asks for
- * Calendar, and for Tasks only when it was ticked (`tasks`); the sheet
- * comes straight back here.
+ * Calendar, and for Tasks and Contacts only when they were ticked; the
+ * sheet comes straight back here.
  */
 export function SetupGoogle() {
   const styles = useStyles(makeStyles);
@@ -19,6 +19,7 @@ export function SetupGoogle() {
   const { finish, next, sources, stepPosition } = useSetup();
   const { addAccount, busy, connecting, error } = useSettingsConnections();
   const google = useAccounts().filter((account) => account.provider === 'google');
+  const contacts = sources.googleContacts;
   const tasks = sources.googleTasks;
   return (
     <SetupScreen
@@ -34,7 +35,7 @@ export function SetupGoogle() {
       <View style={styles.points}>
         <SetupPoint>Every account in one calendar</SetupPoint>
         {tasks ? <SetupPoint>Tasks beside your events, with due dates</SetupPoint> : null}
-        <SetupPoint>Invite people by name</SetupPoint>
+        {contacts ? <SetupPoint>Invite people by name, and see their birthdays</SetupPoint> : null}
       </View>
       {google.length > 0 ? <Text style={styles.header}>Connected</Text> : null}
       <View style={styles.card}>
@@ -61,7 +62,7 @@ export function SetupGoogle() {
           <ActionRow
             disabled={busy}
             leading={<LeadingSymbol color={colors.primary} name="plus" />}
-            onPress={() => void addAccount({ tasks })}
+            onPress={() => void addAccount({ contacts, tasks })}
             testID="setup-add-google"
             title={
               connecting === 'google'
@@ -75,9 +76,7 @@ export function SetupGoogle() {
       </View>
       {error ? <Footer tone="danger">{error}</Footer> : null}
       <SetupNote>
-        {tasks
-          ? 'Google asks for Calendar — and Tasks, because you ticked it. The sign-in sheet comes straight back here. Nothing leaves this iPhone except to Google.'
-          : 'Google asks for Calendar. The sign-in sheet comes straight back here. Nothing leaves this iPhone except to Google.'}
+        {`Google asks for ${googleAsksCopy({ contacts, tasks })}. The sign-in sheet comes straight back here. Nothing leaves this iPhone except to Google.`}
       </SetupNote>
     </SetupScreen>
   );
