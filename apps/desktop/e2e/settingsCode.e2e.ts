@@ -159,11 +159,13 @@ describe('settings code: a Mac without a camera', () => {
   it('offers the paste field alone, and does not say a camera stopped', async () => {
     const settings = await app.openSettings('file');
     await settings.clickTestId('settings-code-read');
-    await settings.waitUntil(($) => $.el('[data-testid="code-camera"]')?.hidden === true);
-    const state = await settings.evaluate(
-      ($) => $.el('[data-testid="code-camera"]')?.dataset.cameraState,
-    );
+    // Hidden before the camera is asked for, too: wait for what the asking came to.
+    const state = await settings.waitForValue(($) => {
+      const now = $.el('[data-testid="code-camera"]')?.dataset.cameraState;
+      return now === 'idle' || now === 'asking' ? undefined : now;
+    });
     expect(state).toBe('unavailable');
+    expect(await settings.evaluate(($) => $.el('[data-testid="code-camera"]')!.hidden)).toBe(true);
     expect(await settings.evaluate(($) => $.has('[data-testid="code-camera-note"]'))).toBe(false);
     await settings.evaluate(paste, otherCode, '[data-testid="code-paste"]');
     await settings.waitUntil(($) => $.has('[data-testid="code-import-preview"]'));
