@@ -45,25 +45,30 @@ const builtPage = (
   return module.exports;
 };
 
-it('names the language picked on the page above, in the page that stays below it', () => {
-  let chosen = AUTOMATIC;
-  // One mounted hook: what the compiler keeps between its renders.
-  let memo: Array<unknown> | undefined;
-  const { useDictationLocale } = builtPage({
-    '../../appleSpeech.ts': { deviceLocale: () => 'en-US' },
-    '../../dictationLanguages.ts': {
-      dictationLanguage: { get: () => chosen, subscribe: () => () => {} },
-    },
-    '@calendar/ai': { AUTOMATIC, listenedLocale },
-    react: { useSyncExternalStore: (_subscribe: unknown, get: () => string) => get() },
-    'react/compiler-runtime': {
-      c: (size: number) =>
-        (memo ??= Array.from({ length: size }, () => Symbol.for('react.memo_cache_sentinel'))),
-    },
-  });
-  expect(useDictationLocale()).toBe('en-US');
-  chosen = 'de-DE';
-  expect(useDictationLocale()).toBe('de-DE');
-  chosen = AUTOMATIC;
-  expect(useDictationLocale()).toBe('en-US');
-});
+// Building the page takes a few seconds on a cold, busy machine.
+it(
+  'names the language picked on the page above, in the page that stays below it',
+  { timeout: 30_000 },
+  () => {
+    let chosen = AUTOMATIC;
+    // One mounted hook: what the compiler keeps between its renders.
+    let memo: Array<unknown> | undefined;
+    const { useDictationLocale } = builtPage({
+      '../../appleSpeech.ts': { deviceLocale: () => 'en-US' },
+      '../../dictationLanguages.ts': {
+        dictationLanguage: { get: () => chosen, subscribe: () => () => {} },
+      },
+      '@calendar/ai': { AUTOMATIC, listenedLocale },
+      react: { useSyncExternalStore: (_subscribe: unknown, get: () => string) => get() },
+      'react/compiler-runtime': {
+        c: (size: number) =>
+          (memo ??= Array.from({ length: size }, () => Symbol.for('react.memo_cache_sentinel'))),
+      },
+    });
+    expect(useDictationLocale()).toBe('en-US');
+    chosen = 'de-DE';
+    expect(useDictationLocale()).toBe('de-DE');
+    chosen = AUTOMATIC;
+    expect(useDictationLocale()).toBe('en-US');
+  },
+);
