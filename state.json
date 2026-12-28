@@ -847,7 +847,7 @@
     "apps/desktop/renderer/CalendarColorButton.tsx": {
       "commits": [
         "ea79c0f10a45e5b76586402c6e60a0efc3defae5",
-        "3af7a3b6e453b50f46756e9fd084a1af3db542d7"
+        "3a6f0f4e5e4f643f352824d4227a85a6057da587"
       ],
       "date": "2026-12-28",
       "job": "044",
@@ -861,7 +861,7 @@
     "apps/desktop/renderer/PrivacySection.tsx": {
       "commits": [
         "ea79c0f10a45e5b76586402c6e60a0efc3defae5",
-        "3af7a3b6e453b50f46756e9fd084a1af3db542d7"
+        "3a6f0f4e5e4f643f352824d4227a85a6057da587"
       ],
       "date": "2026-12-28",
       "job": "044",
@@ -872,7 +872,7 @@
     "apps/desktop/renderer/SettingsFileSection.tsx": {
       "commits": [
         "ea79c0f10a45e5b76586402c6e60a0efc3defae5",
-        "3af7a3b6e453b50f46756e9fd084a1af3db542d7"
+        "3a6f0f4e5e4f643f352824d4227a85a6057da587"
       ],
       "date": "2026-12-28",
       "job": "044",
