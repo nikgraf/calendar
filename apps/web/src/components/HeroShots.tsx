@@ -1,35 +1,78 @@
+import clipDark from '../screenshots/add-event-dark.mp4?url';
+import clipLight from '../screenshots/add-event-light.mp4?url';
 import desktopDark from '../screenshots/desktop-dark.webp?url';
 import desktopLight from '../screenshots/desktop-light.webp?url';
+import dinnerDark from '../screenshots/dinner-dark.webp?url';
+import dinnerLight from '../screenshots/dinner-light.webp?url';
 import iphoneDark from '../screenshots/iphone-dark.webp?url';
 import iphoneLight from '../screenshots/iphone-light.webp?url';
 import { ThemePicture } from './ThemePicture.tsx';
 
-/**
- * The real apps: the Mac's week view with the iPhone's day view over its
- * corner. Captured from the fixture-driven builds (docs/distribution.md →
- * Website), one file per color scheme.
- */
+/** The stills are the opening frame, including when playback is unavailable. */
 export function HeroShots() {
   return (
-    <div className="hero-shots">
-      <div className="hero-mac">
-        <ThemePicture
-          alt="Mac week view with school pickup at 3:15 on Monday, Wednesday, and Friday, plus work meetings and a Saturday reminder to water the flowers"
-          dark={desktopDark}
-          fetchPriority="high"
-          height={1500}
-          light={desktopLight}
-          width={2400}
-        />
+    <div className="hero-demo">
+      <div
+        aria-label="Maytide on iPhone turns “Dinner with Jamie Friday at 7 at Neni” into an event. After you save it, dinner appears on both calendars."
+        className="hero-shots"
+        role="img"
+      >
+        <div className="hero-mac">
+          <ThemePicture
+            alt=""
+            dark={desktopDark}
+            fetchPriority="high"
+            height={1500}
+            light={desktopLight}
+            width={2400}
+          />
+          <ThemePicture
+            alt=""
+            className="hero-dinner"
+            dark={dinnerDark}
+            height={86}
+            light={dinnerLight}
+            width={186}
+          />
+        </div>
+        <div className="hero-phone">
+          <ThemePicture alt="" dark={iphoneDark} height={1748} light={iphoneLight} width={804} />
+          <video
+            aria-hidden="true"
+            data-dark={clipDark}
+            data-light={clipLight}
+            height={1748}
+            loop
+            muted
+            playsInline
+            preload="none"
+            width={804}
+          />
+        </div>
       </div>
-      <div className="hero-phone">
-        <ThemePicture
-          alt="iPhone day view for Wednesday, with user interviews in the morning, a dentist appointment, and school pickup at 3:15"
-          dark={iphoneDark}
-          height={1957}
-          light={iphoneLight}
-          width={900}
-        />
+      <div className="hero-controls" hidden>
+        <button aria-label="Replay animation" data-replay="" title="Replay" type="button">
+          <svg
+            aria-hidden="true"
+            fill="none"
+            height="16"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="1.7"
+            viewBox="0 0 24 24"
+            width="16"
+          >
+            <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" />
+          </svg>
+        </button>
+        <button data-play="" type="button">
+          <svg aria-hidden="true" fill="currentColor" height="14" viewBox="0 0 16 16" width="14">
+            <path d="M4 3h6v18H4zM14 3h6v18h-6z" data-pause-icon="" />
+            <path d="M5 3l15 9-15 9z" data-play-icon="" />
+          </svg>
+          <span>Play</span>
+        </button>
       </div>
     </div>
   );

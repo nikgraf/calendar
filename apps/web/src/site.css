@@ -105,12 +105,35 @@ body {
   display: flex;
 }
 
-/* The hero: the Mac's week with the iPhone's day over its lower-right corner. */
-.hero-shots {
+/* The video and the two device transforms share a 12.5s timeline.
+   With no script or autoplay, the opening frame stays in place. */
+.hero-demo {
   position: relative;
+  min-width: 0;
+  flex: 1.6 1 560px;
+  container-type: inline-size;
+}
+.hero-shots {
+  --cycle: 12.5s;
+  --travel: cubic-bezier(0.77, 0, 0.175, 1);
+  position: relative;
+  isolation: isolate;
   padding-bottom: 6%;
+  pointer-events: none;
+}
+.hero-shots::before {
+  content: '';
+  position: absolute;
+  inset: -8% 0;
+  z-index: -1;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--event-blush) 48%, transparent),
+    transparent
+  );
 }
 .hero-mac {
+  position: relative;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -118,43 +141,183 @@ body {
   box-shadow:
     0 30px 80px var(--shadow-ink),
     0 2px 6px var(--shadow-ink-soft);
-  animation: rise 0.7s cubic-bezier(0.23, 1, 0.32, 1) both;
+  transform-origin: left center;
+  animation: hero-week var(--cycle) var(--travel) infinite paused;
 }
 .hero-phone {
+  --front: translate(-2%, 11%) scale(1.74);
   position: absolute;
   right: 3%;
   bottom: 0;
   width: 21%;
   overflow: hidden;
-  border: 1px solid var(--border-strong);
   border-radius: 9.5% / 4.4%;
-  background: var(--surface);
-  box-shadow: 0 30px 80px var(--shadow-ink);
-  animation: rise 0.7s 0.25s cubic-bezier(0.23, 1, 0.32, 1) both;
+  background: var(--canvas);
+  box-shadow:
+    0 0 0 0.11cqw var(--border-strong),
+    0 1.5cqw 6cqw var(--shadow-ink),
+    0 5cqw 12cqw var(--shadow-ink);
+  transform-origin: bottom right;
+  animation: hero-zoom var(--cycle) var(--travel) infinite paused;
 }
-.hero-mac img,
-.hero-phone img {
-  display: block;
+.hero-phone video {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
+  height: 100%;
+  opacity: 0;
+}
+.hero-phone video[data-frame] {
+  opacity: 1;
+}
+/* Each zoom takes 625ms. The two devices move together in one pass. */
+@keyframes hero-zoom {
+  0%,
+  6%,
+  90%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  11%,
+  85% {
+    transform: var(--front);
+  }
+}
+@keyframes hero-week {
+  0%,
+  6%,
+  90%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  11%,
+  85% {
+    transform: scale(0.94);
+    opacity: 0.78;
+  }
+}
+/* Friday at 19:00, cropped from the saved week at (1240,1176) of 2400×1500. */
+.hero-dinner {
+  position: absolute;
+  left: 51.6667%;
+  top: 78.4%;
+  width: 7.75%;
+  animation: hero-arrival var(--cycle) cubic-bezier(0.23, 1, 0.32, 1) infinite paused;
+}
+@keyframes hero-arrival {
+  0%,
+  88% {
+    transform: scale(0.93);
+    opacity: 0;
+  }
+  90%,
+  96% {
+    transform: scale(1);
+    opacity: 1;
+    animation-timing-function: var(--travel);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+.hero-controls:not([hidden]) {
+  display: flex;
+  gap: 4px;
+  position: absolute;
+  left: 44%;
+  top: calc(100% + 7px);
+  transform: translateX(-50%);
+}
+.hero-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  min-width: 36px;
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.hero-controls [data-play] {
+  gap: 6px;
+  padding: 0 10px;
+  min-width: 84px;
+  justify-content: start;
+}
+.hero-controls[data-paused='true'] [data-pause-icon],
+.hero-controls[data-paused='false'] [data-play-icon] {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hero-controls button:hover {
+    background: var(--fill);
+  }
+}
+@media (min-width: 850px) and (max-width: 1070px) {
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+    gap: 30px;
+  }
+}
+@media (max-width: 849px) {
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding-block: 38px 54px;
+  }
+  .hero > div:first-child {
+    display: contents;
+  }
+  .hero > div:first-child > p {
+    font-size: 16px;
+  }
+  .hero-demo {
+    grid-row: 3;
+    width: min(100%, 560px);
+    margin: 0 auto 44px;
+  }
 }
 @media (max-width: 640px) {
+  .hero-demo {
+    aspect-ratio: 100/116;
+  }
   .hero-shots {
+    top: 20cqw;
     padding-bottom: 12%;
   }
   .hero-phone {
     right: 0;
     width: 30%;
+    --front: translate(-3%, 34%) scale(1.82);
+  }
+  .hero-controls:not([hidden]) {
+    left: 50%;
   }
 }
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
+@media (max-width: 640px) and (max-height: 860px) {
+  .hero {
+    padding-top: 26px;
+    gap: 16px;
   }
-  to {
-    opacity: 1;
-    transform: none;
+  .hero-demo {
+    aspect-ratio: 100/105;
+  }
+  .hero-shots {
+    top: 14cqw;
+  }
+  .hero-phone {
+    --front: translate(-3%, 26%) scale(1.64);
+  }
+}
+@media (max-width: 640px) and (max-height: 860px) and (min-aspect-ratio: 53/100) {
+  .hero-phone {
+    --front: translate(-3%, 20%) scale(1.56);
   }
 }
 
@@ -458,9 +621,7 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ai [class*='ai-'],
-  .hero-mac,
-  .hero-phone {
+  .ai [class*='ai-'] {
     animation: none;
   }
   .ai-placeholder,

@@ -34,14 +34,12 @@ describe('built website', () => {
     }
   });
 
-  it('renders every route as a complete document with only the inline theme script', () => {
+  it('inlines the theme script on every page and the demo script only on the homepage', () => {
     for (const html of [home, imprint, notFound, privacy]) {
       expect(html).toMatch(/^<!doctype html><html lang="en">/i);
       expect(html).toMatch(/<link rel="stylesheet" href="\/assets\/[^"]+\.css">/);
       expect(html).toContain('name="viewport"');
-      // One inline script, in the head so the first paint has the scheme;
-      // no script loads from a URL.
-      expect(html.match(/<script/g)).toHaveLength(1);
+      expect(html.match(/<script/g)).toHaveLength(html === home ? 2 : 1);
       expect(html).not.toMatch(/<script[^>]*\ssrc=/);
       const script = html.indexOf('maytide-theme');
       expect(script).toBeGreaterThan(-1);
@@ -122,14 +120,30 @@ describe('built website', () => {
 
   it('swaps the screenshots and lockups by color scheme', () => {
     const sources = home.match(/<source [^>]*data-theme-source="dark"[^>]*>/g) ?? [];
-    // The nav lockup, the two hero screenshots and the download band's lockup.
-    expect(sources).toHaveLength(4);
+    // Both lockups, the two stills and the saved dinner on the Mac.
+    expect(sources).toHaveLength(5);
     for (const source of sources) {
       expect(source).toContain('media="(prefers-color-scheme: dark)"');
       // React writes the attribute as `srcSet`; HTML attribute names are case-insensitive.
       expect(source).toMatch(/srcset="[^"]+"/i);
     }
     expect(home).toMatch(/fetchpriority="high"/i);
+  });
+
+  it('keeps both movies out of the initial download and ships the matching media and controls', async () => {
+    const video = home.match(/<video [^>]+>/)?.[0] ?? '';
+    expect(video).toMatch(/muted/i);
+    expect(video).toMatch(/playsinline/i);
+    expect(video).toContain('preload="none"');
+    expect(video).not.toMatch(/\ssrc=/);
+    for (const theme of ['dark', 'light']) {
+      const path = video.match(new RegExp(`data-${theme}="([^"]+)"`))?.[1] ?? '';
+      expect(path).toContain(`/assets/add-event-${theme}.`);
+      expect((await stat(join(dist, path))).size).toBeGreaterThan(0);
+    }
+    expect(home).toContain('aria-label="Replay animation"');
+    expect(home).toContain('class="hero-controls" hidden');
+    expect(home).toContain('Dinner with Jamie');
   });
 
   it('has a scheme switch in the footer on every page', () => {

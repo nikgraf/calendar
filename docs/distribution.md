@@ -346,7 +346,19 @@ It writes light and dark PNGs and `google.json` for the same week on iOS.
 In a clean checkout, copy `google.json` to `apps/ios/build/`. Temporarily use
 `export { default as googleFixture } from '../../build/google.json';` in
 `apps/ios/e2e/fixtures/google.ts`. Start Metro with the [fixture flags](google-sync-and-testing.md#ios-e2e)
-and `--clear --no-dev --minify`. Use Europe/Vienna and Wednesday of that week.
-Capture both appearances with `xcrun simctl io booted screenshot <path>`.
-Restore the original fixture. Export WebP at quality 84 to `apps/web/src/screenshots/`,
-2,400 px wide for Mac and 900 px for iPhone.
+and `--clear --no-dev --minify`. Use Europe/Vienna and Monday of that week.
+Record both appearances with `xcrun simctl io <udid> recordVideo --codec h264 <path>`.
+Use the speech and model fixtures to dictate dinner with Jamie at Neni on
+Friday at 19:00, open Form and save to Family. Restore the original fixtures.
+
+The homepage uses a silent 12.5-second edit of each recording (H.264,
+804 × 1748, 60 fps, fast start). The transcript, draft and form transitions
+are edited for the website. Export the opening frame as the phone still.
+In [site.css](../apps/web/src/site.css) the zoom starts at 0.75 seconds,
+returns at 10.625 seconds and takes 625 ms each way. The Mac event appears
+at 11 seconds. Keep both edits on the same timeline for theme changes.
+
+Export the Mac week at 2400 × 1500 and both stills as WebP at quality 84
+to `apps/web/src/screenshots/`. Capture the same week with the dinner added.
+Save just the Friday event as `dinner-{light,dark}.webp` (186 × 86 at
+1240,1176). If the layout changes, update the crop and `.hero-dinner` together.

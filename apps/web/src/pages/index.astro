@@ -1,5 +1,6 @@
 ---
 import { HomePage } from '../components/Home.tsx';
+import heroScript from '../inline/hero.js?raw';
 import Site from '../layouts/Site.astro';
 ---
 
@@ -8,4 +9,5 @@ import Site from '../layouts/Site.astro';
   title="Maytide — a modern calendar with AI built in"
 >
   <HomePage />
+  <script is:inline set:html={heroScript}></script>
 </Site>
