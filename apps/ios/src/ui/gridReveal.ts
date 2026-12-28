@@ -4,7 +4,8 @@ import type { Temporal } from '@calendar/core';
  * The hour the day grid goes to for an invitation whose day was asked for
  * ("Show day", or its tapped notification), as it was asked for: the list
  * may hold another occurrence of it by then. The hour counts until the
- * calendar leaves that day or an editor's draft takes the grid along.
+ * calendar leaves that day, the invitation's card goes on (Back, an
+ * answer) or an editor's draft takes the grid along.
  * Kept longer, a grid that opens on another day would go to it, one that a
  * draft moved would go back to it, and a second "Show day" would not.
  */
@@ -23,6 +24,8 @@ export type GridRevealEvent =
       readonly draft: string | undefined;
       readonly kind: 'drawn';
     }
+  /** The card went on from the invitation shown. */
+  | { readonly kind: 'dropped' }
   /** A day asked for with its hour; none for an all-day invitation. */
   | {
       readonly day: Temporal.PlainDate;
@@ -41,6 +44,9 @@ export const gridRevealReducer = (state: GridReveal, event: GridRevealEvent): Gr
     };
   }
   const { asked } = state;
+  if (event.kind === 'dropped') {
+    return asked === undefined ? state : { ...state, asked: undefined };
+  }
   // Only a draft that comes or changes: a day asked for over an editor on
   // its way out is gone to once that one's draft has left.
   const drafted = event.draft !== undefined && event.draft !== state.draft;

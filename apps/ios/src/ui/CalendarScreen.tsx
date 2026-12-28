@@ -262,7 +262,10 @@ function CalendarBody({
     invitations.length > 0 ? (
       <InvitationCard
         days={days}
-        dispatch={dispatchCard}
+        dispatch={(event) => {
+          dispatchCard(event);
+          dispatchReveal({ kind: 'dropped' });
+        }}
         invitations={invitations}
         mode={cardMode}
         onOpen={(invitation) => host.openEvent(invitation.event)}

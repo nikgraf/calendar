@@ -52,6 +52,13 @@ describe('the hour the day grid goes to', () => {
     expect(gridRevealReducer(asked, drawn(tomorrow)).asked?.minute).toBe(EVENING);
   });
 
+  it('is let go of as the card goes on, by Back or an answer, on the same day too', () => {
+    const on = run(show, drawn(tomorrow), { kind: 'dropped' });
+    expect(on.asked).toBeUndefined();
+    expect(gridRevealReducer(on, { kind: 'dropped' })).toBe(on);
+    expect(gridRevealReducer(on, show).count).not.toBe(run(show).count);
+  });
+
   it('is none for an all-day invitation, also after a timed one', () => {
     expect(run(show, { ...show, minute: undefined }).asked).toBeUndefined();
   });
