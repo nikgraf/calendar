@@ -1027,6 +1027,17 @@ describe('Apple Reminders mutation failures', () => {
       },
     );
   });
+
+  it('unticks Done in the editor when it cannot be saved', async () => {
+    const { cdp } = app;
+    await cdp.clickTaskChip('[data-testid="all-day-task-ek-rem-milk"]');
+    await cdp.waitUntil(($) => $.has('[data-testid="task-done"]'));
+    await cdp.clickTestId('task-done');
+    await cdp.waitUntil(() => document.body.textContent.includes('update the task'));
+    await cdp.waitUntil(
+      ($) => $.el('[data-testid="task-done"]')?.getAttribute('aria-checked') === 'false',
+    );
+  });
 });
 
 // A save closes its editor once the write's reply is back. EventKit can
@@ -1106,6 +1117,44 @@ describe('A late save reply meets the next editor', () => {
     await cdp.clickButtonWithText('Cancel');
     await cdp.waitUntil(($, field: string) => !$.has(field), TITLE_FIELD);
   });
+
+  // No retry: the reminder's status carries over from a failed attempt.
+  it(
+    'keeps Done as last pressed while an earlier press is still being saved',
+    { retry: 0 },
+    async () => {
+      const { cdp } = app;
+      await cdp.clickTaskChip('[data-testid="all-day-task-ek-rem-allday"]');
+      await cdp.waitUntil(($) => $.has('[data-testid="task-done"]'));
+      app.holdEventKitWrites(true);
+      await cdp.clickTestId('task-done');
+      await cdp.waitUntil(
+        ($) => $.el('[data-testid="task-done"]')?.getAttribute('aria-checked') === 'true',
+      );
+      await cdp.clickTestId('task-done');
+      await cdp.waitUntil(
+        ($) => $.el('[data-testid="task-done"]')?.getAttribute('aria-checked') === 'false',
+      );
+      // The first is saved, and the calendar beside the editor shows it.
+      app.letOneEventKitWriteGo();
+      const chip = '[data-testid="all-day-task-ek-rem-allday"]';
+      await cdp.waitUntil(
+        ($, box: string) => $.has(box),
+        `${chip} [aria-label="Reopen task Water plants"]`,
+      );
+      const doneBox = () =>
+        cdp.evaluate(($) => $.el('[data-testid="task-done"]')?.getAttribute('aria-checked'));
+      expect(await doneBox()).toBe('false');
+
+      app.holdEventKitWrites(false);
+      await cdp.waitUntil(
+        ($, box: string) => $.has(box),
+        `${chip} [aria-label="Complete task Water plants"]`,
+      );
+      expect((await taskById('ek-rem-allday'))?.status).toBe('needsAction');
+      expect(await doneBox()).toBe('false');
+    },
+  );
 });
 
 // An alert on arriving at a place is not an alert at the due time: the

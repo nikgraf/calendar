@@ -1298,6 +1298,8 @@ export interface App {
    * waits for its reply as on a slow EventKit.
    */
   readonly holdEventKitWrites: (held: boolean) => void;
+  /** While writes are held, lets the one that came first go and holds the rest. */
+  readonly letOneEventKitWriteGo: () => void;
   /**
    * Opens the settings window on a pane — through the main window's bridge,
    * as its buttons do — and returns a client attached to it. An open
@@ -1978,6 +1980,9 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
       } else {
         rmSync(marker, { force: true });
       }
+    },
+    letOneEventKitWriteGo: () => {
+      writeFileSync(join(userDataDir, 'eventkit-hold-one'), '');
     },
     openSettings: async (pane: SettingsPane) => {
       await cdp.evaluate(
