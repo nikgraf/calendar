@@ -1118,43 +1118,43 @@ describe('A late save reply meets the next editor', () => {
     await cdp.waitUntil(($, field: string) => !$.has(field), TITLE_FIELD);
   });
 
-  it('keeps Done as last pressed while an earlier press is still being saved', async () => {
-    const { cdp } = app;
-    await cdp.clickTaskChip('[data-testid="all-day-task-ek-rem-allday"]');
-    await cdp.waitUntil(($) => $.has('[data-testid="task-done"]'));
-    app.holdEventKitWrites(true);
-    await cdp.clickTestId('task-done');
-    await cdp.waitUntil(
-      ($) => $.el('[data-testid="task-done"]')?.getAttribute('aria-checked') === 'true',
-    );
-    await cdp.clickTestId('task-done');
-    await cdp.waitUntil(
-      ($) => $.el('[data-testid="task-done"]')?.getAttribute('aria-checked') === 'false',
-    );
-    // Every change from here on is one nobody asked for.
-    await cdp.evaluate(($) => {
-      delete document.documentElement.dataset['doneMoved'];
-      const box = $.el('[data-testid="task-done"]');
-      if (box) {
-        new MutationObserver(() => {
-          document.documentElement.dataset['doneMoved'] = 'true';
-        }).observe(box, { attributeFilter: ['aria-checked'] });
-      }
-    });
-    const before = (await taskById('ek-rem-allday'))?.updatedAt ?? 0;
-    app.holdEventKitWrites(false);
-    // Both writes are in: the last one leaves the reminder open again.
-    await expect
-      .poll(async () => {
-        const task = await taskById('ek-rem-allday');
-        return task?.status === 'needsAction' && task.updatedAt > before;
-      })
-      .toBe(true);
-    await cdp.waitUntil(
-      ($) => $.el('[data-testid="task-done"]')?.getAttribute('aria-checked') === 'false',
-    );
-    expect(await cdp.evaluate(() => document.documentElement.dataset['doneMoved'])).toBeUndefined();
-  });
+  // No retry: the reminder's status carries over from a failed attempt.
+  it(
+    'keeps Done as last pressed while an earlier press is still being saved',
+    { retry: 0 },
+    async () => {
+      const { cdp } = app;
+      await cdp.clickTaskChip('[data-testid="all-day-task-ek-rem-allday"]');
+      await cdp.waitUntil(($) => $.has('[data-testid="task-done"]'));
+      app.holdEventKitWrites(true);
+      await cdp.clickTestId('task-done');
+      await cdp.waitUntil(
+        ($) => $.el('[data-testid="task-done"]')?.getAttribute('aria-checked') === 'true',
+      );
+      await cdp.clickTestId('task-done');
+      await cdp.waitUntil(
+        ($) => $.el('[data-testid="task-done"]')?.getAttribute('aria-checked') === 'false',
+      );
+      // The first is saved, and the calendar beside the editor shows it.
+      app.letOneEventKitWriteGo();
+      const chip = '[data-testid="all-day-task-ek-rem-allday"]';
+      await cdp.waitUntil(
+        ($, box: string) => $.has(box),
+        `${chip} [aria-label="Reopen task Water plants"]`,
+      );
+      const doneBox = () =>
+        cdp.evaluate(($) => $.el('[data-testid="task-done"]')?.getAttribute('aria-checked'));
+      expect(await doneBox()).toBe('false');
+
+      app.holdEventKitWrites(false);
+      await cdp.waitUntil(
+        ($, box: string) => $.has(box),
+        `${chip} [aria-label="Complete task Water plants"]`,
+      );
+      expect((await taskById('ek-rem-allday'))?.status).toBe('needsAction');
+      expect(await doneBox()).toBe('false');
+    },
+  );
 });
 
 // An alert on arriving at a place is not an alert at the due time: the
