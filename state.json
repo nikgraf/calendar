@@ -763,6 +763,34 @@
       "pr": 577,
       "report": "reports/039.md",
       "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/DictationSection.tsx": {
+      "commits": [
+        "60c84eea6e6367c1a2de4ff38e2445dc5ba17307",
+        "a353c9bb1c2eb6e16930e05574732d3e861456bc"
+      ],
+      "date": "2026-12-28",
+      "job": "041",
+      "notes": [
+        "If the Mac's helper is down as Settings opens, the language lists hold only Automatic, Off and what was picked before, and nothing says so. Opening Settings again helps. The fix is a load that shows its error and can be tried again."
+      ],
+      "pr": 578,
+      "report": "reports/041.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/CaptureHint.tsx": {
+      "commits": [
+        "60c84eea6e6367c1a2de4ff38e2445dc5ba17307",
+        "a353c9bb1c2eb6e16930e05574732d3e861456bc"
+      ],
+      "date": "2026-12-28",
+      "job": "041",
+      "notes": [
+        "A double click on Keep hidden opens an empty new event behind the hint. Nothing is lost, Escape closes it. The fix would keep the hint up a moment after its answer, where a recording could then show it."
+      ],
+      "pr": 578,
+      "report": "reports/041.md",
+      "verdict": "rare bug"
     }
   },
   "last": 41,
@@ -794,7 +822,8 @@
     574,
     575,
     576,
-    577
+    577,
+    578
   ],
   "running": {
     "039": {
