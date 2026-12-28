@@ -880,13 +880,6 @@
     580
   ],
   "running": {
-    "042": {
-      "files": [
-        "apps/ios/src/ui/settings/DictationLanguagePage.tsx",
-        "apps/ios/src/ui/settings/ModelSpikePage.tsx"
-      ],
-      "since": "2026-12-28T07:48:06.106Z"
-    },
     "043": {
       "files": [
         "apps/ios/src/ui/settings/ModelChoiceSection.tsx",
