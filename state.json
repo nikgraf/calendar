@@ -767,13 +767,6 @@
         "packages/app-state/src/editorUnsaved.ts"
       ],
       "since": "2026-12-28T05:51:13.405Z"
-    },
-    "040": {
-      "files": [
-        "apps/ios/src/modelChoice.ts",
-        "apps/ios/src/onboarding.ts"
-      ],
-      "since": "2026-12-28T05:51:31.310Z"
     }
   },
   "stalled": [],
