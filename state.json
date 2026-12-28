@@ -812,6 +812,36 @@
       "job": "043",
       "report": "reports/043.md",
       "verdict": "correct"
+    },
+    "apps/ios/src/ui/settings/DictationLanguagePage.tsx": {
+      "commits": [
+        "ea79c0f10a45e5b76586402c6e60a0efc3defae5",
+        "cd82b06ecbed679021a8a22824850c34e0cca884"
+      ],
+      "date": "2026-12-28",
+      "job": "042",
+      "notes": [
+        "Go to the Settings app from Settings › Dictation, add a keyboard and come back: Automatic's second language still shows the one from before until the page is opened again. Dictation itself uses the new one. The fix is to ask again when the app comes back, a few lines."
+      ],
+      "pr": 579,
+      "report": "reports/042.md",
+      "verdict": "fixed"
+    },
+    "apps/ios/src/ui/settings/ModelSpikePage.tsx": {
+      "commits": [
+        "ea79c0f10a45e5b76586402c6e60a0efc3defae5",
+        "cd82b06ecbed679021a8a22824850c34e0cca884"
+      ],
+      "date": "2026-12-28",
+      "job": "042",
+      "notes": [
+        "Internal measuring page: press Load while the Assistant's model is in memory and leave the app in the moment that model is being let go. The load still begins behind the screen, where iOS may end the app. Nothing is lost. The fix is to look once more, before the load, whether the app has left.",
+        "Internal measuring page: if a question reaches the Assistant in that same moment, both models are loaded, which can be more memory than iOS allows the app. The fix is in llamaOwner.ts: one hand-over at a time.",
+        "Internal measuring page, from reading the code: a double tap on Download or on Run also presses the Stop that comes up in its place. Pressing it again helps. The fix is to ignore a second tap just after the row changed."
+      ],
+      "pr": 579,
+      "report": "reports/042.md",
+      "verdict": "rare bug"
     }
   },
   "last": 43,
@@ -844,7 +874,8 @@
     575,
     576,
     577,
-    578
+    578,
+    579
   ],
   "running": {
     "042": {
