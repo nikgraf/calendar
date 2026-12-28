@@ -551,18 +551,23 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
 
   // Location typeahead, keyed `${limit}:${query}`. No reactivity: MapKit
   // results do not change with anything the backend stores. An empty
-  // query never reaches the backend.
+  // query never reaches the backend. Nothing is kept once nothing reads it:
+  // MapKit answers a search the next keystroke overtakes with no rows, and
+  // the text typed back within the registry's idle time read that as its own.
   const placesSearch = boundedAtomCache((key) => {
     const separator = key.indexOf(':');
     const query = key.slice(separator + 1);
     const limit = Number(key.slice(0, separator));
-    return runtime.atom(
-      query === ''
-        ? Effect.succeed([])
-        : Effect.gen(function* () {
-            const backend = yield* AppBackend;
-            return yield* backend.searchPlaces({ limit, query });
-          }),
+    return Atom.setIdleTTL(
+      runtime.atom(
+        query === ''
+          ? Effect.succeed([])
+          : Effect.gen(function* () {
+              const backend = yield* AppBackend;
+              return yield* backend.searchPlaces({ limit, query });
+            }),
+      ),
+      0,
     );
   });
 

@@ -188,6 +188,9 @@ const waitFor = async <A>(
   throw new Error('condition not reached');
 };
 
+/** Long enough for a read to start or to be let go of, well inside the registry's idle time. */
+const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
+
 describe('backend atoms', () => {
   it('read atoms resolve through the runtime', async () => {
     const { calls, client } = makeStubClient();
@@ -372,6 +375,45 @@ describe('backend atoms', () => {
       (result) => AsyncResult.isSuccess(result) && !result.waiting && calls.events >= 2,
     );
     expect(calls.events).toBe(2);
+    again();
+    registry.dispose();
+  });
+
+  it('a place search overtaken by the next keystroke is asked again when its text is back', async () => {
+    const { client } = makeStubClient();
+    // As MapKit's completer does: a newer search answers the one in flight with no rows.
+    let overtake: (() => void) | undefined;
+    const answers = new Map<string, () => void>();
+    const atoms = makeBackendAtoms({
+      ...client,
+      searchPlaces: ({ query }) =>
+        Effect.callback((resume) => {
+          overtake?.();
+          overtake = () => resume(Effect.succeed([]));
+          answers.set(query, () => {
+            overtake = undefined;
+            resume(Effect.succeed([{ title: query }]));
+          });
+        }),
+    });
+    // As the React provider makes it: an unread atom is kept for 400 ms.
+    const registry = AtomRegistry.make({ defaultIdleTTL: 400 });
+    const read = (query: string) => registry.mount(atoms.placesSearch(`6:${query}`));
+
+    const first = read('kaffee');
+    await tick();
+    const second = read('kaffeem');
+    first();
+    await tick();
+    const again = read('kaffee');
+    second();
+    await tick();
+    answers.get('kaffee')?.();
+    const result = await waitFor(
+      () => registry.get(atoms.placesSearch('6:kaffee')),
+      AsyncResult.isSuccess,
+    );
+    expect(AsyncResult.getOrThrow(result)).toEqual([{ title: 'kaffee' }]);
     again();
     registry.dispose();
   });
