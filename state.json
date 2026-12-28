@@ -171,10 +171,11 @@
     },
     "apps/ios/src/ui/settings/useSettingsTransfer.ts": {
       "commits": [
-        "1b2ce902e650f1f141ba0bb6493a55d43db1cd48"
+        "9193e479095d19845609fa92a992b29c47d039d3"
       ],
-      "date": "2026-12-24",
-      "pr": 523,
+      "date": "2026-12-28",
+      "job": "032",
+      "report": "reports/032.md",
       "verdict": "correct"
     },
     "packages/app-state/src/search.ts": {

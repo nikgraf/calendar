@@ -1,6 +1,6 @@
 # Hook checks
 
-**61 of 187 files with React state are checked at their current version.** Updated 2026-12-28 01:55 UTC.
+**62 of 187 files with React state are checked at their current version.** Updated 2026-12-28 01:55 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -56,7 +56,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `SpeechSpikePage.tsx`: Internal measuring page: leave the app in the moment a run reads this iPhone's names, and Parakeet is still loaded for a run that is already over, which can take minutes before the page is free again. Nothing is lost. The fix is to look once more, after the names are read, whether the run was cut. ([report](reports/026.md))
 - `TimeZonePickerSheet.tsx`: Holds as long as iOS passes no tap to a sheet that is sliding away, which was not tried on a device. Otherwise a double tap on a zone would add a second one, the first of the full list. Swiping left removes it, and the fix would be to ignore taps once the sheet is closed. ([report](reports/026.md))
 
-## Checked (61)
+## Checked (62)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -78,6 +78,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | fixed | 2026-12-24 | `136aca94` | [#521](https://github.com/nikgraf/calendar/pull/521) |
 | `apps/ios/src/ui/EventEditSheet.tsx` | [fixed](reports/030.md) | 2026-12-27 | `439982df` | [#572](https://github.com/nikgraf/calendar/pull/572) |
 | `apps/ios/src/ui/assistant/useViewSwitch.ts` | [rare bug](reports/012.md) | 2026-12-26 | `92a46e7b` |  |
+| `apps/ios/src/ui/settings/useSettingsTransfer.ts` | [correct](reports/032.md) | 2026-12-28 | `9193e479` |  |
 | `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | [fixed](reports/014.md) | 2026-12-26 | `200bc2ca` | [#554](https://github.com/nikgraf/calendar/pull/554) |
 | `apps/desktop/renderer/ui/SlidingColumn.tsx` | [rare bug](reports/015.md) | 2026-12-26 | `2d6766ef` |  |
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
@@ -122,11 +123,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/MirrorsPage.tsx` | [rare bug](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (126), riskiest first
+## Still to check (125), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/settings/useSettingsTransfer.ts` | 47 | changed since 2026-12-24 |
 | `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | 29 | changed since 2026-12-27 |
 | `apps/desktop/renderer/ModelSection.tsx` | 28 |  |
 | `apps/desktop/renderer/settingsCode/useQrCamera.ts` | 28 |  |
