@@ -503,6 +503,19 @@ const useDraftShifts = (
   useEffect(() => take(), [request?.nonce]);
 };
 
+type ToggleCompletion = ReturnType<typeof useTaskEditorModel>['toggleCompletion'];
+
+/**
+ * Mark as Done, whose question over unsaved edits comes from the form and
+ * not through `confirm`: it counts as asked too, so that the editor still
+ * holds the edits while it is up.
+ */
+const countingQuestion = (
+  toggle: ToggleCompletion,
+  whileAsked: (question: () => Promise<boolean>) => Promise<boolean>,
+): ToggleCompletion =>
+  toggle && ((confirmDiscard) => toggle(confirmDiscard && (() => whileAsked(confirmDiscard))));
+
 export const useThreadEditor = ({
   backend,
   calendars,
@@ -597,9 +610,17 @@ export const useThreadEditor = ({
     return onClose();
   };
 
-  // A write's own question (a lossy move, a delete) is no write yet:
+  // A write's own question (a lossy move, a delete, Mark as Done over edits) is no write yet:
   // while it is asked, leaving would lose what the form holds (`writing`).
   const [asking, setAsking] = useState(0);
+  const whileAsked = useCallback(async <A>(question: () => Promise<A>): Promise<A> => {
+    setAsking((open) => open + 1);
+    try {
+      return await question();
+    } finally {
+      setAsking((open) => open - 1);
+    }
+  }, []);
   const dropForQuestion = useLatest(thread.dropForQuestion);
   const askFirst = useCallback(
     async (request: EditorConfirmRequest): Promise<EditorConfirmAnswer> => {
@@ -610,14 +631,9 @@ export const useThreadEditor = ({
       if (request.kind !== 'switch') {
         dropForQuestion.current();
       }
-      setAsking((open) => open + 1);
-      try {
-        return await confirm(request);
-      } finally {
-        setAsking((open) => open - 1);
-      }
+      return whileAsked(() => confirm(request));
     },
-    [confirm, dropForQuestion],
+    [confirm, dropForQuestion, whileAsked],
   );
 
   const taskModel = useTaskEditorModel({
@@ -1539,7 +1555,11 @@ export const useThreadEditor = ({
     /** The thread's steps and the way through them. */
     steps,
     switchFocus,
-    taskModel: reportingEdits(taskModel, TASK_EDITS, edited),
+    taskModel: reportingEdits(
+      { ...taskModel, toggleCompletion: countingQuestion(taskModel.toggleCompletion, whileAsked) },
+      TASK_EDITS,
+      edited,
+    ),
     thread,
     /**
      * Closing now would lose something put in here: a new item's drafts,
