@@ -727,6 +727,36 @@
       "job": "040",
       "report": "reports/040.md",
       "verdict": "nothing to model"
+    },
+    "packages/app-state/src/editorKinds.ts": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "039",
+      "report": "reports/039.md",
+      "verdict": "correct"
+    },
+    "packages/app-state/src/locationField.ts": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "039",
+      "report": "reports/039.md",
+      "verdict": "fixed"
+    },
+    "packages/app-state/src/editorUnsaved.ts": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "039",
+      "notes": [
+        "On a new event, look at Reminder and go back, add only a guest or a place, tap Reminder and agree to drop it, then tap Event: it is still there, but closing no longer asks and it is gone. A fix would read a form's opening again only when nothing was ever put in."
+      ],
+      "report": "reports/039.md",
+      "verdict": "rare bug"
     }
   },
   "last": 40,
