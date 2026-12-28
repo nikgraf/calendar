@@ -93,7 +93,6 @@ export const effectFiles: ReadonlyArray<string> = [
   'apps/ios/src/ui/settings/NotificationSettings.tsx',
   'apps/ios/src/ui/settings/SettingsContext.tsx',
   'apps/ios/src/ui/settings/SpeechSpikePage.tsx',
-  'apps/ios/src/ui/setup/SetupCopied.tsx',
   'apps/ios/src/ui/setup/SetupWelcome.tsx',
   'packages/app-state/src/createdItem.ts',
   'packages/app-state/src/draftAtoms.ts',
