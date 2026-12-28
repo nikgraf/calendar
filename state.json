@@ -952,34 +952,37 @@
     },
     "apps/desktop/renderer/calendar/TaskDoneToggle.tsx": {
       "commits": [
-        "1e72c10c3651a783a19047c6148e7ff915afb13e"
+        "1e72c10c3651a783a19047c6148e7ff915afb13e",
+        "b20f97a14c8e625e57326ba304934a71c14997b1"
       ],
       "date": "2026-12-28",
       "job": "049",
-      "notes": [
-        "A press on Done that cannot be saved (access to Reminders was taken away) leaves the box ticked beside the message that it failed. Opening the task again shows the truth. The fix would need the save to report back to the box."
-      ],
+      "pr": 583,
       "report": "reports/049.md",
       "verdict": "fixed"
     },
     "apps/desktop/renderer/calendar/useLaneDrag.ts": {
       "commits": [
-        "1e72c10c3651a783a19047c6148e7ff915afb13e"
+        "1e72c10c3651a783a19047c6148e7ff915afb13e",
+        "b20f97a14c8e625e57326ba304934a71c14997b1"
       ],
       "date": "2026-12-28",
       "job": "049",
+      "pr": 583,
       "report": "reports/049.md",
       "verdict": "correct"
     },
     "apps/desktop/renderer/calendar/TaskFoldPopover.tsx": {
       "commits": [
-        "1e72c10c3651a783a19047c6148e7ff915afb13e"
+        "1e72c10c3651a783a19047c6148e7ff915afb13e",
+        "b20f97a14c8e625e57326ba304934a71c14997b1"
       ],
       "date": "2026-12-28",
       "job": "049",
       "notes": [
         "In the list of overdue to-dos, tick one due before the days on screen and untick it: its row is gone for about 20 ms, and with the keyboard the focus moves from its checkbox to the list. Nothing is lost, Tab goes back. The fix is to keep the rows until both of the calendar's reads are back."
       ],
+      "pr": 583,
       "report": "reports/049.md",
       "verdict": "rare bug"
     },
@@ -1052,7 +1055,8 @@
     580,
     581,
     582,
-    584
+    584,
+    583
   ],
   "running": {
     "049": {
