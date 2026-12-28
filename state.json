@@ -1055,14 +1055,6 @@
     584
   ],
   "running": {
-    "048": {
-      "files": [
-        "apps/desktop/renderer/calendar/assistant/MicButton.tsx",
-        "apps/desktop/renderer/calendar/assistant/PlaceMap.tsx",
-        "apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx"
-      ],
-      "since": "2026-12-28T11:51:06.402Z"
-    },
     "049": {
       "files": [
         "apps/desktop/renderer/calendar/TaskFoldPopover.tsx",
