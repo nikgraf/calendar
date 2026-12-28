@@ -569,6 +569,28 @@
       "job": "033",
       "report": "reports/033.md",
       "verdict": "correct"
+    },
+    "apps/desktop/renderer/ModelSection.tsx": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "034",
+      "notes": [
+        "Words typed while a save is still being stored are replaced by what was saved. That takes milliseconds, unless macOS asks about the keychain meanwhile. The fix is to keep a field that changed since Save was pressed.",
+        "Press Test without the API key, then type and save the key before a slow server answers: the refusal of that first test stands beside the saved key until Test is pressed again. The fix is to drop a test's answer once its key was replaced."
+      ],
+      "report": "reports/034.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/ContactsSection.tsx": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "034",
+      "report": "reports/034.md",
+      "verdict": "correct"
     }
   },
   "last": 34,

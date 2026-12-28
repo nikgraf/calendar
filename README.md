@@ -1,6 +1,6 @@
 # Hook checks
 
-**66 of 187 files with React state are checked at their current version.** Updated 2026-12-28 03:04 UTC.
+**68 of 187 files with React state are checked at their current version.** Updated 2026-12-28 03:06 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -56,8 +56,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `SpeechSpikePage.tsx`: Internal measuring page: leave the app in the moment a run reads this iPhone's names, and Parakeet is still loaded for a run that is already over, which can take minutes before the page is free again. Nothing is lost. The fix is to look once more, after the names are read, whether the run was cut. ([report](reports/033.md))
 - `TimeZonePickerSheet.tsx`: Holds as long as iOS passes no tap to a sheet that is sliding away, which was not tried on a device. Otherwise a double tap on a zone would add a second one, the first of the full list. Swiping left removes it, and the fix would be to ignore taps once the sheet is closed. ([report](reports/026.md))
 - `AdvancedPage.tsx`: Clear Location Cache says nothing when it fails: the row just comes back. That takes a local database that cannot be written, and pressing it again retries. The Mac does the same. The fix is to show the error under the row, a few lines in each app. ([report](reports/033.md))
+- `ModelSection.tsx`: Words typed while a save is still being stored are replaced by what was saved. That takes milliseconds, unless macOS asks about the keychain meanwhile. The fix is to keep a field that changed since Save was pressed. ([report](reports/034.md))
+- `ModelSection.tsx`: Press Test without the API key, then type and save the key before a slow server answers: the refusal of that first test stands beside the saved key until Test is pressed again. The fix is to drop a test's answer once its key was replaced. ([report](reports/034.md))
 
-## Checked (66)
+## Checked (68)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -95,6 +97,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | [correct](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
 | `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | [fixed](reports/025.md) | 2026-12-27 | `ad612e8a` | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
+| `apps/desktop/renderer/ModelSection.tsx` | [fixed](reports/034.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/settings/MirrorEditSheet.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
@@ -104,6 +107,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
+| `apps/desktop/renderer/ContactsSection.tsx` | [correct](reports/034.md) | 2026-12-28 | `9193e479` |  |
 | `apps/desktop/renderer/calendar/panel/SearchOrAsk.tsx` | checked by its PR | | | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/ios/src/ui/settings/MirrorPage.tsx` | [fixed](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -128,11 +132,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/ReadCodePage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (121), riskiest first
+## Still to check (119), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/ModelSection.tsx` | 28 |  |
 | `apps/desktop/renderer/settingsCode/useQrCamera.ts` | 28 |  |
 | `packages/app-state/src/createdItem.ts` | 28 |  |
 | `apps/ios/src/assistantRuntime.ts` | 27 |  |
@@ -171,7 +174,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/DictationPage.tsx` | 13 |  |
 | `apps/ios/src/ui/TaskCheck.tsx` | 13 |  |
 | `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | 12 |  |
-| `apps/desktop/renderer/ContactsSection.tsx` | 12 |  |
 | `apps/desktop/renderer/settingsCode/CodeImportDialog.tsx` | 12 |  |
 | `apps/desktop/renderer/ui/FocusTrap.tsx` | 12 |  |
 | `apps/ios/src/settingsCodeInbox.ts` | 12 |  |
