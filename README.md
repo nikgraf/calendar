@@ -1,6 +1,6 @@
 # Hook checks
 
-**94 of 187 files with React state are checked at their current version.** Updated 2026-12-28 10:09 UTC.
+**94 of 187 files with React state are checked at their current version.** Updated 2026-12-28 10:12 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,6 +11,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#582](https://github.com/nikgraf/calendar/pull/582) Closing a question or a dialog on the Mac leaves the calendar where it was scrolled to (draft)
 - [#581](https://github.com/nikgraf/calendar/pull/581) The Mac's custom calendar color can be chosen, and a double click on Hide now hides (draft)
 - [#580](https://github.com/nikgraf/calendar/pull/580) The iPhone's Assistant settings drop an old test result once the key or server changes (draft)
 - [#579](https://github.com/nikgraf/calendar/pull/579) Settings › Dictation shows the language just picked (draft)
@@ -136,7 +137,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/ModelChoiceSection.tsx` | [fixed](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `apps/desktop/renderer/calendars/CalendarDialogs.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/SettingsFileSection.tsx` | [rare bug](reports/044.md) | 2026-12-28 | `3af7a3b6` | [#581](https://github.com/nikgraf/calendar/pull/581) |
-| `apps/desktop/renderer/ui/Popover.tsx` | [correct](reports/045.md) | 2026-12-28 | `ea79c0f1` |  |
+| `apps/desktop/renderer/ui/Popover.tsx` | [correct](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
 | `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
@@ -149,7 +150,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/ContactsSection.tsx` | [correct](reports/034.md) | 2026-12-28 | `f84b8c34` | [#574](https://github.com/nikgraf/calendar/pull/574) |
 | `apps/desktop/renderer/settingsCode/CodeImportDialog.tsx` | [rare bug](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
-| `apps/desktop/renderer/ui/FocusTrap.tsx` | [rare bug](reports/045.md) | 2026-12-28 | `ea79c0f1` |  |
+| `apps/desktop/renderer/ui/FocusTrap.tsx` | [fixed](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
 | `apps/ios/src/settingsCodeInbox.ts` | [rare bug](reports/037.md) | 2026-12-28 | `9193e479` |  |
 | `apps/desktop/renderer/calendar/panel/SearchOrAsk.tsx` | checked by its PR | | | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/ios/src/ui/settings/MirrorPage.tsx` | [fixed](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
@@ -173,7 +174,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | checked by its PR | | | [#566](https://github.com/nikgraf/calendar/pull/566) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
-| `apps/desktop/renderer/ui/LoadFailed.tsx` | [nothing to model](reports/045.md) | 2026-12-28 | `ea79c0f1` |  |
+| `apps/desktop/renderer/ui/LoadFailed.tsx` | [nothing to model](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/editorUnsaved.ts` | [rare bug](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/desktop/renderer/CalendarColorButton.tsx` | [fixed](reports/044.md) | 2026-12-28 | `3af7a3b6` | [#581](https://github.com/nikgraf/calendar/pull/581) |

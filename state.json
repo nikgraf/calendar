@@ -885,31 +885,37 @@
     },
     "apps/desktop/renderer/ui/Popover.tsx": {
       "commits": [
-        "ea79c0f10a45e5b76586402c6e60a0efc3defae5"
+        "ea79c0f10a45e5b76586402c6e60a0efc3defae5",
+        "33ea2b8caaa5e577a32cfb094ca6fa56f9aabbd5"
       ],
       "date": "2026-12-28",
       "job": "045",
+      "pr": 582,
       "report": "reports/045.md",
       "verdict": "correct"
     },
     "apps/desktop/renderer/ui/FocusTrap.tsx": {
       "commits": [
-        "ea79c0f10a45e5b76586402c6e60a0efc3defae5"
+        "ea79c0f10a45e5b76586402c6e60a0efc3defae5",
+        "33ea2b8caaa5e577a32cfb094ca6fa56f9aabbd5"
       ],
       "date": "2026-12-28",
       "job": "045",
       "notes": [
         "A popover or dialog that closes by itself under an agent's request (a sync removes the event it asks about) leaves the keyboard focus on the page once the request is answered, not where it was. Nothing is lost; a click or Tab goes on. The fix is to hand the closed one's opener on to the one above it."
       ],
+      "pr": 582,
       "report": "reports/045.md",
-      "verdict": "rare bug"
+      "verdict": "fixed"
     },
     "apps/desktop/renderer/ui/LoadFailed.tsx": {
       "commits": [
-        "ea79c0f10a45e5b76586402c6e60a0efc3defae5"
+        "ea79c0f10a45e5b76586402c6e60a0efc3defae5",
+        "33ea2b8caaa5e577a32cfb094ca6fa56f9aabbd5"
       ],
       "date": "2026-12-28",
       "job": "045",
+      "pr": 582,
       "report": "reports/045.md",
       "verdict": "nothing to model"
     }
@@ -947,7 +953,8 @@
     578,
     579,
     580,
-    581
+    581,
+    582
   ],
   "running": {
     "044": {
