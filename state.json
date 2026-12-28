@@ -845,7 +845,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 43,
+  "last": 44,
   "prs": [
     522,
     531,
@@ -879,7 +879,16 @@
     579,
     580
   ],
-  "running": {},
+  "running": {
+    "044": {
+      "files": [
+        "apps/desktop/renderer/SettingsFileSection.tsx",
+        "apps/desktop/renderer/PrivacySection.tsx",
+        "apps/desktop/renderer/CalendarColorButton.tsx"
+      ],
+      "since": "2026-12-28T09:51:01.727Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
