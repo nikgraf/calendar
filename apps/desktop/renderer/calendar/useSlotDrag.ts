@@ -76,10 +76,10 @@ export const useSlotDrag = ({
         abandon();
       }
     };
-    // A release no column handled: the column the drag started in left the
-    // page mid-drag (an arrow key or "t" navigated away), so its pointer
-    // capture died with it. Column handlers run first and clear a live
-    // drag; anything still here is stale.
+    // A release no column handled: the pressed one left the page before the
+    // mouse moved at all (an arrow key or "t" navigated away), and a capture
+    // that never came into force is not reported lost. Column handlers run
+    // first and clear a live press; anything still here is stale.
     const onWindowPointerUp = () => {
       if (originRef.current) {
         originRef.current = null;

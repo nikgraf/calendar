@@ -598,6 +598,19 @@ describe('A rejected change’s Details', () => {
     ]) {
       expect(opened['detail']).toContain(part);
     }
+    // Closed again and double-clicked where that button comes up, the row only opens.
+    const remove = await cdp.locate('[data-testid="rejected-change-remove"]');
+    const row = await cdp.locate('[data-testid^="rejected-change-"][aria-expanded="true"]');
+    await cdp.click(row.x, row.y);
+    await cdp.waitUntil(($) => !$.has('[data-testid="rejected-change-detail"]'));
+    await cdp.click(remove.x, remove.y);
+    await cdp.waitUntil(($) => $.has('[data-testid="rejected-change-detail"]'));
+    await cdp.mouse('mousePressed', remove.x, remove.y, 2);
+    await cdp.mouse('mouseReleased', remove.x, remove.y, 2);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect((JSON.parse(await read()) as Record<string, unknown>)['toggle']).toBe(
+      '1 unsynced, 1 rejected',
+    );
     await cdp.clickButtonWithText('Remove from list');
     await cdp.waitUntil(($) => !$.has('[data-testid^="rejected-change-"]'));
     expect((JSON.parse(await read()) as Record<string, unknown>)['toggle']).toBe(

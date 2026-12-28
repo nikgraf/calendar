@@ -191,7 +191,8 @@ function RejectedChanges({
                 <div className="flex justify-end">
                   <Button
                     data-testid="rejected-change-remove"
-                    onClick={() => void dismissRejectedChanges({ id: change.id })}
+                    // Opening the row can put this button under the pointer.
+                    onClick={firstClick(() => void dismissRejectedChanges({ id: change.id }))}
                     size="xs"
                   >
                     Remove from list
