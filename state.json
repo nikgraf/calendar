@@ -1120,13 +1120,6 @@
     586
   ],
   "running": {
-    "050": {
-      "files": [
-        "apps/ios/src/ui/setup/SetupCopied.tsx",
-        "apps/ios/src/ui/setup/SetupContext.tsx"
-      ],
-      "since": "2026-12-28T12:51:04.463Z"
-    },
     "051": {
       "files": [
         "apps/ios/src/ui/CalendarScreen.tsx",

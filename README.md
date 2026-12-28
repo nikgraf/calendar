@@ -1,12 +1,11 @@
 # Hook checks
 
-**108 of 187 files with React state are checked at their current version.** Updated 2026-12-28 13:53 UTC.
+**108 of 187 files with React state are checked at their current version.** Updated 2026-12-28 14:05 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-- **050**: `SetupCopied.tsx`, `SetupContext.tsx` (since 2026-12-28 12:51 UTC)
 - **051**: `CalendarScreen.tsx`, `RouteFade.tsx`, `LocationSheet.tsx` (since 2026-12-28 13:08 UTC)
 
 ## Pull requests waiting for you
