@@ -426,8 +426,13 @@ These choices still shape Maytide. For how they work, see the
   and is known only afterwards. Rejected: a native animated scroll, which keeps
   the end it was given, and sending a second one, which got stuck on the
   simulator. A place VoiceOver scrolled to stays. Open: Today pressed as a swipe
-  settles lands one page further, and a shown invitation keeps its hour when
-  another day is opened from Month or Agenda.
+  settles lands one page further.
+- **An invitation's hour on the iPhone is asked for once per Show day**
+  (2026-12-28, #586). It holds as asked, whatever occurrence the list has by
+  then, until the calendar leaves the day, the card or the list lets the
+  invitation go, the time zone changes, or a focused draft moves the grid.
+  Rejected: reading it off the shown invitation, which sent the grid back there
+  after a save and on other days, and not at a second Show day.
 - **A repeating event switches between all-day and timed** (2026-12-16, #473).
   One occurrence or the series. A series keeps its days in its own zone, so
   its rule stays true, and its end is rewritten (no provider retypes `UNTIL`).
