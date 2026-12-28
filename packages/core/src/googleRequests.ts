@@ -21,7 +21,7 @@ export type GoogleRequestDay = typeof GoogleRequestDay.Type;
 
 /**
  * Where Google's day turns: its per-day limits "reset at midnight Pacific
- * Time" (docs.cloud.google.com/docs/quotas/overview, read 2026-12-29), so
+ * Time" (docs.cloud.google.com/docs/quotas/overview, read 2026-12-28), so
  * the counts are kept by that day and can be held against a limit.
  */
 const GOOGLE_DAY_ZONE = 'America/Los_Angeles';

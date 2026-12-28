@@ -27,8 +27,9 @@ export type GoogleRequestError =
 
 /**
  * Told of every answer Google gave one of the clients, whatever its
- * status: a refusal counts against the project's limits like any other
- * answer. A request that got no answer is not told. The default counts
+ * status: a refusal is a request the install made, and may use up a limit
+ * (docs/architecture.md → Sync engine says what Google states for which
+ * API). A request that got no answer is not told. The default counts
  * nothing; the apps provide the one that keeps the day's numbers
  * (sync's `GoogleRequestCounts`).
  */

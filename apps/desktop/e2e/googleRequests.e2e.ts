@@ -1,7 +1,7 @@
 import { googleDayAt, googleRequestDayLabel, Temporal } from '@calendar/core';
 import type { GoogleFixture } from '@calendar/sync/testing/googleFixture';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { addGoogleRequestCounts, type App, launchApp, readCalendars } from './harness.ts';
+import { addGoogleRequestCounts, type App, launchApp, readTaskLists } from './harness.ts';
 
 // Settings › Advanced › Google Requests, with Google answered by the
 // in-process fake API (CALENDAR_GOOGLE=fixture): the real clients ask it,
@@ -25,10 +25,12 @@ describe('Google Requests in Settings › Advanced', () => {
   });
 
   it('shows what the first sync asked Google, and an older day after Refresh', async () => {
-    // The first sync has read the calendar list and the events.
+    // The first sync has asked Calendar and Tasks: the task list is stored
+    // from Tasks' answer, which comes after the calendars'. The section
+    // reads its counts once, as the window opens, so it must not open sooner.
     await expect
-      .poll(async () => (await readCalendars(app.userDataDir)).map((calendar) => calendar.id))
-      .toEqual(['cal-e2e']);
+      .poll(async () => (await readTaskLists(app.userDataDir)).map((list) => list.id))
+      .toEqual(['list-e2e']);
     const today = googleDayAt(Date.now());
     const settings = await app.openSettings('advanced');
 
