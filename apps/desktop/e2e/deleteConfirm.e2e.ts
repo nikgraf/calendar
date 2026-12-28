@@ -210,6 +210,27 @@ describe('The question before a delete', () => {
     expect(await master(app, dentist.id)).toBeUndefined();
   });
 
+  it('leaves the grid where it was scrolled to when the question is closed', async () => {
+    const { cdp } = app;
+    await cdp.openInspector('[title^="Haircut"]');
+    // Scrolled on with the event still selected, which holds the focus.
+    const scrolled = await cdp.evaluate(($) => {
+      const scroller = $.el('[data-testid="week-scroller"]')!;
+      scroller.scrollTop = scroller.scrollHeight;
+      return scroller.scrollTop;
+    });
+    await cdp.pressDelete();
+    await cdp.waitUntil(($, question: string) => $.has(question), QUESTION);
+    await cdp.pressEscape();
+    await cdp.waitUntil(($, question: string) => !$.has(question), QUESTION);
+    expect(
+      await cdp.evaluate(($) => ({
+        onEvent: document.activeElement === $.el('[title^="Haircut"]'),
+        top: $.el('[data-testid="week-scroller"]')!.scrollTop,
+      })),
+    ).toEqual({ onEvent: true, top: scrolled });
+  });
+
   it('opens over the Delete button in the inspector and in the editor', async () => {
     const { cdp } = app;
     await cdp.openInspector('[title^="Budget review"]');

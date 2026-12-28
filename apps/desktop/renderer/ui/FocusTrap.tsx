@@ -113,7 +113,10 @@ export function FocusTrap({
     return () => {
       refocus.disconnect();
       panel.removeEventListener('focusin', track);
-      opener?.focus();
+      // Where the page is scrolled to is the person's: an opener they
+      // scrolled away from (the event selected on the grid) takes the
+      // focus without bringing itself back on show.
+      opener?.focus({ preventScroll: true });
       handedBack = opener?.isConnected ? opener : null;
       queueMicrotask(() => {
         handedBack = null;
