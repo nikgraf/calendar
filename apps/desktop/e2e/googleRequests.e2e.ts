@@ -1,6 +1,6 @@
 import { googleDayAt, googleRequestDayLabel, Temporal } from '@calendar/core';
 import type { GoogleFixture } from '@calendar/sync/testing/googleFixture';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { addGoogleRequestCounts, type App, launchApp, readTaskLists } from './harness.ts';
 
 // Settings › Advanced › Google Requests, with Google answered by the
@@ -17,10 +17,12 @@ const googleFixture: GoogleFixture = {
 
 describe('Google Requests in Settings › Advanced', () => {
   let app: App;
-  beforeAll(async () => {
+  // An app of its own for each attempt: the test puts a day into the
+  // database, and a retry on the same one would find it there already.
+  beforeEach(async () => {
     app = await launchApp(undefined, { google: { fixture: googleFixture } });
   }, 60_000);
-  afterAll(async () => {
+  afterEach(async () => {
     await app?.stop();
   });
 
@@ -29,7 +31,9 @@ describe('Google Requests in Settings › Advanced', () => {
     // from Tasks' answer, which comes after the calendars'. The section
     // reads its counts once, as the window opens, so it must not open sooner.
     await expect
-      .poll(async () => (await readTaskLists(app.userDataDir)).map((list) => list.id))
+      .poll(async () => (await readTaskLists(app.userDataDir)).map((list) => list.id), {
+        timeout: 15_000,
+      })
       .toEqual(['list-e2e']);
     const today = googleDayAt(Date.now());
     const settings = await app.openSettings('advanced');

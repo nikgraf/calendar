@@ -31,7 +31,7 @@ export type GoogleRequestError =
  * (docs/architecture.md → Sync engine says what Google states for which
  * API). A request that got no answer is not told. The default counts
  * nothing; the apps provide the one that keeps the day's numbers
- * (sync's `GoogleRequestCounts`).
+ * (sync's `googleRequestCountsLayer`).
  */
 export const GoogleRequestCounter = Context.Reference<(api: GoogleApi) => Effect.Effect<void>>(
   'google/RequestCounter',
