@@ -1,12 +1,11 @@
 # Hook checks
 
-**84 of 187 files with React state are checked at their current version.** Updated 2026-12-28 07:03 UTC.
+**84 of 187 files with React state are checked at their current version.** Updated 2026-12-28 07:15 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-- **039**: `editorKinds.ts`, `locationField.ts`, `editorUnsaved.ts` (since 2026-12-28 05:51 UTC)
 - **041**: `DictationSection.tsx`, `CaptureHint.tsx` (since 2026-12-28 06:51 UTC)
 
 ## Pull requests waiting for you
