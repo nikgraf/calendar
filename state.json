@@ -217,14 +217,12 @@
     },
     "packages/app-state/src/hooks.ts": {
       "commits": [
-        "54c788755eac0e7d5ed532d053a402d0939becfa",
-        "5d86e6d2de8ae1b842f19d1179eaa753357eb61a"
+        "9193e479095d19845609fa92a992b29c47d039d3"
       ],
-      "date": "2026-12-26",
-      "job": "009",
-      "pr": 550,
-      "report": "reports/009.md",
-      "verdict": "fixed"
+      "date": "2026-12-28",
+      "job": "031",
+      "report": "reports/031.md",
+      "verdict": "correct"
     },
     "apps/ios/src/ui/AskScreen.tsx": {
       "commits": [
