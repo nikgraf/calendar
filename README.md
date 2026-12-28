@@ -1,6 +1,6 @@
 # Hook checks
 
-**73 of 187 files with React state are checked at their current version.** Updated 2026-12-28 04:03 UTC.
+**73 of 187 files with React state are checked at their current version.** Updated 2026-12-28 04:12 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#575](https://github.com/nikgraf/calendar/pull/575) A Mac without a camera no longer hears that its camera stopped (draft)
 - [#574](https://github.com/nikgraf/calendar/pull/574) The AI Model settings keep what you type, and say Saved only of what was saved (draft)
 - [#572](https://github.com/nikgraf/calendar/pull/572) Edits to a task stay when something else opens while Mark as Done asks (draft)
 
@@ -60,6 +61,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `ModelSection.tsx`: Words typed while a save is still being stored are replaced by what was saved. That takes milliseconds, unless macOS asks about the keychain meanwhile. The fix is to keep a field that changed since Save was pressed. ([report](reports/034.md))
 - `ModelSection.tsx`: Press Test without the API key, then type and save the key before a slow server answers: the refusal of that first test stands beside the saved key until Test is pressed again. The fix is to drop a test's answer once its key was replaced. ([report](reports/034.md))
 - `useQrCamera.ts`: A camera unplugged while it is reading leaves its last picture and "Hold the iPhone's code up to the camera". Pasting works, and so does closing and opening the reader. The fix is to listen for the end of the stream. ([report](reports/035.md))
+- `useQrCamera.ts`: On a Mac without a camera where camera access was refused, the reader says to allow it in System Settings, which does not help. Pasting works. The fix is to look for a camera first, and has to be tried on a Mac with one. ([report](reports/035.md))
 - `CodeImportDialog.tsx`: In Settings, when an import fails while the iPhone's code is still in front of the camera, the message is gone after a moment and the preview is back. Nothing is lost, and Import can be pressed again. The fix is to leave the failed code alone, as the setup dialog does with a declined one. ([report](reports/035.md))
 - `CodeImportDialog.tsx`: Escape while an import runs closes the dialog, and a failure after that is not shown. An import is normally done at once. The fix is to keep the dialog until it ends. ([report](reports/035.md))
 - `CodeImportDialog.tsx`: Two codes pasted on the calendar before the first preview is up: a preview can open again after it was closed, or the older code can be the one shown. The preview says what it would import. The fix is to keep only the newest paste. ([report](reports/035.md))
@@ -103,7 +105,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | [fixed](reports/025.md) | 2026-12-27 | `ad612e8a` | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/desktop/renderer/ModelSection.tsx` | [fixed](reports/034.md) | 2026-12-28 | `f84b8c34` | [#574](https://github.com/nikgraf/calendar/pull/574) |
-| `apps/desktop/renderer/settingsCode/useQrCamera.ts` | [rare bug](reports/035.md) | 2026-12-28 | `9193e479` |  |
+| `apps/desktop/renderer/settingsCode/useQrCamera.ts` | [fixed](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
 | `packages/app-state/src/createdItem.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/settings/MirrorEditSheet.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
@@ -115,7 +117,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/ContactsSection.tsx` | [correct](reports/034.md) | 2026-12-28 | `f84b8c34` | [#574](https://github.com/nikgraf/calendar/pull/574) |
-| `apps/desktop/renderer/settingsCode/CodeImportDialog.tsx` | [rare bug](reports/035.md) | 2026-12-28 | `9193e479` |  |
+| `apps/desktop/renderer/settingsCode/CodeImportDialog.tsx` | [rare bug](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
 | `apps/desktop/renderer/calendar/panel/SearchOrAsk.tsx` | checked by its PR | | | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/ios/src/ui/settings/MirrorPage.tsx` | [fixed](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
 | `packages/app-state/src/latest.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |

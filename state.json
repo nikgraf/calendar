@@ -625,19 +625,23 @@
     },
     "apps/desktop/renderer/settingsCode/useQrCamera.ts": {
       "commits": [
-        "9193e479095d19845609fa92a992b29c47d039d3"
+        "9193e479095d19845609fa92a992b29c47d039d3",
+        "4ed22196f3ac2ed7d4bb4b9f4d0231299b982646"
       ],
       "date": "2026-12-28",
       "job": "035",
       "notes": [
-        "A camera unplugged while it is reading leaves its last picture and \"Hold the iPhone's code up to the camera\". Pasting works, and so does closing and opening the reader. The fix is to listen for the end of the stream."
+        "A camera unplugged while it is reading leaves its last picture and \"Hold the iPhone's code up to the camera\". Pasting works, and so does closing and opening the reader. The fix is to listen for the end of the stream.",
+        "On a Mac without a camera where camera access was refused, the reader says to allow it in System Settings, which does not help. Pasting works. The fix is to look for a camera first, and has to be tried on a Mac with one."
       ],
+      "pr": 575,
       "report": "reports/035.md",
-      "verdict": "rare bug"
+      "verdict": "fixed"
     },
     "apps/desktop/renderer/settingsCode/CodeImportDialog.tsx": {
       "commits": [
-        "9193e479095d19845609fa92a992b29c47d039d3"
+        "9193e479095d19845609fa92a992b29c47d039d3",
+        "4ed22196f3ac2ed7d4bb4b9f4d0231299b982646"
       ],
       "date": "2026-12-28",
       "job": "035",
@@ -646,6 +650,7 @@
         "Escape while an import runs closes the dialog, and a failure after that is not shown. An import is normally done at once. The fix is to keep the dialog until it ends.",
         "Two codes pasted on the calendar before the first preview is up: a preview can open again after it was closed, or the older code can be the one shown. The preview says what it would import. The fix is to keep only the newest paste."
       ],
+      "pr": 575,
       "report": "reports/035.md",
       "verdict": "rare bug"
     }
@@ -676,7 +681,8 @@
     567,
     568,
     572,
-    574
+    574,
+    575
   ],
   "running": {
     "035": {
