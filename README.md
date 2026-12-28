@@ -1,20 +1,17 @@
 # Hook checks
 
-**94 of 187 files with React state are checked at their current version.** Updated 2026-12-28 10:20 UTC.
+**94 of 187 files with React state are checked at their current version.** Updated 2026-12-28 10:32 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
 - **044**: `SettingsFileSection.tsx`, `PrivacySection.tsx`, `CalendarColorButton.tsx` (since 2026-12-28 09:51 UTC)
-- **045**: `Popover.tsx`, `FocusTrap.tsx`, `LoadFailed.tsx` (since 2026-12-28 09:51 UTC)
 
 ## Pull requests waiting for you
 
 - [#582](https://github.com/nikgraf/calendar/pull/582) Closing a question or a dialog on the Mac leaves the calendar where it was scrolled to (draft)
 - [#581](https://github.com/nikgraf/calendar/pull/581) The Mac's custom calendar color can be chosen, and a double click on Hide now hides (draft)
-- [#580](https://github.com/nikgraf/calendar/pull/580) The iPhone's Assistant settings drop an old test result once the key or server changes (draft)
-- [#579](https://github.com/nikgraf/calendar/pull/579) Settings › Dictation shows the language just picked (draft)
 
 ## Rare bugs and open questions, your call
 
@@ -128,13 +125,13 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/createdItem.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/assistantRuntime.ts` | [rare bug](reports/037.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/settings/MirrorEditSheet.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
+| `apps/ios/src/ui/settings/ModelChoiceSection.tsx` | [fixed](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/editorKinds.ts` | [correct](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/ios/src/modelChoice.ts` | [rare bug](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/desktop/renderer/DictationSection.tsx` | [fixed](reports/041.md) | 2026-12-28 | `a353c9bb` | [#578](https://github.com/nikgraf/calendar/pull/578) |
 | `apps/ios/src/ui/settings/DictationLanguagePage.tsx` | [fixed](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
-| `apps/ios/src/ui/settings/ModelChoiceSection.tsx` | [fixed](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `apps/desktop/renderer/calendars/CalendarDialogs.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/SettingsFileSection.tsx` | [rare bug](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
 | `apps/desktop/renderer/ui/Popover.tsx` | [correct](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
