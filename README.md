@@ -1,6 +1,6 @@
 # Hook checks
 
-**62 of 187 files with React state are checked at their current version.** Updated 2026-12-28 02:51 UTC.
+**66 of 187 files with React state are checked at their current version.** Updated 2026-12-28 03:03 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -54,10 +54,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `AskPanel.tsx`: Ask a follow-up and open the Ask lesson before the answer is in: once the lesson is answered, the old question shows as "Looking…" until its own answer comes. Nothing is lost. The fix is to tell the field that its question was let go of. ([report](reports/025.md))
 - `AskPanel.tsx`: Ask something, go back, and ask something else while the model server does not answer: the panel shows the earlier question and answer, not the new question, until the server is back. The fix is in SearchOrAsk.tsx: start the new thread at once and show the question that waits. ([report](reports/025.md))
 - `MirrorsPage.tsx`: Save a new mirror, press Cancel and then Add Mirror again before the save is through: the finished save closes the second editor, with anything typed in it. A new mirror is saved on the iPhone alone, normally well before anyone gets that far. The fix is to close only the editor that was saved, one line in this file, or to turn Cancel off while a save runs in MirrorEditSheet.tsx, which is still to be checked. ([report](reports/026.md))
-- `SpeechSpikePage.tsx`: Internal measuring page: leave the app in the moment a run reads this iPhone's names, and Parakeet is still loaded for a run that is already over, which can take minutes before the page is free again. Nothing is lost. The fix is to look once more, after the names are read, whether the run was cut. ([report](reports/026.md))
+- `SpeechSpikePage.tsx`: Internal measuring page: leave the app in the moment a run reads this iPhone's names, and Parakeet is still loaded for a run that is already over, which can take minutes before the page is free again. Nothing is lost. The fix is to look once more, after the names are read, whether the run was cut. ([report](reports/033.md))
 - `TimeZonePickerSheet.tsx`: Holds as long as iOS passes no tap to a sheet that is sliding away, which was not tried on a device. Otherwise a double tap on a zone would add a second one, the first of the full list. Swiping left removes it, and the fix would be to ignore taps once the sheet is closed. ([report](reports/026.md))
+- `AdvancedPage.tsx`: Clear Location Cache says nothing when it fails: the row just comes back. That takes a local database that cannot be written, and pressing it again retries. The Mac does the same. The fix is to show the error under the row, a few lines in each app. ([report](reports/033.md))
 
-## Checked (62)
+## Checked (66)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -94,6 +95,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/ai/assistantModel.ts` | [rare bug](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | [correct](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
 | `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | [fixed](reports/025.md) | 2026-12-27 | `ad612e8a` | [#564](https://github.com/nikgraf/calendar/pull/564) |
+| `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/settings/MirrorEditSheet.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
@@ -113,22 +115,24 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/NewCalendarRow.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/ios/src/ui/settings/PrPreviewPage.tsx` | [correct](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/TimeZonePickerSheet.tsx` | [correct](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
+| `apps/ios/src/ui/settings/TimeZonesPage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/settings/UnsyncedPage.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | [rare bug](reports/020.md) | 2026-12-27 | `76e11c63` | [#560](https://github.com/nikgraf/calendar/pull/560) |
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
+| `apps/ios/src/ui/settings/AdvancedPage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | checked by its PR | | | [#566](https://github.com/nikgraf/calendar/pull/566) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/MirrorsPage.tsx` | [rare bug](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
+| `apps/ios/src/ui/settings/ReadCodePage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (125), riskiest first
+## Still to check (121), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | 29 | changed since 2026-12-27 |
 | `apps/desktop/renderer/ModelSection.tsx` | 28 |  |
 | `apps/desktop/renderer/settingsCode/useQrCamera.ts` | 28 |  |
 | `packages/app-state/src/createdItem.ts` | 28 |  |
@@ -206,7 +210,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/assistant/useKeyboardInset.ts` | 5 |  |
 | `apps/ios/src/ui/EventDetailSheet.tsx` | 5 |  |
 | `apps/ios/src/ui/GroupedList.tsx` | 5 |  |
-| `apps/ios/src/ui/settings/TimeZonesPage.tsx` | 5 |  |
 | `apps/desktop/renderer/calendar/TimedTaskBlock.tsx` | 4 |  |
 | `apps/desktop/renderer/calendar/usePinnedLane.ts` | 4 |  |
 | `apps/desktop/renderer/EventNotificationsSection.tsx` | 4 |  |
@@ -224,7 +227,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/InviteeField.tsx` | 4 |  |
 | `apps/ios/src/ui/LoadingOrb.tsx` | 4 |  |
 | `apps/ios/src/ui/searchHandoff.ts` | 4 |  |
-| `apps/ios/src/ui/settings/AdvancedPage.tsx` | 4 |  |
 | `apps/ios/src/ui/settings/NotificationsPage.tsx` | 4 |  |
 | `apps/desktop/renderer/agents/CommandLinkLine.tsx` | 3 | changed since 2026-12-27 |
 | `apps/desktop/renderer/agents/useAgentsState.ts` | 3 |  |
@@ -249,7 +251,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/lesson/LessonBanner.tsx` | 1 |  |
 | `apps/ios/src/ui/LocationField.tsx` | 1 |  |
 | `apps/ios/src/ui/SearchFiltersSheet.tsx` | 1 |  |
-| `apps/ios/src/ui/settings/ReadCodePage.tsx` | 1 |  |
 | `apps/ios/src/ui/useLaneDraft.ts` | 1 |  |
 | `apps/ios/src/ui/useTaskDrag.ts` | 1 |  |
 | `packages/app-state/src/latched.ts` | 1 |  |
