@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **044**: `SettingsFileSection.tsx`, `PrivacySection.tsx`, `CalendarColorButton.tsx` (since 2026-12-28 09:51 UTC)
+- **045**: `Popover.tsx`, `FocusTrap.tsx`, `LoadFailed.tsx` (since 2026-12-28 09:51 UTC)
 
 ## Pull requests waiting for you
 

@@ -845,7 +845,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 44,
+  "last": 45,
   "prs": [
     522,
     531,
@@ -887,6 +887,14 @@
         "apps/desktop/renderer/CalendarColorButton.tsx"
       ],
       "since": "2026-12-28T09:51:01.727Z"
+    },
+    "045": {
+      "files": [
+        "apps/desktop/renderer/ui/Popover.tsx",
+        "apps/desktop/renderer/ui/FocusTrap.tsx",
+        "apps/desktop/renderer/ui/LoadFailed.tsx"
+      ],
+      "since": "2026-12-28T09:51:21.875Z"
     }
   },
   "stalled": [],
