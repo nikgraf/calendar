@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **037**: `assistantRuntime.ts`, `settingsCodeInbox.ts` (since 2026-12-28 04:51 UTC)
+- **038**: `useSlotDrag.ts`, `ConflictBanner.tsx` (since 2026-12-28 04:51 UTC)
 
 ## Pull requests waiting for you
 
