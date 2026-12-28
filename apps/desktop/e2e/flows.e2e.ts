@@ -1621,14 +1621,24 @@ describe('calendar desktop e2e', () => {
         ($.el('[data-testid="sharing-pause-status"]')?.textContent ?? null) === 'Sharing briefly?',
     );
 
+    // Each button comes up where the other was, and the second click of a
+    // double click must not press it.
+    const secondClick = async ({ x, y }: { x: number; y: number }) => {
+      await cdp.mouse('mousePressed', x, y, 2);
+      await cdp.mouse('mouseReleased', x, y, 2);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    };
+
     // The 10-minute pause is runtime-only: Hidden stays the choice, on
     // disk too, and the countdown starts from the click.
-    await cdp.clickTestId('sharing-show-briefly');
+    const show = await cdp.locate('[data-testid="sharing-show-briefly"]');
+    await cdp.click(show.x, show.y);
     await cdp.waitUntil(
       ($) =>
         ($.el('[data-testid="sharing-pause-status"]')?.textContent ?? null) ===
         'Visible to others · 10 min left',
     );
+    await secondClick(show);
     const state = await cdp.evaluate(privacyState);
     expect(state.mode).toBe('hidden');
     expect(state.visibleUntil).toBeGreaterThan(Date.now());
@@ -1636,11 +1646,13 @@ describe('calendar desktop e2e', () => {
     expect(stored()).toBe('hidden');
 
     // Hide now ends it early.
-    await cdp.clickTestId('sharing-hide-now');
+    const hide = await cdp.locate('[data-testid="sharing-hide-now"]');
+    await cdp.click(hide.x, hide.y);
     await cdp.waitUntil(
       ($) =>
         ($.el('[data-testid="sharing-pause-status"]')?.textContent ?? null) === 'Sharing briefly?',
     );
+    await secondClick(hide);
     expect((await cdp.evaluate(privacyState)).visibleUntil).toBeUndefined();
 
     // Back to the default for the remaining flows: Visible persists too,
@@ -2379,6 +2391,78 @@ describe('the color picker in a long Settings › Accounts list', () => {
       });
       await settings.waitUntil(($, dialog: string) => !$.has(dialog), panel);
       await settings.waitUntil(($) => !$.has('[aria-label="Close color picker"]'));
+    } finally {
+      await listApp.closeSettings();
+    }
+  });
+
+  it('keeps the Custom picker open while colors are tried, and saves the one settled on', async () => {
+    const settings = await listApp.openSettings('accounts');
+    const stored = async () =>
+      (await readCalendars(listApp.userDataDir)).find((entry) => entry.summary === 'Calendar 00')
+        ?.colorHex;
+    const field = ($: PageKit) => $.el<HTMLInputElement>('[aria-label="Custom color"]')?.value;
+    const openPicker = async () => {
+      const well = await settings.locate('[aria-label="Change color: Calendar 00"]');
+      await settings.click(well.x, well.y);
+      const custom = await settings.locate('[aria-label="Custom color"]');
+      await settings.click(custom.x, custom.y);
+    };
+    const press = async (key: string, code: number, text?: string) => {
+      await settings.send('Input.dispatchKeyEvent', {
+        code: key,
+        key,
+        type: text === undefined ? 'rawKeyDown' : 'keyDown',
+        windowsVirtualKeyCode: code,
+        ...(text === undefined ? {} : { text }),
+      });
+      await settings.send('Input.dispatchKeyEvent', {
+        code: key,
+        key,
+        type: 'keyUp',
+        windowsVirtualKeyCode: code,
+      });
+    };
+    /** Moves in the native picker, whose window no selector reaches, until the field shows another color. */
+    const tryAnother = async () => {
+      const before = await settings.evaluate(field);
+      await expect
+        .poll(
+          async () => {
+            await press('ArrowRight', 39);
+            return settings.evaluate(field);
+          },
+          { interval: 200, timeout: 10_000 },
+        )
+        .not.toBe(before);
+    };
+    try {
+      const first = await stored();
+
+      // Escape gives the tried color up, a second one closes the picker, and
+      // the popover is still there.
+      await openPicker();
+      await tryAnother();
+      await press('Escape', 27);
+      await settings.waitUntil(
+        ($, hex: string) => $.el<HTMLInputElement>('[aria-label="Custom color"]')?.value === hex,
+        first ?? '',
+      );
+      await press('Escape', 27);
+      expect(await settings.evaluate(($) => $.has('[aria-label="Close color picker"]'))).toBe(true);
+      await settings.pressEscape();
+      await settings.waitUntil(($) => !$.has('[aria-label="Close color picker"]'));
+
+      // Two colors tried in one go: neither closes the picker or is saved.
+      await openPicker();
+      await tryAnother();
+      await tryAnother();
+      expect(await stored()).toBe(first);
+      const settled = await settings.evaluate(field);
+      expect(settled).not.toBe(first);
+      await press('Enter', 13, '\r');
+      await settings.waitUntil(($) => !$.has('[aria-label="Close color picker"]'));
+      await expect.poll(stored).toBe(settled);
     } finally {
       await listApp.closeSettings();
     }

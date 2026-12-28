@@ -10,7 +10,8 @@ import { Popover } from './ui/Popover.tsx';
  * popover. The popover hangs from the well's right edge, under it or,
  * for a row low in the fixed-height window, above it. It opens with focus
  * on the current color: its swatch, or the Custom field for a color off
- * the palette.
+ * the palette. The Custom field's own picker stays open while the person
+ * tries colors; the one they settle on is saved.
  */
 export function CalendarColorButton({ calendar }: { calendar: CalendarInfo }) {
   const { setCalendarColor } = useGuardedMutations();
@@ -25,6 +26,15 @@ export function CalendarColorButton({ calendar }: { calendar: CalendarInfo }) {
       calendarId: calendar.id,
       colorHex,
     });
+  };
+
+  // React's `onChange` is the DOM's `input`: it runs for every color passed on
+  // the way, and closing on the first one took the picker away. The DOM's
+  // `change` comes once, as the picker closes, and not when Escape gives up.
+  const saveWhenPicked = (field: HTMLInputElement) => {
+    const save = () => choose(field.value);
+    field.addEventListener('change', save);
+    return () => field.removeEventListener('change', save);
   };
 
   return (
@@ -77,9 +87,9 @@ export function CalendarColorButton({ calendar }: { calendar: CalendarInfo }) {
             aria-label="Custom color"
             className="h-6 w-10 cursor-pointer"
             data-initial-focus={!CALENDAR_PALETTE.includes(calendar.colorHex) || undefined}
-            onChange={(changeEvent) => choose(changeEvent.target.value)}
+            defaultValue={calendar.colorHex}
+            ref={saveWhenPicked}
             type="color"
-            value={calendar.colorHex}
           />
         </label>
       </Popover>
