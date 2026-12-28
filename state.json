@@ -765,7 +765,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 40,
+  "last": 41,
   "prs": [
     522,
     531,
@@ -804,6 +804,13 @@
         "packages/app-state/src/editorUnsaved.ts"
       ],
       "since": "2026-12-28T05:51:13.405Z"
+    },
+    "041": {
+      "files": [
+        "apps/desktop/renderer/DictationSection.tsx",
+        "apps/desktop/renderer/CaptureHint.tsx"
+      ],
+      "since": "2026-12-28T06:51:07.728Z"
     }
   },
   "stalled": [],
