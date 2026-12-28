@@ -794,22 +794,23 @@
     },
     "apps/ios/src/ui/settings/ModelChoiceSection.tsx": {
       "commits": [
-        "ea79c0f10a45e5b76586402c6e60a0efc3defae5"
+        "ea79c0f10a45e5b76586402c6e60a0efc3defae5",
+        "62be32937fee1e5ae0868a07335f6f96cd5249bd"
       ],
       "date": "2026-12-28",
       "job": "043",
-      "notes": [
-        "Words typed in the milliseconds a save takes are replaced by what was saved. Typing them again helps. The fix is to replace only what the save sent."
-      ],
+      "pr": 580,
       "report": "reports/043.md",
       "verdict": "fixed"
     },
     "apps/ios/src/ui/settings/NotificationSettings.tsx": {
       "commits": [
-        "ea79c0f10a45e5b76586402c6e60a0efc3defae5"
+        "ea79c0f10a45e5b76586402c6e60a0efc3defae5",
+        "62be32937fee1e5ae0868a07335f6f96cd5249bd"
       ],
       "date": "2026-12-28",
       "job": "043",
+      "pr": 580,
       "report": "reports/043.md",
       "verdict": "correct"
     },
@@ -875,7 +876,8 @@
     576,
     577,
     578,
-    579
+    579,
+    580
   ],
   "running": {
     "042": {

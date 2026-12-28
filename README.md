@@ -1,6 +1,6 @@
 # Hook checks
 
-**88 of 187 files with React state are checked at their current version.** Updated 2026-12-28 08:16 UTC.
+**88 of 187 files with React state are checked at their current version.** Updated 2026-12-28 08:22 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,6 +11,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#580](https://github.com/nikgraf/calendar/pull/580) The iPhone's Assistant settings drop an old test result once the key or server changes (draft)
 - [#579](https://github.com/nikgraf/calendar/pull/579) Settings › Dictation shows the language just picked (draft)
 
 ## Rare bugs and open questions, your call
@@ -73,7 +74,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `editorUnsaved.ts`: On a new event, look at Reminder and go back, add only a guest or a place, tap Reminder and agree to drop it, then tap Event: it is still there, but closing no longer asks and it is gone. A fix would read a form's opening again only when nothing was ever put in. ([report](reports/039.md))
 - `DictationSection.tsx`: If the Mac's helper is down as Settings opens, the language lists hold only Automatic, Off and what was picked before, and nothing says so. Opening Settings again helps. The fix is a load that shows its error and can be tried again. ([report](reports/041.md))
 - `CaptureHint.tsx`: A double click on Keep hidden opens an empty new event behind the hint. Nothing is lost, Escape closes it. The fix would keep the hint up a moment after its answer, where a recording could then show it. ([report](reports/041.md))
-- `ModelChoiceSection.tsx`: Words typed in the milliseconds a save takes are replaced by what was saved. Typing them again helps. The fix is to replace only what the save sent. ([report](reports/043.md))
 - `DictationLanguagePage.tsx`: Go to the Settings app from Settings › Dictation, add a keyboard and come back: Automatic's second language still shows the one from before until the page is opened again. Dictation itself uses the new one. The fix is to ask again when the app comes back, a few lines. ([report](reports/042.md))
 - `ModelSpikePage.tsx`: Internal measuring page: press Load while the Assistant's model is in memory and leave the app in the moment that model is being let go. The load still begins behind the screen, where iOS may end the app. Nothing is lost. The fix is to look once more, before the load, whether the app has left. ([report](reports/042.md))
 - `ModelSpikePage.tsx`: Internal measuring page: if a question reaches the Assistant in that same moment, both models are loaded, which can be more memory than iOS allows the app. The fix is in llamaOwner.ts: one hand-over at a time. ([report](reports/042.md))
@@ -129,7 +129,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/desktop/renderer/DictationSection.tsx` | [fixed](reports/041.md) | 2026-12-28 | `a353c9bb` | [#578](https://github.com/nikgraf/calendar/pull/578) |
 | `apps/ios/src/ui/settings/DictationLanguagePage.tsx` | [fixed](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
-| `apps/ios/src/ui/settings/ModelChoiceSection.tsx` | [fixed](reports/043.md) | 2026-12-28 | `ea79c0f1` |  |
+| `apps/ios/src/ui/settings/ModelChoiceSection.tsx` | [fixed](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `apps/desktop/renderer/calendars/CalendarDialogs.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
@@ -137,7 +137,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/CaptureHint.tsx` | [rare bug](reports/041.md) | 2026-12-28 | `a353c9bb` | [#578](https://github.com/nikgraf/calendar/pull/578) |
 | `apps/ios/src/ui/settings/ModelSpikePage.tsx` | [rare bug](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
 | `apps/desktop/renderer/calendar/ConflictBanner.tsx` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
-| `apps/ios/src/ui/settings/NotificationSettings.tsx` | [correct](reports/043.md) | 2026-12-28 | `ea79c0f1` |  |
+| `apps/ios/src/ui/settings/NotificationSettings.tsx` | [correct](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/ContactsSection.tsx` | [correct](reports/034.md) | 2026-12-28 | `f84b8c34` | [#574](https://github.com/nikgraf/calendar/pull/574) |
