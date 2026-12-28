@@ -931,6 +931,24 @@
       ],
       "report": "reports/046.md",
       "verdict": "rare bug"
+    },
+    "packages/app-state/src/loaded.ts": {
+      "commits": [
+        "cceb4c091b1c265e116bba2319363f5008fb8973"
+      ],
+      "date": "2026-12-28",
+      "job": "047",
+      "report": "reports/047.md",
+      "verdict": "correct"
+    },
+    "packages/app-state/src/draftAtoms.ts": {
+      "commits": [
+        "cceb4c091b1c265e116bba2319363f5008fb8973"
+      ],
+      "date": "2026-12-28",
+      "job": "047",
+      "report": "reports/047.md",
+      "verdict": "correct"
     }
   },
   "last": 47,

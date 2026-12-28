@@ -1,6 +1,6 @@
 # Hook checks
 
-**95 of 187 files with React state are checked at their current version.** Updated 2026-12-28 11:01 UTC.
+**97 of 187 files with React state are checked at their current version.** Updated 2026-12-28 11:09 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,8 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
-- [#582](https://github.com/nikgraf/calendar/pull/582) Closing a question or a dialog on the Mac leaves the calendar where it was scrolled to (draft)
-- [#581](https://github.com/nikgraf/calendar/pull/581) The Mac's custom calendar color can be chosen, and a double click on Hide now hides
+None.
 
 ## Rare bugs and open questions, your call
 
@@ -83,7 +82,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `parakeetRuntime.ts`: While the speech model downloads on Wi-Fi only, the iPhone drops to mobile data and is back on Wi-Fi within an instant. The download can then say it waits for Wi-Fi while on Wi-Fi, until the network changes again, the app is restarted or mobile data is allowed. The fix is to look at the network once more when the phone stopped a download, and start it again if Wi-Fi is there. ([report](reports/046.md))
 - `parakeetRuntime.ts`: Delete the speech model while it is still being loaded (up to half a minute after its download), press Delete again because nothing seems to happen, then Download: the first delete can take the new download's files, and it ends in "did not finish" with Try Again. The fix is to ignore a second Delete while one is out, or to show that it is being deleted. ([report](reports/046.md))
 
-## Checked (95)
+## Checked (97)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -139,8 +138,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/ui/Popover.tsx` | [correct](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
 | `apps/ios/src/parakeetRuntime.ts` | [rare bug](reports/046.md) | 2026-12-28 | `cceb4c09` |  |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
+| `packages/app-state/src/loaded.ts` | [correct](reports/047.md) | 2026-12-28 | `cceb4c09` |  |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
 | `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
+| `packages/app-state/src/draftAtoms.ts` | [correct](reports/047.md) | 2026-12-28 | `cceb4c09` |  |
 | `apps/desktop/renderer/CaptureHint.tsx` | [rare bug](reports/041.md) | 2026-12-28 | `a353c9bb` | [#578](https://github.com/nikgraf/calendar/pull/578) |
 | `apps/desktop/renderer/PrivacySection.tsx` | [fixed](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
 | `apps/ios/src/ui/settings/ModelSpikePage.tsx` | [rare bug](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
@@ -183,11 +184,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (92), riskiest first
+## Still to check (90), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `packages/app-state/src/loaded.ts` | 22 |  |
 | `apps/desktop/renderer/calendar/assistant/MicButton.tsx` | 21 |  |
 | `apps/desktop/renderer/calendar/TaskFoldPopover.tsx` | 21 |  |
 | `apps/ios/src/ui/setup/SetupCopied.tsx` | 21 |  |
@@ -195,7 +195,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/assistant/AssistantView.tsx` | 19 |  |
 | `apps/desktop/renderer/calendar/useLaneDrag.ts` | 18 |  |
 | `apps/ios/src/ui/RouteFade.tsx` | 18 |  |
-| `packages/app-state/src/draftAtoms.ts` | 18 |  |
 | `apps/ios/src/ui/assistant/AssistantBar.tsx` | 17 |  |
 | `apps/desktop/renderer/calendar/panel/useStepKeys.ts` | 16 |  |
 | `apps/ios/src/ui/DraggableEventBlock.tsx` | 16 |  |
