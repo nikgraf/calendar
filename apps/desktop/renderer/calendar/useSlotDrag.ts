@@ -101,10 +101,14 @@ export const useSlotDrag = ({
   /**
    * Gives up a drawing whose day a turned page took off the screen, where
    * its slot could not be seen; true when it did. The column may still be
-   * there, off screen beside the days shown.
+   * there, off screen beside the days shown; or the day is back in a new
+   * column, and the pressed one measures nothing.
    */
   const dropIfPaged = (origin: SlotOrigin): boolean => {
-    if (origin.days === days || days.some((day) => day.equals(origin.day))) {
+    if (
+      origin.column.isConnected &&
+      (origin.days === days || days.some((day) => day.equals(origin.day)))
+    ) {
       return false;
     }
     abandon();

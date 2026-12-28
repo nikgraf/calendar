@@ -1,10 +1,12 @@
 import { Button } from './Button.tsx';
 import { CALLOUT_CLASS } from './calloutStyles.ts';
+import { firstClick } from './firstClick.ts';
 
 /**
  * The yes/no before items go for good: the backend's question (a copy
  * whose Apple calendar or list was deleted cannot be put back), with
- * Cancel first and focused, so Return keeps those items queued.
+ * Cancel first and focused, so Return keeps those items queued. A double
+ * click on the button that asked is no yes.
  */
 export function LossConfirm({
   confirmLabel,
@@ -35,7 +37,7 @@ export function LossConfirm({
         </Button>
         <Button
           data-testid="loss-confirm-yes"
-          onClick={onConfirm}
+          onClick={firstClick(onConfirm)}
           size={size}
           variant="destructive"
         >
