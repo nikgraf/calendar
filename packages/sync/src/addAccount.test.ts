@@ -150,6 +150,8 @@ describe('signInAsks', () => {
       account('Known@example.com', { contactsEnabled: true, displayName: 'Known Person' }),
       // Listed by an import: never signed in here, so no name yet.
       account('imported@example.com', {}),
+      // Signed in, with a Google profile that has no name.
+      account('nameless@example.com', { status: 'ok', tasksEnabled: true }),
     ]),
   });
   const asks = (params: Parameters<typeof signInAsks>[0]) =>
@@ -185,6 +187,22 @@ describe('signInAsks', () => {
         contacts: false,
         loginHint: 'known@example.com',
         tasks: false,
+      });
+    }),
+  );
+
+  it.effect('keeps the choices of a signed-in account whose profile has no name', () =>
+    Effect.gen(function* () {
+      // "Allow Google Contacts…" adds Contacts and nothing else.
+      expect(yield* asks({ contacts: true, loginHint: 'nameless@example.com' })).toEqual({
+        contacts: true,
+        loginHint: 'nameless@example.com',
+        tasks: true,
+      });
+      expect(yield* asks({ loginHint: 'nameless@example.com' })).toEqual({
+        contacts: false,
+        loginHint: 'nameless@example.com',
+        tasks: true,
       });
     }),
   );

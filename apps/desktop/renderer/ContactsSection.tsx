@@ -36,9 +36,10 @@ export function ContactsSection() {
   const allowGoogle = (email: string) =>
     allow.run(async () => {
       try {
-        await addAccount({ contacts: true, loginHint: email });
-        // Signed in: in a lesson, that is its try.
-        tried();
+        // Only a grant is a try: Google's own page can leave Contacts unticked.
+        if ((await addAccount({ contacts: true, loginHint: email })).contactsEnabled) {
+          tried();
+        }
       } catch (error) {
         // Cancelled in the browser or here: nothing went wrong.
         if (!isSignInCancelled(error)) {

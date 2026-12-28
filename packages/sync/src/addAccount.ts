@@ -34,7 +34,8 @@ export interface SignInAsks {
  * otherwise asks for what it has, so Tasks or Contacts left out once are
  * not asked for by an expired session or a new permission. A new account
  * asks for everything, and so does one never signed in here: an import
- * listed it, and it has no name yet.
+ * listed it, so it is signed out and has no name yet. (A name alone would
+ * miss a signed-in account whose Google profile has none.)
  */
 export const signInAsks = (
   params: AddAccountParams,
@@ -47,7 +48,7 @@ export const signInAsks = (
         : (yield* (yield* AccountRepo).list).find(
             (account) =>
               account.provider === 'google' &&
-              account.displayName !== undefined &&
+              (account.status === 'ok' || account.displayName !== undefined) &&
               account.email.toLowerCase() === hint,
           );
     return {
