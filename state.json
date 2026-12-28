@@ -708,7 +708,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 38,
+  "last": 39,
   "prs": [
     522,
     531,
@@ -738,7 +738,16 @@
     575,
     576
   ],
-  "running": {},
+  "running": {
+    "039": {
+      "files": [
+        "packages/app-state/src/editorKinds.ts",
+        "packages/app-state/src/locationField.ts",
+        "packages/app-state/src/editorUnsaved.ts"
+      ],
+      "since": "2026-12-28T05:51:13.405Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
