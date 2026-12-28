@@ -653,6 +653,30 @@
       "pr": 575,
       "report": "reports/035.md",
       "verdict": "rare bug"
+    },
+    "apps/ios/src/assistantRuntime.ts": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "037",
+      "notes": [
+        "The same bug as on the Mac (job 023): a model server wakes up in the few seconds while the app is still checking it, and you ask it something in that time. It answers, but then the older check gives up, and the app says for up to 30 seconds that the server cannot be reached. Nothing you wrote is lost, and the next check puts it right. One fix in createServerWatch covers both: drop a check's result when a newer one has already come in."
+      ],
+      "report": "reports/037.md",
+      "verdict": "rare bug"
+    },
+    "apps/ios/src/settingsCodeInbox.ts": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "037",
+      "notes": [
+        "Open a second settings code while the first one's \"Import settings?\" is up, tap Import, and leave the screen in the instant the import is saving: nothing reads the second code until Read Code is opened again, and then its question comes up. It is never imported without a yes, and scanning it again helps. The fix is to look for a reader again when the last one goes away with a code still waiting."
+      ],
+      "report": "reports/037.md",
+      "verdict": "rare bug"
     }
   },
   "last": 38,

@@ -1,6 +1,6 @@
 # Hook checks
 
-**73 of 187 files with React state are checked at their current version.** Updated 2026-12-28 04:51 UTC.
+**75 of 187 files with React state are checked at their current version.** Updated 2026-12-28 05:08 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -66,8 +66,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `CodeImportDialog.tsx`: In Settings, when an import fails while the iPhone's code is still in front of the camera, the message is gone after a moment and the preview is back. Nothing is lost, and Import can be pressed again. The fix is to leave the failed code alone, as the setup dialog does with a declined one. ([report](reports/035.md))
 - `CodeImportDialog.tsx`: Escape while an import runs closes the dialog, and a failure after that is not shown. An import is normally done at once. The fix is to keep the dialog until it ends. ([report](reports/035.md))
 - `CodeImportDialog.tsx`: Two codes pasted on the calendar before the first preview is up: a preview can open again after it was closed, or the older code can be the one shown. The preview says what it would import. The fix is to keep only the newest paste. ([report](reports/035.md))
+- `assistantRuntime.ts`: The same bug as on the Mac (job 023): a model server wakes up in the few seconds while the app is still checking it, and you ask it something in that time. It answers, but then the older check gives up, and the app says for up to 30 seconds that the server cannot be reached. Nothing you wrote is lost, and the next check puts it right. One fix in createServerWatch covers both: drop a check's result when a newer one has already come in. ([report](reports/037.md))
+- `settingsCodeInbox.ts`: Open a second settings code while the first one's "Import settings?" is up, tap Import, and leave the screen in the instant the import is saving: nothing reads the second code until Read Code is opened again, and then its question comes up. It is never imported without a yes, and scanning it again helps. The fix is to look for a reader again when the last one goes away with a code still waiting. ([report](reports/037.md))
 
-## Checked (73)
+## Checked (75)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -108,6 +110,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/ModelSection.tsx` | [fixed](reports/034.md) | 2026-12-28 | `f84b8c34` | [#574](https://github.com/nikgraf/calendar/pull/574) |
 | `apps/desktop/renderer/settingsCode/useQrCamera.ts` | [fixed](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
 | `packages/app-state/src/createdItem.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
+| `apps/ios/src/assistantRuntime.ts` | [rare bug](reports/037.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/settings/MirrorEditSheet.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
@@ -119,6 +122,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/ContactsSection.tsx` | [correct](reports/034.md) | 2026-12-28 | `f84b8c34` | [#574](https://github.com/nikgraf/calendar/pull/574) |
 | `apps/desktop/renderer/settingsCode/CodeImportDialog.tsx` | [rare bug](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
+| `apps/ios/src/settingsCodeInbox.ts` | [rare bug](reports/037.md) | 2026-12-28 | `9193e479` |  |
 | `apps/desktop/renderer/calendar/panel/SearchOrAsk.tsx` | checked by its PR | | | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/ios/src/ui/settings/MirrorPage.tsx` | [fixed](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
 | `packages/app-state/src/latest.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
@@ -145,11 +149,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (114), riskiest first
+## Still to check (112), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/assistantRuntime.ts` | 27 |  |
 | `apps/desktop/renderer/calendar/useSlotDrag.ts` | 26 |  |
 | `packages/app-state/src/editorKinds.ts` | 26 |  |
 | `apps/ios/src/modelChoice.ts` | 25 |  |
@@ -186,7 +189,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/TaskCheck.tsx` | 13 |  |
 | `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | 12 |  |
 | `apps/desktop/renderer/ui/FocusTrap.tsx` | 12 |  |
-| `apps/ios/src/settingsCodeInbox.ts` | 12 |  |
 | `apps/desktop/renderer/AppleCalendarSection.tsx` | 11 |  |
 | `apps/desktop/renderer/onboarding/enabled.ts` | 11 |  |
 | `apps/desktop/renderer/RemindersSection.tsx` | 11 |  |
