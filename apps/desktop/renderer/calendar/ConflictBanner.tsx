@@ -15,25 +15,25 @@ import { useEffect, useId, useState } from 'react';
 import { makeAnnouncer } from '../announcer.ts';
 import { Button } from '../ui/Button.tsx';
 import { CALLOUT_CLASS } from '../ui/calloutStyles.ts';
+import { firstClick } from '../ui/firstClick.ts';
 
-/** Keep-mine / take-theirs for one parked op (the banner and the queue panel). */
+/**
+ * Keep-mine / take-theirs for one parked op (the banner and the queue
+ * panel). A double click answers once: in the banner the first click can
+ * bring the next conflict under the pointer.
+ */
 export function ConflictActions({ op, size = 'md' }: { op: ParkedOpSummary; size?: 'md' | 'sm' }) {
   const { resolveConflict } = useGuardedMutations();
   const labels = conflictChoiceLabels(op);
+  const answer = (choice: 'mine' | 'theirs') =>
+    firstClick(() => void resolveConflict({ choice, opId: op.id }));
   const buttonSize = size === 'sm' ? 'xs' : 'sm';
   return (
     <div className="flex shrink-0 gap-2">
-      <Button
-        onClick={() => void resolveConflict({ choice: 'theirs', opId: op.id })}
-        size={buttonSize}
-      >
+      <Button onClick={answer('theirs')} size={buttonSize}>
         {labels.theirs}
       </Button>
-      <Button
-        onClick={() => void resolveConflict({ choice: 'mine', opId: op.id })}
-        size={buttonSize}
-        variant="primary"
-      >
+      <Button onClick={answer('mine')} size={buttonSize} variant="primary">
         {labels.mine}
       </Button>
     </div>

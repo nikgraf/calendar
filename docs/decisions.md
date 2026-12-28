@@ -399,6 +399,15 @@ These choices still shape Maytide. For how they work, see the
   button is up. Rejected: carrying the block over to the new days, which would
   need another way to drop it. Open: a sync that moves an event during its drag
   is overwritten by the drop, counted from the old time.
+- **A new event given up on Mac, and double clicks** (2026-12-27, #576). A slot
+  being drawn ends when a turned page takes its day off the screen, or when
+  the pointer capture is lost. Escape ends the drawing and leaves the panel
+  open. The second click of a double click does nothing on a button whose place
+  another can take (a conflict's answers, the unsynced list), since it settled
+  or discarded a change unread. Rejected: ending a drawing at every page change,
+  as a week can move on and still show its day; turning the buttons off while
+  the answer is out, since the next one still comes up under the click. Open: a
+  double click on the only conflict can open a new event behind the banner.
 - **A crowded day: rails, then overlap** (2026-12-11, #448, #449, replacing
   #400). In narrow columns, draw long events as lines with a horizontal title
   instead of rotating text. Pin the title while the event is in view. Overlap

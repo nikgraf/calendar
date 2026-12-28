@@ -158,4 +158,16 @@ describe('Unsynced changes', () => {
     expect(text).toContain('Take theirs');
     expect(text).not.toContain('Discard change');
   });
+
+  it('keeps the change when Keep mine is double-clicked', { retry: 0 }, async () => {
+    const { cdp } = app;
+    const mine = await cdp.locate('[data-testid="pending-op-change"] button + button');
+    await cdp.click(mine.x, mine.y);
+    // Kept and waiting to be sent, it can be discarded: from a button that comes up in the same place.
+    await cdp.waitUntil(($) => $.has('[data-testid="pending-op-discard"]'));
+    await cdp.mouse('mousePressed', mine.x, mine.y, 2);
+    await cdp.mouse('mouseReleased', mine.x, mine.y, 2);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect((await readPendingOps(app.userDataDir)).map((op) => op.id)).toEqual(['op-park']);
+  });
 });

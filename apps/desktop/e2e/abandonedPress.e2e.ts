@@ -236,6 +236,69 @@ describe('A press on an item that is given up', () => {
     await cdp.waitUntil(($) => $.has('[data-testid="editor"]'));
   });
 
+  /** Presses the free hour above the event and draws a slot down from it, the button still down. */
+  const drawSlot = async () => {
+    const { cdp } = app;
+    const event = await cdp.locate(PLAN);
+    const from = { x: event.x, y: event.y - 2 * HOUR_HEIGHT };
+    await cdp.mouse('mousePressed', from.x, from.y);
+    await cdp.mouse('mouseMoved', from.x, from.y + 20);
+    await cdp.mouse('mouseMoved', from.x, from.y + HOUR_HEIGHT);
+    await cdp.waitUntil(($) => $.has('[data-testid="slot-selection"]'));
+    return { x: from.x, y: from.y + HOUR_HEIGHT };
+  };
+
+  it('makes no new event on a day the arrow key took off the screen', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('view-day');
+    const to = await drawSlot();
+    await nextDay();
+    await cdp.mouse('mouseReleased', to.x, to.y);
+    await pause(500);
+    expect(await editorOpen()).toBe(false);
+    // The next click is a click again.
+    await cdp.click(to.x, to.y);
+    await cdp.waitUntil(($) => $.has('[data-testid="editor"]'));
+  });
+
+  it('keeps the open event open when Escape ends a slot being drawn', async () => {
+    const { cdp } = app;
+    const event = await cdp.locate(PLAN);
+    await cdp.click(event.x, event.y);
+    await cdp.waitUntil(($) => $.text('[data-testid="inspector-title"]') === 'Plan the week');
+    const to = await drawSlot();
+    await cdp.pressEscape();
+    await cdp.waitUntil(($) => !$.has('[data-testid="slot-selection"]'));
+    await cdp.mouse('mouseReleased', to.x, to.y);
+    await pause(500);
+    expect(await cdp.evaluate(($) => $.text('[data-testid="inspector-title"]'))).toBe(
+      'Plan the week',
+    );
+    expect(await editorOpen()).toBe(false);
+    // Nothing is being drawn now: Escape closes the event.
+    await cdp.pressEscape();
+    await cdp.waitUntil(($) => !$.has('[data-testid="inspector"]'));
+  });
+
+  it('gives up a slot whose pointer capture is lost', async () => {
+    const { cdp } = app;
+    const to = await drawSlot();
+    // As a second mouse moving mid-drag does; reported with the next move.
+    await cdp.evaluate(($) => {
+      const column = $.el('[data-testid="slot-selection"]')!.closest('[data-day]')!;
+      for (let id = 0; id < 100; id += 1) {
+        if (column.hasPointerCapture(id)) {
+          column.releasePointerCapture(id);
+        }
+      }
+    });
+    await cdp.mouse('mouseMoved', to.x, to.y + 10);
+    await cdp.waitUntil(($) => !$.has('[data-testid="slot-selection"]'));
+    await cdp.mouse('mouseReleased', to.x, to.y + 10);
+    await pause(500);
+    expect(await editorOpen()).toBe(false);
+  });
+
   /** Swipes the day view sideways by `days`, and waits until the wheel has gone quiet. */
   const swipe = async (days: number) => {
     const width = await app.cdp.evaluate(

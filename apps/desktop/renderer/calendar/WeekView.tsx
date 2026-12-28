@@ -263,7 +263,7 @@ export function WeekView({
     return { byDay, byId };
   }, [calendarTasks.timed]);
 
-  const slot = useSlotDrag({ hourHeight: HOUR_HEIGHT, onCreate: onSlotDrag });
+  const slot = useSlotDrag({ days, hourHeight: HOUR_HEIGHT, onCreate: onSlotDrag });
   const laneDrag = useLaneDrag({ days: strip, onCreate: onAllDayDrag, visible });
 
   const laneContentRef = useRef<HTMLDivElement>(null);

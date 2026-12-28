@@ -156,6 +156,39 @@ describe('Sync conflicts', () => {
   });
 });
 
+describe('A double click on a conflict', () => {
+  let app: App;
+  beforeAll(async () => {
+    app = await launchApp(seed, { google: { fixture: googleFixture } });
+  }, 60_000);
+  afterAll(async () => {
+    await app.stop();
+  });
+
+  it('answers that one, not the next one it brings', { retry: 0 }, async () => {
+    const { cdp } = app;
+    await cdp.waitUntil(($) =>
+      $.text('[data-testid="conflict-banner"]').includes('Budget review (mine)'),
+    );
+    const at = await cdp.locate('[data-testid="conflict-banner"] button + button');
+    await cdp.click(at.x, at.y);
+    // The next conflict's buttons stand where the first one's stood.
+    await cdp.waitUntil(($) =>
+      $.text('[data-testid="conflict-banner"]').includes('Offsite (mine)'),
+    );
+    await cdp.mouse('mousePressed', at.x, at.y, 2);
+    await cdp.mouse('mouseReleased', at.x, at.y, 2);
+    await expect
+      .poll(async () => (await readPendingOps(app.userDataDir)).map((op) => op.id), POLL)
+      .toEqual(['op-mine']);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(await cdp.evaluate(banner)).toContain('Offsite (mine)');
+    // A click of its own answers it.
+    await cdp.clickButtonWithText('Keep mine');
+    await expect.poll(async () => (await readPendingOps(app.userDataDir)).length, POLL).toBe(0);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // The notice stack: the conflict banner, a change Google refused and a
 // failed write shown together, in a window as wide as CI's screen. A parked
@@ -565,6 +598,19 @@ describe('A rejected change’s Details', () => {
     ]) {
       expect(opened['detail']).toContain(part);
     }
+    // Closed again and double-clicked where that button comes up, the row only opens.
+    const remove = await cdp.locate('[data-testid="rejected-change-remove"]');
+    const row = await cdp.locate('[data-testid^="rejected-change-"][aria-expanded="true"]');
+    await cdp.click(row.x, row.y);
+    await cdp.waitUntil(($) => !$.has('[data-testid="rejected-change-detail"]'));
+    await cdp.click(remove.x, remove.y);
+    await cdp.waitUntil(($) => $.has('[data-testid="rejected-change-detail"]'));
+    await cdp.mouse('mousePressed', remove.x, remove.y, 2);
+    await cdp.mouse('mouseReleased', remove.x, remove.y, 2);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect((JSON.parse(await read()) as Record<string, unknown>)['toggle']).toBe(
+      '1 unsynced, 1 rejected',
+    );
     await cdp.clickButtonWithText('Remove from list');
     await cdp.waitUntil(($) => !$.has('[data-testid^="rejected-change-"]'));
     expect((JSON.parse(await read()) as Record<string, unknown>)['toggle']).toBe(

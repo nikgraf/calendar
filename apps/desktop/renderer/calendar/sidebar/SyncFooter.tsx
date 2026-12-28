@@ -29,6 +29,7 @@ import { UpdateCard } from './UpdateCard.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { CONTROL_CLASS } from '../../ui/buttonStyles.ts';
 import type { UnsyncedList } from './unsyncedList.ts';
+import { firstClick } from '../../ui/firstClick.ts';
 import { LossConfirm } from '../../ui/LossConfirm.tsx';
 
 /** One field of a change: what it was (struck through) and what it becomes. */
@@ -190,7 +191,8 @@ function RejectedChanges({
                 <div className="flex justify-end">
                   <Button
                     data-testid="rejected-change-remove"
-                    onClick={() => void dismissRejectedChanges({ id: change.id })}
+                    // Opening the row can put this button under the pointer.
+                    onClick={firstClick(() => void dismissRejectedChanges({ id: change.id }))}
                     size="xs"
                   >
                     Remove from list
@@ -313,7 +315,8 @@ export function SyncFooter({
                         ) : (
                           <Button
                             data-testid="pending-op-discard"
-                            onClick={() => discard(op.id)}
+                            // Keep mine puts this button where its own was.
+                            onClick={firstClick(() => discard(op.id))}
                             size="xs"
                             variant="danger"
                           >
