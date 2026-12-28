@@ -1,5 +1,5 @@
 import { type EndpointProbe, type ServedKind, SERVED_DEFAULTS } from '@calendar/ai';
-import { type ModelChoice, useAction } from '@calendar/app-state';
+import { type ModelChoice, useAction, useLatest } from '@calendar/app-state';
 import { useRef, useState } from 'react';
 import {
   modelChoice,
@@ -66,6 +66,7 @@ function ServerFields({
     dropTest();
     setApiKey(value);
   };
+  const fields = useLatest({ apiKey, baseUrl, model });
   const dirty = baseUrl !== choice.baseUrl || model !== choice.model || apiKey !== '';
 
   const test = async () => {
@@ -86,6 +87,13 @@ function ServerFields({
   const save = () =>
     void saving.run(async () => {
       await setModelChoice({ ...(apiKey === '' ? {} : { apiKey }), baseUrl, model });
+      const now = fields.current;
+      if (now.apiKey !== apiKey || now.baseUrl !== baseUrl || now.model !== model) {
+        // Changed since: they stay, to be saved in turn. A test since may
+        // have asked with the key this save just replaced.
+        dropTest();
+        return;
+      }
       // The fields take what was kept (a URL without its trailing slash, a
       // trimmed model), so they read as saved; the key field empties, as a
       // kept key is never shown.

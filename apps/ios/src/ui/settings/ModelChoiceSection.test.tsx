@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   answers: [] as Array<(result: EndpointProbe) => void>,
   choice: { baseUrl: 'http://server.example.com/v1', hasApiKey: false, kind: 'openai', model: '' },
   next: 0,
+  /** A save waits for this, when set. */
+  save: undefined as Promise<void> | undefined,
   slots: [] as Array<{ value: unknown }>,
 }));
 
@@ -46,17 +48,24 @@ vi.mock('../GroupedList.tsx', () => ({
   FieldRow: () => null,
   Section: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('@calendar/app-state', () => import('../../../../../packages/app-state/src/action.ts'));
+vi.mock('@calendar/app-state', async () => ({
+  ...(await import('../../../../../packages/app-state/src/action.ts')),
+  useLatest: <T,>(value: T) => {
+    const slot = kept(() => ({ current: value }));
+    slot.value.current = value;
+    return slot.value;
+  },
+}));
 vi.mock('../../modelChoice.ts', () => ({
   modelChoice: () => state.choice,
-  setModelChoice: (changes: { apiKey?: string; baseUrl: string; model: string }) => {
+  setModelChoice: async (changes: { apiKey?: string; baseUrl: string; model: string }) => {
+    await state.save;
     state.choice = {
       ...state.choice,
       baseUrl: changes.baseUrl,
       hasApiKey: state.choice.hasApiKey || changes.apiKey !== undefined,
       model: changes.model,
     };
-    return Promise.resolve();
   },
   testServer: () =>
     new Promise<EndpointProbe>((resolve) => {
@@ -116,6 +125,7 @@ beforeEach(() => {
     kind: 'openai',
     model: '',
   };
+  state.save = undefined;
   state.slots = [];
 });
 
@@ -155,4 +165,20 @@ it('takes nothing from a server whose URL was edited meanwhile', async () => {
   await answer(REACHED);
   expect(row('model-name')?.value).toBe('');
   expect(row('model-test')?.subtitle).toBeUndefined();
+});
+
+it('keeps what is typed while a save is still out, and no result of a test since', async () => {
+  const save = Promise.withResolvers<void>();
+  state.save = save.promise;
+  type('model-url', 'http://first.example.com/v1');
+  await press('model-save');
+  type('model-url', 'http://second.example.com/v1');
+  await press('model-test');
+  await answer(REACHED);
+  save.resolve();
+  await settled();
+  expect(state.choice.baseUrl).toBe('http://first.example.com/v1');
+  expect(row('model-url')?.value).toBe('http://second.example.com/v1');
+  expect(row('model-test')?.subtitle).toBeUndefined();
+  expect(row('model-save')?.subtitle).toBeUndefined();
 });
