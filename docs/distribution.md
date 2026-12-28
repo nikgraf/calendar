@@ -184,31 +184,71 @@ installed it before rebuilding. See [native startup problems](platform-notes.md#
 
 ## Google's verification
 
-Every install signs in through one Google Cloud project. Its state is in the
-console under **Google Auth Platform**; what Google asks for is in its
-[verification requirements](https://support.google.com/cloud/answer/13464321).
+Every install signs in through one Google Cloud project, `maytide`. Its state
+is in the console under **Google Auth Platform**; what Google asks for is in
+its [verification requirements](https://support.google.com/cloud/answer/13464321).
+
+As read off on 2026-12-28: in production, External, not verified; the branding
+is verified; the scope review is not submitted.
 
 - **Audience** shows the publishing status. In Testing only listed test
-  users sign in, 100 at most, and a grant ends after seven days. **Publish
-  app** moves the project to production; until its scopes are verified it
-  shows Google's "unverified app" warning and admits 100 new users in total.
-- **Data Access** lists the scopes by class. A sensitive scope needs the
-  review below. A restricted one would also need a yearly security assessment.
+  users sign in, 100 at most, and a grant ends after seven days. In
+  production, until the scopes are verified, sign-in shows Google's
+  "unverified app" warning and admits 100 accounts over the project's whole
+  life. The count never resets: test with accounts that have signed in before.
+- **Data Access** lists the scopes by class. `calendar`, `tasks`,
+  `contacts.readonly` and `contacts.other.readonly` are sensitive and need the
+  review below. None is restricted, which would also need a yearly security
+  assessment.
 - **Branding** comes first: the app's name, a square logo, the home page and
-  the privacy policy on a domain verified in Search Console, here
-  `maytide.app`. The home page has to describe the app and link the same
-  privacy policy. The user support email must be the signed-in Google
-  account's or a Google Group's; the developer contact can be any address.
+  the privacy policy on a verified domain, here `maytide.app`. The home page
+  has to describe the app and link the same privacy policy. The user support
+  email must be the signed-in Google account's or a Google Group's; the
+  developer contact can be any address.
+- **The domain** counts only as a Domain property in Search Console (a DNS
+  TXT record, in Cloudflare), verified by the Google account that owns the
+  project. A "URL prefix" property does not count, and neither does another
+  account's verification: "The website of your home page URL is not
+  registered to you." Each account adds its own TXT record beside the
+  others. Google asks for 24 hours before the next try.
+- **Publish branding** after it is verified. Unpublished, the result lapses
+  after seven days.
 - **The scope review** needs the project in production and the branding
-  published. It takes a reason for each scope and one unlisted YouTube
-  recording, in English, that shows Google's consent screen with the app's
-  name and exactly the scopes the apps ask for, the client ID in the address
-  bar, every OAuth client of the project (the Mac's and the iPhone's) and
-  each scope in use. Delete clients no shipped app uses first.
+  published. It takes the reason below and a link to one recording that shows
+  the whole sign-in on the Mac and on the iPhone: Google's consent screen in
+  English, with the app's name and exactly the scopes the apps ask for, and
+  then each scope in use. Narration is optional.
+
+The reason, as entered under "How will the scopes be used?" (1,000 characters
+at most; it has to say why a narrower scope would not do):
+
+```text
+Maytide is a calendar and task app for macOS and iOS. It talks to Google directly from the device. There is no Maytide server: we never receive Google data, which is cached on that device.
+
+calendar: shows the user's calendars and lets them create, edit, move and delete events, answer invitations, and create, rename, recolor, delete and unsubscribe calendars. calendar.events cannot manage calendars or the calendar list; calendar.readonly cannot edit.
+
+tasks: shows task lists beside the calendar and lets the user create, edit, complete, move and delete tasks. tasks.readonly cannot edit.
+
+contacts.readonly: reads names, email addresses and birthdays of saved contacts to suggest guests as the user types, and to show birthdays. This is the narrowest scope.
+
+contacts.other.readonly: reads names and email addresses of "Other contacts" for the same suggestions, as most invitees were never saved as contacts.
+
+Tasks and contacts are optional: the user can untick them before signing in.
+```
+
+The recording, on builds from `main` with an account that signed in before:
+
+1. Mac: the setup's "What do you use?" with the three Google boxes ticked,
+   then "Add a Google account…" and the whole consent screen, set to English.
+2. Mac, each scope: create, edit and delete an event, answer an invitation,
+   create and delete a calendar; create and complete a task; pick a saved
+   contact and one from "Other contacts" as a guest, and show a birthday.
+3. iPhone: the same sign-in, then one event, one task and one suggested guest.
 
 The scopes the apps ask for are in
 [`scopes.ts`](../packages/google/src/oauth/scopes.ts). Changing them after
-the review means a new one, and the recording has to match the build.
+the review means a new one, with the reason and the recording brought up to
+date.
 
 ## Website
 

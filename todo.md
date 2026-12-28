@@ -14,16 +14,15 @@ to start it (planned 2026-12-27). How the apps are sold is settled:
 The first three items wait on others, so they start first.
 
 - [ ] Google sign-in for everyone (Nik in the Google Cloud console; the
-      steps are in `docs/distribution.md` → Google's verification) — the
-      setup the README describes leaves the OAuth project in Testing,
-      where Google admits only listed test accounts, 100 at most. To
-      publish it, the calendar, tasks and contacts scopes
+      state and the steps are in `docs/distribution.md` → Google's
+      verification) — the project is in production but not verified:
+      sign-in shows Google's warning and admits 100 accounts in all. The
+      calendar, tasks and contacts scopes
       (`packages/google/src/oauth/scopes.ts`) go through Google's
-      verification. Left, in order: read off the console the publishing
-      status, the class of each scope and the OAuth clients; verify
-      `maytide.app` in Search Console and publish the branding; publish
-      the app; then a reason for each scope and one recording of both
-      apps, made on builds that ask for the scopes as they are now.
+      verification. The domain and the branding are verified. Left, in
+      order: publish the branding within seven days; record both apps on
+      builds that ask for the scopes as they are now; submit the scope
+      review with the reason from the doc and the recording's link.
 - [ ] Google's request limits for one shared project — every install
       signs in through the same Google Cloud project. Quiet calendars,
       lists and contacts are now asked less often (`docs/architecture.md`
