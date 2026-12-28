@@ -1,6 +1,6 @@
 # Hook checks
 
-**82 of 187 files with React state are checked at their current version.** Updated 2026-12-28 06:13 UTC.
+**82 of 187 files with React state are checked at their current version.** Updated 2026-12-28 06:18 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#577](https://github.com/nikgraf/calendar/pull/577) Place suggestions come back after a typo is deleted (draft)
 - [#576](https://github.com/nikgraf/calendar/pull/576) Giving up a new event on the Mac makes none and closes nothing, and a double click presses one button (draft)
 - [#575](https://github.com/nikgraf/calendar/pull/575) A Mac without a camera no longer hears that its camera stopped (draft)
 - [#574](https://github.com/nikgraf/calendar/pull/574) The AI Model settings keep what you type, and say Saved only of what was saved (draft)
@@ -119,7 +120,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/MirrorEditSheet.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/calendar/useSlotDrag.ts` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
-| `packages/app-state/src/editorKinds.ts` | [correct](reports/039.md) | 2026-12-28 | `9193e479` |  |
+| `packages/app-state/src/editorKinds.ts` | [correct](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/ios/src/modelChoice.ts` | [rare bug](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/desktop/renderer/calendars/CalendarDialogs.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
@@ -135,7 +136,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/SearchOrAsk.tsx` | checked by its PR | | | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/ios/src/ui/settings/MirrorPage.tsx` | [fixed](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
 | `packages/app-state/src/latest.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
-| `packages/app-state/src/locationField.ts` | [fixed](reports/039.md) | 2026-12-28 | `9193e479` |  |
+| `packages/app-state/src/locationField.ts` | [fixed](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/CalendarPage.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -155,7 +156,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
-| `packages/app-state/src/editorUnsaved.ts` | [rare bug](reports/039.md) | 2026-12-28 | `9193e479` |  |
+| `packages/app-state/src/editorUnsaved.ts` | [rare bug](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/ios/src/ui/settings/MirrorsPage.tsx` | [rare bug](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/ReadCodePage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
