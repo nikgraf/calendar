@@ -568,12 +568,6 @@
     572
   ],
   "running": {
-    "031": {
-      "files": [
-        "packages/app-state/src/hooks.ts"
-      ],
-      "since": "2026-12-28T01:51:06.522Z"
-    },
     "032": {
       "files": [
         "apps/ios/src/ui/settings/useSettingsTransfer.ts"
