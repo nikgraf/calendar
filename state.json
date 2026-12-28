@@ -1079,7 +1079,7 @@
       "verdict": "correct"
     }
   },
-  "last": 51,
+  "last": 52,
   "prs": [
     522,
     531,
@@ -1119,7 +1119,16 @@
     585,
     586
   ],
-  "running": {},
+  "running": {
+    "052": {
+      "files": [
+        "apps/ios/src/ui/assistant/AssistantView.tsx",
+        "apps/ios/src/ui/assistant/AssistantBar.tsx",
+        "apps/ios/src/ui/assistant/TuckAway.tsx"
+      ],
+      "since": "2026-12-28T16:51:13.364Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
