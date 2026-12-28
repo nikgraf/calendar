@@ -359,6 +359,10 @@ export function AssistantView({
   // "What can I say?": the guide in the conversation's place, until an
   // example is picked or a phrase is on its way.
   const [guide, setGuide] = useState(false);
+  if (guide && pending) {
+    // Closed, not only covered: a phrase that failed does not bring it back.
+    setGuide(false);
+  }
   const names = useMemo(
     () => guideNames(containerNames(draftContainers(calendars, taskLists))),
     [calendars, taskLists],
