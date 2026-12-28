@@ -1,6 +1,6 @@
 # Hook checks
 
-**111 of 187 files with React state are checked at their current version.** Updated 2026-12-28 22:23 UTC.
+**111 of 187 files with React state are checked at their current version.** Updated 2026-12-28 22:28 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,7 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
-None.
+- [#590](https://github.com/nikgraf/calendar/pull/590) "What can I say?" on the iPhone closes for good once a phrase is sent (draft)
 
 ## Rare bugs and open questions, your call
 
@@ -150,7 +150,7 @@ None.
 | `apps/desktop/renderer/calendar/assistant/MicButton.tsx` | [fixed](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/calendar/TaskFoldPopover.tsx` | [rare bug](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
-| `apps/ios/src/ui/assistant/AssistantView.tsx` | [fixed](reports/052.md) | 2026-12-28 | `40cecb30` |  |
+| `apps/ios/src/ui/assistant/AssistantView.tsx` | [fixed](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
 | `apps/desktop/renderer/calendar/useLaneDrag.ts` | [correct](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/desktop/renderer/ContactsSection.tsx` | checked by its PR | | | [#587](https://github.com/nikgraf/calendar/pull/587) |
 | `apps/ios/src/ui/RouteFade.tsx` | [correct](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
@@ -158,7 +158,7 @@ None.
 | `packages/app-state/src/draftAtoms.ts` | [correct](reports/047.md) | 2026-12-28 | `cceb4c09` |  |
 | `apps/desktop/renderer/CaptureHint.tsx` | [rare bug](reports/041.md) | 2026-12-28 | `a353c9bb` | [#578](https://github.com/nikgraf/calendar/pull/578) |
 | `apps/desktop/renderer/PrivacySection.tsx` | [fixed](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
-| `apps/ios/src/ui/assistant/AssistantBar.tsx` | [correct](reports/052.md) | 2026-12-28 | `40cecb30` |  |
+| `apps/ios/src/ui/assistant/AssistantBar.tsx` | [correct](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
 | `apps/ios/src/ui/settings/ModelSpikePage.tsx` | [rare bug](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
 | `apps/desktop/renderer/calendar/panel/useStepKeys.ts` | [rare bug](reports/053.md) | 2026-12-28 | `40cecb30` |  |
 | `apps/ios/src/ui/setup/SetupCopied.tsx` | [fixed](reports/050.md) | 2026-12-28 | `93a78a90` | [#585](https://github.com/nikgraf/calendar/pull/585) |
@@ -190,7 +190,7 @@ None.
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `apps/ios/src/onboarding.ts` | [nothing to model](reports/040.md) | 2026-12-28 | `9193e479` |  |
-| `apps/ios/src/ui/assistant/TuckAway.tsx` | [rare bug](reports/052.md) | 2026-12-28 | `40cecb30` |  |
+| `apps/ios/src/ui/assistant/TuckAway.tsx` | [rare bug](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
 | `apps/ios/src/ui/settings/AdvancedPage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | checked by its PR | | | [#566](https://github.com/nikgraf/calendar/pull/566) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |

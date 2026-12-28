@@ -1104,34 +1104,40 @@
     },
     "apps/ios/src/ui/assistant/AssistantView.tsx": {
       "commits": [
-        "40cecb309c0ee8c326075449efbcbfd2a056ebef"
+        "40cecb309c0ee8c326075449efbcbfd2a056ebef",
+        "7d63d19faf86ea457982eef41d381586f3965607"
       ],
       "date": "2026-12-28",
       "job": "052",
       "notes": [
         "In the Create lesson's demo, with the smallest text on the largest iPhone: undo the first step, open \"How it works\", put the step back. Its card is not scrolled into view; scrolling helps. The fix is to drop the hold when the conversation changes."
       ],
+      "pr": 590,
       "report": "reports/052.md",
       "verdict": "fixed"
     },
     "apps/ios/src/ui/assistant/AssistantBar.tsx": {
       "commits": [
-        "40cecb309c0ee8c326075449efbcbfd2a056ebef"
+        "40cecb309c0ee8c326075449efbcbfd2a056ebef",
+        "7d63d19faf86ea457982eef41d381586f3965607"
       ],
       "date": "2026-12-28",
       "job": "052",
+      "pr": 590,
       "report": "reports/052.md",
       "verdict": "correct"
     },
     "apps/ios/src/ui/assistant/TuckAway.tsx": {
       "commits": [
-        "40cecb309c0ee8c326075449efbcbfd2a056ebef"
+        "40cecb309c0ee8c326075449efbcbfd2a056ebef",
+        "7d63d19faf86ea457982eef41d381586f3965607"
       ],
       "date": "2026-12-28",
       "job": "052",
       "notes": [
         "Scroll the form so the pills go away, tap the title, close the keyboard: the pills fade out once more, almost all of it behind the keyboard. Nothing is lost. The fix is one line: start hidden when tucked."
       ],
+      "pr": 590,
       "report": "reports/052.md",
       "verdict": "rare bug"
     }
@@ -1174,7 +1180,8 @@
     584,
     583,
     585,
-    586
+    586,
+    590
   ],
   "running": {
     "052": {
