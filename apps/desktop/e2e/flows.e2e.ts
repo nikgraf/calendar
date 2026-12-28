@@ -3252,6 +3252,58 @@ describe("today's backlog and a long all-day lane", () => {
   });
 });
 
+describe("a task's Done box in its editor", () => {
+  let doneApp: App;
+
+  beforeAll(async () => {
+    doneApp = await launchApp({
+      ...seed,
+      events: [],
+      tasks: [chore('water', 'Water plants', todayLocalIso())],
+    });
+  }, 60_000);
+
+  afterEach(async (context) => {
+    if (context.task.result?.state === 'fail') {
+      await doneApp?.dump(context.task.name);
+    }
+  });
+
+  afterAll(async () => {
+    await doneApp?.stop();
+  });
+
+  // No retry: the task's status carries over from a failed attempt.
+  it('follows the chip beside it, and the chip follows it', { retry: 0 }, async () => {
+    const { cdp } = doneApp;
+    const CHIP = '[data-testid="all-day-task-water"]';
+    const chip = await cdp.locate(CHIP, { avoid: 'button' });
+    await cdp.click(chip.x, chip.y);
+    const boxIs = (checked: string) =>
+      cdp.waitUntil(
+        ($, value: string) =>
+          $.el('[data-testid="task-done"]')?.getAttribute('aria-checked') === value,
+        checked,
+      );
+    await boxIs('false');
+    const tickChip = async (label: 'Complete' | 'Reopen') => {
+      const box = await cdp.locate(`${CHIP} [aria-label="${label} task Water plants"]`);
+      await cdp.click(box.x, box.y);
+    };
+    await tickChip('Complete');
+    await boxIs('true');
+    await tickChip('Reopen');
+    await boxIs('false');
+    await cdp.clickTestId('task-done');
+    await boxIs('true');
+    await cdp.locate(`${CHIP} [aria-label="Reopen task Water plants"]`);
+    // Ticked here, it still hears the chip.
+    await tickChip('Reopen');
+    await boxIs('false');
+    expect((await readTasks(doneApp.userDataDir))[0]?.status).toBe('needsAction');
+  });
+});
+
 describe('a reloaded window', () => {
   let reloadApp: App;
 
