@@ -1,6 +1,6 @@
 # Hook checks
 
-**108 of 187 files with React state are checked at their current version.** Updated 2026-12-28 17:52 UTC.
+**111 of 187 files with React state are checked at their current version.** Updated 2026-12-28 22:23 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -86,8 +86,10 @@ None.
 - `SetupContext.tsx`: Allow Calendar or Reminders, then swipe back while the button still says Asking iOS: the next step opens by itself over the page you went back to. Nothing is lost. The fix is to go on only while the asking page is in front (SetupApple.tsx). ([report](reports/050.md))
 - `useStepKeys.ts`: In an editor with steps, type into an empty field, delete it all, type something else and press ⌘Z twice: the second press shows the step before instead of bringing back the deleted text. ⇧⌘Z returns to the newest step. The fix is to count the field's edits instead of comparing its text with where the typing began. ([report](reports/053.md))
 - `LessonPanel.tsx`: Try something in a lesson, leave its panel open, press Start Over in Settings and try something there again: the lesson stays unticked, also after Done. Opening it anew and trying it ticks it. The fix is to give each opening of a lesson its own key, as the editors have, or to let the panel tick again after a reset. ([report](reports/053.md))
+- `AssistantView.tsx`: In the Create lesson's demo, with the smallest text on the largest iPhone: undo the first step, open "How it works", put the step back. Its card is not scrolled into view; scrolling helps. The fix is to drop the hold when the conversation changes. ([report](reports/052.md))
+- `TuckAway.tsx`: Scroll the form so the pills go away, tap the title, close the keyboard: the pills fade out once more, almost all of it behind the keyboard. Nothing is lost. The fix is one line: start hidden when tucked. ([report](reports/052.md))
 
-## Checked (108)
+## Checked (111)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -148,6 +150,7 @@ None.
 | `apps/desktop/renderer/calendar/assistant/MicButton.tsx` | [fixed](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/calendar/TaskFoldPopover.tsx` | [rare bug](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
+| `apps/ios/src/ui/assistant/AssistantView.tsx` | [fixed](reports/052.md) | 2026-12-28 | `40cecb30` |  |
 | `apps/desktop/renderer/calendar/useLaneDrag.ts` | [correct](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/desktop/renderer/ContactsSection.tsx` | checked by its PR | | | [#587](https://github.com/nikgraf/calendar/pull/587) |
 | `apps/ios/src/ui/RouteFade.tsx` | [correct](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
@@ -155,6 +158,7 @@ None.
 | `packages/app-state/src/draftAtoms.ts` | [correct](reports/047.md) | 2026-12-28 | `cceb4c09` |  |
 | `apps/desktop/renderer/CaptureHint.tsx` | [rare bug](reports/041.md) | 2026-12-28 | `a353c9bb` | [#578](https://github.com/nikgraf/calendar/pull/578) |
 | `apps/desktop/renderer/PrivacySection.tsx` | [fixed](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
+| `apps/ios/src/ui/assistant/AssistantBar.tsx` | [correct](reports/052.md) | 2026-12-28 | `40cecb30` |  |
 | `apps/ios/src/ui/settings/ModelSpikePage.tsx` | [rare bug](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
 | `apps/desktop/renderer/calendar/panel/useStepKeys.ts` | [rare bug](reports/053.md) | 2026-12-28 | `40cecb30` |  |
 | `apps/ios/src/ui/setup/SetupCopied.tsx` | [fixed](reports/050.md) | 2026-12-28 | `93a78a90` | [#585](https://github.com/nikgraf/calendar/pull/585) |
@@ -186,6 +190,7 @@ None.
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `apps/ios/src/onboarding.ts` | [nothing to model](reports/040.md) | 2026-12-28 | `9193e479` |  |
+| `apps/ios/src/ui/assistant/TuckAway.tsx` | [rare bug](reports/052.md) | 2026-12-28 | `40cecb30` |  |
 | `apps/ios/src/ui/settings/AdvancedPage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | checked by its PR | | | [#566](https://github.com/nikgraf/calendar/pull/566) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
@@ -200,12 +205,10 @@ None.
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (79), riskiest first
+## Still to check (76), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/assistant/AssistantView.tsx` | 19 |  |
-| `apps/ios/src/ui/assistant/AssistantBar.tsx` | 17 |  |
 | `apps/ios/src/ui/DraggableEventBlock.tsx` | 16 |  |
 | `packages/app-state/src/captureModel.ts` | 16 |  |
 | `packages/app-state/src/oneWrite.ts` | 15 |  |
@@ -255,7 +258,6 @@ None.
 | `apps/desktop/renderer/update.ts` | 4 |  |
 | `apps/desktop/renderer/useMediaQuery.ts` | 4 |  |
 | `apps/ios/app/editor.tsx` | 4 |  |
-| `apps/ios/src/ui/assistant/TuckAway.tsx` | 4 |  |
 | `apps/ios/src/ui/BirthdayDetail.tsx` | 4 |  |
 | `apps/ios/src/ui/FlashView.tsx` | 4 |  |
 | `apps/ios/src/ui/invitation/invitationRequests.ts` | 4 |  |
