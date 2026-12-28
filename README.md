@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **033**: `SpeechSpikePage.tsx`, `TimeZonesPage.tsx`, `AdvancedPage.tsx`, `ReadCodePage.tsx` (since 2026-12-28 02:51 UTC)
+- **034**: `ModelSection.tsx`, `ContactsSection.tsx` (since 2026-12-28 02:51 UTC)
 
 ## Pull requests waiting for you
 
