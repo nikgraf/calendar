@@ -26,13 +26,25 @@ The first three items wait on others, so they start first.
       today), so the screen asks for less; and a contact address at
       maytide.app in `PRIVACY.md` in place of the Gmail one.
 - [ ] Google's request limits for one shared project — every install
-      signs in through the same Google Cloud project, and each polls
-      every 90 seconds (`docs/architecture.md` → Sync engine). Not
-      measured: the requests one pass makes for an account with its
-      calendars, lists and contacts, and the project's limits a minute
-      and a day. Measure a pass, work out how many Macs left running
-      the limits carry, and ask Google for more before the beta if it
-      is few.
+      signs in through the same Google Cloud project. Quiet calendars,
+      lists and contacts are now asked less often (`docs/architecture.md`
+      → Sync engine), which is not yet measured. Left:
+  - [ ] Count the requests an install makes in a day with real accounts
+        (a counter in the Google clients, shown in the diagnostics), and
+        work out how many installs the limits carry: Calendar allows
+        10,000 requests a minute for the project, Tasks 50,000 a day.
+  - [ ] Ask Google for a higher Tasks limit before the beta (Nik, in
+        the Cloud console). It is the first limit a few hundred
+        installs reach.
+  - [ ] Probe whether Google answers an unchanged list with `304` for
+        `If-None-Match`, and whether that counts against the limits.
+  - [ ] Probe Google's CalDAV endpoint for one cheap "anything changed"
+        marker per account in place of a request per calendar.
+  - [ ] An event whose alert is due soon keeps its calendar asked often,
+        so a move made elsewhere reaches the alert.
+  - [ ] Later, if the limits still bind: push notifications from Google
+        through a relay that only says "this account changed" and never
+        sees calendar data. It needs a server, which Maytide has none of.
 - [ ] The name and the store (Nik, no PR) — a trademark search for
       Maytide before money goes into the launch; in App Store Connect
       the agreement for paid apps with tax and bank details, and the

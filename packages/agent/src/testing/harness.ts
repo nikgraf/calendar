@@ -390,6 +390,7 @@ export const makeWorld = (
       return {
         calendarRemoved: () => Effect.void,
         exclusive: (effect) => effect,
+        keepFresh: () => Effect.void,
         requestSync: pass,
         requestSyncNow: pass,
         start: Effect.void,

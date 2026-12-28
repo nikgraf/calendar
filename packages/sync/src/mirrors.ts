@@ -55,6 +55,7 @@ import {
   type MirrorDestination,
 } from './mirrorDestination.ts';
 import {
+  MIRROR_FRESHNESS_MS,
   type MirrorBlock,
   mirrorGate,
   resolveMirror,
@@ -420,11 +421,50 @@ const make: Effect.Effect<MirrorsShape, never, MakeServices> = Effect.gen(functi
       ),
     );
 
+  /**
+   * The Google calendars and task lists the enabled mirrors read or write
+   * go to the engine: `mirrorGate` trusts only what was pulled within
+   * `MIRROR_FRESHNESS_MS`, and a quiet scope is asked less often than
+   * that on its own (pacing.ts).
+   */
+  const keepSourcesFresh = Effect.gen(function* () {
+    const locals = yield* readMirrorLocals;
+    const calendars: Array<{ readonly accountId: string; readonly calendarId: string }> = [];
+    const taskAccounts = new Set<string>();
+    for (const definition of yield* readMirrors) {
+      if (!(locals[definition.id]?.enabled ?? false)) {
+        continue;
+      }
+      const resolved = yield* resolveMirror(definition);
+      if ('block' in resolved) {
+        continue;
+      }
+      for (const source of [...resolved.value.sources, resolved.value.destination]) {
+        if (source.provider === 'google') {
+          calendars.push({ accountId: source.account.id, calendarId: source.calendar.id });
+        } else if (source.provider === 'googleTasks') {
+          taskAccounts.add(source.account.id);
+        }
+      }
+    }
+    yield* (yield* SyncEngine).keepFresh({
+      calendars,
+      taskAccounts: [...taskAccounts],
+      withinMs: MIRROR_FRESHNESS_MS,
+    });
+  });
+
   const pass = (options: {
     readonly budget?: Duration.Input | undefined;
     readonly force: boolean;
   }) =>
     Effect.gen(function* () {
+      // Not in a background launch: naming a calendar the cut-short pull
+      // did not reach asks for another pass, with no bound on its time,
+      // and the mirrors would wait behind it past their budget.
+      if (options.budget === undefined) {
+        yield* keepSourcesFresh;
+      }
       const started = yield* Clock.currentTimeMillis;
       const deadlineMs =
         options.budget === undefined

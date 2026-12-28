@@ -24,6 +24,7 @@ export * from './searchIndex.ts';
 export * from './addAccount.ts';
 export * from './importedVisibility.ts';
 export * from './notificationSettings.ts';
+export { UNPACED } from './pacing.ts';
 export * from './platformSettings.ts';
 export * from './settingsExport.ts';
 export * from './settingsImport.ts';

@@ -73,6 +73,7 @@ const remindersSetup = (client: RemindersClientShape) => {
     Layer.succeed(SyncEngine, {
       calendarRemoved: () => Effect.void,
       exclusive: (effect) => effect,
+      keepFresh: () => Effect.void,
       requestSync: Effect.sync(syncAll),
       requestSyncNow: Effect.sync(syncAll),
       start: Effect.void,

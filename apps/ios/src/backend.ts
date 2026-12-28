@@ -32,6 +32,8 @@ import {
   SearchIndex,
   SyncEngine,
   SyncInterval,
+  SyncPaces,
+  UNPACED,
 } from '@calendar/sync';
 import { layer as sqliteLayer } from '@effect/sql-sqlite-react-native/SqliteClient';
 import Constants from 'expo-constants';
@@ -126,7 +128,13 @@ const platformLayer = Layer.mergeAll(
         ...(liveClientSecret ? { clientSecret: liveClientSecret } : {}),
       })
     : GoogleOAuthConfig.layer({ clientId: iosClientId ?? 'unconfigured' }),
-  syncIntervalMs > 0 ? Layer.succeed(SyncInterval, Duration.millis(syncIntervalMs)) : Layer.empty,
+  // The live suite's shorter poll, which asks Google for everything each time.
+  syncIntervalMs > 0
+    ? Layer.mergeAll(
+        Layer.succeed(SyncInterval, Duration.millis(syncIntervalMs)),
+        Layer.succeed(SyncPaces, UNPACED),
+      )
+    : Layer.empty,
 );
 
 // The mirrors sit above the engine: they write under its gate and react to its passes.

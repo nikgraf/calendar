@@ -145,13 +145,43 @@ when their stored shape changes.
 ## Sync engine
 
 [SyncEngine](../packages/sync/src/engine.ts) serializes passes and **pushes
-before pulling**. It polls every 90 seconds. Wake, focus and foreground events
+before pulling**. A pass runs every 90 seconds. Wake, focus and foreground events
 can request earlier passes, throttled by [syncKicker](../packages/sync/src/syncKicker.ts).
 These requests, a new account and a connected Apple account use `requestSync`
 or `requestSyncNow`: one pass runs and one more waits at most. `requestSyncNow`
-first makes changes waiting out a backoff due. The poll, Sync now and
+first makes changes waiting out a backoff due. The timer's pass, Sync now and
 invitation answers run their pass and wait for it.
 A pass must stop writing if its account was removed while a request was pending.
+
+A pass sends every queued change and reads Apple's stores, but asks Google
+only for what is due ([pacing.ts](../packages/sync/src/pacing.ts)). Every
+install shares one Google Cloud project and its request limits, so a quiet
+scope is asked less often:
+
+| Scope                                         | Soonest    | Latest     |
+| --------------------------------------------- | ---------- | ---------- |
+| The calendar list, and each calendar's events | 90 seconds | 15 minutes |
+| All task lists of an account, as one          | 90 seconds | 30 minutes |
+| Saved and other contacts, each                | 15 minutes | 6 hours    |
+
+A scope waits a quarter of the time since it last changed, within these
+bounds. A change it brings, and a change of ours sent to it, start it at
+the soonest again. It is always read when:
+
+- it was never read, or its sync state is missing or not `idle` (a failed or cut-short pull, a calendar that came back);
+- a queued change writes to it, or one left the queue since the last pass, however it left;
+- the pass reads everything (`syncAll`): Sync now, an invitation answer, a new calendar and the background refresh;
+- the person came back to the app (`requestSyncNow`) and it was last read at least its soonest time ago. One read more recently is read by the first pass after it is that old;
+- a mirror uses it. Mirrors name their calendars and task accounts with `keepFresh`. Those are read within half of the mirrors' five minutes, and at once when a new mirror names older data. A background launch's mirror run names nothing: a pass it asked for would outlast its budget;
+- a pass that reads everything, or one for a return to the app, failed on it or ended before it. The engine keeps when each was last asked for, and whichever pass comes next reads what was not read since.
+
+The calendar palette is read only when a calendar-list page has an entry to
+color. Pacing state lives in memory, so every launch reads everything once.
+The live suites' shorter interval (`CALENDAR_SYNC_INTERVAL_MS`,
+`EXPO_PUBLIC_CALENDAR_SYNC_INTERVAL_MS`) also switches pacing off.
+While the app stays open and untouched, a change made elsewhere to a quiet
+calendar can take up to its latest time to show. Reads through the agent
+gateway see the same data.
 
 - **Events:** fetch full history first, then use one sync token per calendar. Commit one page at a time and yield between pages. Save the new token and prune stale synced rows only after the full list succeeds. Never remove pending work. If a token expires, fetch full history again.
 - **Calendar removal:** a single `404` is inconclusive. Refresh the calendar list in full. When a calendar disappears, remove its rows and sync state together so a returning calendar starts fresh.

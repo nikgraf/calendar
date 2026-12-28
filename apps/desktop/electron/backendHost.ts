@@ -26,6 +26,8 @@ import {
   SearchIndex,
   SyncEngine,
   SyncInterval,
+  SyncPaces,
+  UNPACED,
 } from '@calendar/sync';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { app, powerMonitor } from 'electron';
@@ -84,7 +86,7 @@ export const startBackendHost = (controls: Effect.Effect<HostHandlers>): Backend
   const invalidations = makeInvalidationBus();
 
   // The live e2e suite shortens the poll so a pull lands inside a test's
-  // timeout; nothing else sets it.
+  // timeout, and asks Google for everything at each one; nothing else sets it.
   const syncIntervalMs = Number(process.env['CALENDAR_SYNC_INTERVAL_MS']);
   const platformLayer = Layer.mergeAll(
     desktopGoogleLayer,
@@ -92,7 +94,12 @@ export const startBackendHost = (controls: Effect.Effect<HostHandlers>): Backend
       clientId: oauth?.clientId ?? 'unconfigured',
       ...(oauth?.clientSecret ? { clientSecret: oauth.clientSecret } : {}),
     }),
-    syncIntervalMs > 0 ? Layer.succeed(SyncInterval, Duration.millis(syncIntervalMs)) : Layer.empty,
+    syncIntervalMs > 0
+      ? Layer.mergeAll(
+          Layer.succeed(SyncInterval, Duration.millis(syncIntervalMs)),
+          Layer.succeed(SyncPaces, UNPACED),
+        )
+      : Layer.empty,
   );
 
   const dbLayer = reposLayer.pipe(

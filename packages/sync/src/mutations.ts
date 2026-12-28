@@ -1188,6 +1188,8 @@ const make: Effect.Effect<
       ),
     );
 
+  // What the drain sent since the sync engine last asked (`takeSent`).
+  let sent: Array<PendingOp> = [];
   const processPendingOps: Effect.Effect<void> = gate
     .withPermits(1)(
       Effect.gen(function* () {
@@ -1208,6 +1210,7 @@ const make: Effect.Effect<
             yield* finishDiscard(op.id);
             continue;
           }
+          sent.push(op);
           const outcome = yield* applyOp(op);
           if (outcome === 'done') {
             yield* finish(op);
@@ -2489,6 +2492,12 @@ const make: Effect.Effect<
           yield* wake(queued);
         }
       }),
+
+    takeSent: Effect.sync(() => {
+      const taken = sent;
+      sent = [];
+      return taken;
+    }),
 
     updateEvent: ({ accountId, calendarId, changes, eventId }) =>
       Effect.gen(function* () {
