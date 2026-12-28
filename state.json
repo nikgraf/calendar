@@ -541,7 +541,7 @@
       "verdict": "correct"
     }
   },
-  "last": 32,
+  "last": 33,
   "prs": [
     522,
     531,
@@ -568,7 +568,17 @@
     568,
     572
   ],
-  "running": {},
+  "running": {
+    "033": {
+      "files": [
+        "apps/ios/src/ui/settings/SpeechSpikePage.tsx",
+        "apps/ios/src/ui/settings/TimeZonesPage.tsx",
+        "apps/ios/src/ui/settings/AdvancedPage.tsx",
+        "apps/ios/src/ui/settings/ReadCodePage.tsx"
+      ],
+      "since": "2026-12-28T02:51:07.645Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
