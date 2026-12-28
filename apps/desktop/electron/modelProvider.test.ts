@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GENERAL_FINDER_SCHEMA } from '@calendar/ai';
@@ -40,7 +40,7 @@ const launch = async (stored?: Record<string, unknown>) => {
   provider.initModelProvider(dir);
   const file = () =>
     JSON.parse(readFileSync(join(dir, 'model-provider.json'), 'utf8')) as Record<string, unknown>;
-  return { file, provider };
+  return { dir, file, provider };
 };
 
 describe('model provider settings', () => {
@@ -122,6 +122,30 @@ describe('model provider settings', () => {
     expect(provider.getModelProvider()).toEqual(before);
     // The refusal does not hold up the next change.
     expect((await provider.setModelProvider({ model: 'qwen3' })).model).toBe('qwen3');
+  });
+
+  it('the kind chosen already, chosen again, tells no window: fields being typed in stay', async () => {
+    const { provider } = await launch();
+    const told = vi.spyOn(provider.providerChanges, 'publish');
+    await provider.setModelProvider({ kind: 'ollama' });
+    await provider.setModelProvider({ baseUrl: 'http://studio.local:11434', model: 'gemma4:e2b' });
+    expect(told).toHaveBeenCalledTimes(2);
+    const again = await provider.setModelProvider({ kind: 'ollama' });
+    expect(again).toMatchObject({ baseUrl: 'http://studio.local:11434', model: 'gemma4:e2b' });
+    expect(told).toHaveBeenCalledTimes(2);
+  });
+
+  it('a change that cannot be written leaves the settings as they were, and can be made again', async () => {
+    const { dir, file, provider } = await launch();
+    // A file where the settings' folder was: nothing can be written there.
+    rmSync(dir, { recursive: true });
+    writeFileSync(dir, '');
+    await expect(provider.setModelProvider({ kind: 'ollama' })).rejects.toThrow();
+    expect(provider.getModelProvider().kind).toBe('own');
+    rmSync(dir);
+    await provider.setModelProvider({ kind: 'ollama' });
+    expect(provider.getModelProvider().kind).toBe('ollama');
+    expect(file()).toMatchObject({ kind: 'ollama' });
   });
 });
 

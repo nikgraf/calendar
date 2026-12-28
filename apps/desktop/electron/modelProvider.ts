@@ -101,7 +101,7 @@ export const initModelProvider = (userData: string): void => {
   }
 };
 
-const persist = () => {
+const persist = (settings: StoredSettings) => {
   if (!storePath) {
     return;
   }
@@ -109,7 +109,7 @@ const persist = () => {
   // leave a truncated file that reads as the own model with the endpoint lost.
   mkdirSync(dirname(storePath), { recursive: true });
   const temp = `${storePath}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify({ ...stored, jobs: ALL_JOBS }, null, 2)}\n`, {
+  writeFileSync(temp, `${JSON.stringify({ ...settings, jobs: ALL_JOBS }, null, 2)}\n`, {
     mode: 0o600,
   });
   renameSync(temp, storePath);
@@ -151,7 +151,7 @@ const applyChanges = async (next: unknown): Promise<ModelProviderView> => {
   if (!isRecord(next)) {
     throw new Error('model provider: invalid changes');
   }
-  let draft: StoredSettings = { ...stored };
+  let draft = stored;
   if ('kind' in next) {
     if (!isKind(next['kind'])) {
       throw new Error('model provider: invalid kind');
@@ -188,8 +188,14 @@ const applyChanges = async (next: unknown): Promise<ModelProviderView> => {
       throw new Error('model provider: invalid API key');
     }
   }
+  // The kind chosen already, pressed again: telling the windows would fill
+  // the fields again, over what is typed in them and not saved yet.
+  if (draft === stored) {
+    return getModelProvider();
+  }
+  // Written first: a change that cannot be kept leaves the settings as they were.
+  persist(draft);
   stored = draft;
-  persist();
   const view = getModelProvider();
   providerChanges.publish(view);
   return view;
@@ -217,8 +223,9 @@ const reEncryptKey = async (ciphertext: string, key: string): Promise<void> => {
   try {
     const fresh = await encryptKey(key);
     if (stored.apiKey === ciphertext) {
-      stored = { ...stored, apiKey: fresh };
-      persist();
+      const next = { ...stored, apiKey: fresh };
+      persist(next);
+      stored = next;
     }
   } catch {
     // The old ciphertext still decrypts; the next use tries again.

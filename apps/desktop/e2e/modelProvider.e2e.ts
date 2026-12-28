@@ -636,6 +636,41 @@ describe('A model server', () => {
     await app.closeSettings();
   });
 
+  it('keeps what is typed when the chosen kind is pressed again, and says Saved only of what was saved', async () => {
+    const settings = await app.openSettings('model');
+    await settings.waitUntil(($) => $.has('[data-testid="model-section"]'));
+    const typed = `http://localhost:${String(ollama.port)}`;
+    await typeUrl(settings, typed);
+    await settings.clickTestId('model-kind-ollama');
+    // The server has answered a test by the time the field is read: longer than the press takes to land.
+    await settings.clickTestId('model-test');
+    await settings.waitUntil(
+      ($) => $.text('[data-testid="model-test-result"]') === 'Reachable · 1 model',
+    );
+    expect(await settings.evaluate(($) => $.value('[data-testid="model-url"]'))).toBe(typed);
+    await settings.clickTestId('model-save');
+    await settings.waitUntil(($) => $.has('[data-testid="model-saved"]'));
+
+    // Another kind starts from its defaults, which nobody saved.
+    await settings.clickTestId('model-kind-openai');
+    await settings.waitUntil(
+      ($) => $.value('[data-testid="model-url"]') === 'http://localhost:1234/v1',
+    );
+    expect(await settings.evaluate(($) => $.has('[data-testid="model-saved"]'))).toBe(false);
+
+    // Back to Ollama for the tests below.
+    await settings.clickTestId('model-kind-ollama');
+    await settings.waitUntil(
+      ($) => $.value('[data-testid="model-url"]') === 'http://localhost:11434',
+    );
+    await typeUrl(settings, `http://127.0.0.1:${String(ollama.port)}`);
+    await settings.evaluate(($) => $.el<HTMLInputElement>('[data-testid="model-name"]')!.select());
+    await settings.type('[data-testid="model-name"]', MODEL);
+    await settings.clickTestId('model-save');
+    await settings.waitUntil(($) => $.has('[data-testid="model-saved"]'));
+    await app.closeSettings();
+  });
+
   it("offers find a time's sentence only while the server has the model", async () => {
     // Review: a fresh Ollama lists no models at all, which used to read as ready.
     ollama.tags = [];

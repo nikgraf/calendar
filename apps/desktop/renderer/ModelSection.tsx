@@ -43,6 +43,12 @@ type Probe =
       readonly unauthorized?: boolean | undefined;
     };
 
+const sameView = (left: ModelProviderView, right: ModelProviderView): boolean =>
+  left.baseUrl === right.baseUrl &&
+  left.hasApiKey === right.hasApiKey &&
+  left.kind === right.kind &&
+  left.model === right.model;
+
 const sameInputs = (left: ProbeInputs, right: ProbeInputs): boolean =>
   left.baseUrl === right.baseUrl && left.kind === right.kind && left.apiKey === right.apiKey;
 
@@ -68,7 +74,9 @@ export function ModelSection() {
   const [probe, setProbe] = useState<Probe>({ kind: 'idle' });
   // Only the latest probe's answer is taken.
   const probeId = useRef(0);
-  const [saved, setSaved] = useState(false);
+  // What the last save stored: "Saved" is said beside that alone, not beside
+  // the defaults another kind starts from.
+  const [saved, setSaved] = useState<ModelProviderView | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Each new view (the first, one saved here or in another window) fills
   // the fields again, while rendering: none is ever drawn beside the last
@@ -131,14 +139,15 @@ export function ModelSection() {
 
   const save = async () => {
     setError(null);
-    setSaved(false);
+    setSaved(null);
     try {
-      await window.calendarBridge.modelProviderSet({
-        ...(apiKey ? { apiKey } : {}),
-        baseUrl,
-        model,
-      });
-      setSaved(true);
+      setSaved(
+        await window.calendarBridge.modelProviderSet({
+          ...(apiKey ? { apiKey } : {}),
+          baseUrl,
+          model,
+        }),
+      );
     } catch (error) {
       setError(errorMessage(error));
     }
@@ -272,7 +281,7 @@ export function ModelSection() {
                     ? 'The server refused the API key'
                     : `Not reachable${shownProbe.error ? ` — ${shownProbe.error}` : ''}`}
               </span>
-            ) : saved && !dirty ? (
+            ) : saved !== null && sameView(saved, view) && !dirty ? (
               <span className="text-xs text-ink-secondary" data-testid="model-saved">
                 Saved
               </span>
