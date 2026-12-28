@@ -1,7 +1,7 @@
 import { AUTOMATIC, languageOptions, listenedLocale, OFF, secondAfter } from '@calendar/ai';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { loadSpeechModule } from '../../../modules/maytide-speech/index.ts';
-import { deviceLocale, dictationLocale } from '../../appleSpeech.ts';
+import { deviceLocale } from '../../appleSpeech.ts';
 import { dictationLanguage, secondLanguage } from '../../dictationLanguages.ts';
 import { CheckRow, Section, SettingsPage } from '../GroupedList.tsx';
 
@@ -51,11 +51,16 @@ export const useSpeechLanguages = (
 export const languageLabel = (locale: string): string =>
   loadSpeechModule()?.languageName?.(locale) ?? locale;
 
-/** The language dictation listens in, Settings › Dictation's choice made reactive. */
-export const useDictationLocale = (): string => {
-  useSyncExternalStore(dictationLanguage.subscribe, dictationLanguage.get);
-  return dictationLocale();
-};
+/**
+ * The language dictation listens in, Settings › Dictation's choice made
+ * reactive. It is worked out from the value the subscription gives: the
+ * React Compiler keeps the first answer of a function without arguments.
+ */
+export const useDictationLocale = (): string =>
+  listenedLocale(
+    useSyncExternalStore(dictationLanguage.subscribe, dictationLanguage.get),
+    deviceLocale(),
+  );
 
 /** Picks the language listened in; a second picked in that language goes back to Automatic. */
 const pickLanguage = (language: string) => {
