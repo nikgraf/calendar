@@ -315,9 +315,19 @@ These choices still shape Maytide. For how they work, see the
   Our own writes, a return to the app, Sync now and a mirror's sources are
   read sooner. Rejected: one longer timer, which slows active calendars too;
   reading only on wake and focus, which leaves an open window stale without
-  limit; a push relay, which needs a server. Open: the request count is not
-  measured, Tasks' 50,000 a day needs a higher limit from Google, and an
-  alert due soon does not keep its calendar read often.
+  limit; a push relay, which needs a server. Open: Tasks' 50,000 a day needs
+  a higher limit from Google, and an alert due soon does not keep its
+  calendar read often.
+- **Each app counts the requests Google answered** (2026-12-28, #591). What one
+  install takes of the project's request limits was unknown, so each app keeps
+  a count per API and per day and shows a week of them in its diagnostics. A
+  day is Google's, from midnight Pacific Time, when its daily limits start
+  over, so a count can be held against a limit. Every answer counts, a refusal
+  included; a request without an answer and a token refresh do not. Maytide
+  sends the counts nowhere. Rejected: the device's own day; a count kept in
+  memory, which loses a closed app's day; counting in the HTTP client by URL.
+  Open: nobody has read a full day off real accounts yet, and the busiest
+  minute is not kept.
 
 ## Calendar: editing, gestures, views
 
