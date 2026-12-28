@@ -218,9 +218,25 @@ export function AccountPage() {
         >
           <ActionRow
             disabled={busy}
-            onPress={() => void addAccount({ loginHint: account.email })}
+            onPress={() => void addAccount({ loginHint: account.email, tasks: true })}
             testID={`allow-tasks-${account.id}`}
             title="Allow Google Tasks…"
+          />
+        </Section>
+      )}
+
+      {account.contactsEnabled || account.status !== 'ok' ? null : (
+        // Contacts left out at sign-in: signing in again re-consents and
+        // upgrades the account in place.
+        <Section
+          footer="This account has not allowed Google Contacts. Sign in once more for guest suggestions and birthdays from it."
+          header="Contacts"
+        >
+          <ActionRow
+            disabled={busy}
+            onPress={() => void addAccount({ contacts: true, loginHint: account.email })}
+            testID={`allow-contacts-${account.id}`}
+            title="Allow Google Contacts…"
           />
         </Section>
       )}

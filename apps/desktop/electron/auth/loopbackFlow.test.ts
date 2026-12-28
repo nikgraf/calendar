@@ -1,5 +1,7 @@
 import { TokenSet } from '@calendar/core';
 import {
+  CONTACTS_SCOPES,
+  grantsContacts,
   SignInFailedError,
   signInRefused,
   TASKS_SCOPE,
@@ -46,7 +48,11 @@ const exchangeOk: TokenManagerShape['exchangeCode'] = () =>
 /** Starts a sign-in and waits for the browser to be sent to Google. */
 const start = async (
   exchange: TokenManagerShape['exchangeCode'] = exchangeOk,
-  options: { readonly loginHint?: string; readonly tasks?: boolean } = {},
+  options: {
+    readonly contacts?: boolean;
+    readonly loginHint?: string;
+    readonly tasks?: boolean;
+  } = {},
 ) => {
   opened.length = 0;
   const outcome = Effect.runPromiseExit(
@@ -212,5 +218,20 @@ describe('runGoogleSignIn', () => {
     const scope = withoutTasks.auth.searchParams.get('scope') ?? '';
     expect(scope).not.toContain(TASKS_SCOPE);
     expect(scope.split(' ')).toContain('https://www.googleapis.com/auth/calendar');
+  });
+
+  it('asks for the contacts scopes unless the setup unticked Google Contacts', async () => {
+    const withContacts = await start();
+    expect(grantsContacts((withContacts.auth.searchParams.get('scope') ?? '').split(' '))).toBe(
+      true,
+    );
+    cancelGoogleSignIn();
+    await withContacts.outcome;
+
+    const withoutContacts = await start(exchangeOk, { contacts: false });
+    const scopes = (withoutContacts.auth.searchParams.get('scope') ?? '').split(' ');
+    expect(scopes.filter((scope) => CONTACTS_SCOPES.includes(scope))).toEqual([]);
+    expect(scopes).toContain(TASKS_SCOPE);
+    expect(scopes).toContain('https://www.googleapis.com/auth/calendar');
   });
 });

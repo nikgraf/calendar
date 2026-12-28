@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { CheckRow, Rows } from '../GroupedList.tsx';
 import { type ThemeColors, useStyles } from '../theme.ts';
-import { type SetupSources as Sources, useSetup } from './SetupContext.tsx';
+import { type SetupSources as Sources, signsInToGoogle, useSetup } from './SetupContext.tsx';
 import { SetupButton, SetupNote, SetupScreen } from './SetupScreen.tsx';
 
 const ROWS: ReadonlyArray<{
@@ -20,6 +20,11 @@ const ROWS: ReadonlyArray<{
     title: 'Google Tasks',
   },
   {
+    key: 'googleContacts',
+    subtitle: 'Same sign-in, for guest suggestions and birthdays',
+    title: 'Google Contacts',
+  },
+  {
     key: 'appleCalendar',
     subtitle: 'The Calendar app’s calendars: iCloud, Exchange, subscriptions',
     title: 'Apple Calendar',
@@ -32,7 +37,7 @@ const ROWS: ReadonlyArray<{
 ];
 
 /**
- * "What do you use?": four check rows, one short screen per tick after
+ * "What do you use?": five check rows, one short screen per tick after
  * it. Nothing ticked goes straight to the calendar; the Getting started
  * card's first row brings a person back here.
  */
@@ -53,17 +58,23 @@ export function SetupSources() {
     >
       <View style={styles.card}>
         <Rows first>
-          {ROWS.map((row) => (
-            <CheckRow
-              checked={sources[row.key]}
-              key={row.key}
-              kind="checkbox"
-              onPress={() => toggle(row.key)}
-              subtitle={row.subtitle}
-              testID={`setup-source-${row.key}${sources[row.key] ? '-on' : ''}`}
-              title={row.title}
-            />
-          ))}
+          {ROWS.map((row) => {
+            // Contacts come with a Google sign-in: no sign-in, nothing to tick.
+            const offered = row.key !== 'googleContacts' || signsInToGoogle(sources);
+            const checked = offered && sources[row.key];
+            return (
+              <CheckRow
+                checked={checked}
+                disabled={!offered}
+                key={row.key}
+                kind="checkbox"
+                onPress={() => toggle(row.key)}
+                subtitle={row.subtitle}
+                testID={`setup-source-${row.key}${checked ? '-on' : ''}`}
+                title={row.title}
+              />
+            );
+          })}
         </Rows>
       </View>
       <SetupNote>

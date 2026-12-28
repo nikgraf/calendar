@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: December 25, 2026_
+_Last updated: December 28, 2026_
 
 Maytide has no server of its own. The app talks directly from your device to Google and Apple.
 We do not collect, sell, share or transfer your personal data. The app has no
@@ -13,7 +13,7 @@ When you connect Google, Maytide asks for access to:
 
 - **Calendar:** list, create, rename, recolor and delete calendars, unsubscribe from them, view and edit events, move or delete them, and suggest guests. Google's one permission for this also covers sharing settings, which Maytide never changes.
 - **Tasks, if selected:** view and edit task lists and tasks.
-- **Contacts and other contacts:** read names, email addresses and birthdays for guest suggestions and birthday reminders. Maytide cannot edit your contacts.
+- **Contacts and other contacts, if selected:** read names, email addresses and birthdays for guest suggestions and birthday reminders. Maytide cannot edit your contacts.
 - **Profile:** show your name, email address and picture so you can identify the account.
 
 With your permission, Maytide also reads and edits Apple Calendar events and
@@ -128,4 +128,4 @@ leaves its data folder in `~/Library/Application Support/`.
 We are Naisho GmbH, Zollergasse 2/18, 1070 Vienna, Austria. We are responsible for
 any personal data we process, as the controller under the GDPR.
 
-Questions? Email [naisho.calendar.dev@gmail.com](mailto:naisho.calendar.dev@gmail.com).
+Questions? Email [maytide@naisho.org](mailto:maytide@naisho.org).

@@ -138,6 +138,7 @@ export const seedFixtureAccounts = (
   });
 
 export type FixtureSignIn = (options: {
+  readonly contacts?: boolean | undefined;
   readonly loginHint?: string | undefined;
   readonly tasks?: boolean | undefined;
 }) => Effect.Effect<SignInResult, SignInFailedError>;
@@ -146,13 +147,13 @@ export type FixtureSignIn = (options: {
  * A sign-in against the fixture, for `addAccount` under the
  * fake API: a reconnect (`loginHint`) signs that address in, otherwise
  * the fixture's `signIn` account or its first one. The tokens carry the
- * scopes the sign-in asked for, so an unticked Tasks box gives an account
- * without tasks, as Google's consent would. One per app, made once: it
+ * scopes the sign-in asked for, so an unticked Tasks or Contacts box gives
+ * an account without them, as Google's consent would. One per app, made once: it
  * remembers the failure `failsFirst` asks for.
  */
 export const makeFixtureSignIn = (fixture: GoogleFixture): FixtureSignIn => {
   let fails = fixture.signIn?.failsFirst === true;
-  return ({ loginHint, tasks = true }) =>
+  return ({ contacts = true, loginHint, tasks = true }) =>
     Effect.suspend(() => {
       if (fails) {
         fails = false;
@@ -167,7 +168,10 @@ export const makeFixtureSignIn = (fixture: GoogleFixture): FixtureSignIn => {
             : {}),
           email,
         },
-        tokens: TokenSet.make({ ...FIXTURE_TOKENS, scopes: [...googleScopes({ tasks })] }),
+        tokens: TokenSet.make({
+          ...FIXTURE_TOKENS,
+          scopes: [...googleScopes({ contacts, tasks })],
+        }),
       });
     });
 };

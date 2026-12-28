@@ -1,6 +1,7 @@
 import {
   appleCalendarStatusCopy,
   contactsStatusCopy,
+  googleAsksCopy,
   remindersStatusCopy,
   useAccounts,
   useAction,
@@ -30,10 +31,11 @@ import { onSetupRequested } from './setupRequests.ts';
 
 const SETTINGS_PATH = 'System Settings › Privacy & Security';
 
-/** What "What do you use?" offers; Google Calendar and Tasks share a sign-in. */
+/** What "What do you use?" offers; Google Calendar, Tasks and Contacts share a sign-in. */
 interface Sources {
   readonly appleCalendar: boolean;
   readonly googleCalendar: boolean;
+  readonly googleContacts: boolean;
   readonly googleTasks: boolean;
   readonly reminders: boolean;
 }
@@ -41,16 +43,21 @@ interface Sources {
 const DEFAULT_SOURCES: Sources = {
   appleCalendar: true,
   googleCalendar: true,
+  googleContacts: true,
   googleTasks: true,
   reminders: false,
 };
+
+/** Whether the ticks lead through a Google sign-in. Contacts alone do not: they ride on one. */
+const signsInToGoogle = (sources: Sources): boolean =>
+  sources.googleCalendar || sources.googleTasks;
 
 type Step = 'appleCalendar' | 'copied' | 'copy' | 'google' | 'reminders' | 'sources' | 'welcome';
 
 /** The steps after "What do you use?", one per ticked source. */
 const stepsFor = (sources: Sources): ReadonlyArray<Step> => [
   'sources',
-  ...(sources.googleCalendar || sources.googleTasks ? ['google' as const] : []),
+  ...(signsInToGoogle(sources) ? ['google' as const] : []),
   ...(sources.appleCalendar ? ['appleCalendar' as const] : []),
   ...(sources.reminders ? ['reminders' as const] : []),
 ];
@@ -215,7 +222,7 @@ function SetupPanel({
             step={position('google')}
             title="Google"
           >
-            <GoogleStep tasks={sources.googleTasks} />
+            <GoogleStep contacts={sources.googleContacts} tasks={sources.googleTasks} />
           </StepFrame>
         ) : step === 'appleCalendar' ? (
           // Keyed: the two Apple steps are separate asks, and a refusal
@@ -393,6 +400,11 @@ const SOURCE_ROWS: ReadonlyArray<{
     title: 'Google Tasks',
   },
   {
+    key: 'googleContacts',
+    subtitle: 'Same sign-in, for guest suggestions and birthdays',
+    title: 'Google Contacts',
+  },
+  {
     key: 'appleCalendar',
     subtitle: 'The Calendar app’s calendars: iCloud, Exchange, subscriptions',
     title: 'Apple Calendar',
@@ -410,20 +422,28 @@ function SourcesStep({
   return (
     <>
       <div className="flex flex-col divide-y divide-hairline rounded-xl bg-surface-subtle">
-        {SOURCE_ROWS.map((row) => (
-          <label className="flex cursor-pointer items-center gap-3 px-4 py-3" key={row.key}>
-            <input
-              checked={sources[row.key]}
-              data-testid={`setup-source-${row.key}`}
-              onChange={(change) => onChange({ ...sources, [row.key]: change.target.checked })}
-              type="checkbox"
-            />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-sm font-medium">{row.title}</span>
-              <span className="text-xs text-ink-secondary">{row.subtitle}</span>
-            </span>
-          </label>
-        ))}
+        {SOURCE_ROWS.map((row) => {
+          // Contacts come with a Google sign-in: no sign-in, nothing to tick.
+          const offered = row.key !== 'googleContacts' || signsInToGoogle(sources);
+          return (
+            <label
+              className={`flex items-center gap-3 px-4 py-3 ${offered ? 'cursor-pointer' : 'opacity-50'}`}
+              key={row.key}
+            >
+              <input
+                checked={offered && sources[row.key]}
+                data-testid={`setup-source-${row.key}`}
+                disabled={!offered}
+                onChange={(change) => onChange({ ...sources, [row.key]: change.target.checked })}
+                type="checkbox"
+              />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-sm font-medium">{row.title}</span>
+                <span className="text-xs text-ink-secondary">{row.subtitle}</span>
+              </span>
+            </label>
+          );
+        })}
       </div>
       <p className="text-xs text-ink-secondary">
         Nothing ticked? Continue goes straight to the calendar; Getting started in the sidebar
@@ -434,7 +454,7 @@ function SourcesStep({
 }
 
 /** The Google step: the accounts signed in so far, "Add another account", the waiting row. */
-function GoogleStep({ tasks }: { tasks: boolean }) {
+function GoogleStep({ contacts, tasks }: { contacts: boolean; tasks: boolean }) {
   const accounts = useAccounts();
   const google = accounts.filter((account) => account.provider === 'google');
   const mutations = useBackendMutations();
@@ -444,7 +464,7 @@ function GoogleStep({ tasks }: { tasks: boolean }) {
     setBusy(true);
     setError(null);
     try {
-      await mutations.addAccount({ tasks });
+      await mutations.addAccount({ contacts, tasks });
     } catch (error) {
       // Cancelled in the browser or here: nothing went wrong.
       if (!isSignInCancelled(error)) {
@@ -459,7 +479,7 @@ function GoogleStep({ tasks }: { tasks: boolean }) {
       <ul className="flex flex-col gap-1.5 text-sm">
         <Point>Every account in one calendar</Point>
         {tasks ? <Point>Tasks beside your events, with due dates</Point> : null}
-        <Point>Invite people by name</Point>
+        {contacts ? <Point>Invite people by name, and see their birthdays</Point> : null}
       </ul>
       <div className="flex flex-col divide-y divide-hairline rounded-xl bg-surface-subtle">
         {google.map((account) => (
@@ -474,7 +494,7 @@ function GoogleStep({ tasks }: { tasks: boolean }) {
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm font-medium">{account.email}</span>
               <span className="text-xs text-ink-secondary">
-                {account.tasksEnabled ? 'Calendar and Tasks' : 'Calendar'}
+                {googleAsksCopy({ contacts: account.contactsEnabled, tasks: account.tasksEnabled })}
               </span>
             </span>
             <span className="text-xs text-ink-secondary">Signed in</span>
@@ -510,9 +530,8 @@ function GoogleStep({ tasks }: { tasks: boolean }) {
         </p>
       ) : null}
       <p className="text-xs text-ink-secondary">
-        {tasks
-          ? '“Add another account” opens your browser. Google asks for Calendar — and Tasks, because you ticked it. Nothing leaves this Mac except to Google.'
-          : '“Add another account” opens your browser. Google asks for Calendar. Nothing leaves this Mac except to Google.'}
+        “Add another account” opens your browser. Google asks for{' '}
+        {googleAsksCopy({ contacts, tasks })}. Nothing leaves this Mac except to Google.
       </p>
     </>
   );

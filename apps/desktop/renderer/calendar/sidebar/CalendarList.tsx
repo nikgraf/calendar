@@ -208,7 +208,7 @@ export function CalendarList({
             // upgrades the account in place.
             <button
               className={connectButton}
-              onClick={() => void addAccount({ loginHint: account.email })}
+              onClick={() => void addAccount({ loginHint: account.email, tasks: true })}
               type="button"
             >
               Connect Google Tasks — sign in again

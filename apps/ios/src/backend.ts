@@ -187,7 +187,7 @@ const signIn = (options: AddAccountParams) =>
 const handlers: BackendHandlers<CommonBackendServices | TokenManager> = {
   ...commonBackendHandlers,
 
-  addAccount: (options) => addGoogleAccount(signIn(options), () => crypto.randomUUID()),
+  addAccount: (options) => addGoogleAccount(options, signIn, () => crypto.randomUUID()),
 };
 
 const directClient = makeDirectBackendClient(handlers, runtime.contextEffect);

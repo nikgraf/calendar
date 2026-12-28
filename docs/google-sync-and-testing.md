@@ -85,8 +85,12 @@ See [task scenarios](../packages/sync/src/live/tasks.live.ts).
 
 ### Contacts and OAuth
 
-[Scopes](../packages/google/src/oauth/scopes.ts) apply at sign-in. Use **Add
-Google Account** again with the same address for new permissions. A missing
+[Scopes](../packages/google/src/oauth/scopes.ts) apply at sign-in. The setup's
+Google Tasks and Google Contacts boxes, both ticked at first, leave their
+scopes off the sign-in when unticked. Signing an account in again asks for
+what it has ([`signInAsks`](../packages/sync/src/addAccount.ts)), and its
+"Allow" button adds one of the two. **Add Google Account** asks for all of
+them, as does the first sign-in of an account an import listed. A missing
 Tasks or People scope disables that feature for the account. A People scope
 lost later (a token without it, or a sign-in that unticks it) also drops
 the account's cached contacts, birthdays and People sync tokens. Access

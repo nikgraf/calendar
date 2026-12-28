@@ -87,12 +87,16 @@ export const unansweredSignIn: Effect.Effect<never, SignInCancelledError> = Effe
  * code exchange. It used to say "Signed in" before a single check, over a
  * refused consent, a forged state or a failed exchange alike.
  * `loginHint` (a reconnect) opens Google on that account rather than the
- * account chooser; `tasks: false` (the setup's Tasks box unticked) leaves
- * the tasks scope off the consent screen.
+ * account chooser; `tasks: false` and `contacts: false` (the setup's Tasks
+ * or Contacts box unticked) leave those scopes off the consent screen.
  */
 export const runGoogleSignIn = (
   clientId: string,
-  options: { readonly loginHint?: string | undefined; readonly tasks?: boolean | undefined } = {},
+  options: {
+    readonly contacts?: boolean | undefined;
+    readonly loginHint?: string | undefined;
+    readonly tasks?: boolean | undefined;
+  } = {},
 ): Effect.Effect<CodeExchangeResult, SignInCancelledError | SignInFailedError, TokenManager> =>
   Effect.gen(function* () {
     const tokenManager = yield* TokenManager;
@@ -174,7 +178,10 @@ export const runGoogleSignIn = (
             prompt: options.loginHint ? 'consent' : 'consent select_account',
             redirect_uri: `http://127.0.0.1:${port}/callback`,
             response_type: 'code',
-            scope: googleScopes({ tasks: options.tasks ?? true }).join(' '),
+            scope: googleScopes({
+              contacts: options.contacts ?? true,
+              tasks: options.tasks ?? true,
+            }).join(' '),
             state,
           }).toString();
           void shell

@@ -63,16 +63,26 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
         document.activeElement?.getAttribute('role') === 'dialog' &&
         document.activeElement.contains($.el('[data-testid="setup-dialog"]')),
     );
-    // Google Calendar without Tasks: the sign-in leaves the tasks scope out.
+    // Google Contacts comes ticked, as Tasks does.
+    expect(
+      await cdp.evaluate(
+        ($) => $.el<HTMLInputElement>('[data-testid="setup-source-googleContacts"]')?.checked,
+      ),
+    ).toBe(true);
+    // Google Calendar without Tasks and Contacts: the sign-in leaves their scopes out.
     await cdp.clickTestId('setup-source-googleTasks');
+    await cdp.clickTestId('setup-source-googleContacts');
     await cdp.waitUntil(
-      ($) => $.el<HTMLInputElement>('[data-testid="setup-source-googleTasks"]')?.checked === false,
+      ($) =>
+        $.el<HTMLInputElement>('[data-testid="setup-source-googleTasks"]')?.checked === false &&
+        $.el<HTMLInputElement>('[data-testid="setup-source-googleContacts"]')?.checked === false,
     );
     await cdp.clickTestId('setup-continue');
     await cdp.waitUntil(($) => $.el('[data-testid="setup-dialog"]')?.dataset.step === 'google');
-    expect(
-      await cdp.evaluate(($) => $.el('[data-testid="setup-dialog"]')!.textContent),
-    ).not.toContain('Tasks beside your events');
+    const googleStep = await cdp.evaluate(($) => $.el('[data-testid="setup-dialog"]')!.textContent);
+    expect(googleStep).not.toContain('Tasks beside your events');
+    expect(googleStep).not.toContain('Invite people by name');
+    expect(googleStep).toContain('Google asks for Calendar. Nothing leaves this Mac');
 
     // A failed sign-in says why in plain words, and the next one clears it.
     await cdp.clickTestId('setup-add-google');
@@ -93,6 +103,7 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
     expect(google).toHaveLength(1);
     expect(google[0]?.email).toBe('setup@example.com');
     expect(google[0]?.tasksEnabled).toBe(false);
+    expect(google[0]?.contactsEnabled).toBe(false);
 
     // Apple Calendar is off in e2e: the step says so and offers Continue only.
     await cdp.clickTestId('setup-continue');
@@ -272,8 +283,23 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
     // Open hops to the calendar window, which shows the lesson in its panel.
     await settings.clickTestId('getting-started-open-contacts');
     await cdp.waitUntil(($) => $.el('[data-testid="lesson-panel"]')?.dataset.lesson === 'contacts');
+    // The account left Google Contacts out in the setup: the lesson offers
+    // them, and signing in once more allows them in place.
+    await cdp.waitUntil(($) => $.all('[data-testid^="contacts-allow-google-"]').length === 1);
+    await cdp.evaluate(($) => {
+      $.el('[data-testid^="contacts-allow-google-"]')!.click();
+    });
+    await cdp.waitUntil(($) => $.all('[data-testid^="contacts-allow-google-"]').length === 0);
+    const allowed = (await readAccounts(app.userDataDir)).filter(
+      (account) => account.provider === 'google',
+    );
+    expect(allowed).toHaveLength(1);
+    expect(allowed[0]?.contactsEnabled).toBe(true);
+    // Tasks, left out in the setup too, stay out: nobody asked for them.
+    expect(allowed[0]?.tasksEnabled).toBe(false);
     await cdp.clickTestId('lesson-done');
-    await expect.poll(async () => (await onboarding(app))?.lessons.contacts).toBe('skipped');
+    // Allowing them was the lesson's try: done, not skipped.
+    await expect.poll(async () => (await onboarding(app))?.lessons.contacts).toBe('done');
 
     await settings.clickTestId('getting-started-start-over');
     await expect

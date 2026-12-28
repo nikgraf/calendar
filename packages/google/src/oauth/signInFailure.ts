@@ -41,3 +41,14 @@ export const signInRefused = (code: string): SignInFailedError =>
     detail: `Google answered ${code}`,
     message: `Google didn't accept the sign-in (${code}). Try again.`,
   });
+
+/**
+ * A sign-in for one account that Google answered as another: its page
+ * lets a person switch. Nothing is written, since what was asked for was
+ * chosen for the first account.
+ */
+export const signedInAsAnother = (wanted: string, got: string): SignInFailedError =>
+  SignInFailedError.make({
+    detail: 'Google answered for another account than the sign-in was for',
+    message: `Google signed in ${got}, not ${wanted}. Try again and choose ${wanted}.`,
+  });
