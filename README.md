@@ -1,6 +1,6 @@
 # Hook checks
 
-**77 of 187 files with React state are checked at their current version.** Updated 2026-12-28 05:51 UTC.
+**79 of 187 files with React state are checked at their current version.** Updated 2026-12-28 05:59 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -72,8 +72,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `useSlotDrag.ts`: Press on a free hour, turn the page with an arrow key and let go, all without moving the mouse: a new event's form opens for the day that left the screen. Closing it helps. The fix is to drop the click when its day is off screen, kept as it is because a click during a swipe counts on it. ([report](reports/038.md))
 - `ConflictBanner.tsx`: Double-click Keep mine on the only conflict: the banner goes, and the second click opens a new event behind it. Nothing is lost, Escape closes it. The fix would have to reach every view behind the banner, or keep the banner a moment longer. ([report](reports/038.md))
 - `ConflictBanner.tsx`: A change queued earlier that conflicts just as you click, or a slow Take theirs that lands just before an impatient second click, puts another conflict under the pointer, and the click settles that one unread. The fix is to ignore clicks for a moment after the banner changes. ([report](reports/038.md))
+- `modelChoice.ts`: When the iPhone's storage is so full that the small settings note cannot be written, Settings › Assistant still says Saved, and the choice is gone at the next launch: the app asks the model or server chosen before again, or its own. The code keeps the choice for that launch on purpose, but says nothing. The fix is to report the failed write as the change's failure, as #574 does on the Mac. ([report](reports/040.md))
 
-## Checked (77)
+## Checked (79)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -118,6 +119,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/MirrorEditSheet.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/calendar/useSlotDrag.ts` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
+| `apps/ios/src/modelChoice.ts` | [rare bug](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/desktop/renderer/calendars/CalendarDialogs.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
@@ -145,6 +147,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | [rare bug](reports/020.md) | 2026-12-27 | `76e11c63` | [#560](https://github.com/nikgraf/calendar/pull/560) |
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
+| `apps/ios/src/onboarding.ts` | [nothing to model](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/settings/AdvancedPage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | checked by its PR | | | [#566](https://github.com/nikgraf/calendar/pull/566) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
@@ -155,12 +158,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (110), riskiest first
+## Still to check (108), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
 | `packages/app-state/src/editorKinds.ts` | 26 |  |
-| `apps/ios/src/modelChoice.ts` | 25 |  |
 | `apps/desktop/renderer/DictationSection.tsx` | 23 |  |
 | `apps/ios/src/ui/settings/DictationLanguagePage.tsx` | 23 |  |
 | `apps/ios/src/ui/settings/ModelChoiceSection.tsx` | 23 |  |
@@ -235,7 +237,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/update.ts` | 4 |  |
 | `apps/desktop/renderer/useMediaQuery.ts` | 4 |  |
 | `apps/ios/app/editor.tsx` | 4 |  |
-| `apps/ios/src/onboarding.ts` | 4 |  |
 | `apps/ios/src/ui/assistant/TuckAway.tsx` | 4 |  |
 | `apps/ios/src/ui/BirthdayDetail.tsx` | 4 |  |
 | `apps/ios/src/ui/FlashView.tsx` | 4 |  |

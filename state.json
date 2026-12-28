@@ -706,6 +706,27 @@
       "pr": 576,
       "report": "reports/038.md",
       "verdict": "fixed"
+    },
+    "apps/ios/src/modelChoice.ts": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "040",
+      "notes": [
+        "When the iPhone's storage is so full that the small settings note cannot be written, Settings › Assistant still says Saved, and the choice is gone at the next launch: the app asks the model or server chosen before again, or its own. The code keeps the choice for that launch on purpose, but says nothing. The fix is to report the failed write as the change's failure, as #574 does on the Mac."
+      ],
+      "report": "reports/040.md",
+      "verdict": "rare bug"
+    },
+    "apps/ios/src/onboarding.ts": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "040",
+      "report": "reports/040.md",
+      "verdict": "nothing to model"
     }
   },
   "last": 40,
