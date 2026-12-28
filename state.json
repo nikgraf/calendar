@@ -684,15 +684,7 @@
     574,
     575
   ],
-  "running": {
-    "035": {
-      "files": [
-        "apps/desktop/renderer/settingsCode/useQrCamera.ts",
-        "apps/desktop/renderer/settingsCode/CodeImportDialog.tsx"
-      ],
-      "since": "2026-12-28T03:51:04.746Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
