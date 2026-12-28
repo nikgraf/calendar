@@ -1,4 +1,5 @@
-import { Effect, Schema } from 'effect';
+import type { GoogleApi } from '@calendar/core';
+import { Context, Effect, Schema } from 'effect';
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from 'effect/http';
 import {
   ApiUnavailableError,
@@ -23,6 +24,18 @@ export type GoogleRequestError =
   | ReauthRequiredError
   | SyncTokenExpiredError
   | TokenRefreshError;
+
+/**
+ * Told of every answer Google gave one of the clients, whatever its
+ * status: a refusal counts against the project's limits like any other
+ * answer. A request that got no answer is not told. The default counts
+ * nothing; the apps provide the one that keeps the day's numbers
+ * (sync's `GoogleRequestCounts`).
+ */
+export const GoogleRequestCounter = Context.Reference<(api: GoogleApi) => Effect.Effect<void>>(
+  'google/RequestCounter',
+  { defaultValue: () => () => Effect.void },
+);
 
 /**
  * Ids for error messages. Calendar calls fill them literally; the tasks
@@ -124,74 +137,79 @@ const failForStatus: RequestCore['failForStatus'] = (response, context) =>
 
 /**
  * The auth + status-mapping + decode stack shared by every Google API
- * client (Calendar, Tasks). Extracted from the calendar client verbatim,
- * plus one addition: a 403 whose body names an insufficient scope maps to
- * `InsufficientScopeError` instead of the generic `GoogleApiError` — the
- * generic 4xx is treated as permanent by the op queue and silently
- * dropped, which is exactly wrong for "re-consent needed".
+ * client (Calendar, Tasks, People), each naming its `api`. Extracted from
+ * the calendar client verbatim, plus two additions: a 403 whose body
+ * names an insufficient scope maps to `InsufficientScopeError` instead of
+ * the generic `GoogleApiError` — the generic 4xx is treated as permanent
+ * by the op queue and silently dropped, which is exactly wrong for
+ * "re-consent needed" — and every answer is told to `GoogleRequestCounter`.
  */
-export const makeRequestCore: Effect.Effect<
-  RequestCore,
-  never,
-  HttpClient.HttpClient | TokenManager
-> = Effect.gen(function* () {
-  const http = yield* HttpClient.HttpClient;
-  const tokens = yield* TokenManager;
+export const makeRequestCore = (
+  api: GoogleApi,
+): Effect.Effect<RequestCore, never, HttpClient.HttpClient | TokenManager> =>
+  Effect.gen(function* () {
+    const http = yield* HttpClient.HttpClient;
+    const tokens = yield* TokenManager;
+    // Read at each answer, so the counter is whichever the caller runs with.
+    const counted = Effect.gen(function* () {
+      const count = yield* GoogleRequestCounter;
+      yield* count(api);
+    });
 
-  const executeAuthed: RequestCore['executeAuthed'] = (accountId, request) => {
-    const send = (token: string) =>
-      http
-        .execute(HttpClientRequest.setHeader(request, 'authorization', `Bearer ${token}`))
-        .pipe(
+    const executeAuthed: RequestCore['executeAuthed'] = (accountId, request) => {
+      const send = (token: string) =>
+        http.execute(HttpClientRequest.setHeader(request, 'authorization', `Bearer ${token}`)).pipe(
           Effect.catchCause((cause) =>
             Effect.fail(ApiUnavailableError.make({ cause: String(cause) })),
           ),
+          // An answer, a 401 included; the request that got none failed above.
+          Effect.tap(() => counted),
         );
 
-    return Effect.gen(function* () {
-      const token = yield* tokens.getAccessToken(accountId);
-      const response = yield* send(token);
-      if (response.status !== 401) {
-        return response;
-      }
-      // Stale access token: force a refresh and retry exactly once.
-      yield* tokens.invalidateAccessToken(accountId);
-      const freshToken = yield* tokens.getAccessToken(accountId);
-      const retried = yield* send(freshToken);
-      if (retried.status === 401) {
-        return yield* ReauthRequiredError.make({ accountId });
-      }
-      return retried;
-    });
-  };
+      return Effect.gen(function* () {
+        const token = yield* tokens.getAccessToken(accountId);
+        const response = yield* send(token);
+        if (response.status !== 401) {
+          return response;
+        }
+        // Stale access token: force a refresh and retry exactly once.
+        yield* tokens.invalidateAccessToken(accountId);
+        const freshToken = yield* tokens.getAccessToken(accountId);
+        const retried = yield* send(freshToken);
+        if (retried.status === 401) {
+          return yield* ReauthRequiredError.make({ accountId });
+        }
+        return retried;
+      });
+    };
 
-  const requestJson: RequestCore['requestJson'] = (accountId, request, schema, context = {}) =>
-    Effect.gen(function* () {
-      const response = yield* executeAuthed(accountId, request);
-      if (response.status >= 400) {
-        return yield* failForStatus(response, context);
-      }
-      const body = yield* response.json.pipe(
-        Effect.catchCause(() =>
-          Effect.fail(
-            GoogleApiError.make({
-              message: 'non-JSON response body',
-              status: response.status,
-            }),
+    const requestJson: RequestCore['requestJson'] = (accountId, request, schema, context = {}) =>
+      Effect.gen(function* () {
+        const response = yield* executeAuthed(accountId, request);
+        if (response.status >= 400) {
+          return yield* failForStatus(response, context);
+        }
+        const body = yield* response.json.pipe(
+          Effect.catchCause(() =>
+            Effect.fail(
+              GoogleApiError.make({
+                message: 'non-JSON response body',
+                status: response.status,
+              }),
+            ),
           ),
-        ),
-      );
-      return yield* Schema.decodeUnknownEffect(schema)(body).pipe(
-        Effect.catchCause((cause) =>
-          Effect.fail(
-            GoogleApiError.make({
-              message: `unexpected payload: ${String(cause)}`,
-              status: response.status,
-            }),
+        );
+        return yield* Schema.decodeUnknownEffect(schema)(body).pipe(
+          Effect.catchCause((cause) =>
+            Effect.fail(
+              GoogleApiError.make({
+                message: `unexpected payload: ${String(cause)}`,
+                status: response.status,
+              }),
+            ),
           ),
-        ),
-      );
-    });
+        );
+      });
 
-  return { executeAuthed, failForStatus, requestJson };
-});
+    return { executeAuthed, failForStatus, requestJson };
+  });

@@ -167,6 +167,8 @@ const MUTATION_REACTIVITY = {
   dismissRejectedChanges: [REJECTED_KEY],
   // Reads the document; changes nothing.
   exportSettings: [],
+  // Reads the diagnostics' counts; changes nothing.
+  getGoogleRequestCounts: [],
   importSettings: [
     ACCOUNTS_KEY,
     CALENDARS_KEY,

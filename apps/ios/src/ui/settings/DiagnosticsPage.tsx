@@ -22,6 +22,7 @@ import { readLaunchTimes } from '../../launchTiming.ts';
 import { launchLine, launchTitle, launchTotal } from '../../launchTimes.ts';
 import { iosRemindersClient } from '../../remindersClient.ts';
 import { ActionRow, Footer, Row, Section, SettingsPage, SwitchRow } from '../GroupedList.tsx';
+import { GoogleRequestsSection } from './GoogleRequestsSection.tsx';
 import { IOS_SETTINGS_PATH, useSettingsConnections } from './SettingsContext.tsx';
 
 /** Delete All asks first: nothing brings the sessions back. */
@@ -38,7 +39,8 @@ const confirmDelete = () => {
 
 /**
  * What the device actually reports, read from the device: the
- * Assistant's model, dictation, access, launches and the last errors —
+ * Assistant's model, dictation, access, the requests Google answered,
+ * launches and the last errors —
  * cheaper than reading a shipped build to answer "why".
  */
 export function DiagnosticsPage() {
@@ -207,6 +209,7 @@ export function DiagnosticsPage() {
           title="Contacts"
         />
       </Section>
+      <GoogleRequestsSection />
       {launches.length > 0 ? (
         <Section
           footer="How long the last launches took, counted from the moment the app started: until its JavaScript ran, until the first frame, until the calendar was drawn. A launch closed while it waited ends at the step it never reached."

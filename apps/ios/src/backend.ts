@@ -24,6 +24,7 @@ import {
   type CommonBackendServices,
   DeviceContacts,
   EventMutations,
+  googleRequestCountsLayer,
   type InvitationAnswer,
   LocalNotifications,
   makeSyncKicker,
@@ -155,6 +156,8 @@ const appLayer = Mirrors.layer.pipe(
   Layer.provideMerge(iosContactsLayer),
   Layer.provideMerge(iosGeoLayer),
   Layer.provideMerge(TokenManager.layer),
+  // Above the database it writes to: every answer from Google is counted for the diagnostics.
+  Layer.provideMerge(googleRequestCountsLayer),
   Layer.provideMerge(dbLayer),
   Layer.provideMerge(platformLayer),
   Layer.provideMerge(iosNotificationSink),

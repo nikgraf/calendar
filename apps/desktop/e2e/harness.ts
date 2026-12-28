@@ -215,6 +215,22 @@ export const readLocationGeoCount = async (userDataDir: string): Promise<number>
   );
 };
 
+/**
+ * Counts `count` answers of `api` on `day` in the running app's database,
+ * which is not told: what a day the app was open on left behind.
+ */
+export const addGoogleRequestCounts = async (
+  userDataDir: string,
+  { api, count, day }: { readonly api: string; readonly count: number; readonly day: string },
+): Promise<void> => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient;
+      yield* sql`INSERT INTO google_request_counts (day, api, count) VALUES (${day}, ${api}, ${count})`;
+    }).pipe(Effect.provide(SqliteClient.layer({ filename: join(userDataDir, 'calendar.db') }))),
+  );
+};
+
 export const readPendingOpsCount = async (userDataDir: string): Promise<number> => {
   const dbLayer = reposLayer.pipe(
     Layer.provideMerge(SqliteClient.layer({ filename: join(userDataDir, 'calendar.db') })),

@@ -370,6 +370,22 @@ const calendarRemoval = Effect.gen(function* () {
 });
 
 /**
+ * How many answers each Google API gave on each of Google's days
+ * (`GoogleRequestCountRepo`): `day` is 'YYYY-MM-DD', `api` the client that
+ * asked. Device-local, never synced.
+ */
+const googleRequestCounts = Effect.gen(function* () {
+  const sql = yield* SqlClient;
+  yield* sql`
+    CREATE TABLE google_request_counts (
+      day TEXT NOT NULL,
+      api TEXT NOT NULL,
+      count INTEGER NOT NULL,
+      PRIMARY KEY (day, api)
+    )`;
+});
+
+/**
  * A migration as the runner takes it: id, name and a *loader* whose result
  * is the migration's effect. Effect's `ResolvedMigration` types the loader
  * `Effect<any, any, SqlClient>`; here a migration fails only with SqlError.
@@ -385,4 +401,5 @@ export const migrations: ReadonlyArray<Migration> = [
   [1, 'baseline-2026-11-22', Effect.succeed(baseline)],
   [2, 'task-location-alarms', Effect.succeed(taskLocationAlarms)],
   [3, 'calendar-removal', Effect.succeed(calendarRemoval)],
+  [4, 'google-request-counts', Effect.succeed(googleRequestCounts)],
 ];

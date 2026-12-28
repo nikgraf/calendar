@@ -1,0 +1,25 @@
+appId: app.maytide.dev
+name: Diagnostics shows the requests Google answered on the running day
+tags:
+  - ci
+---
+# Settings › Advanced › Diagnostics › Google Requests. CI's bundle answers
+# Google with the in-process fake API, which the real clients ask, so the
+# sync of this launch has been counted by the time the page opens: the
+# running day's Calendar count is above zero. No number is asserted: it
+# grows with every flow that ran before. The day is Google's (midnight
+# Pacific Time); a run that crosses it between the sync and the page reads
+# a day at zero, and the second run's launch asks again.
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/open-diagnostics.yaml
+- scrollUntilVisible:
+    element:
+      id: 'google-requests-today'
+    direction: DOWN
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: 'google-requests-today'
+      text: 'Calendar [1-9][0-9,]* · Tasks [0-9,]+ · Contacts [0-9,]+'
+    timeout: 5000
+- runFlow: ../common/close-settings.yaml

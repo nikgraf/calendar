@@ -79,7 +79,7 @@ export const SETTINGS_PANES = [
   },
   {
     id: 'advanced',
-    keywords: ['location', 'map', 'cache', 'places'],
+    keywords: ['location', 'map', 'cache', 'places', 'google', 'requests', 'limits', 'diagnostics'],
     label: 'Advanced',
   },
   {

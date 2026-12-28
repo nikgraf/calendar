@@ -7,6 +7,7 @@ import { CalendarRepo } from './calendarRepo.ts';
 import { ContactRepo } from './contactRepo.ts';
 import { DeviceSettingsRepo } from './deviceSettingsRepo.ts';
 import { EventRepo } from './eventRepo.ts';
+import { GoogleRequestCountRepo } from './googleRequestCountRepo.ts';
 import { LocationGeoRepo } from './locationGeoRepo.ts';
 import { PendingOpRepo } from './pendingOpRepo.ts';
 import { RejectedChangeRepo } from './rejectedChangeRepo.ts';
@@ -25,6 +26,7 @@ export * from './contactRepo.ts';
 export * from './birthdayRepo.ts';
 export * from './deviceSettingsRepo.ts';
 export * from './locationGeoRepo.ts';
+export * from './googleRequestCountRepo.ts';
 
 export const reposLayer: Layer.Layer<
   | AccountRepo
@@ -33,6 +35,7 @@ export const reposLayer: Layer.Layer<
   | ContactRepo
   | DeviceSettingsRepo
   | EventRepo
+  | GoogleRequestCountRepo
   | LocationGeoRepo
   | PendingOpRepo
   | RejectedChangeRepo
@@ -47,6 +50,7 @@ export const reposLayer: Layer.Layer<
   ContactRepo.layer,
   DeviceSettingsRepo.layer,
   EventRepo.layer,
+  GoogleRequestCountRepo.layer,
   LocationGeoRepo.layer,
   PendingOpRepo.layer,
   RejectedChangeRepo.layer,

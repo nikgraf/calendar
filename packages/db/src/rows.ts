@@ -110,6 +110,13 @@ export const DeviceSettingRow = Schema.Struct({
 });
 export type DeviceSettingRow = typeof DeviceSettingRow.Type;
 
+export const GoogleRequestCountRow = Schema.Struct({
+  api: Schema.String,
+  count: Schema.Finite,
+  day: Schema.String,
+});
+export type GoogleRequestCountRow = typeof GoogleRequestCountRow.Type;
+
 export const LocationGeoRow = Schema.Struct({
   geo: Schema.NullOr(Schema.String),
   location_key: Schema.String,

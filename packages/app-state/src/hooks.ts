@@ -868,6 +868,7 @@ export const useBackendMutations = () => {
       discardPendingOp: set('discardPendingOp'),
       dismissRejectedChanges: set('dismissRejectedChanges'),
       exportSettings: set('exportSettings'),
+      getGoogleRequestCounts: set('getGoogleRequestCounts'),
       importSettings: set('importSettings'),
       moveEvent: set('moveEvent'),
       moveTask: set('moveTask'),

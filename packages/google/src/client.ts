@@ -149,7 +149,7 @@ const eventsUrl = (calendarId: string, suffix = ''): string =>
 
 const make: Effect.Effect<GoogleCalendarClientShape, never, HttpClient.HttpClient | TokenManager> =
   Effect.gen(function* () {
-    const { executeAuthed, failForStatus, requestJson } = yield* makeRequestCore;
+    const { executeAuthed, failForStatus, requestJson } = yield* makeRequestCore('calendar');
 
     const removeAt = (
       url: string,
