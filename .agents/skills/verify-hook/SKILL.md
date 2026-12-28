@@ -89,7 +89,9 @@ minutes has bounds that are too large or a counter without an end.
    the hook itself, bundled with its React import bound to the capture's
    React, driven through every input sequence up to a depth and through
    random walks. Every step must be a step of the model with the same
-   observation, and offer the same inputs. Stub native modules, the DOM
+   observation, and offer the same inputs. Drive it a second time
+   as the React Compiler builds it, which is what both apps ship: it
+   found a hook that kept its first answer. Stub native modules, the DOM
    and the backend at the edge. Bend one recorded trace: it must be
    rejected. A mismatch means the model is wrong until shown otherwise;
    correct it and run everything again. Say plainly what could not be

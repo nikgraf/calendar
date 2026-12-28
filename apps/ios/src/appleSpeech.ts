@@ -23,8 +23,7 @@ export const deviceLocale = (): string => {
 };
 
 /** Locale for recognition, so dictating German transcribes German: Settings › Dictation › Language. */
-export const dictationLocale = (): string =>
-  listenedLocale(dictationLanguage.get(), deviceLocale());
+const dictationLocale = (): string => listenedLocale(dictationLanguage.get(), deviceLocale());
 
 const unsupported = () =>
   SpeechUnsupportedError.make({ message: 'Speech recognition is not built into this app.' });
