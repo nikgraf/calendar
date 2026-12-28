@@ -280,11 +280,29 @@ body {
   .hero-demo {
     grid-row: 3;
     width: min(100%, 560px);
-    margin: 0 auto 44px;
+    margin: 40px auto 44px;
   }
 }
 @media (max-width: 640px) {
+  /* Keep the demo in view on phones. Download fits beside the wordmark. */
+  header:has(+ main .hero) > div {
+    position: relative;
+    row-gap: 10px;
+    padding-bottom: 8px;
+  }
+  header:has(+ main .hero) nav {
+    width: 100%;
+    justify-content: space-between;
+    column-gap: 7px;
+    font-size: clamp(12px, 3vw, 13px);
+  }
+  header:has(+ main .hero) nav a:last-child {
+    position: absolute;
+    right: 24px;
+    top: 14px;
+  }
   .hero-demo {
+    margin-top: 0;
     aspect-ratio: 100/116;
   }
   .hero-shots {
