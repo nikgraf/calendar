@@ -1,18 +1,17 @@
 # Hook checks
 
-**95 of 187 files with React state are checked at their current version.** Updated 2026-12-28 11:00 UTC.
+**95 of 187 files with React state are checked at their current version.** Updated 2026-12-28 11:01 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-- **046**: `parakeetRuntime.ts` (since 2026-12-28 10:51 UTC)
 - **047**: `loaded.ts`, `draftAtoms.ts` (since 2026-12-28 10:51 UTC)
 
 ## Pull requests waiting for you
 
 - [#582](https://github.com/nikgraf/calendar/pull/582) Closing a question or a dialog on the Mac leaves the calendar where it was scrolled to (draft)
-- [#581](https://github.com/nikgraf/calendar/pull/581) The Mac's custom calendar color can be chosen, and a double click on Hide now hides (draft)
+- [#581](https://github.com/nikgraf/calendar/pull/581) The Mac's custom calendar color can be chosen, and a double click on Hide now hides
 
 ## Rare bugs and open questions, your call
 

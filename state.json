@@ -970,12 +970,6 @@
     582
   ],
   "running": {
-    "046": {
-      "files": [
-        "apps/ios/src/parakeetRuntime.ts"
-      ],
-      "since": "2026-12-28T10:51:05.209Z"
-    },
     "047": {
       "files": [
         "packages/app-state/src/loaded.ts",
