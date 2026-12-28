@@ -793,7 +793,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 41,
+  "last": 42,
   "prs": [
     522,
     531,
@@ -825,7 +825,15 @@
     577,
     578
   ],
-  "running": {},
+  "running": {
+    "042": {
+      "files": [
+        "apps/ios/src/ui/settings/DictationLanguagePage.tsx",
+        "apps/ios/src/ui/settings/ModelSpikePage.tsx"
+      ],
+      "since": "2026-12-28T07:48:06.106Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
