@@ -599,15 +599,6 @@
     572
   ],
   "running": {
-    "033": {
-      "files": [
-        "apps/ios/src/ui/settings/SpeechSpikePage.tsx",
-        "apps/ios/src/ui/settings/TimeZonesPage.tsx",
-        "apps/ios/src/ui/settings/AdvancedPage.tsx",
-        "apps/ios/src/ui/settings/ReadCodePage.tsx"
-      ],
-      "since": "2026-12-28T02:51:07.645Z"
-    },
     "034": {
       "files": [
         "apps/desktop/renderer/ModelSection.tsx",
