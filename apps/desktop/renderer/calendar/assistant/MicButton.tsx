@@ -88,7 +88,10 @@ export function MicButton({
   size,
   testId,
 }: {
-  /** Off while it is not listening. On, it always answers: to stop. */
+  /**
+   * Off while it is not listening; also, whatever is said here, while its
+   * last recording is read. On, it always answers: to stop.
+   */
   readonly disabled: boolean;
   readonly quick: Pick<
     Quick,
@@ -140,7 +143,8 @@ export function MicButton({
         data-holding={holding ? 'true' : undefined}
         data-listening={voice === 'recording' ? (heard ? 'speech' : 'quiet') : undefined}
         data-testid={testId}
-        disabled={!handsFree && disabled}
+        // A hold begun while the last recording is read would look like listening and hear nothing.
+        disabled={!handsFree && (disabled || voice === 'transcribing')}
         // A click is a press (the keyboard's too); held, it talks until let go of.
         onClick={toggleVoice}
         onPointerCancel={lift}

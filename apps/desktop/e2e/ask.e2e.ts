@@ -694,6 +694,10 @@ describe('Ask your calendar', () => {
     await cdp.waitUntil(
       ($) => $.el('[data-testid="ask-mic"]')?.getAttribute('aria-pressed') !== 'true',
     );
+    // Off while the words are read: held then, it would look like listening and hear nothing.
+    expect(await cdp.evaluate(($) => $.el('[data-testid="ask-mic"]')?.matches(':disabled'))).toBe(
+      true,
+    );
     await cdp.pressEscape();
     await cdp.waitUntil(($) => $.has('[data-testid="search-panel"]'));
     // Past the reading: its words opened the lunch in the editor, over the search.
