@@ -597,7 +597,7 @@
       "verdict": "correct"
     }
   },
-  "last": 34,
+  "last": 35,
   "prs": [
     522,
     531,
@@ -625,7 +625,15 @@
     572,
     574
   ],
-  "running": {},
+  "running": {
+    "035": {
+      "files": [
+        "apps/desktop/renderer/settingsCode/useQrCamera.ts",
+        "apps/desktop/renderer/settingsCode/CodeImportDialog.tsx"
+      ],
+      "since": "2026-12-28T03:51:04.746Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
