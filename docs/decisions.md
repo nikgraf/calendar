@@ -512,6 +512,15 @@ These choices still shape Maytide. For how they work, see the
 
 ## People, tasks and Apple accounts
 
+- **Google Contacts is a choice at sign-in** (2026-12-28, #587). The setup has
+  a Google Contacts box, ticked at first: suggestions and birthdays make the
+  product more useful, and Google's review wants no scope asked for unused. A
+  sign-in for a known account asks for what it has; each Allow button adds
+  its own. One that Google answers as another account adds nothing. The
+  contact address is `maytide@naisho.org`: Google checks the site's domain,
+  not the address. Rejected: unticked with an ask in context; asking for
+  everything on every later sign-in. Open: Maytide cannot take Contacts back
+  itself; a nameless account whose session ran out is asked for everything.
 - **Asking macOS again in the setup** (2026-12-27, #567). An Apple step whose
   permission was refused offers "Try again" beside Continue, as Settings ›
   Accounts does. Access allowed in System Settings connects nothing by itself:
