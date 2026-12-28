@@ -25,6 +25,7 @@ import {
 } from '@calendar/app-state';
 import {
   DAY_SWIPE_BUFFER,
+  type EventRecord,
   type Invitation,
   invitationKey,
   isNonEmpty,
@@ -64,8 +65,9 @@ import { DayTimeline } from './DayTimeline.tsx';
 import { LoadingOrb } from './LoadingOrb.tsx';
 import { useEditorHost } from './EditorHost.tsx';
 import { GettingStartedCard } from './GettingStartedCard.tsx';
+import { gridRevealReducer, NO_REVEAL } from './gridReveal.ts';
 import { InvitationCard } from './invitation/InvitationCard.tsx';
-import { askedInvitation, cardReducer, INITIAL_CARD } from './invitation/invitationCard.ts';
+import { cardReducer, INITIAL_CARD } from './invitation/invitationCard.ts';
 import { useInvitationRequests } from './invitation/invitationRequests.ts';
 import { MonthGrid } from './MonthGrid.tsx';
 import { ConflictBanner, NoticeStack } from './Toast.tsx';
@@ -238,28 +240,24 @@ function CalendarBody({
   // which can take it to an invitation's day and back.
   const invitations = useInvitations(timeZone);
   const [cardMode, dispatchCard] = useReducer(cardReducer, INITIAL_CARD);
-  const showInvitationDay = (day: Temporal.PlainDate, invitation?: Invitation) => {
-    if (invitation) {
-      dispatchCard({ from: focused, key: invitationKey(invitation), kind: 'show' });
-    }
+  const [reveal, dispatchReveal] = useReducer(gridRevealReducer, NO_REVEAL);
+  const showInvitation = (invitation: { answerEventId: string; event: EventRecord }) => {
+    const { event } = invitation;
+    const day = eventStartDay(event, timeZone);
+    const start = event.isAllDay ? undefined : toZonedDateTime(event.startUtc, timeZone);
+    dispatchCard({ from: focused, key: invitationKey(invitation), kind: 'show' });
+    dispatchReveal({ day, kind: 'show', minute: start && start.hour * 60 + start.minute });
     goToDay(day);
   };
-  // A tapped invitation notification: its day, with the card on it.
-  useInvitationRequests(({ answerEventId, event }) => {
-    dispatchCard({ from: focused, key: invitationKey({ answerEventId, event }), kind: 'show' });
-    goToDay(eventStartDay(event, timeZone));
-  });
-  // The one whose hour the grid goes to: until the calendar leaves its day.
-  // Kept longer, the hour would be gone to again by a grid that opens on
-  // another day, and not by a second "Show day". The month shows no `days`.
-  const asked = askedInvitation(cardMode, invitations);
-  if (asked !== undefined) {
-    const day = eventStartDay(asked.event, timeZone);
-    if (!(days.length > 0 ? days : [focused]).some((shown) => shown.equals(day))) {
-      // Render-phase state adjustment (React's "derive from props" pattern).
-      dispatchCard({ kind: 'left' });
+  const showInvitationDay = (day: Temporal.PlainDate, invitation?: Invitation) => {
+    if (invitation) {
+      showInvitation(invitation);
+    } else {
+      goToDay(day);
     }
-  }
+  };
+  // A tapped invitation notification: its day, with the card on it.
+  useInvitationRequests(showInvitation);
   const card =
     invitations.length > 0 ? (
       <InvitationCard
@@ -279,12 +277,7 @@ function CalendarBody({
   // desktop) and, below, to its hour — so what was saved is in view once
   // the sheet has gone.
   const draftPreviews = useDraftPreviews();
-  useOnDraftReveal((day) => {
-    // The draft's hour from here on: the grid stays there once it is saved,
-    // rather than going back to an invitation shown before.
-    dispatchCard({ kind: 'left' });
-    goToDay(day);
-  });
+  useOnDraftReveal(goToDay);
   // The focused timed draft's start, for the grid to scroll to — read off
   // the draft itself: a repeating draft's first occurrence in the loaded
   // range moves as the calendar pages. An event draft of the thread's only:
@@ -297,23 +290,27 @@ function CalendarBody({
       draft.item === 'event' &&
       draft.id !== FORM_DRAFT_ID,
   );
-  // Else an invitation whose day the card went to: its hour.
-  const shownStart =
-    asked === undefined || asked.event.isAllDay
-      ? undefined
-      : toZonedDateTime(asked.event.startUtc, timeZone);
+  const draftKey =
+    focusedDraft && `${focusedDraft.id}|${focusedDraft.date}|${focusedDraft.startTime}`;
+  // Else the hour of an invitation whose day was asked for (`gridReveal.ts`).
+  // Render-phase state adjustment (React's "derive from props" pattern): a
+  // render without that day, or with a new draft, lets go of it. The month
+  // draws no `days`: its focused day is the one Day would open on.
+  const render = {
+    days: days.length > 0 ? days : [focused],
+    draft: draftKey,
+    kind: 'drawn',
+  } as const;
+  const drawn = gridRevealReducer(reveal, render);
+  if (drawn !== reveal) {
+    dispatchReveal(render);
+  }
   const revealMinute =
-    focusedDraft !== undefined
-      ? Number(focusedDraft.startTime.slice(0, 2)) * 60 + Number(focusedDraft.startTime.slice(3, 5))
-      : shownStart === undefined
-        ? undefined
-        : shownStart.hour * 60 + shownStart.minute;
-  const revealKey =
-    focusedDraft !== undefined
-      ? `${focusedDraft.id}|${focusedDraft.date}|${focusedDraft.startTime}`
-      : asked === undefined || shownStart === undefined || cardMode.kind !== 'shown'
-        ? undefined
-        : `invitation|${invitationKey(asked)}|${String(asked.event.startUtc)}|${String(cardMode.hour)}`;
+    focusedDraft === undefined
+      ? drawn.asked?.minute
+      : Number(focusedDraft.startTime.slice(0, 2)) * 60 +
+        Number(focusedDraft.startTime.slice(3, 5));
+  const revealKey = draftKey ?? (drawn.asked && `invitation|${String(drawn.count)}`);
 
   // Day view: the focused day's Monday week as a date picker. The two-day
   // and week views draw their own headers inside the timeline, panning
