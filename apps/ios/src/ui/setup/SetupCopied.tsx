@@ -3,6 +3,7 @@ import {
   useBirthdayReminderSettings,
   useEventNotificationSettings,
   useGuardedMutations,
+  useLoaded,
   useTaskNotificationSettings,
 } from '@calendar/app-state';
 import {
@@ -10,9 +11,9 @@ import {
   isAppleCalendarAccount,
   isAppleRemindersAccount,
 } from '@calendar/core';
-import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { type NotificationPermission, notificationPermission } from '../../notifications.ts';
+import { useState } from 'react';
+import { AppState, StyleSheet, Text, View } from 'react-native';
+import { notificationPermission } from '../../notifications.ts';
 import { Avatar, CapsuleButton, Footer, IconTile, Row, Rows } from '../GroupedList.tsx';
 import { accountSubtitle, avatarColors, initialOf } from '../settings/SettingsRoot.tsx';
 import { useSettingsConnections } from '../settings/SettingsContext.tsx';
@@ -53,19 +54,21 @@ export function SetupCopied() {
   const notifications = useEventNotificationSettings();
   const taskNotifications = useTaskNotificationSettings();
   const birthdayReminders = useBirthdayReminderSettings();
-  const [permission, setPermission] = useState<NotificationPermission | null>(null);
+  // Read again as the app comes back to the front, which it also does when
+  // iOS's own question closes: a sign-in above brings events whose
+  // reminders ask by themselves, and the row goes once that is answered.
+  // `notificationPermission` never fails, so there is no error to show.
+  const { reload: readPermission, value: permission } = useLoaded(notificationPermission, {
+    subscribe: ({ reload }) => {
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') {
+          void reload();
+        }
+      });
+      return () => subscription.remove();
+    },
+  });
   const [asking, setAsking] = useState(false);
-  useEffect(() => {
-    let mounted = true;
-    void notificationPermission().then((next) => {
-      if (mounted) {
-        setPermission(next);
-      }
-    });
-    return () => {
-      mounted = false;
-    };
-  }, []);
   const alertsPending =
     permission === 'undetermined' &&
     (notifications?.enabled === true ||
@@ -81,7 +84,7 @@ export function SetupCopied() {
       } else if (birthdayReminders?.enabled === true) {
         await setBirthdayReminderSettings(birthdayReminders);
       }
-      setPermission(await notificationPermission());
+      await readPermission();
     } finally {
       setAsking(false);
     }
