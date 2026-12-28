@@ -655,7 +655,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 36,
+  "last": 37,
   "prs": [
     522,
     531,
@@ -684,7 +684,15 @@
     574,
     575
   ],
-  "running": {},
+  "running": {
+    "037": {
+      "files": [
+        "apps/ios/src/assistantRuntime.ts",
+        "apps/ios/src/settingsCodeInbox.ts"
+      ],
+      "since": "2026-12-28T04:51:09.653Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
