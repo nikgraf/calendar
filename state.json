@@ -595,6 +595,33 @@
       "pr": 574,
       "report": "reports/034.md",
       "verdict": "correct"
+    },
+    "packages/app-state/src/createdItem.ts": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "036",
+      "report": "reports/036.md",
+      "verdict": "correct"
+    },
+    "packages/app-state/src/latest.ts": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "036",
+      "report": "reports/036.md",
+      "verdict": "correct"
+    },
+    "packages/app-state/src/latched.ts": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "036",
+      "report": "reports/036.md",
+      "verdict": "correct"
     }
   },
   "last": 36,

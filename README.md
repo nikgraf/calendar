@@ -1,6 +1,6 @@
 # Hook checks
 
-**68 of 187 files with React state are checked at their current version.** Updated 2026-12-28 03:51 UTC.
+**71 of 187 files with React state are checked at their current version.** Updated 2026-12-28 03:58 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -61,7 +61,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `ModelSection.tsx`: Words typed while a save is still being stored are replaced by what was saved. That takes milliseconds, unless macOS asks about the keychain meanwhile. The fix is to keep a field that changed since Save was pressed. ([report](reports/034.md))
 - `ModelSection.tsx`: Press Test without the API key, then type and save the key before a slow server answers: the refusal of that first test stands beside the saved key until Test is pressed again. The fix is to drop a test's answer once its key was replaced. ([report](reports/034.md))
 
-## Checked (68)
+## Checked (71)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -100,6 +100,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | [fixed](reports/025.md) | 2026-12-27 | `ad612e8a` | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/desktop/renderer/ModelSection.tsx` | [fixed](reports/034.md) | 2026-12-28 | `f84b8c34` | [#574](https://github.com/nikgraf/calendar/pull/574) |
+| `packages/app-state/src/createdItem.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/settings/MirrorEditSheet.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
@@ -112,6 +113,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/ContactsSection.tsx` | [correct](reports/034.md) | 2026-12-28 | `f84b8c34` | [#574](https://github.com/nikgraf/calendar/pull/574) |
 | `apps/desktop/renderer/calendar/panel/SearchOrAsk.tsx` | checked by its PR | | | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/ios/src/ui/settings/MirrorPage.tsx` | [fixed](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
+| `packages/app-state/src/latest.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/CalendarPage.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -132,14 +134,14 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/MirrorsPage.tsx` | [rare bug](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/ReadCodePage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
+| `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (119), riskiest first
+## Still to check (116), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
 | `apps/desktop/renderer/settingsCode/useQrCamera.ts` | 28 |  |
-| `packages/app-state/src/createdItem.ts` | 28 |  |
 | `apps/ios/src/assistantRuntime.ts` | 27 |  |
 | `apps/desktop/renderer/calendar/useSlotDrag.ts` | 26 |  |
 | `packages/app-state/src/editorKinds.ts` | 26 |  |
@@ -184,7 +186,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/RemindersSection.tsx` | 11 |  |
 | `apps/desktop/renderer/settingsCode/ReadCodePanel.tsx` | 11 |  |
 | `apps/ios/src/ui/TaskDetailSheet.tsx` | 11 |  |
-| `packages/app-state/src/latest.ts` | 11 |  |
 | `packages/app-state/src/locationField.ts` | 11 |  |
 | `apps/desktop/renderer/ai/parakeetModel.ts` | 10 |  |
 | `apps/desktop/renderer/calendar/DeleteConfirm.tsx` | 10 |  |
@@ -256,4 +257,3 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/SearchFiltersSheet.tsx` | 1 |  |
 | `apps/ios/src/ui/useLaneDraft.ts` | 1 |  |
 | `apps/ios/src/ui/useTaskDrag.ts` | 1 |  |
-| `packages/app-state/src/latched.ts` | 1 |  |
