@@ -951,7 +951,7 @@
       "verdict": "correct"
     }
   },
-  "last": 47,
+  "last": 48,
   "prs": [
     522,
     531,
@@ -987,7 +987,16 @@
     581,
     582
   ],
-  "running": {},
+  "running": {
+    "048": {
+      "files": [
+        "apps/desktop/renderer/calendar/assistant/MicButton.tsx",
+        "apps/desktop/renderer/calendar/assistant/PlaceMap.tsx",
+        "apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx"
+      ],
+      "since": "2026-12-28T11:51:06.402Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
