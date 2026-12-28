@@ -1119,16 +1119,7 @@
     585,
     586
   ],
-  "running": {
-    "051": {
-      "files": [
-        "apps/ios/src/ui/CalendarScreen.tsx",
-        "apps/ios/src/ui/RouteFade.tsx",
-        "apps/ios/src/ui/LocationSheet.tsx"
-      ],
-      "since": "2026-12-28T13:08:33.322Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
