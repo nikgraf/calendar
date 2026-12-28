@@ -1,4 +1,4 @@
-import { Account, type TokenSet } from '@calendar/core';
+import { Account, type AddAccountParams, type TokenSet } from '@calendar/core';
 import { AccountRepo } from '@calendar/db';
 import { grantsContacts, SignInFailedError, TASKS_SCOPE, TokenManager } from '@calendar/google';
 import { Clock, Effect, Schema } from 'effect';
@@ -14,6 +14,42 @@ export interface SignInResult {
   };
   readonly tokens: TokenSet;
 }
+
+/** What one sign-in asks Google for beside Calendar, and on which account it opens. */
+export interface SignInAsks {
+  readonly contacts: boolean;
+  readonly loginHint?: string | undefined;
+  readonly tasks: boolean;
+}
+
+/**
+ * What a sign-in asks Google for. A choice stated outright wins: the
+ * setup's boxes, "Allow Google Tasks…". Signing an account in again
+ * otherwise asks for what it has, so Tasks or Contacts left out once are
+ * not asked for by an expired session or a new permission. A new account
+ * asks for everything, and so does one never signed in here: an import
+ * listed it, and it has no name yet.
+ */
+export const signInAsks = (
+  params: AddAccountParams,
+): Effect.Effect<SignInAsks, SqlError, AccountRepo> =>
+  Effect.gen(function* () {
+    const hint = params.loginHint?.toLowerCase();
+    const known =
+      hint === undefined
+        ? undefined
+        : (yield* (yield* AccountRepo).list).find(
+            (account) =>
+              account.provider === 'google' &&
+              account.displayName !== undefined &&
+              account.email.toLowerCase() === hint,
+          );
+    return {
+      contacts: params.contacts ?? known?.contactsEnabled ?? true,
+      ...(params.loginHint === undefined ? {} : { loginHint: params.loginHint }),
+      tasks: params.tasks ?? known?.tasksEnabled ?? true,
+    };
+  });
 
 /**
  * The platform-independent tail of "Add Google Account": find an existing
@@ -59,15 +95,18 @@ const finishAddAccount = (
   });
 
 /**
- * "Add Google Account" once the platform knows how to sign in: `signIn`
- * (the browser on the Mac, the sheet on the iPhone), then the account.
- * The user reads what went wrong, the log gets what happened.
+ * "Add Google Account" once the platform knows how to sign in: what to
+ * ask for (`signInAsks`), `signIn` with it (the browser on the Mac, the
+ * sheet on the iPhone), then the account. The user reads what went wrong,
+ * the log gets what happened.
  */
 export const addGoogleAccount = <E, R>(
-  signIn: Effect.Effect<SignInResult, E | SignInFailedError, R>,
+  params: AddAccountParams,
+  signIn: (asks: SignInAsks) => Effect.Effect<SignInResult, E | SignInFailedError, R>,
   generateId: () => string,
 ) =>
-  signIn.pipe(
+  signInAsks(params).pipe(
+    Effect.flatMap(signIn),
     Effect.tapError((error) =>
       Schema.is(SignInFailedError)(error)
         ? Effect.logWarning('google sign-in failed', { detail: error.detail })

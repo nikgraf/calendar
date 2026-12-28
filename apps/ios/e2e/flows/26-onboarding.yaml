@@ -48,8 +48,8 @@ tags:
       - evalScript: ${output.onboarding = true}
       - waitForAnimationToEnd:
           timeout: 5000
-      # Set up → What do you use? Google Calendar, Tasks and Apple
-      # Calendar come ticked; Reminders is ticked here, so its step shows.
+      # Set up → What do you use? Google Calendar, Tasks, Contacts and
+      # Apple Calendar come ticked; Reminders is ticked here, so its step shows.
       - tapOn:
           id: 'setup-start'
       - extendedWaitUntil:

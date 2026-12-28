@@ -1,4 +1,4 @@
-import { contactsStatusCopy, useLessonTried } from '@calendar/app-state';
+import { contactsStatusCopy, useAccounts, useLessonTried } from '@calendar/app-state';
 import { useTheme } from '../theme.ts';
 import { CapsuleButton, Footer, Glyph, IconTile, Row, Section } from '../GroupedList.tsx';
 import { NotificationsSections } from '../settings/NotificationsPage.tsx';
@@ -32,6 +32,11 @@ function ContactsBody() {
   const { busy, connectDevice, connecting, contacts, contactsConnectionFailed, error } =
     useSettingsConnections();
   const tried = useLessonTried();
+  // A signed-in Google account that left Contacts out of its sign-in.
+  const googleWithout = useAccounts().some(
+    (account) =>
+      account.provider === 'google' && account.status === 'ok' && !account.contactsEnabled,
+  );
   const connected =
     (contacts === 'authorized' || contacts === 'limited') && !contactsConnectionFailed;
   // Only a grant is a try: a refusal, or a tap while another ask is on
@@ -48,7 +53,10 @@ function ContactsBody() {
           <>
             <Footer>
               Read on this iPhone only, never uploaded. iOS asks once; change it in Settings › On
-              This iPhone. Your Google contacts already come with the Google sign-in.
+              This iPhone.{' '}
+              {googleWithout
+                ? 'A Google account that left Google Contacts out allows them on its page in Settings.'
+                : 'Your Google contacts already come with the Google sign-in.'}
             </Footer>
             {error ? <Footer tone="danger">{error}</Footer> : null}
           </>

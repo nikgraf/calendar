@@ -380,14 +380,16 @@ export class BackendError extends Schema.Error<BackendError, { readonly brand: u
 /**
  * "Add Google Account" / "Sign in again". `loginHint` is the account being
  * reconnected: Google opens on it instead of the account chooser, so
- * picking another account by mistake no longer adds that one.
+ * picking another account by mistake no longer adds that one. `contacts`
+ * and `tasks` left unset ask a new account for both and an account signed
+ * in before for what it has.
  */
 export const AddAccountParams = Schema.Struct({
-  /** Ask for Google contacts too (the default); false leaves both contacts scopes off the consent screen. */
+  /** Whether to ask for Google contacts; false leaves both contacts scopes off the consent screen. */
   contacts: Schema.optional(Schema.Boolean),
   /** The account being reconnected: Google opens on it instead of the chooser. */
   loginHint: Schema.optional(Schema.String),
-  /** Ask for Google Tasks too (the default); false leaves the tasks scope off the consent screen. */
+  /** Whether to ask for Google Tasks; false leaves the tasks scope off the consent screen. */
   tasks: Schema.optional(Schema.Boolean),
 });
 export type AddAccountParams = typeof AddAccountParams.Type;

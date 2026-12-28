@@ -295,8 +295,8 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
     );
     expect(allowed).toHaveLength(1);
     expect(allowed[0]?.contactsEnabled).toBe(true);
-    // Signing in again asks for all of it: Tasks came with it.
-    expect(allowed[0]?.tasksEnabled).toBe(true);
+    // Tasks, left out in the setup too, stay out: nobody asked for them.
+    expect(allowed[0]?.tasksEnabled).toBe(false);
     await cdp.clickTestId('lesson-done');
     await expect.poll(async () => (await onboarding(app))?.lessons.contacts).toBe('skipped');
 

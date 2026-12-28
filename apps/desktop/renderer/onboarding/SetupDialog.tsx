@@ -401,7 +401,7 @@ const SOURCE_ROWS: ReadonlyArray<{
   },
   {
     key: 'googleContacts',
-    subtitle: 'Same sign-in again, for guest suggestions and birthdays',
+    subtitle: 'Same sign-in, for guest suggestions and birthdays',
     title: 'Google Contacts',
   },
   {

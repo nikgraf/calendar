@@ -162,7 +162,7 @@ export const startBackendHost = (controls: Effect.Effect<HostHandlers>): Backend
   const handlers: BackendHandlers<CommonBackendServices | TokenManager> = {
     ...commonBackendHandlers,
 
-    addAccount: (options) => addGoogleAccount(signIn(options), randomUUID),
+    addAccount: (options) => addGoogleAccount(options, signIn, randomUUID),
 
     // The agents' store is not the backend's: its host drops their access.
     removeCalendar: (params) =>

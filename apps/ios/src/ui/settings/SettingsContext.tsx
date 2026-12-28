@@ -227,11 +227,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setConnecting('google');
       setError(null);
       try {
-        await mutations.addAccount({
-          ...(options.contacts === undefined ? {} : { contacts: options.contacts }),
-          ...(options.loginHint === undefined ? {} : { loginHint: options.loginHint }),
-          ...(options.tasks === undefined ? {} : { tasks: options.tasks }),
-        });
+        await mutations.addAccount(options);
       } catch (error) {
         // A dismissed sheet is the user changing their mind, not an error.
         if (!isSignInCancelled(error)) {

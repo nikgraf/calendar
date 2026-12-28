@@ -218,7 +218,7 @@ export function AccountPage() {
         >
           <ActionRow
             disabled={busy}
-            onPress={() => void addAccount({ loginHint: account.email })}
+            onPress={() => void addAccount({ loginHint: account.email, tasks: true })}
             testID={`allow-tasks-${account.id}`}
             title="Allow Google Tasks…"
           />
@@ -234,7 +234,7 @@ export function AccountPage() {
         >
           <ActionRow
             disabled={busy}
-            onPress={() => void addAccount({ loginHint: account.email })}
+            onPress={() => void addAccount({ contacts: true, loginHint: account.email })}
             testID={`allow-contacts-${account.id}`}
             title="Allow Google Contacts…"
           />

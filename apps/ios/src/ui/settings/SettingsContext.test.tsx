@@ -9,6 +9,8 @@ interface Mounted {
 }
 
 const state = vi.hoisted(() => ({
+  /** What each Google sign-in was asked with, oldest first. */
+  asked: [] as Array<unknown>,
   connect: undefined as (() => Promise<{ granted: boolean }>) | undefined,
   mounted: undefined as Mounted | undefined,
   reads: 0,
@@ -52,6 +54,10 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('@calendar/app-state', () => {
   const mutations = {
+    addAccount: (params: unknown) => {
+      state.asked.push(params);
+      return Promise.resolve();
+    },
     connectAppleCalendar: () => state.connect!(),
     connectContacts: () => state.connect!(),
     connectReminders: () => state.connect!(),
@@ -112,6 +118,7 @@ const answerLate = (granted: boolean, status: string) => {
 };
 
 beforeEach(() => {
+  state.asked.length = 0;
   vi.useFakeTimers({ toFake: ['setTimeout'] });
   state.status = 'notDetermined';
 });
@@ -184,4 +191,17 @@ it('reads nothing for a provider that is gone', async () => {
   await vi.advanceTimersByTimeAsync(0);
   // The lesson's own three statuses, once.
   expect(state.reads).toBe(3);
+});
+
+it('hands a Google sign-in the choices it was started with', async () => {
+  const settings = await mount();
+  await settings.shown().addAccount({ contacts: false, tasks: false });
+  await settings.shown().addAccount({ contacts: true, loginHint: 'someone@example.com' });
+  await settings.shown().addAccount();
+  expect(state.asked).toEqual([
+    { contacts: false, tasks: false },
+    { contacts: true, loginHint: 'someone@example.com' },
+    {},
+  ]);
+  expect(settings.shown().busy).toBe(false);
 });

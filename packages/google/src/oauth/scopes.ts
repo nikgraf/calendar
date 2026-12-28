@@ -46,7 +46,7 @@ export const GOOGLE_SCOPES: ReadonlyArray<string> = [
  * is on the consent screen (`tasks: false` leaves the tasks scope out,
  * `contacts: false` both contacts scopes), and the app derives
  * `tasksEnabled` and `contactsEnabled` from what was granted either way.
- * Signing in again asks for all of it and upgrades the account in place.
+ * A later sign-in with more of them upgrades the account in place.
  */
 export const googleScopes = ({
   contacts,

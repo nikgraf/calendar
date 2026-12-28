@@ -1,4 +1,4 @@
-import { mapToBackendError, TokenSet } from '@calendar/core';
+import { Account, mapToBackendError, TokenSet } from '@calendar/core';
 import { AccountRepo, reposLayer, runMigrations } from '@calendar/db';
 import { signInFailed, TokenManager } from '@calendar/google';
 import { SqliteClient } from '@effect/sql-sqlite-node';
@@ -6,10 +6,10 @@ import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
-import { addGoogleAccount } from './addAccount.ts';
+import { addGoogleAccount, type SignInAsks, signInAsks } from './addAccount.ts';
 import { SyncEngine } from './engine.ts';
 
-const signIn = (email: string) =>
+const signIn = (email: string) => () =>
   Effect.succeed({
     profile: { email },
     tokens: TokenSet.make({
@@ -43,9 +43,9 @@ describe('addGoogleAccount', () => {
       let id = 0;
       const nextId = () => `acc-${String((id += 1))}`;
       return Effect.gen(function* () {
-        const added = yield* addGoogleAccount(signIn('someone@example.com'), nextId);
+        const added = yield* addGoogleAccount({}, signIn('someone@example.com'), nextId);
         // Signed in again (the session had expired): the same account, by email.
-        const again = yield* addGoogleAccount(signIn('Someone@example.com'), nextId);
+        const again = yield* addGoogleAccount({}, signIn('Someone@example.com'), nextId);
         expect(again.id).toBe(added.id);
         expect((yield* (yield* AccountRepo).list).length).toBe(1);
         expect(asked).toEqual(['requestSync', 'requestSyncNow']);
@@ -58,7 +58,8 @@ describe('addGoogleAccount', () => {
   it.effect('a failed sign-in adds nothing and passes its words on without its name', () =>
     Effect.gen(function* () {
       const error = yield* addGoogleAccount(
-        Effect.fail(signInFailed('timeout', 'no answer within 5 min')),
+        {},
+        () => Effect.fail(signInFailed('timeout', 'no answer within 5 min')),
         () => 'never-used',
       ).pipe(
         // What both apps' rpc boundary does to any failure.
@@ -71,8 +72,81 @@ describe('addGoogleAccount', () => {
     }).pipe(
       Effect.provide(
         // Any write would fail the test: none of these is implemented.
-        [Layer.mock(AccountRepo, {}), Layer.mock(TokenManager, {}), Layer.mock(SyncEngine, {})],
+        [
+          Layer.mock(AccountRepo, { list: Effect.succeed([]) }),
+          Layer.mock(TokenManager, {}),
+          Layer.mock(SyncEngine, {}),
+        ],
       ),
     ),
+  );
+});
+
+const account = (email: string, more: Partial<Account>) =>
+  Account.make({
+    contactsEnabled: false,
+    createdAt: 1,
+    email,
+    id: email,
+    provider: 'google',
+    status: 'reauth_required',
+    tasksEnabled: false,
+    ...more,
+  });
+
+describe('signInAsks', () => {
+  const accounts = Layer.mock(AccountRepo, {
+    list: Effect.succeed([
+      // Signed in here before, with Contacts and without Tasks.
+      account('Known@example.com', { contactsEnabled: true, displayName: 'Known Person' }),
+      // Listed by an import: never signed in here, so no name yet.
+      account('imported@example.com', {}),
+    ]),
+  });
+  const asks = (params: Parameters<typeof signInAsks>[0]) =>
+    signInAsks(params).pipe(Effect.provide(accounts));
+
+  it.effect('asks a new account for everything, and leaves out what the setup unticked', () =>
+    Effect.gen(function* () {
+      expect(yield* asks({})).toEqual({ contacts: true, tasks: true });
+      expect(yield* asks({ contacts: false })).toEqual({ contacts: false, tasks: true });
+      expect(yield* asks({ contacts: false, tasks: false })).toEqual({
+        contacts: false,
+        tasks: false,
+      });
+      expect(yield* asks({ loginHint: 'new@example.com' })).toEqual({
+        contacts: true,
+        loginHint: 'new@example.com',
+        tasks: true,
+      });
+    }),
+  );
+
+  it.effect('signs an account in again with what it has, plus what was asked for outright', () =>
+    Effect.gen(function* () {
+      const again: SignInAsks = yield* asks({ loginHint: 'known@example.com' });
+      expect(again).toEqual({ contacts: true, loginHint: 'known@example.com', tasks: false });
+      // "Allow Google Tasks…": Tasks join, Contacts stay as they are.
+      expect(yield* asks({ loginHint: 'known@example.com', tasks: true })).toEqual({
+        contacts: true,
+        loginHint: 'known@example.com',
+        tasks: true,
+      });
+      expect(yield* asks({ contacts: false, loginHint: 'known@example.com' })).toEqual({
+        contacts: false,
+        loginHint: 'known@example.com',
+        tasks: false,
+      });
+    }),
+  );
+
+  it.effect('asks an account an import listed for everything: it never chose', () =>
+    Effect.gen(function* () {
+      expect(yield* asks({ loginHint: 'imported@example.com' })).toEqual({
+        contacts: true,
+        loginHint: 'imported@example.com',
+        tasks: true,
+      });
+    }),
   );
 });

@@ -36,7 +36,7 @@ export function ContactsSection() {
   const allowGoogle = (email: string) =>
     allow.run(async () => {
       try {
-        await addAccount({ loginHint: email });
+        await addAccount({ contacts: true, loginHint: email });
       } catch (error) {
         // Cancelled in the browser or here: nothing went wrong.
         if (!isSignInCancelled(error)) {
