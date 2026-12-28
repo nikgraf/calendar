@@ -1044,6 +1044,39 @@
       "pr": 585,
       "report": "reports/050.md",
       "verdict": "rare bug"
+    },
+    "apps/ios/src/ui/CalendarScreen.tsx": {
+      "commits": [
+        "3e077e3a90f791080c8be45898b92051266dcc11",
+        "176f9a2dcfbfecc70cb03210fcc571f3c858b74c"
+      ],
+      "date": "2026-12-28",
+      "job": "051",
+      "pr": 586,
+      "report": "reports/051.md",
+      "verdict": "fixed"
+    },
+    "apps/ios/src/ui/RouteFade.tsx": {
+      "commits": [
+        "3e077e3a90f791080c8be45898b92051266dcc11",
+        "176f9a2dcfbfecc70cb03210fcc571f3c858b74c"
+      ],
+      "date": "2026-12-28",
+      "job": "051",
+      "pr": 586,
+      "report": "reports/051.md",
+      "verdict": "correct"
+    },
+    "apps/ios/src/ui/LocationSheet.tsx": {
+      "commits": [
+        "3e077e3a90f791080c8be45898b92051266dcc11",
+        "176f9a2dcfbfecc70cb03210fcc571f3c858b74c"
+      ],
+      "date": "2026-12-28",
+      "job": "051",
+      "pr": 586,
+      "report": "reports/051.md",
+      "verdict": "correct"
     }
   },
   "last": 51,
@@ -1083,7 +1116,8 @@
     582,
     584,
     583,
-    585
+    585,
+    586
   ],
   "running": {
     "050": {
