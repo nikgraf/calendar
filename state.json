@@ -622,6 +622,32 @@
       "job": "036",
       "report": "reports/036.md",
       "verdict": "correct"
+    },
+    "apps/desktop/renderer/settingsCode/useQrCamera.ts": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "035",
+      "notes": [
+        "A camera unplugged while it is reading leaves its last picture and \"Hold the iPhone's code up to the camera\". Pasting works, and so does closing and opening the reader. The fix is to listen for the end of the stream."
+      ],
+      "report": "reports/035.md",
+      "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/settingsCode/CodeImportDialog.tsx": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3"
+      ],
+      "date": "2026-12-28",
+      "job": "035",
+      "notes": [
+        "In Settings, when an import fails while the iPhone's code is still in front of the camera, the message is gone after a moment and the preview is back. Nothing is lost, and Import can be pressed again. The fix is to leave the failed code alone, as the setup dialog does with a declined one.",
+        "Escape while an import runs closes the dialog, and a failure after that is not shown. An import is normally done at once. The fix is to keep the dialog until it ends.",
+        "Two codes pasted on the calendar before the first preview is up: a preview can open again after it was closed, or the older code can be the one shown. The preview says what it would import. The fix is to keep only the newest paste."
+      ],
+      "report": "reports/035.md",
+      "verdict": "rare bug"
     }
   },
   "last": 36,
