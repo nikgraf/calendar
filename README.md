@@ -1,6 +1,6 @@
 # Hook checks
 
-**84 of 187 files with React state are checked at their current version.** Updated 2026-12-28 07:51 UTC.
+**86 of 187 files with React state are checked at their current version.** Updated 2026-12-28 08:13 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -73,8 +73,9 @@ None.
 - `editorUnsaved.ts`: On a new event, look at Reminder and go back, add only a guest or a place, tap Reminder and agree to drop it, then tap Event: it is still there, but closing no longer asks and it is gone. A fix would read a form's opening again only when nothing was ever put in. ([report](reports/039.md))
 - `DictationSection.tsx`: If the Mac's helper is down as Settings opens, the language lists hold only Automatic, Off and what was picked before, and nothing says so. Opening Settings again helps. The fix is a load that shows its error and can be tried again. ([report](reports/041.md))
 - `CaptureHint.tsx`: A double click on Keep hidden opens an empty new event behind the hint. Nothing is lost, Escape closes it. The fix would keep the hint up a moment after its answer, where a recording could then show it. ([report](reports/041.md))
+- `ModelChoiceSection.tsx`: Words typed in the milliseconds a save takes are replaced by what was saved. Typing them again helps. The fix is to replace only what the save sent. ([report](reports/043.md))
 
-## Checked (84)
+## Checked (86)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -123,12 +124,14 @@ None.
 | `apps/ios/src/modelChoice.ts` | [rare bug](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/desktop/renderer/DictationSection.tsx` | [fixed](reports/041.md) | 2026-12-28 | `a353c9bb` | [#578](https://github.com/nikgraf/calendar/pull/578) |
+| `apps/ios/src/ui/settings/ModelChoiceSection.tsx` | [fixed](reports/043.md) | 2026-12-28 | `ea79c0f1` |  |
 | `apps/desktop/renderer/calendars/CalendarDialogs.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
 | `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `apps/desktop/renderer/CaptureHint.tsx` | [rare bug](reports/041.md) | 2026-12-28 | `a353c9bb` | [#578](https://github.com/nikgraf/calendar/pull/578) |
 | `apps/desktop/renderer/calendar/ConflictBanner.tsx` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
+| `apps/ios/src/ui/settings/NotificationSettings.tsx` | [correct](reports/043.md) | 2026-12-28 | `ea79c0f1` |  |
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/ContactsSection.tsx` | [correct](reports/034.md) | 2026-12-28 | `f84b8c34` | [#574](https://github.com/nikgraf/calendar/pull/574) |
@@ -163,12 +166,11 @@ None.
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (103), riskiest first
+## Still to check (101), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
 | `apps/ios/src/ui/settings/DictationLanguagePage.tsx` | 23 |  |
-| `apps/ios/src/ui/settings/ModelChoiceSection.tsx` | 23 |  |
 | `apps/desktop/renderer/SettingsFileSection.tsx` | 22 |  |
 | `apps/desktop/renderer/ui/Popover.tsx` | 22 |  |
 | `apps/ios/src/parakeetRuntime.ts` | 22 |  |
@@ -190,7 +192,6 @@ None.
 | `apps/desktop/renderer/calendar/panel/LessonPanel.tsx` | 15 |  |
 | `packages/app-state/src/oneWrite.ts` | 15 |  |
 | `apps/desktop/renderer/agents/AgentApprovalDialog.tsx` | 14 |  |
-| `apps/ios/src/ui/settings/NotificationSettings.tsx` | 14 |  |
 | `apps/desktop/renderer/AssistantSessionsSection.tsx` | 13 |  |
 | `apps/desktop/renderer/calendar/AllDayLane.tsx` | 13 |  |
 | `apps/ios/src/ui/settings/DictationPage.tsx` | 13 |  |
