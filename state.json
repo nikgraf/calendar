@@ -920,7 +920,7 @@
       "verdict": "nothing to model"
     }
   },
-  "last": 45,
+  "last": 46,
   "prs": [
     522,
     531,
@@ -956,7 +956,14 @@
     581,
     582
   ],
-  "running": {},
+  "running": {
+    "046": {
+      "files": [
+        "apps/ios/src/parakeetRuntime.ts"
+      ],
+      "since": "2026-12-28T10:51:05.209Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
