@@ -1020,7 +1020,7 @@
       "verdict": "nothing to model"
     }
   },
-  "last": 49,
+  "last": 50,
   "prs": [
     522,
     531,
@@ -1066,6 +1066,13 @@
         "apps/desktop/renderer/calendar/TaskDoneToggle.tsx"
       ],
       "since": "2026-12-28T11:51:24.942Z"
+    },
+    "050": {
+      "files": [
+        "apps/ios/src/ui/setup/SetupCopied.tsx",
+        "apps/ios/src/ui/setup/SetupContext.tsx"
+      ],
+      "since": "2026-12-28T12:51:04.463Z"
     }
   },
   "stalled": [],
