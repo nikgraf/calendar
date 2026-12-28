@@ -1,6 +1,6 @@
 # Hook checks
 
-**103 of 187 files with React state are checked at their current version.** Updated 2026-12-28 13:09 UTC.
+**105 of 187 files with React state are checked at their current version.** Updated 2026-12-28 13:10 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,7 +11,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
-None.
+- [#585](https://github.com/nikgraf/calendar/pull/585) The iPhone's setup stops offering alerts you already answered (draft)
 
 ## Rare bugs and open questions, your call
 
@@ -83,8 +83,10 @@ None.
 - `parakeetRuntime.ts`: While the speech model downloads on Wi-Fi only, the iPhone drops to mobile data and is back on Wi-Fi within an instant. The download can then say it waits for Wi-Fi while on Wi-Fi, until the network changes again, the app is restarted or mobile data is allowed. The fix is to look at the network once more when the phone stopped a download, and start it again if Wi-Fi is there. ([report](reports/046.md))
 - `parakeetRuntime.ts`: Delete the speech model while it is still being loaded (up to half a minute after its download), press Delete again because nothing seems to happen, then Download: the first delete can take the new download's files, and it ends in "did not finish" with Try Again. The fix is to ignore a second Delete while one is out, or to show that it is being deleted. ([report](reports/046.md))
 - `TaskFoldPopover.tsx`: In the list of overdue to-dos, tick one due before the days on screen and untick it: its row is gone for about 20 ms, and with the keyboard the focus moves from its checkbox to the list. Nothing is lost, Tab goes back. The fix is to keep the rows until both of the calendar's reads are back. ([report](reports/049.md))
+- `SetupContext.tsx`: Two quick taps on Continue pass over the next page: the second lands on that page's own Continue. Nothing is lost, and swiping back brings it up. The fix is to ignore presses until a page has finished sliding in. ([report](reports/050.md))
+- `SetupContext.tsx`: Allow Calendar or Reminders, then swipe back while the button still says Asking iOS: the next step opens by itself over the page you went back to. Nothing is lost. The fix is to go on only while the asking page is in front (SetupApple.tsx). ([report](reports/050.md))
 
-## Checked (103)
+## Checked (105)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -143,6 +145,7 @@ None.
 | `packages/app-state/src/loaded.ts` | [correct](reports/047.md) | 2026-12-28 | `cceb4c09` |  |
 | `apps/desktop/renderer/calendar/assistant/MicButton.tsx` | [fixed](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/calendar/TaskFoldPopover.tsx` | [rare bug](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
+| `apps/ios/src/ui/setup/SetupCopied.tsx` | [fixed](reports/050.md) | 2026-12-28 | `93a78a90` | [#585](https://github.com/nikgraf/calendar/pull/585) |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
 | `apps/desktop/renderer/calendar/useLaneDrag.ts` | [correct](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
@@ -166,6 +169,7 @@ None.
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/CalendarPage.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx` | [nothing to model](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
+| `apps/ios/src/ui/setup/SetupContext.tsx` | [rare bug](reports/050.md) | 2026-12-28 | `93a78a90` | [#585](https://github.com/nikgraf/calendar/pull/585) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/desktop/renderer/calendar/sidebar/CalendarList.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
@@ -192,11 +196,10 @@ None.
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (84), riskiest first
+## Still to check (82), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/setup/SetupCopied.tsx` | 21 |  |
 | `apps/ios/src/ui/CalendarScreen.tsx` | 20 |  |
 | `apps/ios/src/ui/assistant/AssistantView.tsx` | 19 |  |
 | `apps/ios/src/ui/RouteFade.tsx` | 18 |  |
@@ -232,7 +235,6 @@ None.
 | `apps/ios/src/ui/assistant/MicHalo.tsx` | 8 |  |
 | `apps/ios/src/ui/CaptureBanner.tsx` | 8 |  |
 | `apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx` | 8 |  |
-| `apps/ios/src/ui/setup/SetupContext.tsx` | 8 |  |
 | `apps/desktop/renderer/BirthdayRemindersSection.tsx` | 7 |  |
 | `apps/desktop/renderer/Dialog.tsx` | 7 |  |
 | `apps/ios/src/ui/settingsCode/CodeScanner.tsx` | 7 |  |
