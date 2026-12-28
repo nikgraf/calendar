@@ -429,7 +429,8 @@ These choices still shape Maytide. For how they work, see the
   settles lands one page further.
 - **An invitation's hour on the iPhone is asked for once per Show day**
   (2026-12-28, #586). It holds as asked, whatever occurrence the list has by
-  then, until the calendar leaves the day or a focused draft moves the grid.
+  then, until the calendar leaves the day, Back or an answer moves the card on,
+  or a focused draft moves the grid.
   Rejected: reading it off the shown invitation, which sent the grid back there
   after a save and on other days, and not at a second Show day.
 - **A repeating event switches between all-day and timed** (2026-12-16, #473).
