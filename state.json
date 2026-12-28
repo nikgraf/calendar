@@ -987,15 +987,7 @@
     581,
     582
   ],
-  "running": {
-    "047": {
-      "files": [
-        "packages/app-state/src/loaded.ts",
-        "packages/app-state/src/draftAtoms.ts"
-      ],
-      "since": "2026-12-28T10:51:23.613Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }

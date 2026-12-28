@@ -1,12 +1,12 @@
 # Hook checks
 
-**97 of 187 files with React state are checked at their current version.** Updated 2026-12-28 11:09 UTC.
+**97 of 187 files with React state are checked at their current version.** Updated 2026-12-28 11:10 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-- **047**: `loaded.ts`, `draftAtoms.ts` (since 2026-12-28 10:51 UTC)
+Nothing.
 
 ## Pull requests waiting for you
 
