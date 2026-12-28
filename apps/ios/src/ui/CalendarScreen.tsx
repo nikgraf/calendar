@@ -245,8 +245,15 @@ function CalendarBody({
     const { event } = invitation;
     const day = eventStartDay(event, timeZone);
     const start = event.isAllDay ? undefined : toZonedDateTime(event.startUtc, timeZone);
-    dispatchCard({ from: focused, key: invitationKey(invitation), kind: 'show' });
-    dispatchReveal({ day, kind: 'show', minute: start && start.hour * 60 + start.minute });
+    const key = invitationKey(invitation);
+    dispatchCard({ from: focused, key, kind: 'show' });
+    dispatchReveal({
+      day,
+      invitation: key,
+      kind: 'show',
+      minute: start && start.hour * 60 + start.minute,
+      zone: timeZone,
+    });
     goToDay(day);
   };
   const showInvitationDay = (day: Temporal.PlainDate, invitation?: Invitation) => {
@@ -297,12 +304,15 @@ function CalendarBody({
     focusedDraft && `${focusedDraft.id}|${focusedDraft.date}|${focusedDraft.startTime}`;
   // Else the hour of an invitation whose day was asked for (`gridReveal.ts`).
   // Render-phase state adjustment (React's "derive from props" pattern): a
-  // render without that day, or with a new draft, lets go of it. The month
-  // draws no `days`: its focused day is the one Day would open on.
+  // render without that day or that invitation, or with a new draft, lets
+  // go of it. The month draws no `days`: its focused day is the one Day
+  // would open on.
   const render = {
     days: days.length > 0 ? days : [focused],
     draft: draftKey,
+    invitations: invitations.map(invitationKey),
     kind: 'drawn',
+    zone: timeZone,
   } as const;
   const drawn = gridRevealReducer(reveal, render);
   if (drawn !== reveal) {

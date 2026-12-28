@@ -6,21 +6,34 @@ const today = Temporal.PlainDate.from('2026-12-28');
 const tomorrow = today.add({ days: 1 });
 const EVENING = 19 * 60;
 
+const render = {
+  days: [tomorrow],
+  draft: undefined,
+  invitations: ['dinner'],
+  kind: 'drawn',
+  zone: 'Europe/Vienna',
+} as const;
 const drawn = (day: Temporal.PlainDate, draft?: string): GridRevealEvent => ({
+  ...render,
   days: [day],
   draft,
-  kind: 'drawn',
 });
-const show: GridRevealEvent = { day: tomorrow, kind: 'show', minute: EVENING };
+const show = {
+  day: tomorrow,
+  invitation: 'dinner',
+  kind: 'show',
+  minute: EVENING,
+  zone: 'Europe/Vienna',
+} as const;
 const run = (...events: ReadonlyArray<GridRevealEvent>) =>
   events.reduce(gridRevealReducer, NO_REVEAL);
 
 describe('the hour the day grid goes to', () => {
   it('is the one asked for while its day is on screen', () => {
     const shown = run(drawn(today), show, drawn(tomorrow));
-    expect(shown.asked).toEqual({ day: tomorrow, minute: EVENING });
+    expect(shown.asked).toMatchObject({ day: tomorrow, minute: EVENING });
     const week = [today, tomorrow, tomorrow.add({ days: 1 })];
-    expect(gridRevealReducer(shown, { days: week, draft: undefined, kind: 'drawn' })).toBe(shown);
+    expect(gridRevealReducer(shown, { ...render, days: week })).toBe(shown);
   });
 
   it('is let go of with the day, so another day opens where days open', () => {
@@ -33,7 +46,7 @@ describe('the hour the day grid goes to', () => {
   it('is asked for again by each Show day', () => {
     const once = run(show, drawn(tomorrow));
     const again = gridRevealReducer(once, show);
-    expect(again.asked).toEqual(once.asked);
+    expect(again.asked?.minute).toBe(EVENING);
     expect(again.count).not.toBe(once.count);
     expect(run(show, drawn(tomorrow), drawn(today), show).asked?.minute).toBe(EVENING);
   });
@@ -57,6 +70,20 @@ describe('the hour the day grid goes to', () => {
     expect(on.asked).toBeUndefined();
     expect(gridRevealReducer(on, { kind: 'dropped' })).toBe(on);
     expect(gridRevealReducer(on, show).count).not.toBe(run(show).count);
+  });
+
+  it('is let go of once the invitation leaves the list, answered in its sheet or gone', () => {
+    const gone = { ...render, invitations: ['lunch'] };
+    expect(run(show, render, gone).asked).toBeUndefined();
+    // A notification's, tapped before the list has it, waits for it.
+    const early = run(show, { ...render, invitations: [] }, gone);
+    expect(early.asked?.minute).toBe(EVENING);
+    expect(gridRevealReducer(early, render).asked?.minute).toBe(EVENING);
+    expect(run(show, gone, render, gone).asked).toBeUndefined();
+  });
+
+  it('is let go of when the time zone changes, as it is another hour there', () => {
+    expect(run(show, render, { ...render, zone: 'America/New_York' }).asked).toBeUndefined();
   });
 
   it('is none for an all-day invitation, also after a timed one', () => {
