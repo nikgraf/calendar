@@ -1429,9 +1429,11 @@ export interface LaunchOptions {
    * reader offers its paste field only and nothing asks TCC. Present: the
    * camera is granted without asking, each window's `getUserMedia` answers
    * a drawn canvas stream (`fakeCamera`), and every frame reads as `code`.
+   * A null `code` is a Mac without a camera: granted too, but
+   * `getUserMedia` finds no device.
    * The helper's own reading (Vision) is proven in qrReader.e2e.ts.
    */
-  readonly camera?: { readonly code: string };
+  readonly camera?: { readonly code: string | null };
   /**
    * 'off' (default): the app never watches for screen captures, so a
    * developer's screenshot mid-run cannot draw the capture hint. 'fixture':
@@ -1661,6 +1663,21 @@ const fakeCamera = (): void => {
   };
 };
 
+/** A Mac without a camera, as Chromium answers there (Electron 45, seen on a Mac that has none). */
+const noCamera = (): void => {
+  navigator.mediaDevices.getUserMedia = async () => {
+    throw new window.DOMException('Requested device not found', 'NotFoundError');
+  };
+};
+
+const standInCamera = async (page: Cdp, camera: NonNullable<LaunchOptions['camera']>) => {
+  if (camera.code === null) {
+    await page.evaluate(noCamera);
+  } else {
+    await page.evaluate(fakeCamera);
+  }
+};
+
 /** One window's DOM and screenshot, for a failed test's artifacts. */
 const dumpPage = async (page: Cdp, dir: string, name: string) => {
   try {
@@ -1843,7 +1860,7 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
         CALENDAR_PARAKEET: options.parakeet ?? 'off',
         // No camera, no TCC prompt, unless a spec stands one in.
         CALENDAR_CAMERA: options.camera ? 'fixture' : 'off',
-        ...(options.camera ? { CALENDAR_CAMERA_CODE: options.camera.code } : {}),
+        ...(options.camera?.code ? { CALENDAR_CAMERA_CODE: options.camera.code } : {}),
         CALENDAR_CAPTURE_WATCH: options.captureWatch ?? 'off',
         // The windows take no OS input: a developer typing or touching the
         // trackpad during a run must not reach the test (windows.ts).
@@ -1899,7 +1916,7 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
       );
     }
     if (options.camera) {
-      await cdp.evaluate(fakeCamera);
+      await standInCamera(cdp, options.camera);
     }
   } catch (error) {
     // A launch failure happens in beforeAll, where no test dump runs:
@@ -1972,7 +1989,7 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
         pane,
       );
       if (options.camera) {
-        await page.evaluate(fakeCamera);
+        await standInCamera(page, options.camera);
       }
       return page;
     },

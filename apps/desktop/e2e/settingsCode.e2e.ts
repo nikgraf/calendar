@@ -1,7 +1,7 @@
 import { Account, CalendarInfo, type OnboardingState } from '@calendar/core';
 import { decodeSettingsCode, encodeSettingsCode } from '@calendar/core/settingsCode';
 import { Effect } from 'effect';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp, readAccounts, readDeviceSetting } from './harness.ts';
 import type { PageKit } from './page.ts';
 
@@ -144,6 +144,29 @@ describe('settings code: shown in Settings › Settings File, read by paste', ()
     await cdp.clickTestId('code-import-preview-cancel');
     await cdp.waitUntil(($) => !$.has('[data-testid="code-import-preview"]'));
     await cdp.pressEscape();
+  });
+});
+
+describe('settings code: a Mac without a camera', () => {
+  let app: App;
+  beforeEach(async () => {
+    app = await launchApp(seed, { camera: { code: null } });
+  });
+  afterEach(async () => {
+    await app?.stop();
+  });
+
+  it('offers the paste field alone, and does not say a camera stopped', async () => {
+    const settings = await app.openSettings('file');
+    await settings.clickTestId('settings-code-read');
+    await settings.waitUntil(($) => $.el('[data-testid="code-camera"]')?.hidden === true);
+    const state = await settings.evaluate(
+      ($) => $.el('[data-testid="code-camera"]')?.dataset.cameraState,
+    );
+    expect(state).toBe('unavailable');
+    expect(await settings.evaluate(($) => $.has('[data-testid="code-camera-note"]'))).toBe(false);
+    await settings.evaluate(paste, otherCode, '[data-testid="code-paste"]');
+    await settings.waitUntil(($) => $.has('[data-testid="code-import-preview"]'));
   });
 });
 

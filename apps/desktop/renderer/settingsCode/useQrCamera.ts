@@ -103,9 +103,11 @@ export const useQrCamera = ({
           audio: false,
           video: { height: { ideal: 1080 }, width: { ideal: 1920 } },
         });
-      } catch {
+      } catch (error) {
         if (!stopped) {
-          setState('failed');
+          // A Mac without a camera: nothing broke, there is only paste.
+          const none = error instanceof DOMException && error.name === 'NotFoundError';
+          setState(none ? 'unavailable' : 'failed');
         }
         return;
       }
