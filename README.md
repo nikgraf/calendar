@@ -1,6 +1,6 @@
 # Hook checks
 
-**100 of 187 files with React state are checked at their current version.** Updated 2026-12-28 12:06 UTC.
+**103 of 187 files with React state are checked at their current version.** Updated 2026-12-28 12:15 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,7 +11,8 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
-None.
+- [#584](https://github.com/nikgraf/calendar/pull/584) Ask's microphone on the Mac no longer looks like it listens when it doesn't (draft)
+- [#583](https://github.com/nikgraf/calendar/pull/583) Done in the Mac's task editor follows the task (draft)
 
 ## Rare bugs and open questions, your call
 
@@ -84,8 +85,9 @@ None.
 - `parakeetRuntime.ts`: Delete the speech model while it is still being loaded (up to half a minute after its download), press Delete again because nothing seems to happen, then Download: the first delete can take the new download's files, and it ends in "did not finish" with Try Again. The fix is to ignore a second Delete while one is out, or to show that it is being deleted. ([report](reports/046.md))
 - `TaskDoneToggle.tsx`: A press on Done that cannot be saved (access to Reminders was taken away) leaves the box ticked beside the message that it failed. Opening the task again shows the truth. The fix would need the save to report back to the box. ([report](reports/049.md))
 - `TaskFoldPopover.tsx`: In the list of overdue to-dos, tick one due before the days on screen and untick it: its row is gone for about 20 ms, and with the keyboard the focus moves from its checkbox to the list. Nothing is lost, Tab goes back. The fix is to keep the rows until both of the calendar's reads are back. ([report](reports/049.md))
+- `MicButton.tsx`: In Ask on the Mac, hold the microphone again while the last recording is still read: it turns red as if it listened, and what is said is lost. A fix is on its way in this job's pull request. ([report](reports/048.md))
 
-## Checked (100)
+## Checked (103)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -142,6 +144,7 @@ None.
 | `apps/ios/src/parakeetRuntime.ts` | [rare bug](reports/046.md) | 2026-12-28 | `cceb4c09` |  |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/loaded.ts` | [correct](reports/047.md) | 2026-12-28 | `cceb4c09` |  |
+| `apps/desktop/renderer/calendar/assistant/MicButton.tsx` | [rare bug](reports/048.md) | 2026-12-28 | `1e72c10c` |  |
 | `apps/desktop/renderer/calendar/TaskFoldPopover.tsx` | [rare bug](reports/049.md) | 2026-12-28 | `1e72c10c` |  |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
 | `apps/desktop/renderer/calendar/useLaneDrag.ts` | [correct](reports/049.md) | 2026-12-28 | `1e72c10c` |  |
@@ -162,8 +165,10 @@ None.
 | `apps/ios/src/ui/settings/MirrorPage.tsx` | [fixed](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
 | `packages/app-state/src/latest.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/locationField.ts` | [fixed](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
+| `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | [correct](reports/048.md) | 2026-12-28 | `1e72c10c` |  |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/CalendarPage.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
+| `apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx` | [nothing to model](reports/048.md) | 2026-12-28 | `1e72c10c` |  |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/desktop/renderer/calendar/sidebar/CalendarList.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
@@ -190,11 +195,10 @@ None.
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (87), riskiest first
+## Still to check (84), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/calendar/assistant/MicButton.tsx` | 21 |  |
 | `apps/ios/src/ui/setup/SetupCopied.tsx` | 21 |  |
 | `apps/ios/src/ui/CalendarScreen.tsx` | 20 |  |
 | `apps/ios/src/ui/assistant/AssistantView.tsx` | 19 |  |
@@ -223,9 +227,7 @@ None.
 | `apps/ios/src/ui/lesson/LessonFrame.tsx` | 10 |  |
 | `packages/app-state/src/action.ts` | 10 |  |
 | `packages/app-state/src/calendarNavigation.ts` | 10 |  |
-| `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | 9 |  |
 | `packages/app-state/src/invitations.ts` | 9 |  |
-| `apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx` | 8 |  |
 | `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | 8 |  |
 | `apps/desktop/renderer/ui/Copyable.tsx` | 8 |  |
 | `apps/desktop/renderer/ui/useFlash.ts` | 8 |  |

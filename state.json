@@ -982,6 +982,36 @@
       ],
       "report": "reports/049.md",
       "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/calendar/assistant/MicButton.tsx": {
+      "commits": [
+        "1e72c10c3651a783a19047c6148e7ff915afb13e"
+      ],
+      "date": "2026-12-28",
+      "job": "048",
+      "notes": [
+        "In Ask on the Mac, hold the microphone again while the last recording is still read: it turns red as if it listened, and what is said is lost. A fix is on its way in this job's pull request."
+      ],
+      "report": "reports/048.md",
+      "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/calendar/assistant/PlaceMap.tsx": {
+      "commits": [
+        "1e72c10c3651a783a19047c6148e7ff915afb13e"
+      ],
+      "date": "2026-12-28",
+      "job": "048",
+      "report": "reports/048.md",
+      "verdict": "correct"
+    },
+    "apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx": {
+      "commits": [
+        "1e72c10c3651a783a19047c6148e7ff915afb13e"
+      ],
+      "date": "2026-12-28",
+      "job": "048",
+      "report": "reports/048.md",
+      "verdict": "nothing to model"
     }
   },
   "last": 49,
