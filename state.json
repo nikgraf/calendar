@@ -918,6 +918,19 @@
       "pr": 582,
       "report": "reports/045.md",
       "verdict": "nothing to model"
+    },
+    "apps/ios/src/parakeetRuntime.ts": {
+      "commits": [
+        "cceb4c091b1c265e116bba2319363f5008fb8973"
+      ],
+      "date": "2026-12-28",
+      "job": "046",
+      "notes": [
+        "While the speech model downloads on Wi-Fi only, the iPhone drops to mobile data and is back on Wi-Fi within an instant. The download can then say it waits for Wi-Fi while on Wi-Fi, until the network changes again, the app is restarted or mobile data is allowed. The fix is to look at the network once more when the phone stopped a download, and start it again if Wi-Fi is there.",
+        "Delete the speech model while it is still being loaded (up to half a minute after its download), press Delete again because nothing seems to happen, then Download: the first delete can take the new download's files, and it ends in \"did not finish\" with Try Again. The fix is to ignore a second Delete while one is out, or to show that it is being deleted."
+      ],
+      "report": "reports/046.md",
+      "verdict": "rare bug"
     }
   },
   "last": 47,
