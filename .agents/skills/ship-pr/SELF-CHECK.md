@@ -96,7 +96,9 @@ The class found in the most PRs (54), almost all by Opus.
 - An async status or probe (a model provider's Test, a download check):
   does it re-validate its inputs after the await, and is its result
   tagged with what it tested, so a URL edited meanwhile isn't shown as
-  tested? A stored secret records the origin it belongs to.
+  tested? A field that Save empties reads as before the test again, so
+  comparing it with what was tested is not enough. A stored secret
+  records the origin it belongs to.
 - Can it be started twice, stopped twice, or torn down while starting? Is
   the slot taken before the work starts (`useAction`)?
 - Does a hidden but mounted screen still listen, take keys or feed a

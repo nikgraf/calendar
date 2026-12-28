@@ -1,5 +1,5 @@
 import { type EndpointProbe, type ServedKind, SERVED_DEFAULTS } from '@calendar/ai';
-import { type ModelChoice, useAction } from '@calendar/app-state';
+import { type ModelChoice, useAction, useLatest } from '@calendar/app-state';
 import { useRef, useState } from 'react';
 import {
   modelChoice,
@@ -16,16 +16,11 @@ const KINDS: ReadonlyArray<{ readonly kind: ModelChoice['kind']; readonly title:
   { kind: 'openai', title: 'Custom Endpoint' },
 ];
 
-/** What a test was asked about: its answer shows only while the fields still say this. */
-interface TestInputs {
-  readonly apiKey: string;
-  readonly baseUrl: string;
-}
-
+/** Where the test of the server and key in the fields stands: `idle` again once either is edited. */
 type Probe =
   | { readonly kind: 'idle' }
-  | { readonly for: TestInputs; readonly kind: 'probing' }
-  | { readonly for: TestInputs; readonly kind: 'done'; readonly result: EndpointProbe };
+  | { readonly kind: 'probing' }
+  | { readonly kind: 'done'; readonly result: EndpointProbe };
 
 /** A test's answer as the Test row's line. */
 const probeLine = (result: EndpointProbe): string =>
@@ -54,35 +49,37 @@ function ServerFields({
   const [apiKey, setApiKey] = useState('');
   const [probe, setProbe] = useState<Probe>({ kind: 'idle' });
   const saving = useAction();
-  const now: TestInputs = { apiKey, baseUrl };
-  // Counts edits of what a test asks with: a late answer fills no model after one.
-  const edits = useRef(0);
+  // Counts tests and edits of what they ask with: only an answer to the
+  // latest is taken. An edit drops the answer on show for good. Compared
+  // with the fields instead, a refusal came back once Save emptied the key
+  // field, beside the key that was just saved.
+  const latest = useRef(0);
+  const dropTest = () => {
+    latest.current += 1;
+    setProbe({ kind: 'idle' });
+  };
   const editUrl = (value: string) => {
-    edits.current += 1;
+    dropTest();
     setBaseUrl(value);
   };
   const editKey = (value: string) => {
-    edits.current += 1;
+    dropTest();
     setApiKey(value);
   };
-  const shown =
-    probe.kind !== 'idle' && probe.for.apiKey === apiKey && probe.for.baseUrl === baseUrl
-      ? probe
-      : undefined;
+  const fields = useLatest({ apiKey, baseUrl, model });
   const dirty = baseUrl !== choice.baseUrl || model !== choice.model || apiKey !== '';
 
   const test = async () => {
-    const asked = now;
-    const editsBefore = edits.current;
-    setProbe({ for: asked, kind: 'probing' });
-    const result = await testServer({ apiKey: asked.apiKey, baseUrl: asked.baseUrl, kind });
-    setProbe((current) =>
-      current.kind === 'probing' && current.for === asked
-        ? { for: asked, kind: 'done', result }
-        : current,
-    );
+    latest.current += 1;
+    const mine = latest.current;
+    setProbe({ kind: 'probing' });
+    const result = await testServer({ apiKey, baseUrl, kind });
+    if (mine !== latest.current) {
+      return;
+    }
+    setProbe({ kind: 'done', result });
     const [first] = result.models;
-    if (edits.current === editsBefore && result.reachable && first !== undefined) {
+    if (result.reachable && first !== undefined) {
       setModel((current) => (current === '' ? first : current));
     }
   };
@@ -90,6 +87,13 @@ function ServerFields({
   const save = () =>
     void saving.run(async () => {
       await setModelChoice({ ...(apiKey === '' ? {} : { apiKey }), baseUrl, model });
+      const now = fields.current;
+      if (now.apiKey !== apiKey || now.baseUrl !== baseUrl || now.model !== model) {
+        // Changed since: they stay, to be saved in turn. A test since may
+        // have asked with the key this save just replaced.
+        dropTest();
+        return;
+      }
       // The fields take what was kept (a URL without its trailing slash, a
       // trimmed model), so they read as saved; the key field empties, as a
       // kept key is never shown.
@@ -141,14 +145,14 @@ function ServerFields({
         />
       ) : null}
       <ActionRow
-        disabled={baseUrl === '' || shown?.kind === 'probing'}
+        disabled={baseUrl === '' || probe.kind === 'probing'}
         onPress={() => void test()}
         subtitle={
-          shown === undefined
+          probe.kind === 'idle'
             ? undefined
-            : shown.kind === 'probing'
+            : probe.kind === 'probing'
               ? 'Checking…'
-              : probeLine(shown.result)
+              : probeLine(probe.result)
         }
         subtitleTestID="model-test-result"
         testID="model-test"
