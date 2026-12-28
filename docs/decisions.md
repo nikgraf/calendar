@@ -763,6 +763,11 @@ These choices still shape Maytide. For how they work, see the
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
   this repo. Use the root privacy notice so the published copy can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.
+- **Homepage demo** (2026-12-28, #589). Show an iPhone dictation through
+  to the saved dinner on the Mac. Use real app captures so the controls
+  stay recognizable. A drawn editor drifted from the app and the unedited
+  recording paused between steps. Keep the extra transitions on the website
+  and show stills until Play for visitors who prefer reduced motion.
 - **maytide.app on Cloudflare** (2026-12-24, #533, #534). GitHub Actions
   builds the website and uploads static files,
   free at any traffic; Cloudflare gets no access to the repo, so PRs have no
