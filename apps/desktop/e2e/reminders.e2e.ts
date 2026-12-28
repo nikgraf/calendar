@@ -1027,6 +1027,17 @@ describe('Apple Reminders mutation failures', () => {
       },
     );
   });
+
+  it('unticks Done in the editor when it cannot be saved', async () => {
+    const { cdp } = app;
+    await cdp.clickTaskChip('[data-testid="all-day-task-ek-rem-milk"]');
+    await cdp.waitUntil(($) => $.has('[data-testid="task-done"]'));
+    await cdp.clickTestId('task-done');
+    await cdp.waitUntil(() => document.body.textContent.includes('update the task'));
+    await cdp.waitUntil(
+      ($) => $.el('[data-testid="task-done"]')?.getAttribute('aria-checked') === 'false',
+    );
+  });
 });
 
 // A save closes its editor once the write's reply is back. EventKit can

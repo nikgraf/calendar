@@ -1,4 +1,9 @@
-import { useCurrentTask, useGuardedMutations, useListColorLookup } from '@calendar/app-state';
+import {
+  guardMutation,
+  useBackendMutations,
+  useCurrentTask,
+  useListColorLookup,
+} from '@calendar/app-state';
 import type { TaskRecord } from '@calendar/core';
 import { useState } from 'react';
 import { TaskCheckMark } from './TaskCheck.tsx';
@@ -10,12 +15,12 @@ import { TaskCheckMark } from './TaskCheck.tsx';
  * inbox, a sync), so the box follows the task as it is now.
  */
 export function TaskDoneToggle({ task: opened }: { task: TaskRecord }) {
-  const { completeTask } = useGuardedMutations();
+  const { completeTask } = useBackendMutations();
   const listColorOf = useListColorLookup();
   const [task, setTask] = useState(opened);
   // What a press here asked for, shown at once and until the task's status
-  // changes. A repeating reminder checked off can advance in place, still
-  // open: an emptied box would invite a second tick.
+  // changes or the write is refused. A repeating reminder checked off can
+  // advance in place, still open: an emptied box would invite a second tick.
   const [asked, setAsked] = useState<boolean | null>(null);
   const current = useCurrentTask(task);
   if (current !== null && current !== task) {
@@ -24,6 +29,18 @@ export function TaskDoneToggle({ task: opened }: { task: TaskRecord }) {
       setAsked(null);
     }
   }
+  // A refused write is told as everywhere (a notice), and the box goes back.
+  const save = guardMutation(
+    'update the task',
+    async (change: Parameters<typeof completeTask>[0]) => {
+      try {
+        await completeTask(change);
+      } catch (error) {
+        setAsked(null);
+        throw error;
+      }
+    },
+  );
   const done = asked ?? task.status === 'completed';
   return (
     <button
@@ -32,7 +49,7 @@ export function TaskDoneToggle({ task: opened }: { task: TaskRecord }) {
       data-testid="task-done"
       onClick={() => {
         setAsked(!done);
-        void completeTask({
+        void save({
           accountId: task.accountId,
           status: done ? 'needsAction' : 'completed',
           taskId: task.id,
