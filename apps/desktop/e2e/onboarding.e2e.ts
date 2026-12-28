@@ -298,7 +298,8 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
     // Tasks, left out in the setup too, stay out: nobody asked for them.
     expect(allowed[0]?.tasksEnabled).toBe(false);
     await cdp.clickTestId('lesson-done');
-    await expect.poll(async () => (await onboarding(app))?.lessons.contacts).toBe('skipped');
+    // Allowing them was the lesson's try: done, not skipped.
+    await expect.poll(async () => (await onboarding(app))?.lessons.contacts).toBe('done');
 
     await settings.clickTestId('getting-started-start-over');
     await expect

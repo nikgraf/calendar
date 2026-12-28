@@ -37,6 +37,8 @@ export function ContactsSection() {
     allow.run(async () => {
       try {
         await addAccount({ contacts: true, loginHint: email });
+        // Signed in: in a lesson, that is its try.
+        tried();
       } catch (error) {
         // Cancelled in the browser or here: nothing went wrong.
         if (!isSignInCancelled(error)) {
@@ -74,7 +76,7 @@ export function ContactsSection() {
           data-testid={`contacts-google-${account.id}`}
           key={account.id}
         >
-          <p className="min-w-0 text-sm text-ink-secondary">
+          <p className="min-w-0 text-sm break-words text-ink-secondary">
             {account.email} has not allowed Google Contacts. Sign in once more for guest suggestions
             and birthdays from it.
           </p>

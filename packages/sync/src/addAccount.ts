@@ -1,6 +1,12 @@
 import { Account, type AddAccountParams, type TokenSet } from '@calendar/core';
 import { AccountRepo } from '@calendar/db';
-import { grantsContacts, SignInFailedError, TASKS_SCOPE, TokenManager } from '@calendar/google';
+import {
+  grantsContacts,
+  signedInAsAnother,
+  SignInFailedError,
+  TASKS_SCOPE,
+  TokenManager,
+} from '@calendar/google';
 import { Clock, Effect, Schema } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 import { SyncEngine } from './engine.ts';
@@ -97,20 +103,28 @@ const finishAddAccount = (
 /**
  * "Add Google Account" once the platform knows how to sign in: what to
  * ask for (`signInAsks`), `signIn` with it (the browser on the Mac, the
- * sheet on the iPhone), then the account. The user reads what went wrong,
- * the log gets what happened.
+ * sheet on the iPhone), then the account. A sign-in for one account that
+ * comes back as another adds nothing: it asked for the first one's
+ * choices, and would take Tasks or Contacts from the other. The user
+ * reads what went wrong, the log gets what happened.
  */
 export const addGoogleAccount = <E, R>(
   params: AddAccountParams,
   signIn: (asks: SignInAsks) => Effect.Effect<SignInResult, E | SignInFailedError, R>,
   generateId: () => string,
 ) =>
-  signInAsks(params).pipe(
-    Effect.flatMap(signIn),
+  Effect.gen(function* () {
+    const asks = yield* signInAsks(params);
+    const result = yield* signIn(asks);
+    const hint = asks.loginHint;
+    if (hint !== undefined && result.profile.email.toLowerCase() !== hint.toLowerCase()) {
+      return yield* signedInAsAnother(hint, result.profile.email);
+    }
+    return yield* finishAddAccount(result, generateId);
+  }).pipe(
     Effect.tapError((error) =>
       Schema.is(SignInFailedError)(error)
         ? Effect.logWarning('google sign-in failed', { detail: error.detail })
         : Effect.void,
     ),
-    Effect.flatMap((result) => finishAddAccount(result, generateId)),
   );

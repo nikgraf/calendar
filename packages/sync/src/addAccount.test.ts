@@ -94,6 +94,55 @@ const account = (email: string, more: Partial<Account>) =>
     ...more,
   });
 
+describe('a sign-in for one account that Google answers as another', () => {
+  it.effect('adds nothing and leaves the other account what it has', () => {
+    const stored: Array<string> = [];
+    const layer = Layer.mergeAll(
+      reposLayer.pipe(
+        Layer.provideMerge(Layer.effectDiscard(runMigrations)),
+        Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
+        Layer.provideMerge(reactivityLayer),
+      ),
+      Layer.mock(TokenManager, {
+        storeTokens: (accountId) => Effect.sync(() => void stored.push(accountId)),
+      }),
+      Layer.mock(SyncEngine, {}),
+    );
+    return Effect.gen(function* () {
+      const repo = yield* AccountRepo;
+      // The first left Tasks and Contacts out; the second has both.
+      yield* repo.upsert(account('first@example.com', { displayName: 'First', id: 'first' }));
+      yield* repo.upsert(
+        account('second@example.com', {
+          contactsEnabled: true,
+          displayName: 'Second',
+          id: 'second',
+          status: 'ok',
+          tasksEnabled: true,
+        }),
+      );
+      const asked: Array<SignInAsks> = [];
+      const error = yield* addGoogleAccount(
+        { loginHint: 'First@example.com' },
+        (asks) => {
+          asked.push(asks);
+          // The person switched accounts on Google's page.
+          return signIn('second@example.com')();
+        },
+        () => 'never-used',
+      ).pipe(Effect.flip);
+      expect(asked).toEqual([{ contacts: false, loginHint: 'First@example.com', tasks: false }]);
+      expect(error.message).toBe(
+        'Google signed in second@example.com, not First@example.com. Try again and choose First@example.com.',
+      );
+      expect(stored).toEqual([]);
+      const second = (yield* repo.list).find((candidate) => candidate.id === 'second');
+      expect(second?.contactsEnabled).toBe(true);
+      expect(second?.tasksEnabled).toBe(true);
+    }).pipe(Effect.provide(layer));
+  });
+});
+
 describe('signInAsks', () => {
   const accounts = Layer.mock(AccountRepo, {
     list: Effect.succeed([
