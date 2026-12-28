@@ -20,9 +20,10 @@ The first three items wait on others, so they start first.
       calendar, tasks and contacts scopes
       (`packages/google/src/oauth/scopes.ts`) go through Google's
       verification. The domain and the branding are verified. Left, in
-      order: publish the branding within seven days; record both apps on
-      builds that ask for the scopes as they are now; submit the scope
-      review with the reason from the doc and the recording's link.
+      order: publish the branding by 2027-01-04, when its verification
+      lapses; record both apps on builds that ask for the scopes as they
+      are now; submit the scope review with the reason from the doc and
+      the recording's link.
 - [ ] Google's request limits for one shared project — every install
       signs in through the same Google Cloud project. Quiet calendars,
       lists and contacts are now asked less often (`docs/architecture.md`

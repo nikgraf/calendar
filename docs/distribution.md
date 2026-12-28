@@ -212,28 +212,42 @@ is verified; the scope review is not submitted.
   registered to you." Each account adds its own TXT record beside the
   others. Google asks for 24 hours before the next try.
 - **Publish branding** after it is verified. Unpublished, the result lapses
-  after seven days.
+  after seven days: verified on 2026-12-28, so by 2027-01-04.
 - **The scope review** needs the project in production and the branding
-  published. It takes the reason below and a link to one recording that shows
-  the whole sign-in on the Mac and on the iPhone: Google's consent screen in
-  English, with the app's name and exactly the scopes the apps ask for, and
-  then each scope in use. Narration is optional.
+  published. It takes the reason below and a link to one recording, on
+  YouTube, Drive or anywhere the reviewers can open it, that shows the whole
+  sign-in on the Mac and on the iPhone: Google's consent screen in English,
+  with the app's name and exactly the scopes the apps ask for, and then each
+  scope in use. Narration is optional. Google's
+  [page on the recording](https://support.google.com/cloud/answer/13804565)
+  asks for each consent flow. It names neither the client ID in the address
+  bar nor every client, which these notes once asked for; the Mac's browser
+  shows the address anyway. An account that signed in before still gets the
+  whole consent screen: both apps always ask again (`prompt=consent`).
+- **Clients:** Google's [FAQ](https://support.google.com/cloud/answer/13463817)
+  suggests deleting clients that are not ready for production before a review
+  of restricted scopes. Ours are sensitive, and the project's three clients
+  are the Mac's, the iPhone's and the iPhone's development build's, which is
+  the same app: it stays, and the recording leaves it out.
+- **The minimum scope** is what the review checks. If it asks for less than
+  `calendar`, the answer is `calendar.events`, `calendar.calendars` and
+  `calendar.calendarlist` together, which #565 passed over for one permission.
 
 The reason, as entered under "How will the scopes be used?" (1,000 characters
 at most; it has to say why a narrower scope would not do):
 
 ```text
-Maytide is a calendar and task app for macOS and iOS. It talks to Google directly from the device. There is no Maytide server: we never receive Google data, which is cached on that device.
+Maytide is a calendar and task app for macOS and iOS. It has no server: it talks to Google from the device, where Google data is cached, and we never receive it.
 
-calendar: shows the user's calendars and lets them create, edit, move and delete events, answer invitations, and create, rename, recolor, delete and unsubscribe calendars. calendar.events cannot manage calendars or the calendar list; calendar.readonly cannot edit.
+calendar: shows the user's calendars and lets them create, edit, move and delete events, answer invitations, and create, rename, recolor, delete and unsubscribe calendars. calendar.events cannot manage calendars; adding calendar.calendars and calendar.calendarlist would reach the same data through three permissions.
 
-tasks: shows task lists beside the calendar and lets the user create, edit, complete, move and delete tasks. tasks.readonly cannot edit.
+tasks: shows the user's task lists and lets them create, edit, complete, move and delete tasks. tasks.readonly cannot edit.
 
-contacts.readonly: reads names, email addresses and birthdays of saved contacts to suggest guests as the user types, and to show birthdays. This is the narrowest scope.
+contacts.readonly: reads names, email addresses and birthdays of saved contacts to suggest guests as the user types, and to show birthdays. No narrower scope exists.
 
-contacts.other.readonly: reads names and email addresses of "Other contacts" for the same suggestions, as most invitees were never saved as contacts.
+contacts.other.readonly: reads names and email addresses of "Other contacts" for the same suggestions, as most invitees were never saved.
 
-Tasks and contacts are optional: the user can untick them before signing in.
+Tasks and contacts are optional: the user can leave them out when signing in.
 ```
 
 The recording, on builds from `main` with an account that signed in before:
