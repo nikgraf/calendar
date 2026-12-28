@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **042**: `DictationLanguagePage.tsx`, `ModelSpikePage.tsx` (since 2026-12-28 07:48 UTC)
+- **043**: `ModelChoiceSection.tsx`, `NotificationSettings.tsx` (since 2026-12-28 07:48 UTC)
 
 ## Pull requests waiting for you
 
