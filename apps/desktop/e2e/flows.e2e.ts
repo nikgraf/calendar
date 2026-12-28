@@ -2401,6 +2401,11 @@ describe('the color picker in a long Settings › Accounts list', () => {
     const stored = async () =>
       (await readCalendars(listApp.userDataDir)).find((entry) => entry.summary === 'Calendar 00')
         ?.colorHex;
+    /** Color changes waiting for Google: a save of the same color would queue one too. */
+    const queued = async () =>
+      (await readPendingOps(listApp.userDataDir)).filter(
+        (op) => op.kind === 'calendarColor' && op.calendarId === 'cal-0',
+      ).length;
     const field = ($: PageKit) => $.el<HTMLInputElement>('[aria-label="Custom color"]')?.value;
     const openPicker = async () => {
       const well = await settings.locate('[aria-label="Change color: Calendar 00"]');
@@ -2452,6 +2457,7 @@ describe('the color picker in a long Settings › Accounts list', () => {
       expect(await settings.evaluate(($) => $.has('[aria-label="Close color picker"]'))).toBe(true);
       await settings.pressEscape();
       await settings.waitUntil(($) => !$.has('[aria-label="Close color picker"]'));
+      expect(await queued()).toBe(0);
 
       // Two colors tried in one go: neither closes the picker or is saved.
       await openPicker();
@@ -2462,6 +2468,7 @@ describe('the color picker in a long Settings › Accounts list', () => {
       expect(settled).not.toBe(first);
       await press('Enter', 13, '\r');
       await expect.poll(stored).toBe(settled);
+      expect(await queued()).toBe(1);
 
       // A swatch clicked over the open picker: the press closes the picker,
       // and the swatch still gets its click and wins over the tried color.

@@ -400,16 +400,15 @@ These choices still shape Maytide. For how they work, see the
   need another way to drop it. Open: a sync that moves an event during its drag
   is overwritten by the drop, counted from the old time.
 - **A new event given up on Mac, and double clicks** (2026-12-27, #576, #578,
-  #581). A slot being drawn ends when a turned page takes its day off the
-  screen, or when the pointer capture is lost. Escape ends the drawing and
-  leaves the panel open. The second click of a double click does nothing on a
-  button whose place another can take (a conflict's answers, the unsynced list,
-  the speech model's download, the screen-sharing pause), since it acted
-  unread. Rejected: ending a drawing at every page change, as a week can move
-  on and still show its day; turning the buttons off while the answer is out,
-  since the next one still comes up under the click. Open: a double click on
-  the only conflict, or on the screenshot hint, can open a new event behind it,
-  and one on a color swatch can untick a calendar there.
+  #581). A slot being drawn ends when a turned page takes its day away or the
+  pointer capture is lost. Escape ends the drawing and leaves the panel open.
+  The second click of a double click does nothing on a button whose place
+  another can take (a conflict's answers, the unsynced list, the speech model's
+  download, the screen-sharing pause), since it acted unread. Rejected: ending
+  a drawing at every page change, as a week can move on and still show its day;
+  turning the buttons off meanwhile, as the next still comes up under the
+  click. Open: a double click on the only conflict, the screenshot hint or a
+  color swatch acts on what is behind.
 - **A custom calendar color on Mac** (2026-12-28, #581). It is saved once, as
   the system's picker closes; Escape gives it up. The popover stays, or a
   swatch pressed over the picker would lose its click. Rejected: saving every
