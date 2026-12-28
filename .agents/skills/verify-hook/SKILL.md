@@ -91,8 +91,12 @@ minutes has bounds that are too large or a counter without an end.
    random walks. Every step must be a step of the model with the same
    observation, and offer the same inputs. Drive it a second time
    as the React Compiler builds it, which is what both apps ship: it
-   found a hook that kept its first answer. Stub native modules, the DOM
-   and the backend at the edge. Bend one recorded trace: it must be
+   found a hook that kept its first answer. The compiler leaves a
+   component as written when it, or a callback in it, has a `try` with
+   `finally`: say which ones the second run did not change. Stub native
+   modules, the DOM and the backend at the edge. A bundle that makes a
+   context as it loads needs the capture's React before its import: run
+   one empty capture first. Bend one recorded trace: it must be
    rejected. A mismatch means the model is wrong until shown otherwise;
    correct it and run everything again. Say plainly what could not be
    driven this way.
