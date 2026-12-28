@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **048**: `MicButton.tsx`, `PlaceMap.tsx`, `AssistantGuide.tsx` (since 2026-12-28 11:51 UTC)
+- **049**: `TaskFoldPopover.tsx`, `useLaneDrag.ts`, `TaskDoneToggle.tsx` (since 2026-12-28 11:51 UTC)
 
 ## Pull requests waiting for you
 

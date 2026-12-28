@@ -951,7 +951,7 @@
       "verdict": "correct"
     }
   },
-  "last": 48,
+  "last": 49,
   "prs": [
     522,
     531,
@@ -995,6 +995,14 @@
         "apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx"
       ],
       "since": "2026-12-28T11:51:06.402Z"
+    },
+    "049": {
+      "files": [
+        "apps/desktop/renderer/calendar/TaskFoldPopover.tsx",
+        "apps/desktop/renderer/calendar/useLaneDrag.ts",
+        "apps/desktop/renderer/calendar/TaskDoneToggle.tsx"
+      ],
+      "since": "2026-12-28T11:51:24.942Z"
     }
   },
   "stalled": [],
