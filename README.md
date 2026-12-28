@@ -1,6 +1,6 @@
 # Hook checks
 
-**108 of 187 files with React state are checked at their current version.** Updated 2026-12-28 14:05 UTC.
+**108 of 187 files with React state are checked at their current version.** Updated 2026-12-28 14:28 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -147,9 +147,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/TaskFoldPopover.tsx` | [rare bug](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/ios/src/ui/setup/SetupCopied.tsx` | [fixed](reports/050.md) | 2026-12-28 | `93a78a90` | [#585](https://github.com/nikgraf/calendar/pull/585) |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
-| `apps/ios/src/ui/CalendarScreen.tsx` | [fixed](reports/051.md) | 2026-12-28 | `176f9a2d` | [#586](https://github.com/nikgraf/calendar/pull/586) |
+| `apps/ios/src/ui/CalendarScreen.tsx` | [fixed](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
 | `apps/desktop/renderer/calendar/useLaneDrag.ts` | [correct](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
-| `apps/ios/src/ui/RouteFade.tsx` | [correct](reports/051.md) | 2026-12-28 | `176f9a2d` | [#586](https://github.com/nikgraf/calendar/pull/586) |
+| `apps/ios/src/ui/RouteFade.tsx` | [correct](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
 | `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `packages/app-state/src/draftAtoms.ts` | [correct](reports/047.md) | 2026-12-28 | `cceb4c09` |  |
 | `apps/desktop/renderer/CaptureHint.tsx` | [rare bug](reports/041.md) | 2026-12-28 | `a353c9bb` | [#578](https://github.com/nikgraf/calendar/pull/578) |
@@ -191,7 +191,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/ui/LoadFailed.tsx` | [nothing to model](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
-| `apps/ios/src/ui/LocationSheet.tsx` | [correct](reports/051.md) | 2026-12-28 | `176f9a2d` | [#586](https://github.com/nikgraf/calendar/pull/586) |
+| `apps/ios/src/ui/LocationSheet.tsx` | [correct](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
 | `packages/app-state/src/editorUnsaved.ts` | [rare bug](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/desktop/renderer/CalendarColorButton.tsx` | [fixed](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
 | `apps/ios/src/ui/settings/MirrorsPage.tsx` | [rare bug](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
