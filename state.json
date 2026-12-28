@@ -677,6 +677,35 @@
       ],
       "report": "reports/037.md",
       "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/calendar/useSlotDrag.ts": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3",
+        "f105b7b4ec06269135dc0ac64d44e816e35cf93d"
+      ],
+      "date": "2026-12-28",
+      "job": "038",
+      "notes": [
+        "Press on a free hour, turn the page with an arrow key and let go, all without moving the mouse: a new event's form opens for the day that left the screen. Closing it helps. The fix is to drop the click when its day is off screen, kept as it is because a click during a swipe counts on it."
+      ],
+      "pr": 576,
+      "report": "reports/038.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/ConflictBanner.tsx": {
+      "commits": [
+        "9193e479095d19845609fa92a992b29c47d039d3",
+        "f105b7b4ec06269135dc0ac64d44e816e35cf93d"
+      ],
+      "date": "2026-12-28",
+      "job": "038",
+      "notes": [
+        "Double-click Keep mine on the only conflict: the banner goes, and the second click opens a new event behind it. Nothing is lost, Escape closes it. The fix would have to reach every view behind the banner, or keep the banner a moment longer.",
+        "A change queued earlier that conflicts just as you click, or a slow Take theirs that lands just before an impatient second click, puts another conflict under the pointer, and the click settles that one unread. The fix is to ignore clicks for a moment after the banner changes."
+      ],
+      "pr": 576,
+      "report": "reports/038.md",
+      "verdict": "fixed"
     }
   },
   "last": 38,
@@ -706,7 +735,8 @@
     568,
     572,
     574,
-    575
+    575,
+    576
   ],
   "running": {
     "038": {

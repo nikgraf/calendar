@@ -1,6 +1,6 @@
 # Hook checks
 
-**75 of 187 files with React state are checked at their current version.** Updated 2026-12-28 05:09 UTC.
+**77 of 187 files with React state are checked at their current version.** Updated 2026-12-28 05:29 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#576](https://github.com/nikgraf/calendar/pull/576) Giving up a new event on the Mac makes none and closes nothing, and a double click presses one button (draft)
 - [#575](https://github.com/nikgraf/calendar/pull/575) A Mac without a camera no longer hears that its camera stopped (draft)
 - [#574](https://github.com/nikgraf/calendar/pull/574) The AI Model settings keep what you type, and say Saved only of what was saved (draft)
 - [#572](https://github.com/nikgraf/calendar/pull/572) Edits to a task stay when something else opens while Mark as Done asks (draft)
@@ -67,8 +68,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `CodeImportDialog.tsx`: Two codes pasted on the calendar before the first preview is up: a preview can open again after it was closed, or the older code can be the one shown. The preview says what it would import. The fix is to keep only the newest paste. ([report](reports/035.md))
 - `assistantRuntime.ts`: The same bug as on the Mac (job 023): a model server wakes up in the few seconds while the app is still checking it, and you ask it something in that time. It answers, but then the older check gives up, and the app says for up to 30 seconds that the server cannot be reached. Nothing you wrote is lost, and the next check puts it right. One fix in createServerWatch covers both: drop a check's result when a newer one has already come in. ([report](reports/037.md))
 - `settingsCodeInbox.ts`: Open a second settings code while the first one's "Import settings?" is up, tap Import, and leave the screen in the instant the import is saving: nothing reads the second code until Read Code is opened again, and then its question comes up. It is never imported without a yes, and scanning it again helps. The fix is to look for a reader again when the last one goes away with a code still waiting. ([report](reports/037.md))
+- `useSlotDrag.ts`: Press on a free hour, turn the page with an arrow key and let go, all without moving the mouse: a new event's form opens for the day that left the screen. Closing it helps. The fix is to drop the click when its day is off screen, kept as it is because a click during a swipe counts on it. ([report](reports/038.md))
+- `ConflictBanner.tsx`: Double-click Keep mine on the only conflict: the banner goes, and the second click opens a new event behind it. Nothing is lost, Escape closes it. The fix would have to reach every view behind the banner, or keep the banner a moment longer. ([report](reports/038.md))
+- `ConflictBanner.tsx`: A change queued earlier that conflicts just as you click, or a slow Take theirs that lands just before an impatient second click, puts another conflict under the pointer, and the click settles that one unread. The fix is to ignore clicks for a moment after the banner changes. ([report](reports/038.md))
 
-## Checked (75)
+## Checked (77)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -111,12 +115,14 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/createdItem.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/assistantRuntime.ts` | [rare bug](reports/037.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/settings/MirrorEditSheet.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
+| `apps/desktop/renderer/calendar/useSlotDrag.ts` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/desktop/renderer/calendars/CalendarDialogs.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
 | `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
+| `apps/desktop/renderer/calendar/ConflictBanner.tsx` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/ContactsSection.tsx` | [correct](reports/034.md) | 2026-12-28 | `f84b8c34` | [#574](https://github.com/nikgraf/calendar/pull/574) |
@@ -148,11 +154,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (112), riskiest first
+## Still to check (110), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/calendar/useSlotDrag.ts` | 26 |  |
 | `packages/app-state/src/editorKinds.ts` | 26 |  |
 | `apps/ios/src/modelChoice.ts` | 25 |  |
 | `apps/desktop/renderer/DictationSection.tsx` | 23 |  |
@@ -180,7 +185,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/LessonPanel.tsx` | 15 |  |
 | `packages/app-state/src/oneWrite.ts` | 15 |  |
 | `apps/desktop/renderer/agents/AgentApprovalDialog.tsx` | 14 |  |
-| `apps/desktop/renderer/calendar/ConflictBanner.tsx` | 14 |  |
 | `apps/ios/src/ui/settings/NotificationSettings.tsx` | 14 |  |
 | `apps/desktop/renderer/AssistantSessionsSection.tsx` | 13 |  |
 | `apps/desktop/renderer/calendar/AllDayLane.tsx` | 13 |  |
