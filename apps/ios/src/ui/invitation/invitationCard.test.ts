@@ -1,6 +1,6 @@
 import { EventRecord, type Invitation, Temporal } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
-import { cardReducer, currentInvitation, INITIAL_CARD } from './invitationCard.ts';
+import { askedInvitation, cardReducer, currentInvitation, INITIAL_CARD } from './invitationCard.ts';
 
 const invitation = (id: string): Invitation => ({
   answerEventId: id,
@@ -51,9 +51,26 @@ describe('the invitation card', () => {
       key: keys[2] ?? '',
       kind: 'show',
     });
-    expect(again).toEqual({ from: today, key: 'acc/cal/c', kind: 'shown' });
+    expect(again).toEqual({ from: today, hour: 2, key: 'acc/cal/c', kind: 'shown' });
     expect(cardReducer(again, { kind: 'back' })).toEqual({ key: 'acc/cal/c', kind: 'one' });
     expect(cardReducer(again, { kind: 'answered' })).toEqual(INITIAL_CARD);
+  });
+
+  it('asks for the hour on each Show day, until the calendar goes on', () => {
+    const show = { from: today, key: keys[1] ?? '', kind: 'show' } as const;
+    const shown = cardReducer(INITIAL_CARD, show);
+    expect(askedInvitation(shown, all)?.answerEventId).toBe('b');
+    // The card stays about it, with the way back; its hour is let go of.
+    const left = cardReducer(shown, { kind: 'left' });
+    expect(askedInvitation(left, all)).toBeUndefined();
+    expect(currentInvitation(left, all)?.answerEventId).toBe('b');
+    expect(left).toMatchObject({ from: today, kind: 'shown' });
+    expect(askedInvitation(cardReducer(left, show), all)?.answerEventId).toBe('b');
+    // Asked for again while it is shown: another time, for the grid to go there again.
+    expect(cardReducer(shown, show)).not.toEqual(shown);
+    // Nothing to let go of: no new state, so no render.
+    expect(cardReducer(left, { kind: 'left' })).toBe(left);
+    expect(cardReducer(INITIAL_CARD, { kind: 'left' })).toBe(INITIAL_CARD);
   });
 
   it('opens and closes the whole list', () => {

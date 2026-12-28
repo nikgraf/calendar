@@ -65,7 +65,7 @@ import { LoadingOrb } from './LoadingOrb.tsx';
 import { useEditorHost } from './EditorHost.tsx';
 import { GettingStartedCard } from './GettingStartedCard.tsx';
 import { InvitationCard } from './invitation/InvitationCard.tsx';
-import { cardReducer, INITIAL_CARD } from './invitation/invitationCard.ts';
+import { askedInvitation, cardReducer, INITIAL_CARD } from './invitation/invitationCard.ts';
 import { useInvitationRequests } from './invitation/invitationRequests.ts';
 import { MonthGrid } from './MonthGrid.tsx';
 import { ConflictBanner, NoticeStack } from './Toast.tsx';
@@ -249,10 +249,17 @@ function CalendarBody({
     dispatchCard({ from: focused, key: invitationKey({ answerEventId, event }), kind: 'show' });
     goToDay(eventStartDay(event, timeZone));
   });
-  const shownInvitation =
-    cardMode.kind === 'shown'
-      ? invitations.find((invitation) => invitationKey(invitation) === cardMode.key)
-      : undefined;
+  // The one whose hour the grid goes to: until the calendar leaves its day.
+  // Kept longer, the hour would be gone to again by a grid that opens on
+  // another day, and not by a second "Show day". The month shows no `days`.
+  const asked = askedInvitation(cardMode, invitations);
+  if (asked !== undefined) {
+    const day = eventStartDay(asked.event, timeZone);
+    if (!(days.length > 0 ? days : [focused]).some((shown) => shown.equals(day))) {
+      // Render-phase state adjustment (React's "derive from props" pattern).
+      dispatchCard({ kind: 'left' });
+    }
+  }
   const card =
     invitations.length > 0 ? (
       <InvitationCard
@@ -272,7 +279,12 @@ function CalendarBody({
   // desktop) and, below, to its hour — so what was saved is in view once
   // the sheet has gone.
   const draftPreviews = useDraftPreviews();
-  useOnDraftReveal(goToDay);
+  useOnDraftReveal((day) => {
+    // The draft's hour from here on: the grid stays there once it is saved,
+    // rather than going back to an invitation shown before.
+    dispatchCard({ kind: 'left' });
+    goToDay(day);
+  });
   // The focused timed draft's start, for the grid to scroll to — read off
   // the draft itself: a repeating draft's first occurrence in the loaded
   // range moves as the calendar pages. An event draft of the thread's only:
@@ -287,9 +299,9 @@ function CalendarBody({
   );
   // Else an invitation whose day the card went to: its hour.
   const shownStart =
-    shownInvitation === undefined || shownInvitation.event.isAllDay
+    asked === undefined || asked.event.isAllDay
       ? undefined
-      : toZonedDateTime(shownInvitation.event.startUtc, timeZone);
+      : toZonedDateTime(asked.event.startUtc, timeZone);
   const revealMinute =
     focusedDraft !== undefined
       ? Number(focusedDraft.startTime.slice(0, 2)) * 60 + Number(focusedDraft.startTime.slice(3, 5))
@@ -299,9 +311,9 @@ function CalendarBody({
   const revealKey =
     focusedDraft !== undefined
       ? `${focusedDraft.id}|${focusedDraft.date}|${focusedDraft.startTime}`
-      : shownInvitation === undefined || shownStart === undefined
+      : asked === undefined || shownStart === undefined || cardMode.kind !== 'shown'
         ? undefined
-        : `invitation|${invitationKey(shownInvitation)}|${String(shownInvitation.event.startUtc)}`;
+        : `invitation|${invitationKey(asked)}|${String(asked.event.startUtc)}|${String(cardMode.hour)}`;
 
   // Day view: the focused day's Monday week as a date picker. The two-day
   // and week views draw their own headers inside the timeline, panning
