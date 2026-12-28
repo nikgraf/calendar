@@ -2461,8 +2461,20 @@ describe('the color picker in a long Settings › Accounts list', () => {
       const settled = await settings.evaluate(field);
       expect(settled).not.toBe(first);
       await press('Enter', 13, '\r');
-      await settings.waitUntil(($) => !$.has('[aria-label="Close color picker"]'));
       await expect.poll(stored).toBe(settled);
+
+      // A swatch clicked over the open picker: the press closes the picker,
+      // and the swatch still gets its click and wins over the tried color.
+      const custom = await settings.locate('[aria-label="Custom color"]');
+      await settings.click(custom.x, custom.y);
+      await tryAnother();
+      const swatch = await settings.locate('[aria-label="Set color #16a765"]');
+      await settings.mouse('mousePressed', swatch.x, swatch.y);
+      // Held as long as a hand does: the picker has closed by the release.
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await settings.mouse('mouseReleased', swatch.x, swatch.y);
+      await settings.waitUntil(($) => !$.has('[aria-label="Close color picker"]'));
+      await expect.poll(stored).toBe('#16a765');
     } finally {
       await listApp.closeSettings();
     }

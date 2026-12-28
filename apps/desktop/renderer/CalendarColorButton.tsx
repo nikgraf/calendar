@@ -19,8 +19,7 @@ export function CalendarColorButton({ calendar }: { calendar: CalendarInfo }) {
   // EventKit refuses to recolor a calendar it will not let us write.
   const readOnly = calendar.provider === 'apple' && calendar.accessRole === 'reader';
 
-  const choose = (colorHex: string) => {
-    setAnchor(null);
+  const save = (colorHex: string) => {
     void setCalendarColor({
       accountId: calendar.accountId,
       calendarId: calendar.id,
@@ -31,10 +30,12 @@ export function CalendarColorButton({ calendar }: { calendar: CalendarInfo }) {
   // React's `onChange` is the DOM's `input`: it runs for every color passed on
   // the way, and closing on the first one took the picker away. The DOM's
   // `change` comes once, as the picker closes, and not when Escape gives up.
+  // The popover stays: a press on a swatch closes the picker first, and the
+  // swatch has to be there for the release.
   const saveWhenPicked = (field: HTMLInputElement) => {
-    const save = () => choose(field.value);
-    field.addEventListener('change', save);
-    return () => field.removeEventListener('change', save);
+    const onPicked = () => save(field.value);
+    field.addEventListener('change', onPicked);
+    return () => field.removeEventListener('change', onPicked);
   };
 
   return (
@@ -75,7 +76,10 @@ export function CalendarColorButton({ calendar }: { calendar: CalendarInfo }) {
               }`}
               data-initial-focus={hex === calendar.colorHex || undefined}
               key={hex}
-              onClick={() => choose(hex)}
+              onClick={() => {
+                setAnchor(null);
+                save(hex);
+              }}
               style={{ backgroundColor: hex }}
               type="button"
             />
