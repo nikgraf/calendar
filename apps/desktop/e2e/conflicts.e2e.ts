@@ -156,6 +156,39 @@ describe('Sync conflicts', () => {
   });
 });
 
+describe('A double click on a conflict', () => {
+  let app: App;
+  beforeAll(async () => {
+    app = await launchApp(seed, { google: { fixture: googleFixture } });
+  }, 60_000);
+  afterAll(async () => {
+    await app.stop();
+  });
+
+  it('answers that one, not the next one it brings', { retry: 0 }, async () => {
+    const { cdp } = app;
+    await cdp.waitUntil(($) =>
+      $.text('[data-testid="conflict-banner"]').includes('Budget review (mine)'),
+    );
+    const at = await cdp.locate('[data-testid="conflict-banner"] button + button');
+    await cdp.click(at.x, at.y);
+    // The next conflict's buttons stand where the first one's stood.
+    await cdp.waitUntil(($) =>
+      $.text('[data-testid="conflict-banner"]').includes('Offsite (mine)'),
+    );
+    await cdp.mouse('mousePressed', at.x, at.y, 2);
+    await cdp.mouse('mouseReleased', at.x, at.y, 2);
+    await expect
+      .poll(async () => (await readPendingOps(app.userDataDir)).map((op) => op.id), POLL)
+      .toEqual(['op-mine']);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(await cdp.evaluate(banner)).toContain('Offsite (mine)');
+    // A click of its own answers it.
+    await cdp.clickButtonWithText('Keep mine');
+    await expect.poll(async () => (await readPendingOps(app.userDataDir)).length, POLL).toBe(0);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // The notice stack: the conflict banner, a change Google refused and a
 // failed write shown together, in a window as wide as CI's screen. A parked

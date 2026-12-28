@@ -13,6 +13,8 @@ interface SlotOrigin {
   readonly anchorMinute: number;
   readonly column: HTMLElement;
   readonly day: Temporal.PlainDate;
+  /** The days on screen at the press. */
+  readonly days: ReadonlyArray<Temporal.PlainDate>;
   readonly pointerId: number;
   readonly startClientY: number;
 }
@@ -24,11 +26,17 @@ interface SlotOrigin {
  * sideways (a trackpad click often does) stays the column's hour click.
  * Presses on event blocks never arrive: the blocks stop propagation in
  * their own pointerdown (useEventDrag).
+ *
+ * A drawing is given up by Escape, by a page turned to days without its
+ * own, and by a pointer capture lost before the release.
  */
 export const useSlotDrag = ({
+  days,
   hourHeight,
   onCreate,
 }: {
+  /** The days on screen. */
+  days: ReadonlyArray<Temporal.PlainDate>;
   hourHeight: number;
   onCreate: (day: Temporal.PlainDate, times: { endTime: string; startTime: string }) => void;
 }) => {
@@ -37,13 +45,35 @@ export const useSlotDrag = ({
   // Suppresses the column's hour click that follows a drawn slot's release.
   const suppressClickRef = useRef(false);
 
+  /** Ends a press without creating anything. */
+  const abandon = () => {
+    if (originRef.current) {
+      // The abandoned release still clicks; keep it from opening the editor.
+      suppressClickRef.current = true;
+    }
+    originRef.current = null;
+    setSelection(null);
+  };
+
   useEffect(() => {
+    // Captured, ahead of the app's own Escape: the drawing ends, and an
+    // editor or an event open beside it stays.
     const onKeyDown = (keyEvent: KeyboardEvent) => {
       if (keyEvent.key === 'Escape' && originRef.current) {
-        // The abandoned release still clicks; keep it from opening the editor.
-        suppressClickRef.current = true;
-        originRef.current = null;
-        setSelection(null);
+        if (originRef.current.active) {
+          keyEvent.preventDefault();
+          keyEvent.stopPropagation();
+        }
+        abandon();
+      }
+    };
+    // The button went up where the column never heard it (a second mouse or
+    // trackpad moving mid-drag takes the capture), or the column left the
+    // page. A release ends the press before its capture goes, so only an
+    // abandoned press gets here.
+    const onLostCapture = (pointerEvent: PointerEvent) => {
+      if (originRef.current?.pointerId === pointerEvent.pointerId) {
+        abandon();
       }
     };
     // A release no column handled: the column the drag started in left the
@@ -56,23 +86,28 @@ export const useSlotDrag = ({
         setSelection(null);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('lostpointercapture', onLostCapture, true);
     window.addEventListener('pointerup', onWindowPointerUp);
     window.addEventListener('pointercancel', onWindowPointerUp);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('lostpointercapture', onLostCapture, true);
       window.removeEventListener('pointerup', onWindowPointerUp);
       window.removeEventListener('pointercancel', onWindowPointerUp);
     };
   }, []);
 
-  /** Drops a drag whose column is gone; true when it did. */
-  const dropIfDetached = (origin: SlotOrigin): boolean => {
-    if (origin.column.isConnected) {
+  /**
+   * Gives up a drawing whose day a turned page took off the screen, where
+   * its slot could not be seen; true when it did. The column may still be
+   * there, off screen beside the days shown.
+   */
+  const dropIfPaged = (origin: SlotOrigin): boolean => {
+    if (origin.days === days || days.some((day) => day.equals(origin.day))) {
       return false;
     }
-    originRef.current = null;
-    setSelection(null);
+    abandon();
     return true;
   };
 
@@ -98,6 +133,7 @@ export const useSlotDrag = ({
       anchorMinute: minuteOfDay(domEvent.clientY - column.getBoundingClientRect().top, hourHeight),
       column,
       day,
+      days,
       pointerId: domEvent.pointerId,
       startClientY: domEvent.clientY,
     };
@@ -105,10 +141,13 @@ export const useSlotDrag = ({
 
   const onPointerMove = (domEvent: React.PointerEvent) => {
     const origin = originRef.current;
-    if (!origin || origin.pointerId !== domEvent.pointerId || dropIfDetached(origin)) {
+    if (!origin || origin.pointerId !== domEvent.pointerId) {
       return;
     }
     if (!origin.active && Math.abs(domEvent.clientY - origin.startClientY) < DRAG_THRESHOLD_PX) {
+      return;
+    }
+    if (dropIfPaged(origin)) {
       return;
     }
     origin.active = true;
@@ -125,16 +164,20 @@ export const useSlotDrag = ({
 
   const onPointerUp = (domEvent: React.PointerEvent) => {
     const origin = originRef.current;
-    if (!origin || origin.pointerId !== domEvent.pointerId || dropIfDetached(origin)) {
+    if (!origin || origin.pointerId !== domEvent.pointerId) {
       return;
     }
-    originRef.current = null;
     // Judge by the release distance too: moves can be coalesced away under
     // load, and a fast flick can land press and release in one frame.
     const movedFar = Math.abs(domEvent.clientY - origin.startClientY) >= DRAG_THRESHOLD_PX;
     if (!origin.active && !movedFar) {
+      originRef.current = null;
       return;
     }
+    if (dropIfPaged(origin)) {
+      return;
+    }
+    originRef.current = null;
     suppressClickRef.current = true;
     setSelection(null);
     onCreate(origin.day, slotTimes(slotAt(origin, domEvent.clientY)));

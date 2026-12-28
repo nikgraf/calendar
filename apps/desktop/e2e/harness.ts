@@ -990,11 +990,13 @@ export class Cdp {
     type: 'mouseMoved' | 'mousePressed' | 'mouseReleased',
     x: number,
     y: number,
+    /** 2 for the second press of a double click, and its release. */
+    clickCount = 1,
   ): Promise<void> {
     await this.send('Input.dispatchMouseEvent', {
       button: 'left',
       buttons: type === 'mouseReleased' ? 0 : 1,
-      clickCount: 1,
+      clickCount,
       pointerType: 'mouse',
       type,
       x,
