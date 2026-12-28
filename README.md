@@ -1,6 +1,6 @@
 # Hook checks
 
-**88 of 187 files with React state are checked at their current version.** Updated 2026-12-28 09:51 UTC.
+**91 of 187 files with React state are checked at their current version.** Updated 2026-12-28 10:08 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,6 +11,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#581](https://github.com/nikgraf/calendar/pull/581) The Mac's custom calendar color can be chosen, and a double click on Hide now hides (draft)
 - [#580](https://github.com/nikgraf/calendar/pull/580) The iPhone's Assistant settings drop an old test result once the key or server changes (draft)
 - [#579](https://github.com/nikgraf/calendar/pull/579) Settings › Dictation shows the language just picked (draft)
 
@@ -78,8 +79,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `ModelSpikePage.tsx`: Internal measuring page: press Load while the Assistant's model is in memory and leave the app in the moment that model is being let go. The load still begins behind the screen, where iOS may end the app. Nothing is lost. The fix is to look once more, before the load, whether the app has left. ([report](reports/042.md))
 - `ModelSpikePage.tsx`: Internal measuring page: if a question reaches the Assistant in that same moment, both models are loaded, which can be more memory than iOS allows the app. The fix is in llamaOwner.ts: one hand-over at a time. ([report](reports/042.md))
 - `ModelSpikePage.tsx`: Internal measuring page, from reading the code: a double tap on Download or on Run also presses the Stop that comes up in its place. Pressing it again helps. The fix is to ignore a second tap just after the row changed. ([report](reports/042.md))
+- `CalendarColorButton.tsx`: A double click on a color swatch also reaches the row behind the picker and can untick another calendar, whose events then disappear from the calendar. One click on its checkbox brings them back. The fix would keep the second click of a double click from what lies behind a popover that just closed. ([report](reports/044.md))
+- `SettingsFileSection.tsx`: When Create settings file fails and the file then appears another way, the old failure stays under "Watching ~/.maytide/maytide.jsonc" until Settings is opened again. Nothing is lost. The fix is to show the failure only while there is no file. ([report](reports/044.md))
 
-## Checked (88)
+## Checked (91)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -131,10 +134,12 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/DictationLanguagePage.tsx` | [fixed](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
 | `apps/ios/src/ui/settings/ModelChoiceSection.tsx` | [fixed](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `apps/desktop/renderer/calendars/CalendarDialogs.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
+| `apps/desktop/renderer/SettingsFileSection.tsx` | [rare bug](reports/044.md) | 2026-12-28 | `3af7a3b6` | [#581](https://github.com/nikgraf/calendar/pull/581) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
 | `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `apps/desktop/renderer/CaptureHint.tsx` | [rare bug](reports/041.md) | 2026-12-28 | `a353c9bb` | [#578](https://github.com/nikgraf/calendar/pull/578) |
+| `apps/desktop/renderer/PrivacySection.tsx` | [fixed](reports/044.md) | 2026-12-28 | `3af7a3b6` | [#581](https://github.com/nikgraf/calendar/pull/581) |
 | `apps/ios/src/ui/settings/ModelSpikePage.tsx` | [rare bug](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
 | `apps/desktop/renderer/calendar/ConflictBanner.tsx` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `apps/ios/src/ui/settings/NotificationSettings.tsx` | [correct](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
@@ -167,16 +172,16 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `packages/app-state/src/editorUnsaved.ts` | [rare bug](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
+| `apps/desktop/renderer/CalendarColorButton.tsx` | [fixed](reports/044.md) | 2026-12-28 | `3af7a3b6` | [#581](https://github.com/nikgraf/calendar/pull/581) |
 | `apps/ios/src/ui/settings/MirrorsPage.tsx` | [rare bug](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/ReadCodePage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (99), riskiest first
+## Still to check (96), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/SettingsFileSection.tsx` | 22 |  |
 | `apps/desktop/renderer/ui/Popover.tsx` | 22 |  |
 | `apps/ios/src/parakeetRuntime.ts` | 22 |  |
 | `packages/app-state/src/loaded.ts` | 22 |  |
@@ -188,7 +193,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/useLaneDrag.ts` | 18 |  |
 | `apps/ios/src/ui/RouteFade.tsx` | 18 |  |
 | `packages/app-state/src/draftAtoms.ts` | 18 |  |
-| `apps/desktop/renderer/PrivacySection.tsx` | 17 |  |
 | `apps/ios/src/ui/assistant/AssistantBar.tsx` | 17 |  |
 | `apps/desktop/renderer/calendar/panel/useStepKeys.ts` | 16 |  |
 | `apps/ios/src/ui/DraggableEventBlock.tsx` | 16 |  |
@@ -263,7 +267,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/sidebar/GettingStartedCard.tsx` | 1 |  |
 | `apps/desktop/renderer/calendar/sidebar/MiniMonth.tsx` | 1 |  |
 | `apps/desktop/renderer/calendar/TaskDoneToggle.tsx` | 1 |  |
-| `apps/desktop/renderer/CalendarColorButton.tsx` | 1 |  |
 | `apps/desktop/renderer/onboarding/LessonBanner.tsx` | 1 |  |
 | `apps/desktop/renderer/settingsCode/SettingsCodeCard.tsx` | 1 |  |
 | `apps/desktop/renderer/settingsCode/SettingsCodeSection.tsx` | 1 |  |

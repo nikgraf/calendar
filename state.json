@@ -843,6 +843,45 @@
       "pr": 579,
       "report": "reports/042.md",
       "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/CalendarColorButton.tsx": {
+      "commits": [
+        "ea79c0f10a45e5b76586402c6e60a0efc3defae5",
+        "3af7a3b6e453b50f46756e9fd084a1af3db542d7"
+      ],
+      "date": "2026-12-28",
+      "job": "044",
+      "notes": [
+        "A double click on a color swatch also reaches the row behind the picker and can untick another calendar, whose events then disappear from the calendar. One click on its checkbox brings them back. The fix would keep the second click of a double click from what lies behind a popover that just closed."
+      ],
+      "pr": 581,
+      "report": "reports/044.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/PrivacySection.tsx": {
+      "commits": [
+        "ea79c0f10a45e5b76586402c6e60a0efc3defae5",
+        "3af7a3b6e453b50f46756e9fd084a1af3db542d7"
+      ],
+      "date": "2026-12-28",
+      "job": "044",
+      "pr": 581,
+      "report": "reports/044.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/SettingsFileSection.tsx": {
+      "commits": [
+        "ea79c0f10a45e5b76586402c6e60a0efc3defae5",
+        "3af7a3b6e453b50f46756e9fd084a1af3db542d7"
+      ],
+      "date": "2026-12-28",
+      "job": "044",
+      "notes": [
+        "When Create settings file fails and the file then appears another way, the old failure stays under \"Watching ~/.maytide/maytide.jsonc\" until Settings is opened again. Nothing is lost. The fix is to show the failure only while there is no file."
+      ],
+      "pr": 581,
+      "report": "reports/044.md",
+      "verdict": "rare bug"
     }
   },
   "last": 45,
@@ -877,7 +916,8 @@
     577,
     578,
     579,
-    580
+    580,
+    581
   ],
   "running": {
     "044": {
