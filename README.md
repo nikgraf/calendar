@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **052**: `AssistantView.tsx`, `AssistantBar.tsx`, `TuckAway.tsx` (since 2026-12-28 16:51 UTC)
+- **053**: `useStepKeys.ts`, `LessonPanel.tsx` (since 2026-12-28 16:51 UTC)
 
 ## Pull requests waiting for you
 

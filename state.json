@@ -1079,7 +1079,7 @@
       "verdict": "correct"
     }
   },
-  "last": 52,
+  "last": 53,
   "prs": [
     522,
     531,
@@ -1127,6 +1127,13 @@
         "apps/ios/src/ui/assistant/TuckAway.tsx"
       ],
       "since": "2026-12-28T16:51:13.364Z"
+    },
+    "053": {
+      "files": [
+        "apps/desktop/renderer/calendar/panel/useStepKeys.ts",
+        "apps/desktop/renderer/calendar/panel/LessonPanel.tsx"
+      ],
+      "since": "2026-12-28T16:51:27.808Z"
     }
   },
   "stalled": [],
