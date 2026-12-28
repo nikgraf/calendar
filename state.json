@@ -1077,6 +1077,30 @@
       "pr": 586,
       "report": "reports/051.md",
       "verdict": "correct"
+    },
+    "apps/desktop/renderer/calendar/panel/useStepKeys.ts": {
+      "commits": [
+        "40cecb309c0ee8c326075449efbcbfd2a056ebef"
+      ],
+      "date": "2026-12-28",
+      "job": "053",
+      "notes": [
+        "In an editor with steps, type into an empty field, delete it all, type something else and press ⌘Z twice: the second press shows the step before instead of bringing back the deleted text. ⇧⌘Z returns to the newest step. The fix is to count the field's edits instead of comparing its text with where the typing began."
+      ],
+      "report": "reports/053.md",
+      "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/calendar/panel/LessonPanel.tsx": {
+      "commits": [
+        "40cecb309c0ee8c326075449efbcbfd2a056ebef"
+      ],
+      "date": "2026-12-28",
+      "job": "053",
+      "notes": [
+        "Try something in a lesson, leave its panel open, press Start Over in Settings and try something there again: the lesson stays unticked, also after Done. Opening it anew and trying it ticks it. The fix is to give each opening of a lesson its own key, as the editors have, or to let the panel tick again after a reset."
+      ],
+      "report": "reports/053.md",
+      "verdict": "rare bug"
     }
   },
   "last": 53,

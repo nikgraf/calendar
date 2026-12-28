@@ -1,6 +1,6 @@
 # Hook checks
 
-**106 of 187 files with React state are checked at their current version.** Updated 2026-12-28 16:51 UTC.
+**108 of 187 files with React state are checked at their current version.** Updated 2026-12-28 17:09 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,8 +11,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
-- [#586](https://github.com/nikgraf/calendar/pull/586) The iPhone's day view goes to an invitation's hour only when Show day asks (draft)
-- [#585](https://github.com/nikgraf/calendar/pull/585) The iPhone's setup stops offering alerts you already answered (draft)
+None.
 
 ## Rare bugs and open questions, your call
 
@@ -86,8 +85,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `TaskFoldPopover.tsx`: In the list of overdue to-dos, tick one due before the days on screen and untick it: its row is gone for about 20 ms, and with the keyboard the focus moves from its checkbox to the list. Nothing is lost, Tab goes back. The fix is to keep the rows until both of the calendar's reads are back. ([report](reports/049.md))
 - `SetupContext.tsx`: Two quick taps on Continue pass over the next page: the second lands on that page's own Continue. Nothing is lost, and swiping back brings it up. The fix is to ignore presses until a page has finished sliding in. ([report](reports/050.md))
 - `SetupContext.tsx`: Allow Calendar or Reminders, then swipe back while the button still says Asking iOS: the next step opens by itself over the page you went back to. Nothing is lost. The fix is to go on only while the asking page is in front (SetupApple.tsx). ([report](reports/050.md))
+- `useStepKeys.ts`: In an editor with steps, type into an empty field, delete it all, type something else and press ⌘Z twice: the second press shows the step before instead of bringing back the deleted text. ⇧⌘Z returns to the newest step. The fix is to count the field's edits instead of comparing its text with where the typing began. ([report](reports/053.md))
+- `LessonPanel.tsx`: Try something in a lesson, leave its panel open, press Start Over in Settings and try something there again: the lesson stays unticked, also after Done. Opening it anew and trying it ticks it. The fix is to give each opening of a lesson its own key, as the editors have, or to let the panel tick again after a reset. ([report](reports/053.md))
 
-## Checked (106)
+## Checked (108)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -137,6 +138,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/modelChoice.ts` | [rare bug](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
 | `apps/desktop/renderer/DictationSection.tsx` | [fixed](reports/041.md) | 2026-12-28 | `a353c9bb` | [#578](https://github.com/nikgraf/calendar/pull/578) |
+| `apps/ios/src/ui/CalendarScreen.tsx` | [fixed](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
 | `apps/ios/src/ui/settings/DictationLanguagePage.tsx` | [fixed](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
 | `apps/desktop/renderer/calendars/CalendarDialogs.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/SettingsFileSection.tsx` | [rare bug](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
@@ -146,9 +148,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/loaded.ts` | [correct](reports/047.md) | 2026-12-28 | `cceb4c09` |  |
 | `apps/desktop/renderer/calendar/assistant/MicButton.tsx` | [fixed](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/calendar/TaskFoldPopover.tsx` | [rare bug](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
-| `apps/ios/src/ui/setup/SetupCopied.tsx` | [fixed](reports/050.md) | 2026-12-28 | `93a78a90` | [#585](https://github.com/nikgraf/calendar/pull/585) |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
-| `apps/ios/src/ui/CalendarScreen.tsx` | [fixed](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
 | `apps/desktop/renderer/calendar/useLaneDrag.ts` | [correct](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/desktop/renderer/ContactsSection.tsx` | checked by its PR | | | [#587](https://github.com/nikgraf/calendar/pull/587) |
 | `apps/ios/src/ui/RouteFade.tsx` | [correct](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
@@ -157,6 +157,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/CaptureHint.tsx` | [rare bug](reports/041.md) | 2026-12-28 | `a353c9bb` | [#578](https://github.com/nikgraf/calendar/pull/578) |
 | `apps/desktop/renderer/PrivacySection.tsx` | [fixed](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
 | `apps/ios/src/ui/settings/ModelSpikePage.tsx` | [rare bug](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
+| `apps/desktop/renderer/calendar/panel/useStepKeys.ts` | [rare bug](reports/053.md) | 2026-12-28 | `40cecb30` |  |
+| `apps/ios/src/ui/setup/SetupCopied.tsx` | [fixed](reports/050.md) | 2026-12-28 | `93a78a90` | [#585](https://github.com/nikgraf/calendar/pull/585) |
+| `apps/desktop/renderer/calendar/panel/LessonPanel.tsx` | [rare bug](reports/053.md) | 2026-12-28 | `40cecb30` |  |
 | `apps/desktop/renderer/calendar/ConflictBanner.tsx` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `apps/ios/src/ui/settings/NotificationSettings.tsx` | [correct](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
@@ -198,16 +201,14 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (81), riskiest first
+## Still to check (79), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
 | `apps/ios/src/ui/assistant/AssistantView.tsx` | 19 |  |
 | `apps/ios/src/ui/assistant/AssistantBar.tsx` | 17 |  |
-| `apps/desktop/renderer/calendar/panel/useStepKeys.ts` | 16 |  |
 | `apps/ios/src/ui/DraggableEventBlock.tsx` | 16 |  |
 | `packages/app-state/src/captureModel.ts` | 16 |  |
-| `apps/desktop/renderer/calendar/panel/LessonPanel.tsx` | 15 |  |
 | `packages/app-state/src/oneWrite.ts` | 15 |  |
 | `apps/desktop/renderer/agents/AgentApprovalDialog.tsx` | 14 |  |
 | `apps/desktop/renderer/AssistantSessionsSection.tsx` | 13 |  |
