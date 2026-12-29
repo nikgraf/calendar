@@ -1365,6 +1365,39 @@
       "pr": 597,
       "report": "reports/058.md",
       "verdict": "correct"
+    },
+    "apps/desktop/renderer/settingsCode/ReadCodePanel.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "061",
+      "notes": [
+        "Paste a settings code that cannot be read, then a text that is no code, then the first code again: the message stays \"That isn’t a Maytide code\" instead of saying the code is damaged. In the same way, a good code whose preview failed for a passing reason is not tried again when pasted again, only after closing and opening the reader. Nothing is lost. The fix is to let a paste always read, and keep only the camera from trying the same code twice."
+      ],
+      "report": "reports/061.md",
+      "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/settingsCode/SettingsCodeCard.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "061",
+      "notes": [
+        "If the app cannot read its own settings when Show Code is pressed, the card says \"Reading these settings…\" with no error and no way to try again, until a setting changes or the read is made anew. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts, shared with the iPhone) and show it with Try again."
+      ],
+      "report": "reports/061.md",
+      "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/settingsCode/SettingsCodeSection.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "061",
+      "report": "reports/061.md",
+      "verdict": "correct"
     }
   },
   "last": 61,

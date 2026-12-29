@@ -1,6 +1,6 @@
 # Hook checks
 
-**130 of 187 files with React state are checked at their current version.** Updated 2026-12-29 11:51 UTC.
+**133 of 187 files with React state are checked at their current version.** Updated 2026-12-29 11:57 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -107,8 +107,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `DictationPage.tsx`: While the speech model's download waits for Wi-Fi and the page stays open, a switch straight between Low Data Mode Wi-Fi and mobile data keeps the old wording. "Download Now" can then fetch 712 MB over mobile data without saying so; the other way round, the page says it waits for Wi-Fi while on Wi-Fi. Opening the page again puts it right. The fix is to read the network as a subscription, or to have the store announce such a change. ([report](reports/059.md))
 - `AllDayLane.tsx`: Left as it is: with a folded list of exactly two to-dos, tick one, untick it, then press Escape. Keyboard focus goes to the page instead of the chip; a Tab or a click goes on. The fix is to look the chip up again when the list closes. ([report](reports/058.md))
 - `TimedEventBlock.tsx`: Left as it is: on a crowded day, drag a long event over midnight that is drawn as a line. The title on the other day's piece leaves its place until the drag ends; nothing is lost. The fix is to share the press between the pieces. ([report](reports/058.md))
+- `ReadCodePanel.tsx`: Paste a settings code that cannot be read, then a text that is no code, then the first code again: the message stays "That isn’t a Maytide code" instead of saying the code is damaged. In the same way, a good code whose preview failed for a passing reason is not tried again when pasted again, only after closing and opening the reader. Nothing is lost. The fix is to let a paste always read, and keep only the camera from trying the same code twice. ([report](reports/061.md))
+- `SettingsCodeCard.tsx`: If the app cannot read its own settings when Show Code is pressed, the card says "Reading these settings…" with no error and no way to try again, until a setting changes or the read is made anew. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts, shared with the iPhone) and show it with Try again. ([report](reports/061.md))
 
-## Checked (130)
+## Checked (133)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -201,6 +203,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/AppleCalendarSection.tsx` | [fixed](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
 | `apps/desktop/renderer/calendar/panel/SearchOrAsk.tsx` | checked by its PR | | | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/desktop/renderer/RemindersSection.tsx` | [fixed](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
+| `apps/desktop/renderer/settingsCode/ReadCodePanel.tsx` | [rare bug](reports/061.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/ios/src/ui/settings/MirrorPage.tsx` | [fixed](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
 | `apps/ios/src/ui/TaskDetailSheet.tsx` | [rare bug](reports/054.md) | 2026-12-29 | `2b9d37c3` | [#593](https://github.com/nikgraf/calendar/pull/593) |
 | `packages/app-state/src/latest.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
@@ -238,17 +241,18 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/LocationSheet.tsx` | [correct](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
 | `packages/app-state/src/editorUnsaved.ts` | [rare bug](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/desktop/renderer/CalendarColorButton.tsx` | [fixed](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
+| `apps/desktop/renderer/settingsCode/SettingsCodeCard.tsx` | [rare bug](reports/061.md) | 2026-12-29 | `8fee748d` |  |
+| `apps/desktop/renderer/settingsCode/SettingsCodeSection.tsx` | [correct](reports/061.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/ios/src/ui/settings/MirrorsPage.tsx` | [rare bug](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/ReadCodePage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (57), riskiest first
+## Still to check (54), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
 | `apps/desktop/renderer/onboarding/enabled.ts` | 11 |  |
-| `apps/desktop/renderer/settingsCode/ReadCodePanel.tsx` | 11 |  |
 | `apps/desktop/renderer/ai/parakeetModel.ts` | 10 |  |
 | `apps/desktop/renderer/calendar/panel/EventInspector.tsx` | 10 |  |
 | `apps/desktop/renderer/SettingsWindow.tsx` | 10 |  |
@@ -294,8 +298,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/sidebar/GettingStartedCard.tsx` | 1 |  |
 | `apps/desktop/renderer/calendar/sidebar/MiniMonth.tsx` | 1 |  |
 | `apps/desktop/renderer/onboarding/LessonBanner.tsx` | 1 |  |
-| `apps/desktop/renderer/settingsCode/SettingsCodeCard.tsx` | 1 |  |
-| `apps/desktop/renderer/settingsCode/SettingsCodeSection.tsx` | 1 |  |
 | `apps/ios/app/(tabs)/tasks.tsx` | 1 |  |
 | `apps/ios/src/ui/assistant/PlaceMap.tsx` | 1 |  |
 | `apps/ios/src/ui/DayColumn.tsx` | 1 |  |
