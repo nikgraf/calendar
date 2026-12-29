@@ -1,12 +1,12 @@
 # Hook checks
 
-**135 of 187 files with React state are checked at their current version.** Updated 2026-12-29 11:58 UTC.
+**135 of 187 files with React state are checked at their current version.** Updated 2026-12-29 12:51 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-Nothing.
+- **062**: `parakeetModel.ts` (since 2026-12-29 12:51 UTC)
 
 ## Pull requests waiting for you
 
@@ -15,7 +15,6 @@ Nothing.
 - [#595](https://github.com/nikgraf/calendar/pull/595) A double click on Remove takes one time zone, and Settings no longer calls a connected Apple account refused (draft)
 - [#593](https://github.com/nikgraf/calendar/pull/593) Ticking a task with a quick tap always plays the box's pop (iOS) (draft)
 - [#592](https://github.com/nikgraf/calendar/pull/592) A double tap on an invitation's answer leaves the next one alone (draft)
-- [#590](https://github.com/nikgraf/calendar/pull/590) "What can I say?" on the iPhone closes for good once a phrase is sent (draft)
 
 ## Rare bugs and open questions, your call
 

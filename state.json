@@ -1418,7 +1418,7 @@
       "verdict": "correct"
     }
   },
-  "last": 61,
+  "last": 62,
   "prs": [
     522,
     531,
@@ -1464,7 +1464,14 @@
     596,
     597
   ],
-  "running": {},
+  "running": {
+    "062": {
+      "files": [
+        "apps/desktop/renderer/ai/parakeetModel.ts"
+      ],
+      "since": "2026-12-29T12:51:06.957Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
