@@ -1,13 +1,12 @@
 # Hook checks
 
-**146 of 191 files with React state are checked at their current version.** Updated 2026-12-29 20:57 UTC.
+**146 of 191 files with React state are checked at their current version.** Updated 2026-12-29 20:58 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
 - **066**: `SettingsWindow.tsx`, `BirthdayRemindersSection.tsx`, `EventNotificationsSection.tsx`, `LocationsSection.tsx`, `TaskNotificationsSection.tsx`, `theme.ts`, `update.ts`, `TimeZonePicker.tsx` (since 2026-12-29 19:51 UTC)
-- **067**: `LessonFrame.tsx`, `LessonBanner.tsx` (since 2026-12-29 20:51 UTC)
 
 ## Pull requests waiting for you
 
