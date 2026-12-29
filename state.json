@@ -1184,14 +1184,6 @@
     590
   ],
   "running": {
-    "052": {
-      "files": [
-        "apps/ios/src/ui/assistant/AssistantView.tsx",
-        "apps/ios/src/ui/assistant/AssistantBar.tsx",
-        "apps/ios/src/ui/assistant/TuckAway.tsx"
-      ],
-      "since": "2026-12-28T16:51:13.364Z"
-    },
     "054": {
       "files": [
         "apps/ios/src/ui/DraggableEventBlock.tsx",
