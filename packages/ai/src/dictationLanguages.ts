@@ -31,6 +31,25 @@ const languageOf = (locale: string): string => {
   return language.toLowerCase();
 };
 
+/**
+ * The language Automatic listens in on a device that keeps a list of
+ * languages (an iPhone): the first of them, in the device's own order,
+ * that the recogniser has, else `fallback` (the language the app runs
+ * in, which it has). It is returned as the device names it ("de-AT"):
+ * the native side finds the recogniser's variant of it. `available`: the
+ * recogniser's languages. A language is one it has when their language
+ * parts are equal, which is what Apple's own lookup answers
+ * (docs/platform-notes.md, Speech).
+ */
+export const automaticLocale = (
+  preferred: ReadonlyArray<string>,
+  available: ReadonlyArray<string>,
+  fallback: string,
+): string => {
+  const has = new Set(available.map(languageOf));
+  return preferred.find((id) => has.has(languageOf(id))) ?? fallback;
+};
+
 /** One language to pick, as the list shows it. */
 export interface LanguageOption {
   readonly id: string;

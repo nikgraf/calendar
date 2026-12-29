@@ -9,21 +9,19 @@ import {
   type WordsSource,
 } from '@calendar/ai';
 import { loadSpeechModule, type SpeechRead } from '../modules/maytide-speech/index.ts';
+import { automaticLanguage } from './automaticLanguage.ts';
 import { recordDictationError } from './crashLog.ts';
+import { deviceLocale } from './deviceLocale.ts';
 import { dictationLanguage, secondLanguage } from './dictationLanguages.ts';
 import { voiceProcessing } from './voiceProcessing.ts';
 
-/** The iPhone's own language: what dictation listens in unless Settings › Dictation picks another. */
-export const deviceLocale = (): string => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().locale || 'en-US';
-  } catch {
-    return 'en-US';
-  }
-};
-
-/** Locale for recognition, so dictating German transcribes German: Settings › Dictation › Language. */
-const dictationLocale = (): string => listenedLocale(dictationLanguage.get(), deviceLocale());
+/**
+ * Locale for recognition, so dictating German transcribes German:
+ * Settings › Dictation › Language. Automatic is known once the
+ * recogniser's languages are (`prepareIn` and `start` wait for them).
+ */
+const dictationLocale = (): string =>
+  listenedLocale(dictationLanguage.get(), automaticLanguage.get() ?? deviceLocale());
 
 const unsupported = () =>
   SpeechUnsupportedError.make({ message: 'Speech recognition is not built into this app.' });
@@ -48,6 +46,7 @@ const languagesFor = (native: Native) =>
 let preparedFor: string | undefined;
 
 const prepareIn = async (native: Native) => {
+  await automaticLanguage.load();
   const { locale, second } = languagesFor(native);
   try {
     // Installs the locale's models; a no-op once present.
@@ -383,6 +382,11 @@ export const appleSpeech: SpeechToText = {
     }
     if (!(await native.requestMicrophone())) {
       throw MicrophoneDeniedError.make({ message: 'Microphone access was declined.' });
+    }
+    // What Automatic comes to: asked for once, by the first prepare or
+    // start, and known from then on, so a later start waits for nothing.
+    if (automaticLanguage.get() === undefined) {
+      await automaticLanguage.load();
     }
     const { locale, second } = languagesFor(native);
     if (preparedFor !== `${locale} ${second ?? ''}`) {

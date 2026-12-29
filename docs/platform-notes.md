@@ -75,6 +75,20 @@ include nearby voices. Do not use `SpeechDetector` alone to decide when a
 phrase ends. The user chooses Mic Mode in Control Center while recording. The
 app can read the mode, not set it.
 
+**The iPhone's language.** `Intl.DateTimeFormat().resolvedOptions().locale` is
+the language the app runs in, not the one the iPhone is set to: English on every
+iPhone while the app has no translations (`en-DE` on a German one). The
+iPhone's own languages are `Settings.get('AppleLanguages')` from React Native,
+first choice first. Dictation's Automatic takes the first of them the recogniser
+has (`automaticLanguage.ts`) and falls back to the app's. A language counts as
+one the recogniser has when its language part equals that of a listed locale. On
+macOS 27.2 that agreed with `SpeechTranscriber.supportedLocale(equivalentTo:)`
+for all 1,072 system locales. The recogniser listed 45 locales there, among them
+no Swedish, Dutch, Hungarian, Danish, Norwegian or Finnish, and `en-AT` came to
+`en-US`. The simulator's recogniser lists none, so Automatic is the app's
+language there. To run the app as another device:
+`xcrun simctl launch "$UDID" app.maytide.dev -AppleLanguages "(de-DE)" -AppleLocale de_DE`.
+
 ## On-device models
 
 - **Assistant:** serialize requests on each llama.rn context. Concurrent calls fail with “Context is busy.” `stopCompletion()` signals cancellation, not completion. Strip template and reasoning text before parsing JSON. Measure reused tokens with `tokens_evaluated − prompt_n`, not `cache_n`.

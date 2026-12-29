@@ -42,7 +42,8 @@ const useMicrophoneMode = (): MicrophoneMode | undefined => {
 
 /**
  * What Second Language shows: Off, the language it comes to, None; and
- * nothing while Automatic's is not known yet.
+ * nothing while that is not known yet (`known`: the language listened
+ * in, and for Automatic the second it comes to).
  */
 const secondValue = (
   chosen: string,
@@ -52,7 +53,7 @@ const secondValue = (
   if (chosen === OFF) {
     return 'Off';
   }
-  if (chosen === AUTOMATIC && !known) {
+  if (!known) {
     return undefined;
   }
   return second === undefined ? 'None' : languageLabel(second);
@@ -152,7 +153,14 @@ export function DictationPage() {
   const locale = useDictationLocale();
   const chosenSecond = useSyncExternalStore(secondLanguage.subscribe, secondLanguage.get);
   const languages = useSpeechLanguages(locale);
-  const second = secondLanguageNow(chosenSecond, languages?.automatic, locale);
+  const second =
+    locale === undefined
+      ? undefined
+      : secondLanguageNow(chosenSecond, languages?.automatic, locale);
+  const secondKnown =
+    locale !== undefined && (chosenSecond !== AUTOMATIC || languages?.settled === true);
+  // Automatic's language is known a moment after the page opens.
+  const language = locale === undefined ? undefined : languageLabel(locale);
 
   return (
     <SettingsPage testID="settings-page-dictation">
@@ -187,7 +195,7 @@ export function DictationPage() {
       </Section>
       {native?.languages === undefined ? (
         <Section footer="Dictation listens in this iPhone’s language. Change it in the Settings app, under General › Language & Region.">
-          <Row testID="dictation-language" title="Language" value={languageLabel(locale)} />
+          <Row testID="dictation-language" title="Language" value={language} />
         </Section>
       ) : (
         <Section footer="Dictation listens in the language. Each phrase is read in the second language too, so a place said that language’s way is found, such as a German place in an English sentence.">
@@ -195,14 +203,14 @@ export function DictationPage() {
             href="/settings/dictation-language"
             testID="dictation-language"
             title="Language"
-            value={languageLabel(locale)}
+            value={language}
             valueTestID="dictation-language-value"
           />
           <NavRow
             href="/settings/dictation-second-language"
             testID="dictation-second-language"
             title="Second Language"
-            value={secondValue(chosenSecond, second, languages?.settled === true)}
+            value={secondValue(chosenSecond, second, secondKnown)}
             valueTestID="dictation-second-language-value"
           />
         </Section>

@@ -27,9 +27,15 @@ const native = vi.hoisted(() => {
       | null
       | undefined,
     installed: true,
+    /** How often the module was asked for its languages. */
+    listed: 0,
     /** Who hears the microphone's level (`onLevel`). */
     levels: new Set<(event: Level) => void>(),
     listeners: new Set<(event: Words) => void>(),
+    /** The languages the recogniser has, as the module lists them. */
+    available: ['de-AT', 'en-US'] as ReadonlyArray<string>,
+    /** The iPhone's languages as iOS keeps them (`AppleLanguages`): none kept until a test sets them. */
+    deviceLanguages: undefined as unknown,
     /** A binary that lists its languages, and so takes the second language. */
     listsLanguages: true,
     microphone: true,
@@ -97,7 +103,12 @@ vi.mock('expo', () => ({
         return native.finishQueue.shift() ?? native.finishes;
       },
       ...(native.listsLanguages
-        ? { languages: async () => ({ automatic: 'de-AT', available: ['de-AT', 'en-US'] }) }
+        ? {
+            languages: async () => {
+              native.listed += 1;
+              return { automatic: 'de-AT', available: native.available };
+            },
+          }
         : {}),
       prepare: async (locale: string, other?: string) => {
         native.calls.push(`prepare ${locale}${other === undefined ? '' : ` ${other}`}`);
@@ -137,6 +148,20 @@ vi.mock('expo', () => ({
     };
   },
 }));
+
+vi.mock('react-native', () => ({
+  Settings: {
+    get: (key: string) => (key === 'AppleLanguages' ? native.deviceLanguages : undefined),
+  },
+}));
+
+/** The language the app runs in: English, with the iPhone's region. */
+const appRunsIn = (locale: string) => {
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+    ...new Intl.DateTimeFormat('en-US').resolvedOptions(),
+    locale,
+  });
+};
 
 /** This iPhone's notes, by file: none until a setting is switched. */
 const notes = vi.hoisted(() => new Map<string, string>());
@@ -207,13 +232,13 @@ const unsupported = { _tag: 'SpeechUnsupportedError' };
 const denied = { _tag: 'MicrophoneDeniedError' };
 
 beforeEach(() => {
+  native.available = ['de-AT', 'en-US'];
   native.calls.length = 0;
+  native.deviceLanguages = undefined;
+  native.listed = 0;
   native.listsLanguages = true;
   // The iPhone's language, whatever the machine's: calls name another locale only.
-  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
-    ...new Intl.DateTimeFormat('en-US').resolvedOptions(),
-    locale: 'en-US',
-  });
+  appRunsIn('en-US');
   native.finishes = { segments: [{ alternatives: ['Lunch with Sara'], text: 'Lunch with Sarah' }] };
   native.held = undefined;
   native.installed = true;
@@ -383,6 +408,77 @@ describe('appleSpeech', () => {
     ]);
   });
 
+  it('listens in the iPhone’s own language under Automatic, not the language the app runs in', async () => {
+    // A German iPhone: the app has no German, so it runs in English.
+    native.deviceLanguages = ['de-DE'];
+    appRunsIn('en-DE');
+    const speech = await loadSpeech();
+    // Not prepared, and not yet known either: the editor shows it preparing.
+    expect(speech.isPrepared?.()).toBe(false);
+    await speech.prepare();
+    expect(speech.isPrepared?.()).toBe(true);
+    await speech.start({ onWords: noWords });
+    expect(native.calls).toEqual(['prepare de-DE auto', 'start 1 processed de-DE']);
+  });
+
+  it('knows the iPhone’s language by a first phrase that nothing prepared', async () => {
+    native.deviceLanguages = ['de-DE', 'en-DE'];
+    appRunsIn('en-DE');
+    const speech = await loadSpeech();
+    await speech.start({ onWords: noWords });
+    await speech.start({ onWords: noWords });
+    expect(native.calls).toEqual([
+      'prepare de-DE auto',
+      'start 1 processed de-DE',
+      'start 2 processed de-DE',
+    ]);
+    // The recogniser's languages are the same for the whole run: asked for once.
+    expect(native.listed).toBe(1);
+  });
+
+  it('listens as before on an English iPhone in Austria, German second or not', async () => {
+    appRunsIn('en-AT');
+    for (const languages of [['en-AT'], ['en-AT', 'de-AT']]) {
+      native.calls.length = 0;
+      native.deviceLanguages = languages;
+      const speech = await loadSpeech();
+      await speech.prepare();
+      await speech.start({ onWords: noWords });
+      expect(native.calls).toEqual(['prepare en-AT auto', 'start 1 processed en-AT']);
+    }
+  });
+
+  it('listens in the next of the iPhone’s languages the recogniser has, else in the app’s', async () => {
+    native.available = ['de-AT', 'de-DE', 'en-GB', 'en-US'];
+    appRunsIn('en-SE');
+    // Swedish first, which the recogniser lacks, then German.
+    native.deviceLanguages = ['sv-SE', 'de-DE'];
+    const second = await loadSpeech();
+    await second.prepare();
+    // Swedish only.
+    native.deviceLanguages = ['sv-SE'];
+    const none = await loadSpeech();
+    await none.prepare();
+    // A simulator: the recogniser lists nothing.
+    native.available = [];
+    native.deviceLanguages = ['de-DE'];
+    const simulator = await loadSpeech();
+    await simulator.prepare();
+    expect(native.calls).toEqual([
+      'prepare de-DE auto',
+      'prepare en-SE auto',
+      'prepare en-SE auto',
+    ]);
+  });
+
+  it('leaves a language picked in Settings › Dictation alone', async () => {
+    native.deviceLanguages = ['de-DE'];
+    notes.set(LANGUAGES, JSON.stringify({ language: 'en-GB', second: 'auto' }));
+    const speech = await loadSpeech();
+    await speech.start({ onWords: noWords });
+    expect(native.calls).toEqual(['prepare en-GB auto', 'start 1 processed en-GB']);
+  });
+
   it('prepares languages picked while an editor stayed open before their first phrase', async () => {
     const speech = await loadSpeech();
     await speech.prepare();
@@ -405,6 +501,8 @@ describe('appleSpeech', () => {
 
   it('asks a binary that cannot list languages as before: no second language', async () => {
     native.listsLanguages = false;
+    // Nothing to check the iPhone's languages against: the app's, as before.
+    native.deviceLanguages = ['de-DE'];
     notes.set(LANGUAGES, JSON.stringify({ language: 'de-AT', second: 'fr-FR' }));
     const speech = await loadSpeech();
     await speech.prepare();
