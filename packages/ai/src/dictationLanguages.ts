@@ -101,8 +101,10 @@ export const secondLanguageNow = (
 /**
  * The second language while the language listened in is `language`: a
  * second picked in that same language would only repeat it, so it is
- * Automatic; any other stays. It holds when a language is picked, and
- * for a stored second when Automatic comes to listen in its language.
+ * Automatic; any other stays. It holds when a language is picked. The
+ * iPhone holds a stored second to it too, where it is used: Automatic
+ * may come to listen in its language. The Mac takes a stored second as
+ * it is.
  */
 export const secondAfter = (second: string, language: string): string =>
   second !== AUTOMATIC &&

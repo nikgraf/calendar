@@ -84,7 +84,8 @@ has (`automaticLanguage.ts`) and falls back to the app's. A language counts as
 one the recogniser has when its language part equals that of a listed locale. On
 macOS 27.2 that agreed with `SpeechTranscriber.supportedLocale(equivalentTo:)`
 for all 1,072 system locales, and it answered a locale for each of its 25
-languages with every region an iPhone may add (`es-DE`, `zh-Hans-AT`). The
+languages with every region an iPhone may add (`es-DE`, `zh-Hans-AT`), and for
+ids that are no such pair (`es-419`, `hi-Latn`, `zh-Hant`, `en-001`). The
 recogniser listed 45 locales there, among them no Swedish, Dutch, Hungarian,
 Danish, Norwegian or Finnish, and `en-AT` came to `en-US`. The simulator's
 recogniser lists none, so Automatic is the app's language there. A second
