@@ -8,6 +8,7 @@ import {
 import { DEVICE_ONLY_SETTING_COPY, type TaskNotificationSettings } from '@calendar/core';
 import { useState } from 'react';
 import { ReminderTimeInput } from './BirthdayReminderList.tsx';
+import { noticeAfterSave } from './notificationNotice.ts';
 
 /**
  * Whether tasks notify on this Mac — on the day a task is due, at the
@@ -35,10 +36,12 @@ export function TaskNotificationsSection() {
     persist(next).then(
       ({ notificationsGranted }) => {
         tried();
-        setNotice(
-          notificationsGranted
-            ? null
-            : 'Notifications are off — allow Maytide in System Settings › Notifications.',
+        setNotice((current) =>
+          noticeAfterSave(current, {
+            asked: next.enabled === true,
+            granted: notificationsGranted,
+            on: next.enabled ?? settings.enabled,
+          }),
         );
       },
       (error: unknown) => setNotice(errorMessage(error)),

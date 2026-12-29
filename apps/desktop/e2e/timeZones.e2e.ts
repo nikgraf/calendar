@@ -260,6 +260,9 @@ describe('time zones: the settings section', () => {
     const LIST = '[data-testid="time-zone-options-list"]';
     const optionCount = () =>
       cdp.evaluate(($, list: string) => $.count(`${list} [role="option"]`), LIST);
+    // A retry may find it open, scrolled and highlighted where the last try failed.
+    await cdp.evaluate(($) => $.el('[data-testid="time-zone-cancel"]')?.click());
+    await cdp.waitUntil(($) => $.has('button[aria-label="Add time zone"]'));
     await clickButton('Add time zone');
     await cdp.waitUntil(($, list: string) => $.has(list), LIST);
     const catalog = await optionCount();
@@ -280,7 +283,36 @@ describe('time zones: the settings section', () => {
       return sum + (document.scrollingElement?.scrollTop ?? 0);
     };
     const paneBefore = await cdp.evaluate(ancestorScroll, LIST);
-    for (let step = 0; step < 15; step += 1) {
+    // The mouse rests on the list meanwhile: the rows that scroll under it
+    // leave the highlight to the arrows.
+    const resting = await cdp.locate(`${LIST} [role="option"]`, { index: 3 });
+    // No button held, unlike `cdp.mouse`: Chromium looks under a resting mouse only then.
+    await cdp.send('Input.dispatchMouseEvent', {
+      button: 'none',
+      buttons: 0,
+      type: 'mouseMoved',
+      x: resting.x,
+      y: resting.y,
+    });
+    await cdp.waitUntil(
+      ($, list: string) =>
+        $.el(`${list} [role="option"][aria-selected="true"]`)?.id === 'time-zone-options-3',
+      LIST,
+    );
+    // Marked two frames after another row came under it, when React has drawn what that did.
+    await cdp.evaluate(($, listSelector: string) => {
+      const list = $.el(listSelector)!;
+      for (const row of $.all(`${listSelector} [role="option"]:not(#time-zone-options-3)`)) {
+        row.addEventListener('mouseover', () => {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              list.dataset.slid = 'true';
+            }),
+          );
+        });
+      }
+    }, LIST);
+    for (let step = 3; step < 15; step += 1) {
       await cdp.send('Input.dispatchKeyEvent', {
         code: 'ArrowDown',
         key: 'ArrowDown',
@@ -288,11 +320,13 @@ describe('time zones: the settings section', () => {
         windowsVirtualKeyCode: 40,
       });
     }
-    await cdp.waitUntil(
-      ($, list: string) =>
-        $.el(`${list} [role="option"][aria-selected="true"]`)?.id === 'time-zone-options-15',
-      LIST,
-    );
+    await cdp.waitUntil(($, list: string) => $.el(list)?.dataset.slid === 'true', LIST);
+    expect(
+      await cdp.evaluate(
+        ($, list: string) => $.el(`${list} [role="option"][aria-selected="true"]`)?.id,
+        LIST,
+      ),
+    ).toBe('time-zone-options-15');
     expect(
       await cdp.evaluate(($, listSelector: string) => {
         const list = $.el(listSelector)!;
@@ -318,12 +352,17 @@ describe('time zones: the settings section', () => {
       LIST,
       catalog,
     );
+    // A double click picks it once: the second click lands on the Add button
+    // that comes up there, and opens no new search.
     const option = await cdp.locate('[data-testid="time-zone-option-Asia-Kolkata"]');
     await cdp.click(option.x, option.y);
+    await cdp.mouse('mousePressed', option.x, option.y, 2);
+    await cdp.mouse('mouseReleased', option.x, option.y, 2);
     await expect
       .poll(stored, { timeout: 10_000 })
       .toEqual({ primary: 'device', zones: ['device', 'Asia/Kolkata'] });
     await cdp.waitUntil(($) => $.has('[data-testid="time-zone-row-Asia-Kolkata"]'));
+    expect(await cdp.evaluate(($, list: string) => $.has(list), LIST)).toBe(false);
     // The grid in the calendar window already lists it under each hour.
     await calendar.waitUntil(($) => $.has('[data-testid="hour-secondary-12"]'));
 
