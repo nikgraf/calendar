@@ -82,6 +82,22 @@ describe('the form as it opens', () => {
     expect(taskEditor({ dated: false }).read().dated).toBe(false);
   });
 
+  it('has a stored to-do’s own day and time', () => {
+    const later = reminder({ dueDate: '2027-03-22', dueTime: '17:00' });
+    expect(taskEditor({ existing: later }).read()).toMatchObject({
+      dated: true,
+      dueDate: '2027-03-22',
+      dueTime: '17:00',
+      recurrenceUnsupported: false,
+      timed: true,
+    });
+    const ruled = reminder({ recurrenceUnsupported: true });
+    expect(taskEditor({ existing: ruled }).read()).toMatchObject({
+      recurrenceUnsupported: true,
+      values: { recurrenceUnsupported: true },
+    });
+  });
+
   it('shows a stored task without a day as one, though it is given today’s', () => {
     const editor = taskEditor({ existing: task({ dueDate: undefined }) });
     expect(editor.read()).toMatchObject({ dated: false, dueDate: '2027-03-10' });
@@ -222,6 +238,28 @@ describe('a phrase', () => {
       { kind: 'phrase', prefill: { date: '2027-03-11', recurrence: byDay, title: 'Bins' } },
     );
     expect(editor.read().repeatFields.interval).toBe('1.0');
+  });
+});
+
+describe('what the form hands on', () => {
+  it('is all of a reminder’s, to a thread and to an event', () => {
+    expect(typed().read()).toMatchObject({
+      prefill: { date: '2027-03-10', recurrence: { freq: 'weekly', interval: 2 }, time: '08:15' },
+      values: { dueTime: '08:15', recurrenceUnsupported: false, url: 'https://example.com/a' },
+    });
+  });
+
+  it('has no time, link or repeat where there is none', () => {
+    const editor = taskEditor({ kind: 'reminder', title: 'Tea' });
+    // Typed before the time was switched off.
+    editor.edit({ kind: 'due-time', time: '08:15' }, { kind: 'url', url: ' ' });
+    const { prefill, values } = editor.read();
+    expect(prefill).toStrictEqual({ date: '2027-03-10', title: 'Tea' });
+    expect(Object.keys(values)).not.toContain('dueTime');
+    expect(Object.keys(values)).not.toContain('url');
+    // A time field emptied: still timed, with no time to say.
+    editor.edit({ kind: 'timed', timed: true }, { kind: 'due-time', time: '' });
+    expect(editor.read().prefill).toStrictEqual({ date: '2027-03-10', title: 'Tea' });
   });
 });
 

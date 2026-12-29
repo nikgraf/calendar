@@ -1,4 +1,4 @@
-import { EventRecord } from '@calendar/core';
+import { EventRecord, TaskListInfo } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import type { TaskFormEdit } from './taskForm.ts';
 import {
@@ -92,6 +92,29 @@ describe('Save refuses', () => {
     expect(await wrong(everyX)).toMatch(/repeat/i);
   });
 
+  it('no time that goes with the day taken away, nor a day where there is none', async () => {
+    const editor = taskEditor({ kind: 'reminder', title: 'Tea' });
+    editor.edit(
+      { kind: 'timed', timed: true },
+      { kind: 'due-time', time: '9' },
+      { date: '', kind: 'due-date' },
+      undated,
+    );
+    await editor.save();
+    expect(editor.read().error).toBeNull();
+    expect(editor.calls.map(([name]) => name)).toEqual(['createTask']);
+  });
+
+  it('a day that is none before a reminder’s time that is none', async () => {
+    const editor = taskEditor({ kind: 'reminder', title: 'Tea' });
+    editor.edit(
+      { date: '', kind: 'due-date' },
+      { kind: 'timed', timed: true },
+      { kind: 'due-time', time: '9' },
+    );
+    expect(await refusal(editor)).not.toBe('The due time must be HH:MM.');
+  });
+
   it('no repeat that goes with the day taken away', async () => {
     const editor = taskEditor({ kind: 'reminder', title: 'Tea' });
     editor.edit(everyX, { kind: 'timed', timed: true }, { kind: 'due-time', time: '' }, undated);
@@ -165,6 +188,17 @@ describe('Save creates', () => {
     });
   });
 
+  it('a plain reminder with nothing it does not have', async () => {
+    const editor = taskEditor({ kind: 'reminder', title: 'Tea' });
+    await editor.save();
+    expect(sent(editor, 'createTask')).toStrictEqual({
+      accountId: 'mac',
+      dueDate: '2027-03-10',
+      taskListId: 'home',
+      title: 'Tea',
+    });
+  });
+
   it('one without a day, its time gone too', async () => {
     const editor = taskEditor({
       dated: false,
@@ -209,6 +243,13 @@ describe('Save updates a stored task', () => {
     ]);
     expect(editor.ended).toEqual([{ saved: undefined }, 'closed']);
     expect(editor.remembered).toEqual([]);
+  });
+
+  it('with a reminder’s new time', async () => {
+    const editor = taskEditor({ existing: reminder() });
+    editor.edit({ kind: 'due-time', time: '18:30' });
+    await editor.save();
+    expect(sent(editor, 'updateTask')).toHaveProperty('changes', { dueTime: '18:30' });
   });
 
   it('with nothing when nothing was changed, or it was changed back', async () => {
@@ -265,6 +306,39 @@ describe('Save moves a task to another list', () => {
     ]);
     expect(editor.ended).toEqual([{ saved: undefined }, 'closed']);
     expect(editor.remembered).toEqual([]);
+  });
+
+  it('of the same id in another account', async () => {
+    const lists = [
+      { accountId: 'ada', id: 'inbox' },
+      { accountId: 'work', id: 'inbox' },
+    ].map((each) =>
+      TaskListInfo.make({ ...each, isVisible: true, provider: 'google', title: 'My Tasks' }),
+    );
+    const editor = taskEditor({ existing: task() }, { facts: { taskLists: lists } });
+    editor.edit(toList('work:inbox'));
+    await editor.save();
+    expect(sent(editor, 'moveTask')).toMatchObject({
+      target: { accountId: 'work', taskListId: 'inbox' },
+    });
+  });
+
+  it('with a reminder’s time, into another Reminders account', async () => {
+    const other = TaskListInfo.make({
+      accountId: 'imac',
+      id: 'home',
+      isVisible: true,
+      provider: 'apple',
+      title: 'Home',
+    });
+    const editor = taskEditor({ existing: reminder() }, { facts: { taskLists: [other] } });
+    editor.edit(toList('imac:home'));
+    await editor.save();
+    expect(sent(editor, 'moveTask')).toHaveProperty('draft', {
+      dueDate: '2027-03-10',
+      dueTime: '17:00',
+      title: 'Water the plants',
+    });
   });
 
   it('only with a day, which a copy needs', async () => {

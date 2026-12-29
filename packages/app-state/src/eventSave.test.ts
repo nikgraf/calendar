@@ -42,6 +42,14 @@ const refused = () => Promise.reject(new Error('Google said no.'));
 /** A move that drops a guest, so it is asked about. */
 const losesAGuest = { previewMove: async () => ({ ...NO_MOVE_LOSS, attendees: 1 }) };
 
+/** What a move that drops a guest asks. */
+const questionOfMoveTo = async (calendarKey: string) => {
+  const editor = eventEditor({ event: event() }, { backend: losesAGuest });
+  editor.edit(toCalendar(calendarKey));
+  await editor.save();
+  return editor.asked[0]?.summary;
+};
+
 /** What a Save is refused with; nothing is asked or written then. */
 const refusal = async (editor: ReturnType<typeof eventEditor>) => {
   await editor.save();
@@ -69,6 +77,15 @@ describe('Save refuses', () => {
     expect(await refusal(editor)).toMatch(/end/);
   });
 
+  it('a repeat a phrase gave whose rule cannot be, new or changed', async () => {
+    const said = phrase({ recurrence: { freq: 'weekly', untilDate: '2027-03-01' } });
+    const past = await refusal(eventEditor({ prefill: said }));
+    expect(past).toMatch(/end|until/i);
+    const editor = eventEditor({ event: occurrence(), initialScope: 'series' });
+    editor.edit(repeats({ kind: 'set', to: { ends: 'on', until: '2027-03-01' } }));
+    expect(await refusal(editor)).toBe(past);
+  });
+
   it('a rule changed for one occurrence', async () => {
     const editor = eventEditor({ event: occurrence() });
     editor.edit(repeats({ kind: 'set', to: { interval: '2' } }));
@@ -84,6 +101,11 @@ describe('Save refuses', () => {
     const world = { facts: { master: weekly({ isAllDay: true }) } };
     const moved = eventEditor({ event: existing, initialScope: 'series' }, world);
     moved.edit({ date: '2027-03-11', kind: 'date' });
+    expect(await refusal(moved)).toMatch(/^An all-day repeating event moves one occurrence/);
+    // Longer by a day, then with another first day alone.
+    moved.edit({ date: '2027-03-10', kind: 'date' }, { date: '2027-03-11', kind: 'end-date' });
+    expect(await refusal(moved)).toMatch(/^An all-day repeating event moves one occurrence/);
+    moved.edit({ date: '2027-03-09', kind: 'date' }, { date: '2027-03-10', kind: 'end-date' });
     expect(await refusal(moved)).toMatch(/^An all-day repeating event moves one occurrence/);
     moved.edit(scope('instance'));
     await moved.save();
@@ -424,6 +446,27 @@ describe('Save updates an occurrence', () => {
     ]);
   });
 
+  it('with a rule in the new kind, for a series switched whole', async () => {
+    const editor = inScope('series');
+    editor.edit(
+      { isAllDay: true, kind: 'all-day' },
+      repeats({ kind: 'set', to: { ends: 'on', until: '2027-04-28' } }),
+    );
+    await editor.save();
+    expect(editor.calls.at(-1)).toMatchObject([
+      'updateRecurring',
+      { changes: { isAllDay: true, recurrence: [expect.stringMatching(/UNTIL=20270428$/)] } },
+    ]);
+  });
+
+  it('by its slot in the series, wherever it was moved to', async () => {
+    const moved = occurrence({ endUtc: at('2027-03-11T16:00'), startUtc: at('2027-03-11T15:00') });
+    const editor = eventEditor({ event: moved });
+    editor.edit(title('Review 2'));
+    await editor.save();
+    expect(editor.calls).toMatchObject([['updateRecurring', address]]);
+  });
+
   it('before its series is read, for the parts that do not need it', async () => {
     const editor = eventEditor({ event: occurrence() }, { facts: { master: UNREAD } });
     editor.edit(title('Review 2'));
@@ -484,6 +527,31 @@ describe('Save moves an event to another calendar', () => {
     expect(editor.asked).toMatchObject([{ kind: 'move', subject: 'event' }]);
     expect(editor.calls.map(([name]) => name)).toEqual(['previewMove']);
     expect(editor.read()).toMatchObject({ error: null, title: 'Review 2' });
+  });
+
+  it('naming what it drops, there or in another account', async () => {
+    const [there, elsewhere] = await Promise.all(['ada:side', 'work:team'].map(questionOfMoveTo));
+    expect(there).toBe('Moving this event to that calendar drops 1 guest.');
+    expect(elsewhere).toBe('Moving this event to another account drops 1 guest.');
+  });
+
+  it('and sends the times again only where they are others than landed', async () => {
+    const editor = eventEditor({ event: event() }, { backend: { moveEvent: refused } });
+    const changes = async (...edits: ReadonlyArray<EventFormEdit>) => {
+      editor.calls.length = 0;
+      editor.edit(...edits);
+      await editor.save();
+      const update = editor.calls.find(([name]) => name === 'updateEvent');
+      return update === undefined ? undefined : update[1];
+    };
+    const ten = { kind: 'start-time', time: '10:00' } as const;
+    const half = { kind: 'start-time', time: '10:30' } as const;
+    expect(await changes(toCalendar('work:team'), half)).toMatchObject({
+      changes: { startUtc: at('2027-03-10T10:30') },
+    });
+    // Set back: as the event was, and another than what landed.
+    expect(await changes(ten)).toMatchObject({ changes: { startUtc: at('2027-03-10T10:00') } });
+    expect(await changes()).toBeUndefined();
   });
 
   it('and measures a Save again from what landed when the move failed', async () => {

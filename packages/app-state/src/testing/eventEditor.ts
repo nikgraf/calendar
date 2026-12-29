@@ -300,6 +300,8 @@ export const eventEditor = (
     },
     /** `saved` (with what it created), then `closed`. */
     ended,
+    /** The place on the map once the lookup found `found` for the form's text. */
+    mapped: (found: GeoLocation) => mapGeoOf(form, found),
     /** The calendars, the stored event or its series are others now, the form still open. */
     now: (next: Partial<EventFormFacts>) => {
       facts = { ...facts, ...next };

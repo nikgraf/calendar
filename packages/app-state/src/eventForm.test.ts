@@ -1,6 +1,6 @@
 import { EventReminders, GeoLocation, ReminderOverride, Temporal } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
-import { eventFormReducer, openEventForm } from './eventForm.ts';
+import { eventFormReducer, openEventForm, withPopup } from './eventForm.ts';
 import { seedRepeatFields } from './repeatState.ts';
 import {
   accounts,
@@ -27,6 +27,12 @@ const adding = (minutes: number) => ({ kind: 'reminder-added', minutes }) as con
 /** Whether a form opened so counts its times as chosen. */
 const chosen = (seed: Parameters<typeof eventEditor>[0]) =>
   eventEditor(seed).read().values.timeChosen;
+
+/** What a form knows of its event's repeat: whether it is a series', shows, is all there, and has its master. */
+const known = (...world: Parameters<typeof eventEditor>) => {
+  const { isRecurring, masterSeries, repeatLoaded, ruleAnswered } = eventEditor(...world).read();
+  return [isRecurring, repeatLoaded, ruleAnswered, masterSeries !== undefined];
+};
 
 /** An invitation in an account's calendar, as the form reads the user's own row in it. */
 const invited = (accountId: string, ...emails: ReadonlyArray<string>) =>
@@ -60,6 +66,42 @@ describe('the calendar a new event opens in', () => {
   it('is a stored event’s own, whatever else was used', () => {
     const editor = eventEditor({ event: event() }, { lastUsedKey: 'ada:side' });
     expect(editor.read().calendarKey).toBe('ada:home');
+  });
+});
+
+describe('the days and times the form opens with', () => {
+  it('are a stored event’s own, an all-day one with the seed’s hours for when it is timed', () => {
+    const late = event({ endUtc: at('2027-03-23T01:00'), startUtc: at('2027-03-22T22:30') });
+    expect(eventEditor({ event: late }).read()).toMatchObject({
+      date: '2027-03-22',
+      endDate: '2027-03-23',
+      endTime: '01:00',
+      isAllDay: false,
+      startTime: '22:30',
+    });
+    const days = event({ endDate: '2027-03-25', isAllDay: true, startDate: '2027-03-22' });
+    expect(eventEditor({ event: days, initialHour: 14 }).read()).toMatchObject({
+      date: '2027-03-22',
+      endDate: '2027-03-24',
+      endTime: '15:00',
+      isAllDay: true,
+      startTime: '14:00',
+    });
+  });
+
+  it('are a phrase’s, its last day the first unless it says another', () => {
+    const trip = phrase({ endDate: '2027-03-14', isAllDay: true });
+    expect(eventEditor({ prefill: trip }).read()).toMatchObject({
+      date: '2027-03-12',
+      endDate: '2027-03-14',
+      isAllDay: true,
+    });
+    expect(eventEditor({ prefill: phrase() }).read()).toMatchObject({
+      date: '2027-03-12',
+      endDate: '2027-03-12',
+      endTime: '13:00',
+      startTime: '12:00',
+    });
   });
 });
 
@@ -128,6 +170,20 @@ describe('the user’s own row among the guests', () => {
 });
 
 describe('the days of the form', () => {
+  it('keep the length they opened with, and the one an end field sets', () => {
+    const late = event({ endUtc: at('2027-03-11T01:00'), startUtc: at('2027-03-10T22:30') });
+    const editor = eventEditor({ event: late });
+    editor.edit({ date: '2027-03-20', kind: 'date' });
+    expect(editor.read().endDate).toBe('2027-03-21');
+    editor.edit({ date: '2027-03-23', kind: 'end-date' }, { date: '2027-03-01', kind: 'date' });
+    expect(editor.read().endDate).toBe('2027-03-04');
+    editor.edit(
+      { kind: 'phrase', prefill: phrase({ endDate: '2027-03-14' }) },
+      { date: '2027-03-20', kind: 'date' },
+    );
+    expect(editor.read().endDate).toBe('2027-03-22');
+  });
+
   it('move together, the end by as much as the start', () => {
     const editor = eventEditor({
       event: event({ endUtc: at('2027-03-12T09:00'), startUtc: at('2027-03-10T10:00') }),
@@ -318,7 +374,33 @@ describe('the notifications', () => {
   });
 });
 
+describe('a popup reminder', () => {
+  it('is not added twice, nor past Google’s five', () => {
+    expect(withPopup(reminders(popup(5)), 10)).toEqual([popup(5), popup(10)]);
+    expect(withPopup(reminders(popup(5)), 5)).toBeUndefined();
+    expect(withPopup(reminders(email(5)), 5)).toEqual([email(5), popup(5)]);
+    const five = reminders(...[1, 2, 3, 4, 5].map(popup));
+    expect(withPopup(five, 10)).toBeUndefined();
+  });
+
+  it('shows as stored on a calendar without a default', () => {
+    const own = event({ accountId: 'mac', calendarId: 'local', reminders: reminders(popup(5)) });
+    expect(eventEditor({ event: own }).read().reminders).toEqual(reminders(popup(5)));
+  });
+});
+
 describe('the place', () => {
+  it('on the map is the form’s own, else what the lookup finds for the text given', () => {
+    const editor = eventEditor({ event: event({ location: 'Café Example' }) });
+    expect(editor.mapped(place('Café Example'))).toEqual(place('Café Example'));
+    // The lookup still has the last text's answer.
+    expect(editor.mapped(place('Old Town Hall'))).toBeUndefined();
+    editor.edit({ kind: 'location', text: 'Old Town Hall' });
+    expect(editor.mapped(place('Old Town Hall'))).toBeUndefined();
+    editor.edit({ kind: 'place', place: place('Old Town Hall', 47) });
+    expect(editor.mapped(place('Old Town Hall'))).toEqual(place('Old Town Hall', 47));
+  });
+
   it('is looked up for the text the editor was given, never for one typed', () => {
     const editor = eventEditor({ prefill: phrase({ location: 'Café Example' }) });
     expect(editor.read().lookedUp).toBe('Café Example');
@@ -422,6 +504,14 @@ describe('the place', () => {
 });
 
 describe('a phrase', () => {
+  it('says whether its time was only implied', () => {
+    const editor = eventEditor();
+    editor.edit({ kind: 'phrase', prefill: phrase() });
+    expect(editor.read()).toMatchObject({ assumedTime: false, values: { timeChosen: true } });
+    editor.edit({ kind: 'phrase', prefill: phrase({ assumedTime: true }) });
+    expect(editor.read()).toMatchObject({ assumedTime: true, prefill: { assumedTime: true } });
+  });
+
   const said = phrase({
     endDate: '2027-03-13',
     location: 'Café Example',
@@ -462,7 +552,73 @@ describe('a phrase', () => {
   });
 });
 
+describe('what the form hands on', () => {
+  const said = phrase({
+    endDate: '2027-03-14',
+    location: 'Café Example',
+    recurrence: { byDay: [{ weekday: 'FR' }], count: 4, freq: 'weekly', interval: 2 },
+  });
+
+  it('is the phrase it was given, whole, to a thread', () => {
+    expect(eventEditor({ prefill: said }).read().prefill).toEqual(said);
+    const until = phrase({ recurrence: { freq: 'daily', interval: 1, untilDate: '2027-04-28' } });
+    expect(eventEditor({ prefill: until }).read().prefill).toEqual(until);
+    expect(eventEditor().read()).toMatchObject({
+      extras: { reminders: undefined },
+      prefill: { date: '2027-03-10', title: '' },
+    });
+    expect(Object.keys(eventEditor().read().prefill)).not.toContain('location');
+  });
+
+  it('is what was typed, to a to-do', () => {
+    const editor = eventEditor({ prefill: { ...said, location: ' Café Example ' } });
+    editor.edit({ kind: 'description', text: ' Bring cake ' });
+    expect(editor.read().values).toMatchObject({
+      date: '2027-03-12',
+      defaultReminderMinutes: [10],
+      description: 'Bring cake',
+      location: 'Café Example',
+      recurrence: ['RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=FR'],
+      startTimeZone: TIME_ZONE,
+      title: 'Lunch',
+    });
+    expect(eventEditor().read().values).toMatchObject({
+      description: undefined,
+      location: undefined,
+      recurrence: undefined,
+    });
+  });
+
+  it('is a stored event’s own zone, lines, link and notifications', () => {
+    const stored = event({
+      hangoutLink: 'https://meet.example.com/abc',
+      recurrence: ['RRULE:FREQ=DAILY'],
+      reminders: reminders(popup(5)),
+      startTimeZone: 'Pacific/Auckland',
+    });
+    expect(eventEditor({ event: stored }).read()).toMatchObject({
+      extras: { reminders: reminders(popup(5)) },
+      joinUrl: 'https://meet.example.com/abc',
+      values: {
+        hangoutLink: 'https://meet.example.com/abc',
+        recurrence: ['RRULE:FREQ=DAILY'],
+        startTimeZone: 'Pacific/Auckland',
+      },
+    });
+  });
+});
+
 describe('another draft in the form', () => {
+  it('has its own calendar’s default notifications, not the one’s the form opened in', () => {
+    const editor = eventEditor();
+    const extras = { ...editor.read().extras, calendarKey: 'mac:local' };
+    editor.edit({ extras, kind: 'draft', typing: false });
+    expect(editor.read()).toMatchObject({
+      calendarKey: 'mac:local',
+      reminders: { overrides: [], useDefault: false },
+    });
+  });
+
   const extras = {
     attendees: [{ email: 'cy@example.com' }],
     calendarKey: 'work:team',
@@ -667,10 +823,14 @@ describe('a stored event that changes under the form', () => {
       startDate: '2027-03-10',
       startUtc: at('2027-03-10T00:00'),
     });
-    // 23:30 UTC on the 31st is the 1st in Vienna, after the 10:00 start there.
-    const master = weekly({ recurrence: ['RRULE:FREQ=WEEKLY;UNTIL=20270331T220000Z'] });
-    const editor = eventEditor({ event: existing }, { facts: { master } });
-    expect(editor.read().prefill.recurrence).toMatchObject({ untilDate: '2027-03-31' });
+    // The last day with a start before the end: at 10:00 in Vienna, and not at the form's 09:00.
+    const untilOf = (until: string) => {
+      const master = weekly({ recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${until}`] });
+      return eventEditor({ event: existing }, { facts: { master } }).read().prefill.recurrence
+        ?.untilDate;
+    };
+    expect(untilOf('20270331T080000Z')).toBe('2027-03-31');
+    expect(untilOf('20270331T073000Z')).toBe('2027-03-30');
   });
 
   it('keeps the rule unchanged while only its start time moves', () => {
@@ -678,6 +838,29 @@ describe('a stored event that changes under the form', () => {
     const editor = eventEditor({ event: occurrence() }, { facts: { master } });
     editor.edit({ kind: 'start-time', time: '08:00' });
     expect(editor.read().repeatDirty).toBe(false);
+  });
+});
+
+describe('what is known of the repeat', () => {
+  it('is all of it for a new event, a series’ once it is read', () => {
+    expect(known()).toEqual([false, true, true, false]);
+    expect(known({ event: event() })).toEqual([false, false, true, false]);
+    expect(known({ event: occurrence() })).toEqual([true, true, true, true]);
+    const unread = { facts: { master: UNREAD } };
+    expect(known({ event: occurrence() }, unread)).toEqual([true, false, false, false]);
+    // A series the app has no lines of.
+    const without = { facts: { master: { ...UNREAD, answered: true } } };
+    expect(known({ event: occurrence() }, without)).toEqual([true, false, true, false]);
+  });
+
+  it('is a change only for a stored event: a new one has nothing to change', () => {
+    const weeklyOn = { edit: { kind: 'set', to: { repeat: 'weekly' } }, kind: 'repeat' } as const;
+    const added = eventEditor();
+    added.edit(weeklyOn);
+    expect(added.read()).toMatchObject({ changedRule: undefined, repeatDirty: true });
+    const stored = eventEditor({ event: occurrence() });
+    stored.edit({ edit: { kind: 'set', to: { repeat: 'none' } }, kind: 'repeat' });
+    expect(stored.read().changedRule).toEqual({ rule: undefined });
   });
 });
 
@@ -708,6 +891,21 @@ describe('a series’ occurrence', () => {
     expect(
       eventEditor({ event: late }, { facts: { master } }).read().openedOccurrence,
     ).toMatchObject({ otherDayInOwnZone: true, switchesByOccurrence: true });
+    const otherDay = (more: Parameters<typeof occurrence>[0], series = master) =>
+      eventEditor({ event: occurrence(more) }, { facts: { master: series } }).read()
+        .openedOccurrence?.otherDayInOwnZone;
+    // Its slot counts, not where the occurrence was moved to.
+    expect(
+      otherDay({ originalStartUtc: at('2027-03-10T10:00'), startUtc: at('2027-03-10T22:00') }),
+    ).toBe(false);
+    expect(
+      otherDay({ originalStartUtc: at('2027-03-10T22:00'), startUtc: at('2027-03-10T10:00') }),
+    ).toBe(true);
+    // All-day has no zone, and a series not read yet goes by the occurrence's own.
+    const slot = { originalStartUtc: at('2027-03-10T22:00') };
+    expect(otherDay(slot, { ...master, isAllDay: true })).toBe(false);
+    expect(otherDay({ ...slot, startTimeZone: 'Pacific/Auckland' }, UNREAD)).toBe(true);
+    expect(otherDay({ ...slot, startTimeZone: undefined }, UNREAD)).toBe(false);
   });
 });
 
