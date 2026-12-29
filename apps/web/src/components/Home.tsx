@@ -1,6 +1,7 @@
 import lockupDark from '../../../../brand/logos/lockup-horizontal-dark.svg?url';
 import lockupLight from '../../../../brand/logos/lockup-horizontal-light.svg?url';
 import { AiDemo } from './AiDemo.tsx';
+import { BirthdayDemo } from './BirthdayDemo.tsx';
 import { DownloadActions } from './DownloadActions.tsx';
 import { HeroShots } from './HeroShots.tsx';
 import { AppleIcon, CakeIcon, CloudOffIcon, GlobeIcon, GoogleIcon, LayersIcon } from './icons.tsx';
@@ -52,7 +53,16 @@ const features = [
     title: 'Built for more than one time zone',
   },
   {
-    body: 'Several alerts per birthday, each at its own lead time and hour: a week ahead to find a gift for some people, the morning of for others. Set per person.',
+    body: (
+      <>
+        Set several reminders for every birthday in your contacts. Give anyone their own schedule,
+        down to the hour.{' '}
+        <a className={inlineLink} href="#birthdays">
+          Try the birthday demo
+        </a>
+        .
+      </>
+    ),
     icon: CakeIcon,
     title: 'Birthday reminders that fit each person',
   },
@@ -182,6 +192,26 @@ export function HomePage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section aria-labelledby="birthdays-title" className={container} id="birthdays">
+        <div className="flex flex-wrap items-center gap-x-12 gap-y-8 border-t border-hairline py-12 sm:py-20">
+          <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-5">
+            <p className={eyebrow}>Birthday reminders</p>
+            <h2 className={`${h2} text-balance`} id="birthdays-title">
+              Time to send a gift. A nudge to call.
+            </h2>
+            <p className={lead}>
+              In Settings, open Notifications and set reminders for everyone. Get one 3 days before
+              each birthday to buy a card and another on the day to call.
+            </p>
+            <p className={lead}>
+              Mailing Mom a gift? Open her birthday to add a reminder 2 weeks before. Change the
+              times or remove reminders just for her.
+            </p>
+          </div>
+          <BirthdayDemo />
+        </div>
       </section>
 
       <section className="border-y border-hairline bg-surface-subtle" id="privacy">

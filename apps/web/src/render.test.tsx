@@ -34,12 +34,12 @@ describe('built website', () => {
     }
   });
 
-  it('inlines the theme script everywhere and the demo and beta download only on the homepage', () => {
+  it('inlines the theme script everywhere and the demos and beta download only on the homepage', () => {
     for (const html of [home, imprint, notFound, privacy]) {
       expect(html).toMatch(/^<!doctype html><html lang="en">/i);
       expect(html).toMatch(/<link rel="stylesheet" href="\/assets\/[^"]+\.css">/);
       expect(html).toContain('name="viewport"');
-      expect(html.match(/<script/g)).toHaveLength(html === home ? 3 : 1);
+      expect(html.match(/<script/g)).toHaveLength(html === home ? 4 : 1);
       expect(html).not.toMatch(/<script[^>]*\ssrc=/);
       const script = html.indexOf('maytide-theme');
       expect(script).toBeGreaterThan(-1);
@@ -99,8 +99,23 @@ describe('built website', () => {
     expect(home).toContain('invitations stay in Apple Calendar');
     expect(home).toContain('href="#roadmap"');
     // Six feature cards: the three account sources, then three more.
-    const features = home.slice(home.indexOf('id="features"'), home.indexOf('id="privacy"'));
+    const features = home.slice(home.indexOf('id="features"'), home.indexOf('id="birthdays"'));
     expect(features.match(/<li /g)).toHaveLength(6);
+  });
+
+  it('shows both birthday schedules without JavaScript and adds the early reminder only for Mom', () => {
+    const start = home.indexOf('id="birthdays"');
+    expect(home.slice(home.indexOf('id="features"'), start)).toContain('href="#birthdays"');
+    const demo = home.slice(start, home.indexOf('id="privacy"'));
+    const [everyone, mom] = demo.slice(demo.indexOf('Everyone</h3>')).split('Mom’s birthday</h3>');
+    expect(everyone).toContain('Everyone');
+    for (const schedule of [everyone, mom]) {
+      expect(schedule).toContain('On the day');
+      expect(schedule).toContain('3 days before');
+    }
+    expect(everyone).not.toContain('2 weeks before');
+    expect(mom).toContain('2 weeks before');
+    expect(mom).toContain('Use defaults');
   });
 
   it('lists the roadmap: native Outlook and JMAP, then Android, Windows and Linux', () => {

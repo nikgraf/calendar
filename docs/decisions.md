@@ -768,11 +768,11 @@ These choices still shape Maytide. For how they work, see the
   the site deploys independently. Look up the ZIP only on click so a
   page visit stays between the visitor and Cloudflare. The release page
   works on its own if the lookup fails. The iPhone app stays in private testing.
-- **Homepage demo** (2026-12-28, #589). Show an iPhone dictation through
-  to the saved dinner on the Mac. Use real app captures so the controls
-  stay recognizable. A drawn editor drifted from the app and the unedited
-  recording paused between steps. Keep the extra transitions on the website
-  and show stills until Play for visitors who prefer reduced motion.
+- **Homepage demos** (2026-12-29, #589). Show iPhone dictation through to
+  dinner on the Mac. Use real captures with smoother transitions because a
+  drawn editor drifted from the app and the original recording stalled.
+  Compare birthday schedules side by side so changing one person leaves
+  the defaults in view. Both demos start still for reduced motion.
 - **maytide.app on Cloudflare** (2026-12-24, #533, #534). GitHub Actions
   builds the website and uploads static files,
   free at any traffic; Cloudflare gets no access to the repo, so PRs have no
