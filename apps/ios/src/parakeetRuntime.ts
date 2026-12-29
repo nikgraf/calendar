@@ -1,6 +1,8 @@
 import {
+  AUTOMATIC,
   createParakeetStore,
   fixtureParakeetPort,
+  listenedLocale,
   type ParakeetChoice,
   ParakeetNeedsWifi,
   type ParakeetPort,
@@ -15,6 +17,7 @@ import { useSyncExternalStore } from 'react';
 import { loadModelDownloadModule } from '../modules/maytide-model-download/index.ts';
 import { loadParakeet } from '../modules/maytide-speech/index.ts';
 import { deviceLanguage } from './deviceLanguage.ts';
+import { dictationLanguage } from './dictationLanguages.ts';
 import { backendClient } from './backend.ts';
 import { modelFixture } from './model.ts';
 
@@ -48,6 +51,19 @@ const loadAppState = (): typeof import('react-native').AppState | undefined => {
   }
 };
 /* eslint-enable typescript/no-require-imports */
+
+/**
+ * The language dictation listens in, for the model offered until one was
+ * chosen: the one picked in Settings › Dictation › Language, else the
+ * iPhone's own.
+ */
+const listened = (): string => listenedLocale(dictationLanguage.get(), deviceLanguage());
+
+/** The language picked, for the fixture: its offer never follows the simulator's own. */
+const picked = (): string | undefined => {
+  const chosen = dictationLanguage.get();
+  return chosen === AUTOMATIC ? undefined : chosen;
+};
 
 /** The switch and the download asked for, kept beside the app's other notes. */
 const choiceFile = (fs: typeof import('expo-file-system')) => {
@@ -97,7 +113,7 @@ const devicePort = (): ParakeetPort | undefined => {
       }
     },
     files: () => native.parakeetState(),
-    language: deviceLanguage,
+    language: listened,
     prepare: () => native.parakeetPrepare(),
     ...(network === undefined
       ? {}
@@ -125,7 +141,7 @@ const makeStore = (): ParakeetStore => {
   if (SWITCH === 'off') {
     return createParakeetStore({ reason: 'off', supported: false });
   }
-  const port = SWITCH === 'fixture' ? fixtureParakeetPort() : devicePort();
+  const port = SWITCH === 'fixture' ? fixtureParakeetPort(picked) : devicePort();
   return port === undefined
     ? createParakeetStore({ reason: 'module', supported: false })
     : createParakeetStore({ port, supported: true });
@@ -185,6 +201,10 @@ export const startParakeet = (): void => {
   if (begun) {
     void current.store.boot();
   }
+  // Settings › Dictation › Language: the model offered follows it until one was chosen.
+  dictationLanguage.subscribe(() => {
+    void current.store.offerAgain();
+  });
   // iOS warned of memory: the models go, as the Assistant's context does.
   appState?.addEventListener('memoryWarning', () => {
     // A Speech Spike run counts the warnings it measures; its model stays.

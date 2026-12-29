@@ -149,20 +149,35 @@ describe('Settings › Dictation › Model', () => {
     // English is listened in, and both know it.
     expect(await settings.evaluate(($) => $.has('[data-testid="speech-model-gap"]'))).toBe(false);
 
-    // Swedish is listened in: Cohere does not know it, and the page says who does.
+    // Swedish is picked to listen in (in the calendar window: the fixture's
+    // recogniser does not list it), and nobody chose a model: Parakeet, which
+    // alone knows it, is the one offered, and Cohere again without it.
+    await app.cdp.evaluate(() => localStorage.setItem('dictation.language', 'sv-SE'));
+    await settings.waitUntil(($, select: string) => $.value(select) === 'parakeet', model);
+    expect(await reads()).toBe('Read with Parakeet');
+    expect(await settings.evaluate(($) => $.text('[data-testid="parakeet-action"]'))).toBe(
+      'Download Speech Model (712 MB)',
+    );
+    expect(await settings.evaluate(($) => $.has('[data-testid="speech-model-gap"]'))).toBe(false);
+    await app.cdp.evaluate(() => localStorage.removeItem('dictation.language'));
+    await settings.waitUntil(($, select: string) => $.value(select) === 'cohere', model);
+
+    await settings.clickTestId('parakeet-action');
+    await settings.waitUntil(
+      ($) => $.text('[data-testid="parakeet-status"]') === 'On this Mac · 609 MB',
+    );
+
+    // Downloaded, so chosen: Swedish no longer moves it. Cohere does not
+    // know it, and the page says who does.
     await app.cdp.evaluate(() => localStorage.setItem('dictation.language', 'sv-SE'));
     await settings.waitUntil(
       ($) =>
         $.text('[data-testid="speech-model-gap"]') ===
         'Cohere does not know Swedish: Apple’s words go as they are. Parakeet knows it.',
     );
+    expect(await settings.evaluate(($, select: string) => $.value(select), model)).toBe('cohere');
     await app.cdp.evaluate(() => localStorage.removeItem('dictation.language'));
     await settings.waitUntil(($) => !$.has('[data-testid="speech-model-gap"]'));
-
-    await settings.clickTestId('parakeet-action');
-    await settings.waitUntil(
-      ($) => $.text('[data-testid="parakeet-status"]') === 'On this Mac · 609 MB',
-    );
 
     // Parakeet is its own download: offered, not started.
     await settings.evaluate(($, select: string) => $.setValue(select, 'parakeet'), model);

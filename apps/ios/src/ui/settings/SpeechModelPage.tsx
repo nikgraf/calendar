@@ -14,8 +14,8 @@ import { languageLabel } from './DictationLanguagePage.tsx';
 /**
  * Settings › Dictation › Model: which recogniser reads each phrase again,
  * Cohere or Parakeet, each with the languages it knows. Cohere is the one
- * offered, and Parakeet where it knows this iPhone's language and Cohere
- * does not; a pick here stays. Each is its own download, offered on the
+ * offered, and Parakeet where it knows the language dictation listens in
+ * and Cohere does not; a pick here stays. Each is its own download, offered on the
  * page above.
  */
 export function SpeechModelPage() {

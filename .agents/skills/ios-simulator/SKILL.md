@@ -292,7 +292,8 @@ With a simulator tool, if the session has one, or `simctl`:
   as `en-SE` (it has no Swedish) while the device's first language is `sv`.
 - The speech model's section in Settings › Dictation is off under
   `EXPO_PUBLIC_CALENDAR_MODEL=fixture`. `EXPO_PUBLIC_CALENDAR_PARAKEET=fixture`
-  shows it with a fake port that knows no device language;
+  shows it with a fake port that knows no device language (its offer
+  follows only a language picked in Settings › Dictation › Language);
   `EXPO_PUBLIC_CALENDAR_PARAKEET=device` asks the native module, which
   answers on the simulator (nothing downloaded, nothing read).
 - A tool's swipe across the day timeline holds long enough to fire the

@@ -1,11 +1,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  AUTOMATIC,
   createParakeetStore,
   fixtureParakeetPort,
+  listenedLocale,
   type ParakeetPort,
   type ParakeetStore,
   type PhraseRecogniser,
+  readLanguage,
   readParakeetChoice,
   readsWithParakeet,
 } from '@calendar/ai';
@@ -93,15 +96,23 @@ const helperPort = (userDataDir: string, language: () => string): ParakeetPort =
   };
 };
 
-const storeOf = (userDataDir: string, language: () => string): ParakeetStore => {
+/**
+ * `listened`: the language dictation listens in. `picked`: the one picked
+ * in Settings, for the fixture, whose offer never follows the machine's own.
+ */
+const storeOf = (
+  userDataDir: string,
+  listened: () => string,
+  picked: () => string | undefined,
+): ParakeetStore => {
   if (SWITCH === 'off') {
     return createParakeetStore({ reason: 'off', supported: false });
   }
   if (SWITCH === 'fixture') {
-    return createParakeetStore({ port: fixtureParakeetPort(), supported: true });
+    return createParakeetStore({ port: fixtureParakeetPort(picked), supported: true });
   }
   return helperAvailable()
-    ? createParakeetStore({ port: helperPort(userDataDir, language), supported: true })
+    ? createParakeetStore({ port: helperPort(userDataDir, listened), supported: true })
     : createParakeetStore({ reason: 'module', supported: false });
 };
 
@@ -109,10 +120,17 @@ export const registerParakeetModel = (
   userDataDir: string,
   /** The names dictation listens for, from the backend (`dictationVocabulary`). */
   readNames: () => Promise<DictationVocabulary>,
-  /** The Mac's own language, for the recogniser offered until someone chose one. */
+  /** The Mac's own language: what dictation listens in until one is picked. */
   language: () => string,
 ) => {
-  const store = storeOf(userDataDir, language);
+  // Settings › Dictation › Language lives in the renderer's storage: the
+  // windows say what is picked (`parakeetListens`), Automatic until they have.
+  let picked = AUTOMATIC;
+  const store = storeOf(
+    userDataDir,
+    () => listenedLocale(picked, language()),
+    () => (picked === AUTOMATIC ? undefined : picked),
+  );
   // A helper that started again holds no model until told: each phrase's
   // names (`parakeetVocabulary`) tell it again whether to read with it.
   void store.boot();
@@ -123,6 +141,16 @@ export const registerParakeetModel = (
     parakeetDownload: () =>
       attempt(() => {
         void store.download('any');
+      }),
+    // The language picked for dictation, at a window's start and when it
+    // changes: the model offered follows it until one was chosen.
+    parakeetListens: ({ language: said }) =>
+      attempt(async () => {
+        const next = readLanguage(said);
+        if (next !== picked) {
+          picked = next;
+          await store.offerAgain();
+        }
       }),
     parakeetRemove: () => attempt(store.remove),
     parakeetRetry: () =>

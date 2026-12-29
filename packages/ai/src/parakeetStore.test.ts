@@ -103,7 +103,7 @@ const fakePort = (
 const choosingPort = (start: {
   choice?: ParakeetChoice;
   here?: ReadonlyArray<PhraseRecogniser>;
-  /** The device's language; without one, as the fixtures are. */
+  /** The language dictation listens in; without one, as the fixtures are. */
   language?: string;
   path?: NetworkReading;
 }) => {
@@ -136,7 +136,7 @@ const choosingPort = (start: {
     ...fake,
     has: (name: PhraseRecogniser) => here.has(name),
     port,
-    /** The device's language is another at the next launch. */
+    /** Dictation listens in another language from now on. */
     speaks: (next: string) => {
       language = next;
     },
@@ -197,7 +197,16 @@ const PARAKEET_HERE = {
 };
 
 /** What a person can do to the speech model, in any order: the steps of the test below. */
-const STEPS = ['cohere', 'parakeet', 'download', 'arrive', 'off', 'on', 'delete'] as const;
+const STEPS = [
+  'cohere',
+  'parakeet',
+  'download',
+  'arrive',
+  'off',
+  'on',
+  'delete',
+  'swedish',
+] as const;
 type Step = (typeof STEPS)[number];
 
 /** Lets everything already asked for run on, without a timer: many orders stay quick. */
@@ -406,7 +415,7 @@ describe('createParakeetStore', () => {
     expect(store.getState().files).toEqual({ for: 'wifi', kind: 'waiting', progress: 0 });
   });
 
-  it('offers Cohere, and Parakeet where it alone knows the device’s language', async () => {
+  it('offers Cohere, and Parakeet where it alone knows the language listened in', async () => {
     for (const [language, offered] of [
       [undefined, 'cohere'],
       ['en-US', 'cohere'],
@@ -432,7 +441,7 @@ describe('createParakeetStore', () => {
     }
   });
 
-  it('follows the device’s language until a download or a pick chose', async () => {
+  it('follows the language listened in at each launch until a download or a pick chose', async () => {
     const launch = async (fake: ReturnType<typeof choosingPort>) => {
       const store = createParakeetStore({ port: fake.port, supported: true });
       await store.boot();
@@ -462,6 +471,70 @@ describe('createParakeetStore', () => {
     expect(picked.choice()).toEqual({ on: true, recogniser: 'parakeet' });
     picked.speaks('en-US');
     expect((await launch(picked)).getState().recogniser).toBe('parakeet');
+  });
+
+  it('offers the other model at once when the language listened in changes, until someone chose', async () => {
+    const launch = async (fake: ReturnType<typeof choosingPort>) => {
+      const store = createParakeetStore({ port: fake.port, supported: true });
+      await store.boot();
+      return store;
+    };
+    // Nobody chose: Swedish picked in Settings offers Parakeet, Japanese Cohere again.
+    const fake = choosingPort({ language: 'en-US' });
+    const store = await launch(fake);
+    expect(store.getState().recogniser).toBe('cohere');
+    fake.speaks('sv-SE');
+    await store.offerAgain();
+    expect(store.getState()).toEqual({
+      files: { kind: 'absent' },
+      on: true,
+      recogniser: 'parakeet',
+    });
+    expect(fake.told.at(-1)).toBe('parakeet');
+    // Offered, not chosen: nothing is kept.
+    expect(fake.choice()).toBeUndefined();
+    fake.speaks('ja-JP');
+    await store.offerAgain();
+    expect(store.getState().recogniser).toBe('cohere');
+    expect(fake.told.at(-1)).toBe('cohere');
+
+    // Downloaded: Cohere stays, and reads on.
+    const asked = store.download('wifi');
+    await tick();
+    await fake.finish(true);
+    await asked;
+    fake.speaks('sv-SE');
+    await store.offerAgain();
+    expect(store.getState()).toEqual({
+      files: { bytes: 609_000_000, kind: 'ready' },
+      on: true,
+      recogniser: 'cohere',
+    });
+    expect(fake.told.at(-1)).toBe('cohere');
+
+    // Picked as it was offered: it stays too.
+    const picked = choosingPort({ language: 'en-US' });
+    const chosen = await launch(picked);
+    await chosen.setRecogniser('cohere');
+    picked.speaks('sv-SE');
+    await chosen.offerAgain();
+    expect(chosen.getState().recogniser).toBe('cohere');
+    expect(picked.told.at(-1)).toBe('cohere');
+
+    // Parakeet's files from before there were two: no language offers Cohere.
+    const before = choosingPort({ here: ['parakeet'], language: 'en-US' });
+    const kept = await launch(before);
+    before.speaks('ja-JP');
+    await kept.offerAgain();
+    expect(kept.getState()).toEqual(PARAKEET_HERE);
+    expect(before.told.at(-1)).toBe('parakeet');
+
+    // A build with Parakeet alone has nothing to offer.
+    const alone = fakePort({});
+    const single = createParakeetStore({ port: alone.port, supported: true });
+    await single.boot();
+    await single.offerAgain();
+    expect(single.getState().recogniser).toBeUndefined();
   });
 
   it('keeps reading with Parakeet’s files from before there were two', async () => {
@@ -773,6 +846,10 @@ describe('createParakeetStore', () => {
               return store.setOn(true);
             case 'delete':
               return store.remove();
+            case 'swedish':
+              // Settings › Dictation › Language: a language Parakeet alone knows.
+              fake.speaks('sv-SE');
+              return store.offerAgain();
           }
         };
         for (const step of order) {
@@ -790,9 +867,12 @@ describe('createParakeetStore', () => {
         const state = store.getState();
         const reads = state.recogniser;
         const chosen = order.findLast((step) => step === 'cohere' || step === 'parakeet');
-        // The recogniser is the one chosen last, or the one offered; what is
-        // kept names no other, and names it once it was chosen.
-        expect(reads, told).toBe(chosen ?? start.first);
+        // The recogniser is the one chosen last, or the one offered (which
+        // the language may have moved to Parakeet, until a download chose);
+        // what is kept names no other, and names it once it was chosen.
+        if (chosen !== undefined || !order.includes('swedish')) {
+          expect(reads, told).toBe(chosen ?? start.first);
+        }
         expect(fake.choice()?.recogniser ?? reads, told).toBe(reads);
         if (chosen !== undefined) {
           expect(fake.choice()?.recogniser, told).toBe(chosen);

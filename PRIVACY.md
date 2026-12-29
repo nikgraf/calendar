@@ -42,8 +42,8 @@ The Assistant runs on your device unless you choose a model server (below). It
 interprets speech and text, finds times, answers questions and extracts events
 from text and images. Apple processes
 dictation and recognizes text on the device. If you download the speech model
-(Cohere Transcribe; or Parakeet where it alone knows your device’s language,
-you choose it in Settings → Dictation or you downloaded it earlier), it
+(Cohere Transcribe; or Parakeet where it alone knows the language you dictate
+in, you choose it in Settings → Dictation or you downloaded it earlier), it
 also processes speech locally, using names and places from your contacts and
 calendar.
 Search uses a local index, not an AI model.
@@ -92,7 +92,7 @@ The file may be included in device backups. You can export it or use
 Download services see file requests and network information such as your IP
 address, not your calendar, contacts, audio, images or pasted text.
 
-- Maytide asks before downloading the Assistant model from GitHub (about 800 MB) or the speech model from Hugging Face (Cohere Transcribe, about 600 MB; or Parakeet, about 700 MB, where it alone knows your device’s language, you chose it or you downloaded it earlier). On iPhone, both use Wi-Fi unless you allow mobile data. You can disable or delete the speech model in Settings → Dictation.
+- Maytide asks before downloading the Assistant model from GitHub (about 800 MB) or the speech model from Hugging Face (Cohere Transcribe, about 600 MB; or Parakeet, about 700 MB, where it alone knows the language you dictate in, you chose it or you downloaded it earlier). On iPhone, both use Wi-Fi unless you allow mobile data. You can disable or delete the speech model in Settings → Dictation.
 - The Mac app checks GitHub for updates about a minute after launch, then hourly and when the Mac wakes. Updates download in the background and install when you quit or restart the app.
 - The iOS app gets updates from Expo's update service.
 

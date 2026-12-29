@@ -14,7 +14,7 @@ import {
  * Transcribe 2.0 Nano (`FluidInference/cohere-transcribe-2.0-nano-coreml`)
  * is the one offered; Parakeet, NVIDIA's recogniser in moondream's
  * post-trained Ultra (`FluidInference/parakeet-ultra-coreml`), is offered
- * where it knows the device's language and Cohere does not
+ * where it knows the language dictation listens in and Cohere does not
  * (`recogniserFor`), and can be chosen in Settings › Dictation. Each is its
  * own download. What is named after Parakeet in code means the one chosen:
  * Parakeet was the only one at first.
@@ -102,7 +102,9 @@ export const SPEECH_MODELS: ReadonlyArray<PhraseRecogniser> = ['cohere', 'parake
 
 /**
  * The recogniser offered until someone chose one: Cohere, and Parakeet
- * where it knows the device's language and Cohere does not.
+ * where it knows the language dictation listens in (`locale`: the one
+ * picked in Settings › Dictation, else the device's own) and Cohere does
+ * not.
  */
 export const recogniserFor = (locale: string | undefined): PhraseRecogniser =>
   locale !== undefined &&
@@ -187,7 +189,7 @@ export interface ParakeetState {
  * that the download was asked for and how (so a launch picks it up, and a
  * purged cache fetches it again), and the recogniser once someone chose
  * one, in Settings or by downloading the one offered. Until then the one
- * offered follows the device's language at each launch. A download kept
+ * offered follows the language dictation listens in. A download kept
  * without a recogniser is from before there were two: Parakeet's.
  * The download stays asked for only while the switch is on: Off forgets it.
  */

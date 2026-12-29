@@ -274,6 +274,7 @@ export const HostRpcs = RpcGroup.make(
   Rpc.make('openLesson', { error, payload: { id: LessonId } }),
   Rpc.make('openSettings', { error, payload: { pane: Schema.optional(text) } }),
   Rpc.make('parakeetDownload', { error }),
+  Rpc.make('parakeetListens', { error, payload: { language: Schema.String } }),
   Rpc.make('parakeetRemove', { error }),
   Rpc.make('parakeetRetry', { error }),
   Rpc.make('parakeetSetOn', { error, payload: { on: flag } }),
