@@ -12,7 +12,6 @@ import {
   type Weekday,
   weekdayOf,
 } from '@calendar/core';
-import { useState } from 'react';
 
 export type RepeatEnds = 'after' | 'never' | 'on';
 /** Monthly rules repeat on the anchor's day of the month, or on "the Nth weekday". */
@@ -416,16 +415,3 @@ export const repeatControls = (
 
 /** The repeat part of an editor's model, as the repeat controls take it. */
 export type RepeatControls = ReturnType<typeof repeatControls>;
-
-/** The to-do form's repeat, until its fields are one value like the event form's. */
-export const useRepeatState = (seed: RepeatSeed | undefined, anchorIso: string) => {
-  const [state, setState] = useState<RepeatState>(() => seedRepeat(seed));
-  const edit = (next: RepeatEdit) =>
-    setState((current) => ({ ...current, fields: editRepeat(current.fields, next, anchorIso) }));
-  return {
-    ...repeatControls(state, anchorIso, edit),
-    takeRule: (rule: RepeatSeed | undefined, from: string) =>
-      edit({ anchorIso: from, kind: 'said', rule }),
-    toSpec: () => repeatSpecFrom(state.fields, anchorIso),
-  };
-};

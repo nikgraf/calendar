@@ -20,11 +20,11 @@ import {
   timeFieldsChanged,
   validateEventDraft,
 } from '@calendar/core';
-import { errorMessage } from './action.ts';
 import type { SaveAsk } from './askedSave.ts';
 import type { CreatedItem } from './createdItem.ts';
 import { deleteQuestion, deleteScope } from './deleteQuestion.ts';
 import type { EditorConfirm } from './editorModel.ts';
+import { type EditorWrite, orSaidWhy, type Payload } from './editorWrite.ts';
 import { eventEditorChanges, vouchedGeo } from './eventEditorChanges.ts';
 import {
   capabilitiesOf,
@@ -43,7 +43,6 @@ import {
   storedCalendarKey,
   targetProviderOf,
 } from './eventForm.ts';
-import type { useBackendMutations } from './hooks.ts';
 import { repeatEndError } from './repeatState.ts';
 import { formEventLoss } from './taskFormLoss.ts';
 
@@ -54,12 +53,8 @@ import { formEventLoss } from './taskFormLoss.ts';
  * (`writeEventSave`).
  */
 
-type Mutations = ReturnType<typeof useBackendMutations>;
-type Payload<Name extends keyof Mutations> = Parameters<Mutations[Name]>[0];
-
 /** The backend calls a Save makes. */
-type EventWrites = Pick<
-  Mutations,
+type EventWrites =
   | 'convertTaskToEvent'
   | 'createEvent'
   | 'moveEvent'
@@ -67,8 +62,7 @@ type EventWrites = Pick<
   | 'previewSeriesEdit'
   | 'previewTaskToEvent'
   | 'updateEvent'
-  | 'updateRecurring'
->;
+  | 'updateRecurring';
 
 /**
  * Why a time edit of an existing repeating event cannot be saved, or
@@ -429,11 +423,7 @@ const writeEventSave = async (
     ask,
     edit,
     writes,
-  }: {
-    readonly ask: SaveAsk;
-    readonly edit: (edit: EventFormEdit) => void;
-    readonly writes: EventWrites;
-  },
+  }: Omit<EditorWrite<EventFormEdit, EventWrites>, 'onClose'> & { readonly ask: SaveAsk },
 ): Promise<boolean> => {
   switch (plan.kind) {
     case 'convert': {
@@ -497,25 +487,6 @@ const writeEventSave = async (
   }
 };
 
-/** What the editor gives a write besides the form: the backend, its close, and the way back to the form. */
-interface EditorWrite<Writes> {
-  readonly edit: (edit: EventFormEdit) => void;
-  readonly onClose: () => void | Promise<void>;
-  readonly writes: Writes;
-}
-
-/** A write the backend refused leaves the editor open, with the reason on the form. */
-const orSaidWhy = async (
-  edit: EditorWrite<unknown>['edit'],
-  write: () => Promise<void>,
-): Promise<void> => {
-  try {
-    await write();
-  } catch (error) {
-    edit({ kind: 'error', message: errorMessage(error) });
-  }
-};
-
 /** Save, from the form as it is to the editor's close. */
 export const saveEventForm = async (
   form: EventForm,
@@ -528,7 +499,7 @@ export const saveEventForm = async (
     onSaved,
     remember,
     writes,
-  }: EditorWrite<EventWrites> & {
+  }: EditorWrite<EventFormEdit, EventWrites> & {
     readonly ask: SaveAsk;
     readonly convertFromTask: TaskRecord | undefined;
     readonly onSaved: ((created?: CreatedItem) => void) | undefined;
@@ -569,7 +540,7 @@ export const deleteEventForm = async (
     edit,
     onClose,
     writes,
-  }: EditorWrite<Pick<Mutations, 'deleteEvent' | 'deleteRecurring'>> & {
+  }: EditorWrite<EventFormEdit, 'deleteEvent' | 'deleteRecurring'> & {
     readonly confirm: EditorConfirm;
   },
 ): Promise<void> => {
@@ -611,7 +582,7 @@ export const deleteEventForm = async (
 export const replyToEvent = async (
   { existing }: EventFormFacts,
   response: RsvpResponse,
-  { edit, writes }: Omit<EditorWrite<Pick<Mutations, 'respondToEvent'>>, 'onClose'>,
+  { edit, writes }: Omit<EditorWrite<EventFormEdit, 'respondToEvent'>, 'onClose'>,
 ): Promise<void> => {
   if (!existing) {
     return;
