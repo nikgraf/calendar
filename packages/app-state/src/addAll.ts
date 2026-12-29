@@ -10,7 +10,7 @@ import {
 } from '@calendar/core';
 import { eventDraftFromPrefill, prefillError } from './draftPreview.ts';
 import type { Draft, DraftExtras, DraftThreadState } from './draftThread.ts';
-import { writableCalendarKey } from './editorModel.ts';
+import { writableCalendarKey } from './eventForm.ts';
 import {
   type RepeatFields,
   repeatFieldsError,
