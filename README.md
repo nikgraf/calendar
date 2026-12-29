@@ -1,6 +1,6 @@
 # Hook checks
 
-**117 of 187 files with React state are checked at their current version.** Updated 2026-12-29 07:51 UTC.
+**120 of 187 files with React state are checked at their current version.** Updated 2026-12-29 08:03 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -94,8 +94,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `DraggableEventBlock.tsx`: Drag an event while a sync changes that same event's time: the block jumps to its new time, and if the finger lifts without moving again, the event is saved at a time (and day) other than the one shown. Nothing else is lost; it can be dragged back. A fix would hold the block's old time until the drag ends. ([report](reports/054.md))
 - `TaskCheck.tsx`: Tick a task with a quick tap: its release arrives after the task is done and stopped the box's pop. The release now leaves the pop alone. ([report](reports/054.md))
 - `TaskDetailSheet.tsx`: Press Mark as Done or Delete, close the sheet at once, and the write fails: nothing says so. The task stays as it was. A fix would show the failure outside the sheet. ([report](reports/054.md))
+- `AgentApprovalDialog.tsx`: An approved change that then cannot be written (the event changed meanwhile, say) closes the dialog like one that worked. Only Settings › Agents, and the agent, say that it failed. A fix would show a notice for a failed answer. ([report](reports/056.md))
+- `AgentApprovalDialog.tsx`: An answer the app cannot store (a full disk) turns the buttons back on without a word. A fix would show a line in the dialog. ([report](reports/056.md))
 
-## Checked (117)
+## Checked (120)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -172,6 +174,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/captureModel.ts` | [correct](reports/055.md) | 2026-12-29 | `36b1428a` | [#592](https://github.com/nikgraf/calendar/pull/592) |
 | `apps/desktop/renderer/calendar/panel/LessonPanel.tsx` | [rare bug](reports/053.md) | 2026-12-28 | `40cecb30` |  |
 | `packages/app-state/src/oneWrite.ts` | [correct](reports/055.md) | 2026-12-29 | `36b1428a` | [#592](https://github.com/nikgraf/calendar/pull/592) |
+| `apps/desktop/renderer/agents/AgentApprovalDialog.tsx` | [fixed](reports/056.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/desktop/renderer/calendar/ConflictBanner.tsx` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `apps/ios/src/ui/settings/NotificationSettings.tsx` | [correct](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
@@ -206,6 +209,8 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/AdvancedPage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | checked by its PR | | | [#566](https://github.com/nikgraf/calendar/pull/566) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
+| `apps/desktop/renderer/agents/CommandLinkLine.tsx` | [correct](reports/056.md) | 2026-12-29 | `8fee748d` |  |
+| `apps/desktop/renderer/agents/useAgentsState.ts` | [correct](reports/056.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/ui/LoadFailed.tsx` | [nothing to model](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -217,11 +222,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (70), riskiest first
+## Still to check (67), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/agents/AgentApprovalDialog.tsx` | 14 |  |
 | `apps/desktop/renderer/AssistantSessionsSection.tsx` | 13 |  |
 | `apps/desktop/renderer/calendar/AllDayLane.tsx` | 13 |  |
 | `apps/ios/src/ui/settings/DictationPage.tsx` | 13 |  |
@@ -271,8 +275,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/LoadingOrb.tsx` | 4 |  |
 | `apps/ios/src/ui/searchHandoff.ts` | 4 |  |
 | `apps/ios/src/ui/settings/NotificationsPage.tsx` | 4 |  |
-| `apps/desktop/renderer/agents/CommandLinkLine.tsx` | 3 | changed since 2026-12-27 |
-| `apps/desktop/renderer/agents/useAgentsState.ts` | 3 |  |
 | `apps/desktop/renderer/calendar/sidebar/UpdateCard.tsx` | 3 |  |
 | `apps/ios/src/ui/StartupFailure.tsx` | 3 |  |
 | `apps/desktop/renderer/TimeZonePicker.tsx` | 2 |  |

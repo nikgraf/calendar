@@ -373,13 +373,11 @@
     },
     "apps/desktop/renderer/agents/CommandLinkLine.tsx": {
       "commits": [
-        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d",
-        "6d511425769879edf2180a2a6efd42113fdd1714"
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
       ],
-      "date": "2026-12-27",
-      "job": "021",
-      "pr": 559,
-      "report": "reports/021.md",
+      "date": "2026-12-29",
+      "job": "056",
+      "report": "reports/056.md",
       "verdict": "correct"
     },
     "apps/desktop/renderer/calendar/WeekView.tsx": {
@@ -1215,6 +1213,28 @@
       "pr": 593,
       "report": "reports/054.md",
       "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/agents/AgentApprovalDialog.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "056",
+      "notes": [
+        "An approved change that then cannot be written (the event changed meanwhile, say) closes the dialog like one that worked. Only Settings › Agents, and the agent, say that it failed. A fix would show a notice for a failed answer.",
+        "An answer the app cannot store (a full disk) turns the buttons back on without a word. A fix would show a line in the dialog."
+      ],
+      "report": "reports/056.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/agents/useAgentsState.ts": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "056",
+      "report": "reports/056.md",
+      "verdict": "correct"
     }
   },
   "last": 57,
