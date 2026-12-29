@@ -77,6 +77,19 @@ export const useDictationLocale = (): string | undefined => {
 };
 
 /**
+ * Settings › Dictation's second language as it counts. One picked in the
+ * language listened in would only repeat the first reading, so it counts
+ * as Automatic, as dictation takes it (`languagesFor`): Automatic may
+ * have come to listen in that language since it was picked. As picked
+ * while the language listened in is not known yet.
+ */
+export const useSecondLanguage = (): string => {
+  const chosen = useSyncExternalStore(secondLanguage.subscribe, secondLanguage.get);
+  const listened = useDictationLocale();
+  return secondAfter(chosen, listened ?? AUTOMATIC);
+};
+
+/**
  * Picks the language listened in; a second picked in that language goes
  * back to Automatic. Automatic picked before it is known leaves the
  * second as it is: `secondAfter` changes nothing for `AUTOMATIC`.
@@ -139,7 +152,7 @@ export function DictationLanguagePage() {
  * first.
  */
 export function SecondLanguagePage() {
-  const chosen = useSyncExternalStore(secondLanguage.subscribe, secondLanguage.get);
+  const chosen = useSecondLanguage();
   const listened = useDictationLocale();
   const languages = useSpeechLanguages(listened);
   const options = languageOptions(languages?.available ?? [], chosen, languageLabel, listened);

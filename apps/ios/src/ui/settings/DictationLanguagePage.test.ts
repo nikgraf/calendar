@@ -22,9 +22,12 @@ const METRO = {
  * included: it keeps a value it takes for constant from the first render
  * on, which the source alone does not show.
  */
-const builtPage = (
-  imports: Record<string, unknown>,
-): { readonly useDictationLocale: () => string | undefined } => {
+interface Page {
+  readonly useDictationLocale: () => string | undefined;
+  readonly useSecondLanguage: () => string;
+}
+
+const builtPage = (imports: Record<string, unknown>): Page => {
   const require = createRequire(import.meta.url);
   const expo = createRequire(require.resolve('expo/package.json'));
   const result = transformFileSync(PAGE, {
@@ -36,7 +39,7 @@ const builtPage = (
   });
   const code = result?.code ?? '';
   expect(code).toContain('react/compiler-runtime');
-  const module = { exports: {} as { useDictationLocale: () => string | undefined } };
+  const module = { exports: {} as Page };
   vm.runInNewContext(code, {
     exports: module.exports,
     module,
@@ -46,7 +49,7 @@ const builtPage = (
 };
 
 /** The page as built, over a choice and an Automatic language the test sets. */
-const pageOver = (state: { automatic: string | undefined; chosen: string }) => {
+const pageOver = (state: { automatic: string | undefined; chosen: string; second?: string }) => {
   // One mounted hook: what the compiler keeps between its renders.
   let memo: Array<unknown> | undefined;
   return builtPage({
@@ -55,6 +58,7 @@ const pageOver = (state: { automatic: string | undefined; chosen: string }) => {
     },
     '../../dictationLanguages.ts': {
       dictationLanguage: { get: () => state.chosen, subscribe: () => () => {} },
+      secondLanguage: { get: () => state.second ?? AUTOMATIC, subscribe: () => () => {} },
     },
     '@calendar/ai': { AUTOMATIC, listenedLocale, secondAfter },
     react: {
@@ -97,5 +101,27 @@ it(
     state.automatic = undefined;
     state.chosen = 'en-GB';
     expect(useDictationLocale()).toBe('en-GB');
+  },
+);
+
+it(
+  'takes a second language picked in the language listened in as Automatic',
+  { timeout: 30_000 },
+  () => {
+    const state = {
+      automatic: undefined as string | undefined,
+      chosen: AUTOMATIC,
+      second: 'de-AT',
+    };
+    const { useSecondLanguage } = pageOver(state);
+    // Not known yet what Automatic listens in: as picked.
+    expect(useSecondLanguage()).toBe('de-AT');
+    // A German iPhone: a second reading in German would repeat the first.
+    state.automatic = 'de-DE';
+    expect(useSecondLanguage()).toBe(AUTOMATIC);
+    state.chosen = 'en-GB';
+    expect(useSecondLanguage()).toBe('de-AT');
+    state.chosen = 'de-CH';
+    expect(useSecondLanguage()).toBe(AUTOMATIC);
   },
 );

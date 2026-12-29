@@ -2,7 +2,6 @@ import { AUTOMATIC, OFF, parakeetCopy, secondLanguageNow } from '@calendar/ai';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, AppState } from 'react-native';
 import { type MicrophoneMode, loadSpeechModule } from '../../../modules/maytide-speech/index.ts';
-import { secondLanguage } from '../../dictationLanguages.ts';
 import { parakeet, useParakeetState } from '../../parakeetRuntime.ts';
 import { voiceProcessing } from '../../voiceProcessing.ts';
 import {
@@ -14,7 +13,12 @@ import {
   SettingsPage,
   SwitchRow,
 } from '../GroupedList.tsx';
-import { languageLabel, useDictationLocale, useSpeechLanguages } from './DictationLanguagePage.tsx';
+import {
+  languageLabel,
+  useDictationLocale,
+  useSecondLanguage,
+  useSpeechLanguages,
+} from './DictationLanguagePage.tsx';
 
 const MODE_LABELS: Record<MicrophoneMode, string> = {
   standard: 'Standard',
@@ -151,7 +155,7 @@ export function DictationPage() {
   const mode = useMicrophoneMode();
   const native = loadSpeechModule();
   const locale = useDictationLocale();
-  const chosenSecond = useSyncExternalStore(secondLanguage.subscribe, secondLanguage.get);
+  const chosenSecond = useSecondLanguage();
   const languages = useSpeechLanguages(locale);
   const second =
     locale === undefined

@@ -479,6 +479,24 @@ describe('appleSpeech', () => {
     expect(native.calls).toEqual(['prepare en-GB auto', 'start 1 processed en-GB']);
   });
 
+  it('takes a second language picked in the language Automatic now listens in as Automatic', async () => {
+    // Picked while Automatic still listened in English: read in German only,
+    // English, which Automatic comes to, would be lost.
+    native.deviceLanguages = ['de-DE', 'en-DE'];
+    appRunsIn('en-DE');
+    notes.set(LANGUAGES, JSON.stringify({ language: 'auto', second: 'de-AT' }));
+    const speech = await loadSpeech();
+    await speech.prepare();
+    await speech.start({ onWords: noWords });
+    expect(native.calls).toEqual(['prepare de-DE auto', 'start 1 processed de-DE']);
+    // A second in another language stays.
+    native.calls.length = 0;
+    notes.set(LANGUAGES, JSON.stringify({ language: 'auto', second: 'fr-FR' }));
+    const other = await loadSpeech();
+    await other.prepare();
+    expect(native.calls).toEqual(['prepare de-DE fr-FR']);
+  });
+
   it('prepares languages picked while an editor stayed open before their first phrase', async () => {
     const speech = await loadSpeech();
     await speech.prepare();

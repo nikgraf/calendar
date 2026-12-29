@@ -4,6 +4,7 @@ import {
   listenedLocale,
   MicrophoneDeniedError,
   type PhraseRead,
+  secondAfter,
   SpeechUnsupportedError,
   type SpeechToText,
   type WordsSource,
@@ -30,13 +31,18 @@ type Native = NonNullable<ReturnType<typeof loadSpeechModule>>;
 
 /**
  * The languages to listen in, as Settings › Dictation has them now. A
+ * second picked in the language listened in counts as Automatic
+ * (`secondAfter`): Automatic may have come to listen in it since. A
  * binary built before the module took the second language (a stale local
  * dev client) is asked as before: its functions take one argument fewer.
  */
-const languagesFor = (native: Native) =>
-  native.languages === undefined
-    ? { locale: deviceLocale(), second: undefined }
-    : { locale: dictationLocale(), second: secondLanguage.get() };
+const languagesFor = (native: Native) => {
+  if (native.languages === undefined) {
+    return { locale: deviceLocale(), second: undefined };
+  }
+  const locale = dictationLocale();
+  return { locale, second: secondAfter(secondLanguage.get(), locale) };
+};
 
 /**
  * The languages last prepared: a phrase in others (picked in Settings

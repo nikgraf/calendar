@@ -99,9 +99,10 @@ export const secondLanguageNow = (
 };
 
 /**
- * The second language once the language listened in becomes `language`:
- * a second picked in that same language would only repeat it, so it goes
- * back to Automatic; any other stays.
+ * The second language while the language listened in is `language`: a
+ * second picked in that same language would only repeat it, so it is
+ * Automatic; any other stays. It holds when a language is picked, and
+ * for a stored second when Automatic comes to listen in its language.
  */
 export const secondAfter = (second: string, language: string): string =>
   second !== AUTOMATIC &&
