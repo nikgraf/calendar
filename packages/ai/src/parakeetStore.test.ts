@@ -473,6 +473,33 @@ describe('createParakeetStore', () => {
     expect((await launch(picked)).getState().recogniser).toBe('parakeet');
   });
 
+  it('leaves a language that changes before the launch to the launch', async () => {
+    // The app was started out of view: the launch waits for it to come in
+    // front, and what Automatic comes to is known before that. Parakeet's
+    // files are here, Cohere was picked and never downloaded.
+    const fake = choosingPort({
+      choice: { on: true, recogniser: 'cohere' },
+      here: ['parakeet'],
+      language: 'en-US',
+    });
+    const store = createParakeetStore({ port: fake.port, supported: true });
+    fake.speaks('de-DE');
+    await store.offerAgain();
+    // Nothing was looked at or told: the choice kept is not read yet.
+    expect(fake.told).toEqual([]);
+    expect(store.getState().files).toEqual({ kind: 'absent' });
+
+    await store.boot();
+    expect(store.getState()).toEqual({ files: { kind: 'absent' }, on: true, recogniser: 'cohere' });
+    // The download offered is Cohere's, and it starts.
+    const asked = store.download('wifi');
+    await tick();
+    await fake.finish(true);
+    await asked;
+    expect(store.getState().files.kind).toBe('ready');
+    expect(fake.has('cohere')).toBe(true);
+  });
+
   it('offers the other model at once when the language listened in changes, until someone chose', async () => {
     const launch = async (fake: ReturnType<typeof choosingPort>) => {
       const store = createParakeetStore({ port: fake.port, supported: true });

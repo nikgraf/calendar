@@ -697,6 +697,15 @@ These choices still shape Maytide. For how they work, see the
   nothing while words are heard or on their way. Rejected: replacing the
   typed words, and keeping the microphone closed until a phrase landed.
   Open: Return doesn't say why it does nothing.
+- **Automatic dictation language is the iPhone's own** (2026-12-29, #601). On
+  the iPhone, Automatic listens in the first of the iPhone's languages that
+  Apple's recogniser has, read in JS from `AppleLanguages`, and in the app's
+  language when it has none of them: the app's own locale is English on every
+  iPhone. A stored second in the language listened in counts as Automatic.
+  Rejected: resolving it in Swift (a new build for a few lines), the first
+  language unchecked (the recogniser lacks Swedish and Dutch, so dictation
+  would stop there), and showing the app's language until the list is in.
+  Open: not run on an iPhone; the Mac's Automatic and stored second are as they were.
 - **Assistant history** (2026-11-26, #386). Saving sessions is opt-in. Keep
   at most 200 on the device as text, not audio.
 - **Model evaluation** (2026-11-15, #327). Reserve a blind set to measure

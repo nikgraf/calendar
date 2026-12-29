@@ -31,6 +31,25 @@ const languageOf = (locale: string): string => {
   return language.toLowerCase();
 };
 
+/**
+ * The language Automatic listens in on a device that keeps a list of
+ * languages (an iPhone): the first of them, in the device's own order,
+ * that the recogniser has, else `fallback` (the language the app runs
+ * in, which it has). It is returned as the device names it ("de-AT"):
+ * the native side finds the recogniser's variant of it. `available`: the
+ * recogniser's languages. A language is one it has when their language
+ * parts are equal, which is what Apple's own lookup answers
+ * (docs/platform-notes.md, Speech).
+ */
+export const automaticLocale = (
+  preferred: ReadonlyArray<string>,
+  available: ReadonlyArray<string>,
+  fallback: string,
+): string => {
+  const has = new Set(available.map(languageOf));
+  return preferred.find((id) => has.has(languageOf(id))) ?? fallback;
+};
+
 /** One language to pick, as the list shows it. */
 export interface LanguageOption {
   readonly id: string;
@@ -80,9 +99,12 @@ export const secondLanguageNow = (
 };
 
 /**
- * The second language once the language listened in becomes `language`:
- * a second picked in that same language would only repeat it, so it goes
- * back to Automatic; any other stays.
+ * The second language while the language listened in is `language`: a
+ * second picked in that same language would only repeat it, so it is
+ * Automatic; any other stays. It holds when a language is picked. The
+ * iPhone holds a stored second to it too, where it is used: Automatic
+ * may come to listen in its language. The Mac takes a stored second as
+ * it is.
  */
 export const secondAfter = (second: string, language: string): string =>
   second !== AUTOMATIC &&

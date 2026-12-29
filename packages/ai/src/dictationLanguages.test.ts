@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
   AUTOMATIC,
+  automaticLocale,
   languageOptions,
   listenedLocale,
   OFF,
@@ -40,6 +41,49 @@ describe('listenedLocale', () => {
   it('is the device’s language until one is picked', () => {
     expect(listenedLocale(AUTOMATIC, 'en-US')).toBe('en-US');
     expect(listenedLocale('de-AT', 'en-US')).toBe('de-AT');
+  });
+});
+
+describe('automaticLocale', () => {
+  // What Apple's recogniser listed on macOS 27.2: no Swedish, Dutch or Hungarian.
+  const recogniser =
+    'bn-IN de-AT de-CH de-DE en-AU en-CA en-GB en-IE en-IN en-NZ en-SG en-US en-ZA es-CL es-ES es-MX es-US fr-BE fr-CA fr-CH fr-FR gu-IN hi-IN it-CH it-IT ja-JP kn-IN ko-KR ks-IN mai-IN ml-IN mr-IN mul-IN ne-IN or-IN pa-IN pt-BR pt-PT ta-IN te-IN ur-IN yue-CN zh-CN zh-HK zh-TW'.split(
+      ' ',
+    );
+
+  it('is the device’s first language, as the device names it, when the recogniser has it', () => {
+    // A German iPhone, where the app itself runs in English ("en-DE").
+    expect(automaticLocale(['de-DE'], recogniser, 'en-DE')).toBe('de-DE');
+    expect(automaticLocale(['de'], recogniser, 'en-DE')).toBe('de');
+    // A region the recogniser lacks: the native side finds its variant.
+    expect(automaticLocale(['de-LI', 'en-LI'], recogniser, 'en-LI')).toBe('de-LI');
+    expect(automaticLocale(['zh-Hant-TW'], recogniser, 'en-TW')).toBe('zh-Hant-TW');
+  });
+
+  it('stays English for an English iPhone in Austria, German second or not', () => {
+    expect(automaticLocale(['en-AT'], recogniser, 'en-AT')).toBe('en-AT');
+    expect(automaticLocale(['en-AT', 'de-AT'], recogniser, 'en-AT')).toBe('en-AT');
+  });
+
+  it('takes the next of the device’s languages when the recogniser lacks the first', () => {
+    expect(automaticLocale(['sv-SE', 'de-DE', 'en-SE'], recogniser, 'en-SE')).toBe('de-DE');
+    expect(automaticLocale(['hu-HU', 'en-GB'], recogniser, 'en-HU')).toBe('en-GB');
+  });
+
+  it('is the language the app runs in when the recogniser has none of them', () => {
+    expect(automaticLocale(['sv-SE'], recogniser, 'en-SE')).toBe('en-SE');
+    expect(automaticLocale(['sv-SE', 'nl-NL'], recogniser, 'en-SE')).toBe('en-SE');
+    expect(automaticLocale([], recogniser, 'en-US')).toBe('en-US');
+  });
+
+  it('is the language the app runs in where the recogniser lists nothing (a simulator)', () => {
+    expect(automaticLocale(['de-DE'], [], 'en-DE')).toBe('en-DE');
+  });
+
+  it('tells languages apart by their whole language part, in any case', () => {
+    // "de" is not the start of a longer code, and "DE-at" is German.
+    expect(automaticLocale(['den-CA', 'DE-at'], recogniser, 'en-CA')).toBe('DE-at');
+    expect(automaticLocale(['yue-Hant-HK'], recogniser, 'en-HK')).toBe('yue-Hant-HK');
   });
 });
 
