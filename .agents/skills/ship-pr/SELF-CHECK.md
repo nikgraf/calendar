@@ -268,6 +268,11 @@ The class found in the most PRs (54), almost all by Opus.
 - iOS: something drawn at the bottom of a screen: did you look at it with
   the keyboard up? Search opens with its field active, and a toast behind
   the keyboard still counts as `visible` to Maestro.
+- iOS: something drawn narrower than a finger (a line, a stripe): where
+  does its `hitSlop` take the touch? A neighbor with a higher `zIndex`
+  and a later sibling (the next day's column) take it first. Tap beside
+  it on the simulator, a few points each way (`tapOn: point`). A declined
+  event's line opened over 6 pt, not the 16 its slop asked for (#611).
 - What happens on a second press mid-slide, Escape mid-drag, Cancel
   mid-fade, a lost pointer capture, or a gesture that starts at its end
   state?
