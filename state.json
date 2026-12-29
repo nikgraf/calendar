@@ -1474,12 +1474,6 @@
     597
   ],
   "running": {
-    "062": {
-      "files": [
-        "apps/desktop/renderer/ai/parakeetModel.ts"
-      ],
-      "since": "2026-12-29T12:51:06.957Z"
-    },
     "063": {
       "files": [
         "apps/desktop/renderer/calendar/panel/EventInspector.tsx"

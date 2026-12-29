@@ -1,12 +1,11 @@
 # Hook checks
 
-**136 of 187 files with React state are checked at their current version.** Updated 2026-12-29 12:54 UTC.
+**136 of 187 files with React state are checked at their current version.** Updated 2026-12-29 12:55 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-- **062**: `parakeetModel.ts` (since 2026-12-29 12:51 UTC)
 - **063**: `EventInspector.tsx` (since 2026-12-29 12:51 UTC)
 
 ## Pull requests waiting for you
