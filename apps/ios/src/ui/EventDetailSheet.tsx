@@ -3,6 +3,8 @@ import {
   eventReadout,
   RSVP_OPTIONS,
   SCOPE_OPTIONS,
+  secondTapOver,
+  useAction,
   useAwaitingReply,
   useCurrentEvent,
   useEventEditorModel,
@@ -116,6 +118,10 @@ export function EventDetailSheet({
   // coworker's lists the coworker as `self`): its answer moves up, under
   // the time.
   const awaiting = canRsvp && rsvp === 'needsAction' && awaitingReply(event);
+  // Once answered it goes, and what follows it comes up under the finger:
+  // for a moment nothing below the header takes a tap, or the second one of
+  // a double tap would send another answer or join the meeting.
+  const answered = useAction();
   // An Apple calendar's: answered in Apple's own view, EventKit cannot
   // write the reply (none on a build without that view).
   const awaitingInApple = canShowAppleEvent && !answersInApp(event) && awaitingReply(event);
@@ -153,168 +159,180 @@ export function EventDetailSheet({
         </View>
         <SheetButton label="Edit" onPress={() => onEdit(event)} primary testID="event-edit" />
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text selectable style={styles.title} testID="event-detail-title">
-          {title}
-        </Text>
-        <View style={styles.section}>
-          <Text style={styles.primaryLine}>{day}</Text>
-          <Text style={styles.secondaryLine}>
-            {isAllDay ? 'All day' : `${formatPlainTime(startTime)} – ${formatPlainTime(endTime)}`}
+      <ScrollView>
+        {/* A view of its own throughout: one that comes and goes takes the map off and on. */}
+        <View
+          collapsable={false}
+          pointerEvents={answered.busy ? 'none' : 'auto'}
+          style={styles.content}
+        >
+          <Text selectable style={styles.title} testID="event-detail-title">
+            {title}
           </Text>
-          {zoneLines ? <ZoneLines lines={zoneLines} textStyle={styles.secondaryLine} /> : null}
-          {isRecurring ? <Text style={styles.secondaryLine}>Repeating event</Text> : null}
-        </View>
-        {awaiting ? (
-          // While unanswered, the answer is the first thing after the time.
-          <View style={styles.section} testID="event-invitation">
-            <Text style={styles.primaryLine}>
-              {organizer ? `${organizer} invited you` : 'You are invited'}
-            </Text>
-            <AnswerButtons
-              ground="canvas"
-              onAnswer={(response) => void respond(response)}
-              testIDPrefix="rsvp"
-            />
-          </View>
-        ) : null}
-        {awaitingInApple ? (
-          // The answer comes back as an EventKit change, and this block goes.
-          <View style={styles.section} testID="event-invitation">
-            <Text style={styles.primaryLine}>
-              {organizer ? `${organizer} invited you` : 'You are invited'}
-            </Text>
-            <RespondButton onPress={() => void showAppleEvent(event)} testID="event-respond" />
-          </View>
-        ) : null}
-        {readOnly ? (
-          <Text style={styles.note} testID="event-read-only">
-            This calendar is read-only.
-          </Text>
-        ) : null}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        {joinUrl ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void Linking.openURL(joinUrl)}
-            style={styles.joinButton}
-            testID="event-join"
-          >
-            <Text style={styles.joinLabel}>Join meeting</Text>
-          </Pressable>
-        ) : null}
-        {location ? (
           <View style={styles.section}>
-            <Text style={styles.label}>LOCATION</Text>
-            <Text selectable style={styles.primaryLine}>
-              {location}
+            <Text style={styles.primaryLine}>{day}</Text>
+            <Text style={styles.secondaryLine}>
+              {isAllDay ? 'All day' : `${formatPlainTime(startTime)} – ${formatPlainTime(endTime)}`}
             </Text>
-            <LocationMap place={place} variant="detail" />
+            {zoneLines ? <ZoneLines lines={zoneLines} textStyle={styles.secondaryLine} /> : null}
+            {isRecurring ? <Text style={styles.secondaryLine}>Repeating event</Text> : null}
           </View>
-        ) : null}
-        {attendees.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.label}>INVITEES</Text>
-            {canRsvp && !awaiting ? (
-              <View style={styles.chipRow}>
-                {RSVP_OPTIONS.map((option) => {
-                  const active = rsvp === option.value;
-                  return (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      key={option.value}
-                      onPress={() => void respond(option.value)}
-                      style={[styles.chip, active && styles.chipActive]}
-                      testID={`rsvp-${option.value}`}
-                    >
-                      <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>
-                        {option.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : null}
-            {attendees.map((attendee) => {
-              const { address, name } = nameAndAddress(attendee);
-              return (
-                <View key={attendee.email} style={styles.attendeeRow}>
-                  <View style={styles.attendeeName}>
-                    <Text numberOfLines={1} selectable style={styles.primaryLine}>
-                      {name ?? address}
-                    </Text>
-                    {name ? (
-                      <Text
-                        ellipsizeMode="middle"
-                        numberOfLines={1}
-                        selectable
-                        style={styles.secondaryLine}
-                      >
-                        {address}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <Text style={styles.secondaryLine}>{STATUS_LABEL[attendee.responseStatus]}</Text>
-                </View>
-              );
-            })}
-          </View>
-        ) : null}
-        {description ? (
-          <View style={styles.section}>
-            <Text style={styles.label}>NOTES</Text>
-            <Text selectable style={styles.primaryLine} testID="event-detail-notes">
-              {description}
-            </Text>
-          </View>
-        ) : null}
-        {readOnly ? null : (
-          <View style={styles.actions}>
-            {isRecurring ? (
-              <View style={styles.chipRow}>
-                {SCOPE_OPTIONS.map((option) => {
-                  const active = scope === option.value;
-                  return (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      key={option.value}
-                      onPress={() => setScope(option.value)}
-                      style={[styles.chip, active && styles.chipActive]}
-                    >
-                      <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>
-                        {option.short}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : null}
-            {/* A series converts whole or one occurrence at a time, never "this and following". */}
-            <Pressable
-              accessibilityHint={convertBlocked ? CONVERT_SCOPE_HINT : undefined}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: convertBlocked }}
-              disabled={convertBlocked}
-              onPress={() => onConvert(event, scope)}
-              style={[styles.secondaryButton, convertBlocked && styles.disabled]}
-              testID="event-convert"
-            >
-              <Text style={styles.secondaryLabel}>
-                {convertBlocked ? 'Convert to task (This or All events)' : 'Convert to task'}
+          {awaiting ? (
+            // While unanswered, the answer is the first thing after the time.
+            <View style={styles.section} testID="event-invitation">
+              <Text style={styles.primaryLine}>
+                {organizer ? `${organizer} invited you` : 'You are invited'}
               </Text>
-            </Pressable>
+              <AnswerButtons
+                ground="canvas"
+                onAnswer={(response) => {
+                  void answered.run(secondTapOver);
+                  void respond(response);
+                }}
+                testIDPrefix="rsvp"
+              />
+            </View>
+          ) : null}
+          {awaitingInApple ? (
+            // The answer comes back as an EventKit change, and this block goes.
+            <View style={styles.section} testID="event-invitation">
+              <Text style={styles.primaryLine}>
+                {organizer ? `${organizer} invited you` : 'You are invited'}
+              </Text>
+              <RespondButton onPress={() => void showAppleEvent(event)} testID="event-respond" />
+            </View>
+          ) : null}
+          {readOnly ? (
+            <Text style={styles.note} testID="event-read-only">
+              This calendar is read-only.
+            </Text>
+          ) : null}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {joinUrl ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => void remove()}
-              style={styles.secondaryButton}
-              testID="event-delete"
+              onPress={() => void Linking.openURL(joinUrl)}
+              style={styles.joinButton}
+              testID="event-join"
             >
-              <Text style={styles.deleteLabel}>Delete</Text>
+              <Text style={styles.joinLabel}>Join meeting</Text>
             </Pressable>
-          </View>
-        )}
+          ) : null}
+          {location ? (
+            <View style={styles.section}>
+              <Text style={styles.label}>LOCATION</Text>
+              <Text selectable style={styles.primaryLine}>
+                {location}
+              </Text>
+              <LocationMap place={place} variant="detail" />
+            </View>
+          ) : null}
+          {attendees.length > 0 ? (
+            <View style={styles.section}>
+              <Text style={styles.label}>INVITEES</Text>
+              {canRsvp && !awaiting ? (
+                <View style={styles.chipRow}>
+                  {RSVP_OPTIONS.map((option) => {
+                    const active = rsvp === option.value;
+                    return (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        key={option.value}
+                        onPress={() => void respond(option.value)}
+                        style={[styles.chip, active && styles.chipActive]}
+                        testID={`rsvp-${option.value}`}
+                      >
+                        <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+              {attendees.map((attendee) => {
+                const { address, name } = nameAndAddress(attendee);
+                return (
+                  <View key={attendee.email} style={styles.attendeeRow}>
+                    <View style={styles.attendeeName}>
+                      <Text numberOfLines={1} selectable style={styles.primaryLine}>
+                        {name ?? address}
+                      </Text>
+                      {name ? (
+                        <Text
+                          ellipsizeMode="middle"
+                          numberOfLines={1}
+                          selectable
+                          style={styles.secondaryLine}
+                        >
+                          {address}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text style={styles.secondaryLine}>
+                      {STATUS_LABEL[attendee.responseStatus]}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+          {description ? (
+            <View style={styles.section}>
+              <Text style={styles.label}>NOTES</Text>
+              <Text selectable style={styles.primaryLine} testID="event-detail-notes">
+                {description}
+              </Text>
+            </View>
+          ) : null}
+          {readOnly ? null : (
+            <View style={styles.actions}>
+              {isRecurring ? (
+                <View style={styles.chipRow}>
+                  {SCOPE_OPTIONS.map((option) => {
+                    const active = scope === option.value;
+                    return (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        key={option.value}
+                        onPress={() => setScope(option.value)}
+                        style={[styles.chip, active && styles.chipActive]}
+                      >
+                        <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>
+                          {option.short}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+              {/* A series converts whole or one occurrence at a time, never "this and following". */}
+              <Pressable
+                accessibilityHint={convertBlocked ? CONVERT_SCOPE_HINT : undefined}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: convertBlocked }}
+                disabled={convertBlocked}
+                onPress={() => onConvert(event, scope)}
+                style={[styles.secondaryButton, convertBlocked && styles.disabled]}
+                testID="event-convert"
+              >
+                <Text style={styles.secondaryLabel}>
+                  {convertBlocked ? 'Convert to task (This or All events)' : 'Convert to task'}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void remove()}
+                style={styles.secondaryButton}
+                testID="event-delete"
+              >
+                <Text style={styles.deleteLabel}>Delete</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
       </ScrollView>
     </View>
   );

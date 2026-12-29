@@ -12,3 +12,14 @@ export const firstClick =
       run();
     }
   };
+
+/**
+ * The same for everything inside an element, as its `onClickCapture`: for
+ * a part of a view that moves up as a click takes something above it
+ * away, so that the second click would press whatever came up.
+ */
+export const firstClicksOnly = (click: Pick<MouseEvent, 'detail' | 'stopPropagation'>): void => {
+  if (click.detail > 1) {
+    click.stopPropagation();
+  }
+};
