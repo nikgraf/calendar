@@ -1,12 +1,13 @@
 # Hook checks
 
-**111 of 187 files with React state are checked at their current version.** Updated 2026-12-28 22:28 UTC.
+**111 of 187 files with React state are checked at their current version.** Updated 2026-12-29 03:51 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
 - **052**: `AssistantView.tsx`, `AssistantBar.tsx`, `TuckAway.tsx` (since 2026-12-28 16:51 UTC)
+- **054**: `DraggableEventBlock.tsx`, `TaskCheck.tsx`, `TaskDetailSheet.tsx` (since 2026-12-29 03:51 UTC)
 
 ## Pull requests waiting for you
 
