@@ -373,10 +373,12 @@
     },
     "apps/desktop/renderer/agents/CommandLinkLine.tsx": {
       "commits": [
-        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92",
+        "ba75a014e7a20ca46e7c197d7f36785b7218935c"
       ],
       "date": "2026-12-29",
       "job": "056",
+      "pr": 596,
       "report": "reports/056.md",
       "verdict": "correct"
     },
@@ -1216,23 +1218,29 @@
     },
     "apps/desktop/renderer/agents/AgentApprovalDialog.tsx": {
       "commits": [
-        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92",
+        "ba75a014e7a20ca46e7c197d7f36785b7218935c"
       ],
       "date": "2026-12-29",
       "job": "056",
       "notes": [
         "An approved change that then cannot be written (the event changed meanwhile, say) closes the dialog like one that worked. Only Settings › Agents, and the agent, say that it failed. A fix would show a notice for a failed answer.",
-        "An answer the app cannot store (a full disk) turns the buttons back on without a word. A fix would show a line in the dialog."
+        "An answer the app cannot store (a full disk) turns the buttons back on without a word. A fix would show a line in the dialog.",
+        "A drag that begins beside the dialog just as it comes up, and ends after 0.7 seconds, puts the request aside unread. It still waits in Settings › Agents. A fix would remember when the press began.",
+        "Escape held down on the last request also closes the panel behind the dialog. Typed text is asked about first. A fix is a line in the calendar's own keys."
       ],
+      "pr": 596,
       "report": "reports/056.md",
       "verdict": "fixed"
     },
     "apps/desktop/renderer/agents/useAgentsState.ts": {
       "commits": [
-        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92",
+        "ba75a014e7a20ca46e7c197d7f36785b7218935c"
       ],
       "date": "2026-12-29",
       "job": "056",
+      "pr": 596,
       "report": "reports/056.md",
       "verdict": "correct"
     },
@@ -1330,7 +1338,8 @@
     590,
     592,
     593,
-    595
+    595,
+    596
   ],
   "running": {
     "056": {

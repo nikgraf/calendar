@@ -1,6 +1,6 @@
 # Hook checks
 
-**124 of 187 files with React state are checked at their current version.** Updated 2026-12-29 08:15 UTC.
+**124 of 187 files with React state are checked at their current version.** Updated 2026-12-29 08:18 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -98,6 +98,8 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `TaskDetailSheet.tsx`: Press Mark as Done or Delete, close the sheet at once, and the write fails: nothing says so. The task stays as it was. A fix would show the failure outside the sheet. ([report](reports/054.md))
 - `AgentApprovalDialog.tsx`: An approved change that then cannot be written (the event changed meanwhile, say) closes the dialog like one that worked. Only Settings › Agents, and the agent, say that it failed. A fix would show a notice for a failed answer. ([report](reports/056.md))
 - `AgentApprovalDialog.tsx`: An answer the app cannot store (a full disk) turns the buttons back on without a word. A fix would show a line in the dialog. ([report](reports/056.md))
+- `AgentApprovalDialog.tsx`: A drag that begins beside the dialog just as it comes up, and ends after 0.7 seconds, puts the request aside unread. It still waits in Settings › Agents. A fix would remember when the press began. ([report](reports/056.md))
+- `AgentApprovalDialog.tsx`: Escape held down on the last request also closes the panel behind the dialog. Typed text is asked about first. A fix is a line in the calendar's own keys. ([report](reports/056.md))
 - `AssistantSessionsSection.tsx`: When Keep Assistant Sessions cannot be written to disk (a full disk), the box goes back and nothing says why. The fix is to run it like Export and Delete All, which say so. ([report](reports/057.md))
 - `AssistantSessionsSection.tsx`: When Export and then Delete All both fail, only the export's reason shows, and it stays after a later deletion works. The fix is a line for each. ([report](reports/057.md))
 - `TimeZonesSection.tsx`: A double click on a zone in the list that adds one can press "Add time zone" again, which comes up near it: the list opens once more. Cancel closes it. From reading the code. The fix is to ignore the second click there too. ([report](reports/057.md))
@@ -179,7 +181,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/captureModel.ts` | [correct](reports/055.md) | 2026-12-29 | `36b1428a` | [#592](https://github.com/nikgraf/calendar/pull/592) |
 | `apps/desktop/renderer/calendar/panel/LessonPanel.tsx` | [rare bug](reports/053.md) | 2026-12-28 | `40cecb30` |  |
 | `packages/app-state/src/oneWrite.ts` | [correct](reports/055.md) | 2026-12-29 | `36b1428a` | [#592](https://github.com/nikgraf/calendar/pull/592) |
-| `apps/desktop/renderer/agents/AgentApprovalDialog.tsx` | [fixed](reports/056.md) | 2026-12-29 | `8fee748d` |  |
+| `apps/desktop/renderer/agents/AgentApprovalDialog.tsx` | [fixed](reports/056.md) | 2026-12-29 | `ba75a014` | [#596](https://github.com/nikgraf/calendar/pull/596) |
 | `apps/desktop/renderer/calendar/ConflictBanner.tsx` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `apps/ios/src/ui/settings/NotificationSettings.tsx` | [correct](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
@@ -218,8 +220,8 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/AdvancedPage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | checked by its PR | | | [#566](https://github.com/nikgraf/calendar/pull/566) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
-| `apps/desktop/renderer/agents/CommandLinkLine.tsx` | [correct](reports/056.md) | 2026-12-29 | `8fee748d` |  |
-| `apps/desktop/renderer/agents/useAgentsState.ts` | [correct](reports/056.md) | 2026-12-29 | `8fee748d` |  |
+| `apps/desktop/renderer/agents/CommandLinkLine.tsx` | [correct](reports/056.md) | 2026-12-29 | `ba75a014` | [#596](https://github.com/nikgraf/calendar/pull/596) |
+| `apps/desktop/renderer/agents/useAgentsState.ts` | [correct](reports/056.md) | 2026-12-29 | `ba75a014` | [#596](https://github.com/nikgraf/calendar/pull/596) |
 | `apps/desktop/renderer/calendar/panel/SearchTokenField.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/ui/LoadFailed.tsx` | [nothing to model](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
