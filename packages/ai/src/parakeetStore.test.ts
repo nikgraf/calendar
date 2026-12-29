@@ -597,6 +597,27 @@ describe('createParakeetStore', () => {
     expect(fake.downloads()).toBe(0);
   });
 
+  it('allows no mobile data for a model nobody asked to download', async () => {
+    // Parakeet's download waits for Wi-Fi: the screen offers Use Mobile Data.
+    const fake = choosingPort({ choice: { download: 'wifi', on: true }, path: MOBILE });
+    const held = holding(fake.port);
+    const store = createParakeetStore({ port: held.port, supported: true });
+    await store.boot();
+    expect(store.getState().files).toEqual({ for: 'wifi', kind: 'waiting', progress: 0 });
+    // Cohere is picked, and the button is pressed before the screen has caught up.
+    held.hold('recogniser');
+    void store.setRecogniser('cohere');
+    void store.allowMobileData();
+    await settle();
+    held.hold(undefined);
+    held.release();
+    await settle();
+    // The press was for Parakeet's download, which is no longer asked for.
+    expect(fake.downloads()).toBe(0);
+    expect(fake.choice()).toEqual({ on: true, recogniser: 'cohere' });
+    expect(store.getState()).toEqual({ files: { kind: 'absent' }, on: true, recogniser: 'cohere' });
+  });
+
   it('goes on with the download when the network came back during a change that failed', async () => {
     const fake = choosingPort({ choice: { download: 'wifi', on: true }, path: MOBILE });
     const held = holding(fake.port);

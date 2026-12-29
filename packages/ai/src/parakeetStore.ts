@@ -426,8 +426,14 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
   return {
     allowMobileData: () =>
       starting(async () => {
+        // Allowed for the download that waits for Wi-Fi. By its turn that
+        // may be gone (the other recogniser picked, switched off): the
+        // press was not for whatever is shown now.
+        if (state.files.kind !== 'waiting' || state.files.for !== 'wifi') {
+          return false;
+        }
         await remember({ ...choice, download: 'any', ...reading(state.recogniser) });
-        return state.files.kind !== 'ready';
+        return true;
       }),
     boot: () =>
       inTurn(async () => {
