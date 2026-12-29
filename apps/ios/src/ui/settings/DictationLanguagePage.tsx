@@ -1,7 +1,7 @@
 import { AUTOMATIC, languageOptions, listenedLocale, OFF, secondAfter } from '@calendar/ai';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { loadSpeechModule } from '../../../modules/maytide-speech/index.ts';
-import { deviceLocale } from '../../appleSpeech.ts';
+import { deviceLocale } from '../../deviceLocale.ts';
 import { dictationLanguage, secondLanguage } from '../../dictationLanguages.ts';
 import { CheckRow, Section, SettingsPage } from '../GroupedList.tsx';
 

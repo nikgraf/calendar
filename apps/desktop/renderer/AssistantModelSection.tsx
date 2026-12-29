@@ -4,7 +4,7 @@ import {
   type FlowModel,
   type FlowModelStatus,
   flowPromise,
-  PARAKEET_BYTES,
+  speechModelBytes,
   PUBLISHED_MODEL,
   phrasesModelStatus,
   serverPromise,
@@ -125,7 +125,12 @@ export function AssistantModelSection() {
         {choice === undefined || own ? flowPromise('Mac') : serverPromise(choice.baseUrl)}
       </p>
       <h3 className="mt-4 mb-2 text-xs font-medium text-ink-secondary">How it works</h3>
-      <AssistantFlow sizes={{ phrases: PUBLISHED_MODEL.bytes, speech: PARAKEET_BYTES }} />
+      <AssistantFlow
+        sizes={{
+          phrases: PUBLISHED_MODEL.bytes,
+          speech: speechModelBytes(speechState?.recogniser),
+        }}
+      />
       <h3 className="mt-4 mb-2 text-xs font-medium text-ink-secondary">Reads with</h3>
       <ModelSection />
       {phrases === undefined && speech === undefined ? null : (

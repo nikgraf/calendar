@@ -1,3 +1,4 @@
+import type { PhraseRecogniser } from '@calendar/ai';
 import { requireNativeModule } from 'expo';
 
 /** A recogniser's words so far for one phrase, whenever they change. */
@@ -27,8 +28,12 @@ export interface ParakeetRead {
   readonly text: string;
 }
 
-/** The Parakeet models the Speech Spike page can load (FluidAudio's names). */
-export type ParakeetVersion = 'ultra' | 'v3';
+/**
+ * The models the Speech Spike page can load: Parakeet's by FluidAudio's
+ * names, and Cohere Transcribe 2.0 Nano on a binary that has it
+ * (`parakeetRecogniser`).
+ */
+export type ParakeetVersion = 'cohere' | 'ultra' | 'v3';
 
 /** One file, as the Speech Spike page's Parakeet heard it. */
 export interface ParakeetHeard extends ParakeetRead {
@@ -68,6 +73,12 @@ export interface MaytideParakeetNative {
   readonly parakeetDownload: (wifiOnly: boolean) => Promise<void>;
   /** As a phrase starts: the models load in the background when dictation reads with Parakeet. */
   readonly parakeetPrepare: () => Promise<void>;
+  /**
+   * Which recogniser reads a phrase, and whose files `parakeetState`,
+   * `parakeetDownload` and `parakeetPrepare` mean from then on. Absent on
+   * a binary built before Cohere could read in Parakeet's place.
+   */
+  readonly parakeetRecogniser?: (name: PhraseRecogniser) => Promise<void>;
   /** The app left the screen: the models go, the switch stays. */
   readonly parakeetRelieve: () => Promise<void>;
   readonly parakeetRemove: () => Promise<void>;

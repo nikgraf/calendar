@@ -104,7 +104,8 @@ import { tunedTurn } from './tuned.ts';
  * (each case's own without it), MODEL_BENCH_SECOND_LANGUAGE the second
  * one (a locale, `auto` or `off`; the bench's other language without
  * it), MODEL_BENCH_PARAKEET the folder of Parakeet's files when it reads
- * the phrase too, with the address book's names to listen for;
+ * the phrase too, with the address book's names to listen for
+ * (MODEL_BENCH_RECOGNISER=cohere: Cohere reads in its place);
  * MODEL_BENCH_PLACE_NAMES=cases adds the places the cases mean to them,
  * as the calendar of someone who has been to each would.
  * MODEL_BENCH_PLACES=mapkit asks the app's place lookup for each place a

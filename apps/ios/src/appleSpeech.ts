@@ -1,7 +1,6 @@
 import { failureText } from '@calendar/core';
 import {
   heardFromSegments,
-  listenedLocale,
   MicrophoneDeniedError,
   type PhraseRead,
   SpeechUnsupportedError,
@@ -10,20 +9,9 @@ import {
 } from '@calendar/ai';
 import { loadSpeechModule, type SpeechRead } from '../modules/maytide-speech/index.ts';
 import { recordDictationError } from './crashLog.ts';
-import { dictationLanguage, secondLanguage } from './dictationLanguages.ts';
+import { deviceLocale } from './deviceLocale.ts';
+import { dictationLocale, secondLanguage } from './dictationLanguages.ts';
 import { voiceProcessing } from './voiceProcessing.ts';
-
-/** The iPhone's own language: what dictation listens in unless Settings › Dictation picks another. */
-export const deviceLocale = (): string => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().locale || 'en-US';
-  } catch {
-    return 'en-US';
-  }
-};
-
-/** Locale for recognition, so dictating German transcribes German: Settings › Dictation › Language. */
-const dictationLocale = (): string => listenedLocale(dictationLanguage.get(), deviceLocale());
 
 const unsupported = () =>
   SpeechUnsupportedError.make({ message: 'Speech recognition is not built into this app.' });

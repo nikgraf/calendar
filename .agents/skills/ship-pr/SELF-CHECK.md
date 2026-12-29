@@ -27,6 +27,16 @@ The class found in the most PRs (54), almost all by Opus.
   number or branch (never a placeholder), the decision rather than the
   mechanism.
 
+- A rule that goes by "the device's language": where does the code read
+  it? `Intl`'s locale on the iPhone is the app's language (`en-SE` on a
+  Swedish iPhone), and the fixture port names none, so a walk on the
+  simulator with fixtures shows nothing of it (#594, found by a
+  reviewer's doubt). Launch once with another language.
+- Two features that go by "the language" (dictation, the speech model
+  offered): do they read it from one function? In #594 the offer went by
+  the device's first language while dictation listened in the app's, each
+  right by its own comment.
+
 ## Tests
 
 - Revert the non-test part of the change: does this exact assertion fail?
@@ -94,6 +104,12 @@ The class found in the most PRs (54), almost all by Opus.
   `landRefinement` / `landPlacement` pattern)?
 - Does every offered chip, slot, pin or question go away when the input
   it was computed from changes (`livePlaceChoice`)?
+- A new guard that drops a late answer (a stopped download's look at its
+  files): which other path counted on that answer landing? The switch
+  going off as a download ended said "not here" for files that were
+  (#594). And a field of a kept choice that makes something start on its
+  own later (a download asked for): which write rebuilds the choice
+  without it, and which keeps it past the state that justified it?
 - Does a write send a whole struct from an earlier read (settings editor,
   onboarding, a token cache), or read a row outside the transaction that
   writes it? Would two quick changes lose one?

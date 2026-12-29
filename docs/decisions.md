@@ -661,6 +661,16 @@ These choices still shape Maytide. For how they work, see the
 - **Hands-free dictation** (2026-11-24, #377, #378, #381). Pause live speech
   recognition while processing a phrase, then resume. Parakeet can reread
   a finished phrase locally when installed.
+- **Cohere reads dictation by default** (2026-12-29, #594). Cohere
+  Transcribe 2.0 Nano is the speech model both apps offer: 64 of the bench's
+  104 recordings against Parakeet's 57, more place names taken. Parakeet
+  stays a choice in Settings › Dictation, and is offered where it alone (25
+  languages against 14) knows the language dictation listens in. A download
+  or a pick settles it; whoever downloaded Parakeet keeps it. Nik chose the
+  default before it was measured on an iPhone. Open: Apple's recogniser has
+  none of the 16 languages only Parakeet reads, so the offer is Cohere today.
+  Rejected: Whisper large-v3-turbo (59, six times as slow), the best of three
+  readings, an offer that reads the device's language apart from dictation's.
 - **A closed field sends no more words** (2026-12-23, #518). A field that goes
   drops what was said into it and not sent yet, also while it is still read:
   on the Mac, words left behind in Ask opened the editor over the search.

@@ -54,7 +54,7 @@ it(
     // One mounted hook: what the compiler keeps between its renders.
     let memo: Array<unknown> | undefined;
     const { useDictationLocale } = builtPage({
-      '../../appleSpeech.ts': { deviceLocale: () => 'en-US' },
+      '../../deviceLocale.ts': { deviceLocale: () => 'en-US' },
       '../../dictationLanguages.ts': {
         dictationLanguage: { get: () => chosen, subscribe: () => () => {} },
       },
