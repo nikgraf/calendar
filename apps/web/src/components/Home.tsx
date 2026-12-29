@@ -1,6 +1,7 @@
 import lockupDark from '../../../../brand/logos/lockup-horizontal-dark.svg?url';
 import lockupLight from '../../../../brand/logos/lockup-horizontal-light.svg?url';
 import { AiDemo } from './AiDemo.tsx';
+import { BirthdayDemo } from './BirthdayDemo.tsx';
 import { DownloadActions } from './DownloadActions.tsx';
 import { HeroShots } from './HeroShots.tsx';
 import { AppleIcon, CakeIcon, CloudOffIcon, GlobeIcon, GoogleIcon, LayersIcon } from './icons.tsx';
@@ -52,7 +53,16 @@ const features = [
     title: 'Built for more than one time zone',
   },
   {
-    body: 'Several alerts per birthday, each at its own lead time and hour: a week ahead to find a gift for some people, the morning of for others. Set per person.',
+    body: (
+      <>
+        Set several reminders for every birthday in your contacts. Give anyone their own schedule,
+        down to the hour.{' '}
+        <a className={inlineLink} href="#birthdays">
+          Try the birthday demo
+        </a>
+        .
+      </>
+    ),
     icon: CakeIcon,
     title: 'Birthday reminders that fit each person',
   },
@@ -117,9 +127,8 @@ export function HomePage() {
   return (
     <>
       <section
-        className={`${container} flex flex-wrap items-center gap-x-16 gap-y-12 pt-16 pb-20 sm:pt-20`}
+        className={`${container} hero flex flex-wrap items-center gap-x-16 gap-y-12 pt-16 pb-20 sm:pt-20`}
       >
-        {/* Beside the screenshots once both fit (from about 1070 px wide), above them below that. */}
         <div className="flex max-w-[760px] min-w-0 flex-[1_1_380px] flex-col gap-6">
           <h1 className="m-0 text-[clamp(40px,4vw,52px)] leading-[1.04] font-semibold tracking-[-0.03em] text-balance">
             A modern calendar with AI built in.
@@ -131,9 +140,7 @@ export function HomePage() {
           <DownloadActions />
           <Sources />
         </div>
-        <div className="min-w-0 flex-[1.6_1_560px]">
-          <HeroShots />
-        </div>
+        <HeroShots />
       </section>
 
       <section className="border-y border-hairline bg-surface-subtle" id="ai">
@@ -185,6 +192,26 @@ export function HomePage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section aria-labelledby="birthdays-title" className={container} id="birthdays">
+        <div className="flex flex-wrap items-center gap-x-12 gap-y-8 border-t border-hairline py-12 sm:py-20">
+          <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-5">
+            <p className={eyebrow}>Birthday reminders</p>
+            <h2 className={`${h2} text-balance`} id="birthdays-title">
+              Time to send a gift. A nudge to call.
+            </h2>
+            <p className={lead}>
+              In Settings, open Notifications and set reminders for everyone. Get one 3 days before
+              each birthday to buy a card and another on the day to call.
+            </p>
+            <p className={lead}>
+              Mailing Mom a gift? Open her birthday to add a reminder 2 weeks before. Change the
+              times or remove reminders just for her.
+            </p>
+          </div>
+          <BirthdayDemo />
+        </div>
       </section>
 
       <section className="border-y border-hairline bg-surface-subtle" id="privacy">
@@ -243,7 +270,7 @@ export function HomePage() {
 
       <section className="bg-primary text-on-primary" id="download">
         <div className={`${container} flex flex-wrap items-center justify-between gap-8 py-20`}>
-          <div className="flex min-w-0 flex-col gap-2.5">
+          <div className="flex max-w-[680px] min-w-0 flex-col gap-2.5">
             {/* The band inverts with the scheme, so its lockup swaps the other way. */}
             <ThemePicture
               alt=""
@@ -255,20 +282,23 @@ export function HomePage() {
               width={153}
             />
             <h2 className="m-0 text-[clamp(26px,2.8vw,34px)] leading-[1.15] font-semibold tracking-[-0.02em]">
-              Get Maytide for macOS and iPhone
+              Try Maytide Beta for Mac
             </h2>
             <p className="m-0 text-on-primary/70">
-              On the iPhone the AI features need one with 8 GB of memory, for the Assistant’s model.
-              Everything else works without them.
+              Requires a Mac with Apple silicon and macOS 27 or later. Unzip Maytide Beta and move
+              it to Applications before opening it.
             </p>
+            <p className="m-0 text-on-primary/70">
+              Until Google verifies Maytide, Google sign-in is limited to 100 accounts in total. You
+              may see an “unverified app” warning when connecting Google.
+            </p>
+            {!releases.iphone && (
+              <p className="m-0 text-on-primary/70">
+                The iPhone app is in private testing. Its AI features require 8 GB of memory.
+              </p>
+            )}
           </div>
-          {releases.mac || releases.iphone ? (
-            <DownloadActions tone="inverted" />
-          ) : (
-            <p className="m-0 max-w-[360px] rounded-control border border-on-primary/40 px-5 py-3 text-on-primary">
-              Maytide is in private testing on macOS and iPhone. Public downloads will be here.
-            </p>
-          )}
+          <DownloadActions tone="inverted" />
         </div>
       </section>
     </>

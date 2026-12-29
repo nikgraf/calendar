@@ -23,7 +23,8 @@ The first three items wait on others, so they start first.
       order: publish the branding by 2027-01-04, when its verification
       lapses; record both apps on builds that ask for the scopes as they
       are now; submit the scope review with the reason from the doc and
-      the recording's link.
+      the recording's link. Remove the Mac beta download section's
+      warning and account limit once Google verifies the scopes.
 - [ ] Google's request limits for one shared project — every install
       signs in through the same Google Cloud project. Quiet calendars,
       lists and contacts are now asked less often (`docs/architecture.md`
@@ -32,9 +33,9 @@ The first three items wait on others, so they start first.
         (a counter in the Google clients, shown in the diagnostics), and
         work out how many installs the limits carry: Calendar allows
         10,000 requests a minute for the project, Tasks 50,000 a day.
-  - [ ] Ask Google for a higher Tasks limit before the beta (Nik, in
-        the Cloud console). It is the first limit a few hundred
-        installs reach.
+  - [ ] Ask Google for a higher Tasks limit before expanding the beta
+        beyond the Google sign-in cap (Nik, in the Cloud console).
+        It is the first limit a few hundred installs reach.
   - [ ] Probe whether Google answers an unchanged list with `304` for
         `If-None-Match`, and whether that counts against the limits.
   - [ ] Probe Google's CalDAV endpoint for one cheap "anything changed"
@@ -86,15 +87,14 @@ The first three items wait on others, so they start first.
       and an endpoint of our own for licences needs its sentence
       there. With it on the website: the prices, terms of sale and how
       to get a refund.
-- [ ] Public downloads — `releases` in `apps/web/src/links.ts` is empty,
-      so the website says the apps are in private testing. The Mac's
-      link to the latest release and the App Store's link, each once it
-      exists. Downloads are not counted (`docs/decisions.md` →
+- [ ] Public downloads — replace the Mac beta with the stable release
+      and add the iPhone App Store link as each becomes available.
+      The website does not count downloads (`docs/decisions.md` →
       "maytide.app on Cloudflare").
-- [ ] A free public beta before 1.0 (proposed, not decided; no PR of its
-      own) — four to eight weeks on other people's accounts, where sync
-      meets calendars the fixtures and our own accounts do not have,
-      with the prices on the website from its first day.
+- [ ] Decide whether to run a free four-to-eight-week test before 1.0
+      with prices on the website from day one. The Mac beta already
+      has a public download. The proposed test would exercise sync on
+      calendars the fixtures and our own accounts do not cover.
 
 ## Tier 0 — bugs
 

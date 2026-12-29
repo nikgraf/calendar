@@ -38,6 +38,15 @@ export function CloudOffIcon(props: IconProps) {
   );
 }
 
+export function PeopleIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M17.5 14.5a6.5 6.5 0 0 1 4 5.5" />
+    </Icon>
+  );
+}
+
 export function CakeIcon(props: IconProps) {
   return (
     <Icon {...props}>
