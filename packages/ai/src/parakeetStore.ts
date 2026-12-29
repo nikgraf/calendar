@@ -127,6 +127,13 @@ const reading = (name: PhraseRecogniser | undefined) =>
   name === 'cohere' ? { recogniser: name } : {};
 
 /** Where a download stands: its last progress, kept while it waits. */
+/** What a look at the files says when it fails. */
+const NOT_HERE = { bytes: 0, here: false };
+
+/** The files as the screens show them once they are here. */
+const ready = (found: { bytes: number; here: boolean }): ParakeetFilesState | undefined =>
+  found.here ? { bytes: found.bytes, kind: 'ready' } : undefined;
+
 const progressOf = (files: ParakeetFilesState): number =>
   files.kind === 'downloading' || files.kind === 'waiting' ? files.progress : 0;
 
@@ -217,15 +224,16 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
   };
 
   const settle = async (mine: number) => {
-    const found = await port.files().catch(() => ({ bytes: 0, here: false }));
+    const found = await port.files().catch(() => NOT_HERE);
     // Stopped while the files were looked at (a delete, the other recogniser).
     if (mine !== current) {
       return;
     }
     set({
-      files: found.here
-        ? { bytes: found.bytes, kind: 'ready' }
-        : { kind: 'failed', message: 'Not every file of the speech model arrived.' },
+      files: ready(found) ?? {
+        kind: 'failed',
+        message: 'Not every file of the speech model arrived.',
+      },
     });
     await apply();
     // The Neural Engine prepares a new download once, for half a minute:
@@ -361,9 +369,9 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
           ...reading(told ? kept.recogniser : undefined),
         };
         put({ files: state.files, on: choice.on, ...reading(choice.recogniser) });
-        const found = await port.files().catch(() => ({ bytes: 0, here: false }));
-        if (found.here) {
-          set({ files: { bytes: found.bytes, kind: 'ready' } });
+        const found = ready(await port.files().catch(() => NOT_HERE));
+        if (found !== undefined) {
+          set({ files: found });
         } else if (choice.download !== undefined && choice.on) {
           // Asked for and not here: an unfinished download, or a purged cache.
           void begin();
@@ -402,14 +410,17 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
       starting(async () => choice.download !== undefined && state.files.kind !== 'ready'),
     setOn: (on) =>
       inTurn(async () => {
-        if (!on) {
+        if (on) {
+          await remember({ ...choice, on: true });
+        } else if (state.files.kind === 'ready') {
+          // Files that are here stay asked for: a purged cache fetches them again.
+          await remember({ ...choice, on: false });
+        } else {
           stop();
           await remember({ on: false, ...reading(choice.recogniser) });
-          if (state.files.kind !== 'ready') {
-            set({ files: { kind: 'absent' } });
-          }
-        } else {
-          await remember({ ...choice, on: true });
+          // A download that ended just now brought them, and its own look
+          // at them was dropped with the stop.
+          set({ files: ready(await port.files().catch(() => NOT_HERE)) ?? { kind: 'absent' } });
         }
         set({ on });
         await apply();
@@ -419,17 +430,16 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
         if (name === (state.recogniser ?? 'parakeet') || !(await tell(name))) {
           return;
         }
-        const found = await port.files().catch(() => ({ bytes: 0, here: false }));
+        const found = await port.files().catch(() => NOT_HERE);
         // In one step, after the last wait: a download under way was the
         // other recogniser's, also one the network started again meanwhile.
         stop();
         paused = false;
-        put({
-          files: found.here ? { bytes: found.bytes, kind: 'ready' } : { kind: 'absent' },
-          on: state.on,
-          ...reading(name),
-        });
-        await remember({ on: choice.on, ...reading(name) });
+        put({ files: ready(found) ?? { kind: 'absent' }, on: state.on, ...reading(name) });
+        // Files that are here stay asked for, over Wi-Fi: mobile data was
+        // allowed for one download, of the other recogniser.
+        const kept: ParakeetChoice = { on: choice.on, ...reading(name) };
+        await remember(found.here ? { ...kept, download: 'wifi' } : kept);
         await apply();
       }),
     subscribe,

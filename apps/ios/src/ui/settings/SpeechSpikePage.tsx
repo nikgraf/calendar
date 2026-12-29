@@ -330,7 +330,11 @@ export function SpeechSpikePage() {
               ) : null}
               <Footer>
                 Error rate over the sheet’s words; places and full names written right with case and
-                accents folded. Parakeet by NVIDIA (CC BY 4.0), through FluidAudio (Apache 2.0).
+                accents folded.{' '}
+                {report.options.version === 'cohere'
+                  ? 'Cohere Transcribe 2.0 Nano (Apache 2.0)'
+                  : 'Parakeet by NVIDIA (CC BY 4.0)'}
+                , through FluidAudio (Apache 2.0).
               </Footer>
             </>
           }

@@ -124,7 +124,14 @@ const choosingPort = (start: {
       here.clear();
     },
   };
-  return { ...fake, has: (name: PhraseRecogniser) => here.has(name), port, told };
+  return {
+    ...fake,
+    has: (name: PhraseRecogniser) => here.has(name),
+    port,
+    /** iOS empties the caches, where the files live. */
+    purge: () => here.clear(),
+    told,
+  };
 };
 
 type Held = 'files' | 'recogniser' | 'writeChoice';
@@ -406,8 +413,66 @@ describe('createParakeetStore', () => {
     // Back to Parakeet: its files never left.
     await store.setRecogniser('parakeet');
     expect(store.getState()).toEqual({ files: { bytes: 609_000_000, kind: 'ready' }, on: true });
-    expect(fake.choice()).toEqual({ on: true });
+    expect(fake.choice()).toEqual({ download: 'wifi', on: true });
     expect(fake.told).toEqual(['parakeet', 'cohere', 'parakeet']);
+  });
+
+  it('fetches the files again after a purge, also after a look at the other recogniser', async () => {
+    const fake = choosingPort({ choice: { download: 'any', on: true }, here: ['parakeet'] });
+    const store = createParakeetStore({ port: fake.port, supported: true });
+    await store.boot();
+    await store.setRecogniser('cohere');
+    // Nobody asked for Cohere's files: nothing to fetch again.
+    expect(fake.choice()).toEqual({ on: true, recogniser: 'cohere' });
+    await store.setRecogniser('parakeet');
+    // Parakeet's are here, so they stay asked for. Mobile data was allowed
+    // for one download, not for the ones after a flip.
+    expect(fake.choice()).toEqual({ download: 'wifi', on: true });
+    await store.setOn(false);
+    expect(fake.choice()).toEqual({ download: 'wifi', on: false });
+    await store.setOn(true);
+    expect(fake.choice()).toEqual({ download: 'wifi', on: true });
+
+    fake.purge();
+    const next = createParakeetStore({ port: fake.port, supported: true });
+    await next.boot();
+    expect(next.getState().files.kind).toBe('downloading');
+    expect(fake.downloads()).toBe(1);
+  });
+
+  it('forgets the download with the switch off while the files are not here', async () => {
+    const fake = choosingPort({});
+    const store = createParakeetStore({ port: fake.port, supported: true });
+    await store.boot();
+    void store.download('wifi');
+    await settle();
+    await store.setOn(false);
+    expect(fake.choice()).toEqual({ on: false });
+    await store.setOn(true);
+    const next = createParakeetStore({ port: fake.port, supported: true });
+    await next.boot();
+    expect(next.getState().files.kind).toBe('absent');
+    expect(fake.downloads()).toBe(1);
+  });
+
+  it('says the files are here when the switch goes off as their download lands', async () => {
+    const fake = choosingPort({});
+    const held = holding(fake.port);
+    const store = createParakeetStore({ port: held.port, supported: true });
+    await store.boot();
+    void store.download('wifi');
+    await settle();
+    // The download ends, and the look at its files is still out.
+    held.hold('files');
+    fake.land(true);
+    await settle();
+    void store.setOn(false);
+    await settle();
+    held.hold(undefined);
+    held.release();
+    await settle();
+    expect(store.getState()).toEqual({ files: { bytes: 609_000_000, kind: 'ready' }, on: false });
+    expect(fake.uses.at(-1)).toBe('false []');
   });
 
   it('reads with Cohere again after a launch, through the switch and a delete', async () => {

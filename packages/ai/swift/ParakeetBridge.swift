@@ -116,7 +116,7 @@ actor ParakeetEngine {
   static let shared = ParakeetEngine()
 
   /// The Hugging Face commits the measurements ran (#378; Cohere's: the
-  /// bench README's "Other recognisers").
+  /// bench README's "Another recogniser").
   private static let pins = [
     "FluidInference/parakeet-ultra-coreml": "95eaa59a39d4394f047a4dc5cce480388a60d1b6",
     "FluidInference/parakeet-ctc-110m-coreml": "accdafd8cf8a2ff1cabe3c11e54416b405d409aa",
