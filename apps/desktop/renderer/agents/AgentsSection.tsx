@@ -33,6 +33,7 @@ import { CommandLinkLine } from './CommandLinkLine.tsx';
 import { useAgentsLoad } from './useAgentsState.ts';
 import { TEXT_LINK_CLASS } from '../ui/buttonStyles.ts';
 import { FIELD_CLASS } from '../ui/fieldStyles.ts';
+import { firstClick } from '../ui/firstClick.ts';
 
 const SELECT = 'w-44 shrink-0 rounded-md bg-fill px-1.5 py-1 text-xs';
 const DEFAULT = '__default__';
@@ -95,7 +96,12 @@ const useArmed = (): boolean => {
 function TokenDone({ onDone }: { onDone: () => void }) {
   const armed = useArmed();
   return (
-    <Button className="mt-3" data-testid="agent-token-done" disabled={!armed} onClick={onDone}>
+    <Button
+      className="mt-3"
+      data-testid="agent-token-done"
+      disabled={!armed}
+      onClick={firstClick(onDone)}
+    >
       Done
     </Button>
   );
@@ -640,7 +646,8 @@ export function AgentsSection() {
  * Decline / Approve for one waiting request, inert for ARM_DELAY_MS after
  * it mounts — as in the approval dialog. Keyed by the whole list and the
  * tokens shown above it: when one of either leaves and a request slides up,
- * the second click of a double click lands on buttons that are not armed yet.
+ * the second click of a double click lands on buttons that are not armed yet,
+ * and `firstClick` ignores one that comes later.
  */
 function PendingChoice({
   busy,
@@ -654,13 +661,17 @@ function PendingChoice({
   const armed = useArmed();
   return (
     <div className="mt-2 flex gap-2">
-      <Button data-testid="agent-pending-decline" disabled={busy || !armed} onClick={onDecline}>
+      <Button
+        data-testid="agent-pending-decline"
+        disabled={busy || !armed}
+        onClick={firstClick(onDecline)}
+      >
         Decline
       </Button>
       <Button
         data-testid="agent-pending-approve"
         disabled={busy || !armed}
-        onClick={onApprove}
+        onClick={firstClick(onApprove)}
         variant="primary"
       >
         Approve

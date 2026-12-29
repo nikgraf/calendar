@@ -31,6 +31,22 @@ describe('makeDialogStack', () => {
     expect(dialogs.count()).toBe(0);
   });
 
+  it('Escape held down closes one dialog, and never reaches what is under the next', () => {
+    const window = new EventTarget();
+    const dialogs = makeDialogStack(window);
+    const closed: Array<string> = [];
+    dialogs.open(30, () => closed.push('next'));
+    const closeFirst = dialogs.open(30, () => {
+      closed.push('first');
+      closeFirst();
+    });
+    window.dispatchEvent(key('Escape'));
+    window.dispatchEvent(Object.assign(key('Escape'), { repeat: true }));
+    expect(closed).toEqual(['first']);
+    window.dispatchEvent(key('Escape'));
+    expect(closed).toEqual(['first', 'next']);
+  });
+
   it('the highest zIndex is on top whatever the order, then the last opened', () => {
     const window = new EventTarget();
     const dialogs = makeDialogStack(window);

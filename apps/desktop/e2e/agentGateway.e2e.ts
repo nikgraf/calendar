@@ -204,6 +204,12 @@ const click = (cdp: App['cdp'], selector: string) =>
 const requestArmed = (cdp: App['cdp']) =>
   cdp.waitUntil(($) => $.el<HTMLButtonElement>('[data-testid="agent-later"]')?.disabled === false);
 
+/** The second click of a double click whose first one brought up what is there now. */
+const secondClick = async (cdp: App['cdp'], at: { readonly x: number; readonly y: number }) => {
+  await cdp.mouse('mousePressed', at.x, at.y, 2);
+  await cdp.mouse('mouseReleased', at.x, at.y, 2);
+};
+
 const declineAll = async (cdp: App['cdp']) => {
   for (const request of (
     await cdp.evaluate((): Promise<{ pending: ReadonlyArray<{ id: string }> }> =>
@@ -783,21 +789,33 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     await cdp.pressReturn();
     expect(await cdp.evaluate(($, dialog: string) => $.text(dialog), DIALOG)).toContain('1 of 2');
 
-    // A double click on Later: the second click lands on the next request's.
+    // Later brings up the next request. Escape and a click beside it do
+    // nothing yet: sent from the page, so they come before its buttons do.
     const later = await cdp.locate('[data-testid="agent-later"]');
-    await cdp.click(later.x, later.y);
-    await cdp.waitUntil(
-      ($, dialog: string) => $.has(dialog) && !$.text(dialog).includes(' of '),
-      DIALOG,
-    );
-    const secondClick = async () => {
-      await cdp.mouse('mousePressed', later.x, later.y, 2);
-      await cdp.mouse('mouseReleased', later.x, later.y, 2);
-    };
-    await secondClick();
-    // Nor does a double click slower than the buttons take to come on.
+    const next = await cdp.evaluate(async ($, dialog: string) => {
+      const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+      $.el('[data-testid="agent-later"]')!.click();
+      await settled();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await settled();
+      const scrim = $.el(dialog)!
+        .closest('[role="dialog"]')!
+        .parentElement!.querySelector<HTMLButtonElement>(':scope > button')!;
+      scrim.click();
+      await settled();
+      return $.text(dialog);
+    }, DIALOG);
+    expect(next).toContain('Asked at');
+    expect(next).not.toContain(' of ');
+
+    // The second click of a slow double click, on Later or beside the
+    // dialog, and Escape still held down: not meant for this request either.
     await requestArmed(cdp);
-    await secondClick();
+    await secondClick(cdp, later);
+    await secondClick(cdp, { x: 8, y: 8 });
+    await cdp.evaluate(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', repeat: true }));
+    });
     expect(await cdp.evaluate(($, dialog: string) => $.has(dialog), DIALOG)).toBe(true);
 
     await declineAll(cdp);
@@ -834,6 +852,8 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
       await settings.waitUntil(
         ($) => $.el<HTMLButtonElement>('[data-testid="agent-pending-decline"]')?.disabled === false,
       );
+      // Nor can one slower than that.
+      await secondClick(settings, await settings.locate('[data-testid="agent-pending-approve"]'));
       await click(settings, '[data-testid="agent-pending-decline"]');
       // One approved, one declined — whichever the pane listed first.
       expect((await Promise.all([first, second])).map((result) => result.code).sort()).toEqual([
@@ -1007,6 +1027,8 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
       await click(cdp, '[data-testid="agent-token-done"]');
       expect(await shown()).toEqual([third]);
       await doneIsOn();
+      await secondClick(cdp, await cdp.locate('[data-testid="agent-token-done"]'));
+      expect(await shown()).toEqual([third]);
       await click(cdp, '[data-testid="agent-token-done"]');
       await cdp.waitUntil(($) => !$.has('[data-testid="agent-token-panel"]'));
       for (const name of [kept, typo]) {

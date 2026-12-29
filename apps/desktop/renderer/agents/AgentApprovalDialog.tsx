@@ -15,7 +15,8 @@ export const ARM_DELAY_MS = 700;
  * came up, neither answers it nor puts it aside unread. With every button
  * off as it opens, the focus goes to the panel, where Space and Return do
  * nothing: a title being typed must not press Later. `firstClick` is for a
- * double click slower than the delay.
+ * double click slower than the delay; `Dialog` does the same for a click
+ * beside it and for Escape held down.
  */
 function RequestDialog({
   onLater,

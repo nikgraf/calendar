@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 import { makeDialogStack } from './dialogStack.ts';
+import { firstClick } from './ui/firstClick.ts';
 import { FocusTrap } from './ui/FocusTrap.tsx';
 
 /** This window's open dialogs: only the topmost answers keys (dialogStack.ts). */
@@ -68,7 +69,8 @@ export function Dialog({
       <button
         aria-label="Close"
         className="absolute inset-0 cursor-default"
-        onClick={onClose}
+        // A double click closes one dialog, not the next one with it.
+        onClick={firstClick(onClose)}
         tabIndex={-1}
         type="button"
       />

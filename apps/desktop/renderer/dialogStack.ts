@@ -37,7 +37,10 @@ export const makeDialogStack = (target: KeyTarget) => {
         }
         if ('key' in event && event.key === 'Escape') {
           event.stopImmediatePropagation();
-          onEscape();
+          // Held down, it closes one dialog, not the next one with it.
+          if (!('repeat' in event && event.repeat === true)) {
+            onEscape();
+          }
         }
       };
       target.addEventListener('keydown', onKeyDown, true);
