@@ -181,6 +181,27 @@ describe('createParakeetStore', () => {
     expect(fake.downloads()).toBe(0);
   });
 
+  it('gives mobile data its half second each time it is offered', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const fake = fakePort({ path: MOBILE });
+    const store = createParakeetStore({ port: fake.port, supported: true });
+    await store.boot();
+    await store.download('wifi');
+    expect(store.getState().files).toMatchObject({ for: 'wifi', kind: 'waiting' });
+    // On Wi-Fi it goes on and fails; back on mobile data, Try Again is tapped twice.
+    fake.moveTo(WIFI);
+    await fake.finish(false);
+    expect(store.getState().files.kind).toBe('failed');
+    vi.advanceTimersByTime(MOBILE_OFFER_MS);
+    fake.moveTo(MOBILE);
+    await store.retry();
+    expect(store.getState().files).toMatchObject({ for: 'wifi', kind: 'waiting' });
+    vi.advanceTimersByTime(200);
+    void store.allowMobileData();
+    await tick();
+    expect(fake.choice()).toEqual({ download: 'wifi', on: true });
+  });
+
   it('picks up a download asked for at the last launch, and fetches again what a purge took', async () => {
     const fake = fakePort({ choice: { download: 'any', on: true } });
     const store = createParakeetStore({ port: fake.port, supported: true });
