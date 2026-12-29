@@ -1589,12 +1589,6 @@
     605
   ],
   "running": {
-    "065": {
-      "files": [
-        "apps/ios/src/ui/settings/DiagnosticsPage.tsx"
-      ],
-      "since": "2026-12-29T18:51:21.403Z"
-    },
     "066": {
       "files": [
         "apps/desktop/renderer/SettingsWindow.tsx",
