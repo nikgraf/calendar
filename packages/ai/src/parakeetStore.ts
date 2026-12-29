@@ -187,6 +187,12 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
   /** Cut by the background: goes on with `resume`. */
   let paused = false;
   let watching: (() => void) | undefined;
+  /**
+   * The recogniser is changing: the platform may read with the new one
+   * already while the download asked for is still the old one's, so none
+   * starts on its own until the change has settled.
+   */
+  let flipping = false;
 
   const apply = () =>
     port
@@ -304,30 +310,32 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
     }
   };
 
-  /** Follows the network while a download is asked for: waits, or goes on. */
-  const watch = () => {
-    if (watching !== undefined || port.network === undefined) {
+  /** The download asked for follows the network: it waits, or goes on. */
+  const follow = () => {
+    if (flipping || choice.download === undefined || state.files.kind === 'ready') {
       return;
     }
-    watching = port.network.subscribe(() => {
-      if (choice.download === undefined || state.files.kind === 'ready') {
-        return;
-      }
-      const waitFor = blockedBy();
-      if (waitFor !== undefined && state.files.kind === 'downloading') {
-        stop();
-        set({ files: { for: waitFor, kind: 'waiting', progress: progressOf(state.files) } });
-      } else if (waitFor === undefined && state.files.kind === 'waiting') {
-        void run();
-      } else if (
-        waitFor !== undefined &&
-        state.files.kind === 'waiting' &&
-        state.files.for !== waitFor
-      ) {
-        // Online now, on mobile data: it waits for Wi-Fi, and mobile data can be allowed.
-        set({ files: { ...state.files, for: waitFor } });
-      }
-    });
+    const waitFor = blockedBy();
+    if (waitFor !== undefined && state.files.kind === 'downloading') {
+      stop();
+      set({ files: { for: waitFor, kind: 'waiting', progress: progressOf(state.files) } });
+    } else if (waitFor === undefined && state.files.kind === 'waiting') {
+      void run();
+    } else if (
+      waitFor !== undefined &&
+      state.files.kind === 'waiting' &&
+      state.files.for !== waitFor
+    ) {
+      // Online now, on mobile data: it waits for Wi-Fi, and mobile data can be allowed.
+      set({ files: { ...state.files, for: waitFor } });
+    }
+  };
+
+  /** Follows the network while a download is asked for. */
+  const watch = () => {
+    if (watching === undefined && port.network !== undefined) {
+      watching = port.network.subscribe(follow);
+    }
   };
 
   /**
@@ -403,7 +411,7 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
         await apply();
       }),
     resume: () => {
-      if (paused && choice.download !== undefined) {
+      if (!flipping && paused && choice.download !== undefined) {
         void begin();
       }
     },
@@ -431,21 +439,31 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
       }),
     setRecogniser: (name) =>
       inTurn(async () => {
-        if (name === (state.recogniser ?? 'parakeet') || !(await tell(name))) {
+        if (name === (state.recogniser ?? 'parakeet')) {
           return;
         }
-        const found = await port.files().catch(() => NOT_HERE);
-        // In one step, after the last wait: a download under way was the
-        // other recogniser's, also one the network started again meanwhile.
-        stop();
-        paused = false;
-        put({ files: ready(found) ?? { kind: 'absent' }, on: state.on, ...reading(name) });
-        // Files that are here stay asked for while the switch is on, so a
-        // purged cache fetches them again. Over Wi-Fi: mobile data was
-        // allowed for one download, of the other recogniser.
-        const kept: ParakeetChoice = { on: choice.on, ...reading(name) };
-        await remember(found.here && choice.on ? { ...kept, download: 'wifi' } : kept);
-        await apply();
+        flipping = true;
+        try {
+          if (!(await tell(name))) {
+            return;
+          }
+          const found = await port.files().catch(() => NOT_HERE);
+          // In one step, after the last wait: a download under way was the
+          // other recogniser's.
+          stop();
+          paused = false;
+          put({ files: ready(found) ?? { kind: 'absent' }, on: state.on, ...reading(name) });
+          // Files that are here stay asked for while the switch is on, so a
+          // purged cache fetches them again. Over Wi-Fi: mobile data was
+          // allowed for one download, of the other recogniser.
+          const kept: ParakeetChoice = { on: choice.on, ...reading(name) };
+          await remember(found.here && choice.on ? { ...kept, download: 'wifi' } : kept);
+          await apply();
+        } finally {
+          flipping = false;
+          // The network may have moved meanwhile, for a change that did not happen.
+          follow();
+        }
       }),
     subscribe,
     vocabulary: async (next, nextPeople = []) => {

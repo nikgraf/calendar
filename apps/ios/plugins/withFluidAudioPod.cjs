@@ -26,21 +26,42 @@ const PACKAGE_NAME = `    # FluidAudio's \`package\` access needs a package name
       end
     end`;
 
+const POD = /^[ \t]*pod 'FluidAudio'.*$/m;
+const FLAG = '-package-name FluidAudio';
+
+const need = (contents, anchor) => {
+  if (!contents.includes(anchor)) {
+    throw new Error(`withFluidAudioPod: no "${anchor}" line in the Podfile`);
+  }
+};
+
+/**
+ * The Podfile with the pod at this pin and the flag on its target. A
+ * Podfile that has the pod already (`expo prebuild` without `--clean`
+ * keeps the one it wrote before) gets its line moved to this pin: left
+ * alone, it would keep building the old release.
+ */
+const pinned = (contents) => {
+  let next = contents;
+  if (POD.test(next)) {
+    next = next.replace(POD, () => LINE);
+  } else {
+    need(next, ANCHOR);
+    next = next.replace(
+      ANCHOR,
+      () => `${ANCHOR}\n  # FluidAudio from git, pinned (plugins/withFluidAudioPod.cjs).\n${LINE}`,
+    );
+  }
+  if (!next.includes(FLAG)) {
+    need(next, POST_INSTALL);
+    next = next.replace(POST_INSTALL, () => `${POST_INSTALL}\n${PACKAGE_NAME}`);
+  }
+  return next;
+};
+
 module.exports = (config) =>
   withPodfile(config, (podfile) => {
-    const { contents } = podfile.modResults;
-    if (!contents.includes("pod 'FluidAudio'")) {
-      for (const anchor of [ANCHOR, POST_INSTALL]) {
-        if (!contents.includes(anchor)) {
-          throw new Error(`withFluidAudioPod: no "${anchor}" line in the Podfile`);
-        }
-      }
-      podfile.modResults.contents = contents
-        .replace(
-          ANCHOR,
-          `${ANCHOR}\n  # FluidAudio from git, pinned (plugins/withFluidAudioPod.cjs).\n${LINE}`,
-        )
-        .replace(POST_INSTALL, `${POST_INSTALL}\n${PACKAGE_NAME}`);
-    }
+    podfile.modResults.contents = pinned(podfile.modResults.contents);
     return podfile;
   });
+module.exports.pinned = pinned;

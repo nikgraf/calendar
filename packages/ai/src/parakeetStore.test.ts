@@ -103,8 +103,12 @@ const fakePort = (
 const choosingPort = (start: {
   choice?: ParakeetChoice;
   here?: ReadonlyArray<PhraseRecogniser>;
+  path?: NetworkReading;
 }) => {
-  const fake = fakePort(start.choice === undefined ? {} : { choice: start.choice });
+  const fake = fakePort({
+    ...(start.choice === undefined ? {} : { choice: start.choice }),
+    ...(start.path === undefined ? {} : { path: start.path }),
+  });
   const here = new Set<PhraseRecogniser>(start.here);
   const told: Array<PhraseRecogniser> = [];
   let reads: PhraseRecogniser = 'parakeet';
@@ -465,6 +469,61 @@ describe('createParakeetStore', () => {
     await store.boot();
     expect(store.getState()).toEqual({ files: { kind: 'absent' }, on: true });
     expect(fake.downloads()).toBe(0);
+  });
+
+  it('starts no download when the network comes back while the recogniser changes', async () => {
+    // Parakeet's download waits for Wi-Fi.
+    const fake = choosingPort({ choice: { download: 'wifi', on: true }, path: MOBILE });
+    const held = holding(fake.port);
+    const store = createParakeetStore({ port: held.port, supported: true });
+    await store.boot();
+    expect(store.getState().files).toEqual({ for: 'wifi', kind: 'waiting', progress: 0 });
+    // The platform reads with Cohere already, and the store has not settled yet.
+    held.hold('recogniser');
+    void store.setRecogniser('cohere');
+    await settle();
+    fake.moveTo(WIFI);
+    await settle();
+    held.hold(undefined);
+    held.release();
+    await settle();
+    // Nobody asked for Cohere's files: Parakeet's request does not fetch them.
+    expect(fake.downloads()).toBe(0);
+    expect(store.getState()).toEqual({ files: { kind: 'absent' }, on: true, recogniser: 'cohere' });
+    // Nor does Wi-Fi coming back later.
+    fake.moveTo(MOBILE);
+    fake.moveTo(WIFI);
+    await settle();
+    expect(fake.downloads()).toBe(0);
+  });
+
+  it('goes on with the download when the network came back during a change that failed', async () => {
+    const fake = choosingPort({ choice: { download: 'wifi', on: true }, path: MOBILE });
+    const held = holding(fake.port);
+    // The platform refuses Cohere, after a while.
+    const port: ParakeetPort = {
+      ...held.port,
+      recogniser: async (name) => {
+        await held.port.recogniser?.(name);
+        if (name === 'cohere') {
+          throw new Error('refused');
+        }
+      },
+    };
+    const store = createParakeetStore({ port, supported: true });
+    await store.boot();
+    held.hold('recogniser');
+    void store.setRecogniser('cohere');
+    await settle();
+    fake.moveTo(WIFI);
+    await settle();
+    expect(fake.downloads()).toBe(0);
+    held.hold(undefined);
+    held.release();
+    await settle();
+    // Parakeet still reads, and its download was asked for: it runs now.
+    expect(fake.downloads()).toBe(1);
+    expect(store.getState()).toEqual({ files: { kind: 'downloading', progress: 0 }, on: true });
   });
 
   it('forgets the download with the switch off while the files are not here', async () => {
