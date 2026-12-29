@@ -34,12 +34,12 @@ describe('built website', () => {
     }
   });
 
-  it('inlines the theme script on every page and the demo script only on the homepage', () => {
+  it('inlines the theme script everywhere and the demo and beta download only on the homepage', () => {
     for (const html of [home, imprint, notFound, privacy]) {
       expect(html).toMatch(/^<!doctype html><html lang="en">/i);
       expect(html).toMatch(/<link rel="stylesheet" href="\/assets\/[^"]+\.css">/);
       expect(html).toContain('name="viewport"');
-      expect(html.match(/<script/g)).toHaveLength(html === home ? 2 : 1);
+      expect(html.match(/<script/g)).toHaveLength(html === home ? 3 : 1);
       expect(html).not.toMatch(/<script[^>]*\ssrc=/);
       const script = html.indexOf('maytide-theme');
       expect(script).toBeGreaterThan(-1);
@@ -67,7 +67,7 @@ describe('built website', () => {
     for (const id of ['ai', 'features', 'privacy', 'roadmap', 'download']) {
       expect(home).toContain(`id="${id}"`);
     }
-    expect(home).toContain('Download for macOS');
+    expect(home).toContain('Download Mac beta');
     expect(home).toContain('href="/privacy"');
     expect(home).toContain('<link rel="canonical" href="https://maytide.app/">');
   });
@@ -78,8 +78,7 @@ describe('built website', () => {
     }
     // Platforms the apps are not on yet point at the roadmap.
     expect(home).toContain('Linux is <a');
-    expect(home.match(/ is <a [^>]*href="\/#roadmap"/g)).toHaveLength(3);
-    expect(home).toContain('Try it on iPhone');
+    expect(home.match(/ is <a [^>]*href="\/#roadmap"/g)).toHaveLength(6);
   });
 
   it('explains on-device processing and the optional model server in the privacy section', () => {
@@ -157,10 +156,22 @@ describe('built website', () => {
     }
   });
 
-  it('says the apps are in private testing instead of linking the download section to itself', () => {
+  it('links the hero and download section to the rolling Mac beta on every platform', () => {
+    const hero = home.slice(home.indexOf('<main'), home.indexOf('id="ai"'));
     const band = home.slice(home.indexOf('id="download"'));
     const section = band.slice(0, band.indexOf('</section>'));
-    expect(section).toContain('private testing');
+    for (const area of [hero, section]) {
+      const groups = area.split('data-for="').slice(1);
+      expect(groups).toHaveLength(5);
+      for (const group of groups) {
+        expect(group).toContain('href="https://github.com/nikgraf/calendar/releases/tag/beta"');
+        expect(group).toContain('Download Mac beta');
+      }
+    }
+    expect(hero).toContain('href="/#download">iPhone details</a>');
+    expect(section).toContain('Apple silicon');
+    expect(section).toContain('macOS 27');
+    expect(section).toContain('iPhone app is in private testing');
     expect(section).not.toContain('href="/#download"');
   });
 
@@ -173,7 +184,7 @@ describe('built website', () => {
     // Android's group falls back to the Mac as its one button, under the note.
     const android = band.slice(band.indexOf('data-for="android"'));
     expect(android).toContain('Android is <a');
-    expect(android).toContain('Download for macOS');
+    expect(android).toContain('Download Mac beta');
     expect(band).toContain('text-on-primary/70');
     // The roadmap link in the band's note stays light on the ink.
     expect(android).toMatch(/<a class="text-on-primary underline[^"]*" href="\/#roadmap"/);
@@ -182,7 +193,7 @@ describe('built website', () => {
     // Above the band, the iPhone button still leads down to it.
     const hero = renderToStaticMarkup(<DownloadActions releases={{ mac }} />);
     expect(hero).toContain('href="/#download"');
-    expect(hero).toContain('Get it for iPhone');
+    expect(hero).toContain('iPhone details');
   });
 
   it('leads from a page that does not exist back to the front page', () => {

@@ -91,6 +91,10 @@ body {
 .cta-group {
   display: none;
 }
+.cta-group a[aria-busy='true'] {
+  cursor: progress;
+  opacity: 0.75;
+}
 .cta-group[data-for='mac'] {
   display: flex;
 }

@@ -20,26 +20,29 @@ const groupsFor = (
   /** A platform on the roadmap, not served yet: named in a note above the buttons. */
   upcoming?: string;
 }> => {
-  const mac = { href: releases.mac, label: 'Download for macOS' };
-  const iphone = { href: releases.iphone, label: 'Get it for iPhone' };
+  const mac = { href: releases.mac, label: 'Download Mac beta' };
+  const iphone = {
+    href: releases.iphone,
+    label: releases.iphone ? 'Get it for iPhone' : 'iPhone details',
+  };
   return [
     { platform: 'mac', primary: mac, secondary: iphone },
     { platform: 'ios', primary: iphone, secondary: mac },
     {
       platform: 'windows',
-      primary: { ...mac, label: 'Try it on macOS' },
+      primary: mac,
       secondary: iphone,
       upcoming: 'Windows',
     },
     {
       platform: 'linux',
-      primary: { ...mac, label: 'Try it on macOS' },
+      primary: mac,
       secondary: iphone,
       upcoming: 'Linux',
     },
     {
       platform: 'android',
-      primary: { ...iphone, label: 'Try it on iPhone' },
+      primary: iphone,
       secondary: mac,
       upcoming: 'Android',
     },

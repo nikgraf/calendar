@@ -86,10 +86,9 @@ The first three items wait on others, so they start first.
       and an endpoint of our own for licences needs its sentence
       there. With it on the website: the prices, terms of sale and how
       to get a refund.
-- [ ] Public downloads — `releases` in `apps/web/src/links.ts` is empty,
-      so the website says the apps are in private testing. The Mac's
-      link to the latest release and the App Store's link, each once it
-      exists. Downloads are not counted (`docs/decisions.md` →
+- [ ] Public downloads — replace the Mac beta with the stable release
+      and add the iPhone App Store link as each becomes available.
+      The website does not count downloads (`docs/decisions.md` →
       "maytide.app on Cloudflare").
 - [ ] A free public beta before 1.0 (proposed, not decided; no PR of its
       own) — four to eight weeks on other people's accounts, where sync

@@ -240,7 +240,7 @@ export function HomePage() {
 
       <section className="bg-primary text-on-primary" id="download">
         <div className={`${container} flex flex-wrap items-center justify-between gap-8 py-20`}>
-          <div className="flex min-w-0 flex-col gap-2.5">
+          <div className="flex max-w-[680px] min-w-0 flex-col gap-2.5">
             {/* The band inverts with the scheme, so its lockup swaps the other way. */}
             <ThemePicture
               alt=""
@@ -252,20 +252,19 @@ export function HomePage() {
               width={153}
             />
             <h2 className="m-0 text-[clamp(26px,2.8vw,34px)] leading-[1.15] font-semibold tracking-[-0.02em]">
-              Get Maytide for macOS and iPhone
+              Try Maytide Beta for Mac
             </h2>
             <p className="m-0 text-on-primary/70">
-              On the iPhone the AI features need one with 8 GB of memory, for the Assistant’s model.
-              Everything else works without them.
+              Requires a Mac with Apple silicon and macOS 27 or later. Unzip Maytide Beta and move
+              it to Applications before opening it.
             </p>
+            {!releases.iphone && (
+              <p className="m-0 text-on-primary/70">
+                The iPhone app is in private testing. Its AI features require 8 GB of memory.
+              </p>
+            )}
           </div>
-          {releases.mac || releases.iphone ? (
-            <DownloadActions tone="inverted" />
-          ) : (
-            <p className="m-0 max-w-[360px] rounded-control border border-on-primary/40 px-5 py-3 text-on-primary">
-              Maytide is in private testing on macOS and iPhone. Public downloads will be here.
-            </p>
-          )}
+          <DownloadActions tone="inverted" />
         </div>
       </section>
     </>

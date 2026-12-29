@@ -763,6 +763,11 @@ These choices still shape Maytide. For how they work, see the
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
   this repo. Use the root privacy notice so the published copy can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.
+- **Mac beta on the website** (2026-12-29, #589). Offer the current ZIP
+  from the rolling release. Pinned builds disappear after two updates and
+  the site deploys independently. Look up the ZIP only on click so a
+  page visit stays between the visitor and Cloudflare. The release page
+  works on its own if the lookup fails. The iPhone app stays in private testing.
 - **Homepage demo** (2026-12-28, #589). Show an iPhone dictation through
   to the saved dinner on the Mac. Use real app captures so the controls
   stay recognizable. A drawn editor drifted from the app and the unedited

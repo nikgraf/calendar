@@ -274,6 +274,12 @@ date.
 for `/privacy`, [links.ts](../apps/web/src/links.ts) for downloads and the
 [brand sources](../brand/README.md) for shared styles.
 
+The Mac beta buttons link to the rolling GitHub release. On a regular click,
+[beta.js](../apps/web/src/inline/beta.js) checks GitHub for the newest uploaded
+Apple silicon beta ZIP and starts the download. With JavaScript off or if the
+lookup fails, the link opens the release page. Keep the filename pattern in
+sync with [desktopRelease.ts](../scripts/desktopRelease.ts).
+
 ```sh
 pnpm --filter @calendar/web dev
 pnpm --filter @calendar/web build
