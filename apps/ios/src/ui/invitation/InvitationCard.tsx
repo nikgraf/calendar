@@ -103,6 +103,7 @@ export function InvitationCard({
               {/* Its lines together; the row's gap is between them and the answers. */}
               <View>
                 <Full
+                  busy={busy}
                   invitation={invitation}
                   onOpen={onOpen}
                   onShowDay={() => onShowDay(eventStartDay(invitation.event, timeZone), invitation)}
@@ -196,6 +197,7 @@ export function InvitationCard({
         </Pressable>
       ) : (
         <Full
+          busy={busy}
           invitation={current}
           onOpen={onOpen}
           onShowDay={() => onShowDay(day, current)}
@@ -259,13 +261,19 @@ function Answers({
   ) : null;
 }
 
-/** One invitation in full: its title (opens it), who sent it and when, what it collides with, "Show day". */
+/**
+ * One invitation in full: its title (opens it), who sent it and when, what
+ * it collides with, "Show day". Both are off with the answers (`busy`):
+ * drawn after a short card, they come up where its answers were.
+ */
 function Full({
+  busy,
   invitation,
   onOpen,
   onShowDay,
   timeZone,
 }: {
+  busy: boolean;
   invitation: Invitation;
   onOpen: (invitation: Invitation) => void;
   onShowDay: () => void;
@@ -275,7 +283,7 @@ function Full({
   const overlap = overlapLine(invitation.overlaps);
   return (
     <>
-      <Pressable accessibilityRole="button" onPress={() => onOpen(invitation)}>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => onOpen(invitation)}>
         <Text
           maxFontSizeMultiplier={BOX_FONT_SCALE}
           numberOfLines={2}
@@ -294,6 +302,7 @@ function Full({
         </Text>
         <Pressable
           accessibilityRole="button"
+          disabled={busy}
           hitSlop={10}
           onPress={onShowDay}
           testID="invitation-show-day"
