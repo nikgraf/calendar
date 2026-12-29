@@ -194,15 +194,28 @@ export const birthdayPeopleRows = (
     );
 };
 
-/** "March 16", or "Mar 16" where a list has no room — a birthday's month and day. */
+/** The days each month has in a leap year: Feb 29 is a birthday. */
+const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/**
+ * "March 16", or "Mar 16" where a list has no room — a birthday's month
+ * and day. "Unknown date" for a date no calendar has: a stored exception
+ * takes any number for both, and a list must still show it to be reset.
+ */
 export const birthdayMonthDay = (
   record: { readonly day: number; readonly month: number },
   month: 'long' | 'short' = 'long',
-): string =>
+): string => {
+  const days = DAYS_IN_MONTH[record.month - 1];
+  if (days === undefined || !Number.isInteger(record.day) || record.day < 1 || record.day > days) {
+    return 'Unknown date';
+  }
   // Through a PlainDate in a leap year: the polyfill cannot localise a
   // PlainMonthDay ("cannot format PlainMonthDay with calendar iso8601"),
   // and 2000 keeps Feb 29 formattable.
-  Temporal.PlainDate.from({ day: record.day, month: record.month, year: 2000 }).toLocaleString(
-    'en-US',
-    { day: 'numeric', month },
-  );
+  return Temporal.PlainDate.from({
+    day: record.day,
+    month: record.month,
+    year: 2000,
+  }).toLocaleString('en-US', { day: 'numeric', month });
+};

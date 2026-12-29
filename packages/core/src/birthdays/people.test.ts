@@ -166,4 +166,18 @@ describe('birthdayMonthDay', () => {
     expect(birthdayMonthDay({ day: 29, month: 2 })).toBe('February 29');
     expect(birthdayMonthDay({ day: 16, month: 3 }, 'short')).toBe('Mar 16');
   });
+
+  it('says so for a date no calendar has, as a stored exception may carry', () => {
+    // The settings file takes any number for an exception's month and day.
+    for (const date of [
+      { day: 0, month: 0 },
+      { day: 16, month: 13 },
+      { day: 31, month: 2 },
+      { day: 1.5, month: 3 },
+      { day: -1, month: 3 },
+    ]) {
+      expect(birthdayMonthDay(date)).toBe('Unknown date');
+      expect(birthdayMonthDay(date, 'short')).toBe('Unknown date');
+    }
+  });
 });
