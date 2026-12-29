@@ -160,7 +160,12 @@ export function EventDetailSheet({
         <SheetButton label="Edit" onPress={() => onEdit(event)} primary testID="event-edit" />
       </View>
       <ScrollView>
-        <View pointerEvents={answered.busy ? 'none' : 'auto'} style={styles.content}>
+        {/* A view of its own throughout: one that comes and goes takes the map off and on. */}
+        <View
+          collapsable={false}
+          pointerEvents={answered.busy ? 'none' : 'auto'}
+          style={styles.content}
+        >
           <Text selectable style={styles.title} testID="event-detail-title">
             {title}
           </Text>
