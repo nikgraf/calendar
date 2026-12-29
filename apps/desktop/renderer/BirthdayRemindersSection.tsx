@@ -98,7 +98,7 @@ function PeopleList({
 }) {
   const searching = query.trim() !== '';
   return (
-    <div className="flex shrink-0 flex-col gap-0.5 border-b border-hairline p-2 @[26rem]:w-40 @[26rem]:border-r @[26rem]:border-b-0">
+    <div className="flex shrink-0 flex-col gap-0.5 border-b border-hairline p-2 @[26rem]:w-44 @[26rem]:border-r @[26rem]:border-b-0">
       <input
         aria-label="Search contacts"
         className="mb-1 w-full rounded-control border-0 bg-fill px-2 py-1 text-sm text-ink placeholder:text-ink-secondary"
@@ -126,7 +126,8 @@ function PeopleList({
                 />
               ) : (
                 <ListRow
-                  detail="No birthday"
+                  // Short: the name beside it is what the row is read for.
+                  detail="No date"
                   key={`w:${row.contact.id}`}
                   name={row.contact.displayName}
                   onSelect={() => onSelect({ id: row.contact.id, kind: 'without' })}

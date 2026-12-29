@@ -291,7 +291,7 @@ describe('contact birthdays', () => {
 
     // A contact no address book gives a birthday: why, and the way to Google Contacts.
     await search('tom');
-    await expect.poll(names, { timeout: 10_000 }).toEqual(['Tom BrandtNo birthday']);
+    await expect.poll(names, { timeout: 10_000 }).toEqual(['Tom BrandtNo date']);
     await page.evaluate(($) => $.el('[data-testid="birthday-person"]')?.click());
     await page.waitUntil(($) => $.has('[data-testid="birthday-without"]'));
     expect(await page.evaluate(($) => $.text('[data-testid="birthday-detail-title"]'))).toBe(

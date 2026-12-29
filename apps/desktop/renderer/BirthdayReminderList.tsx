@@ -175,7 +175,8 @@ function CustomLeadFields({
         <option value="days">days</option>
         <option value="weeks">weeks</option>
       </select>
-      <span className="text-ink-secondary">before</span>
+      {/* Left out where Set and Cancel would not fit beside it: the rows around say it. */}
+      <span className="text-ink-secondary @max-[18rem]:hidden">before</span>
       <Button disabled={lead === null || refused} onClick={set} size="xs">
         Set
       </Button>
