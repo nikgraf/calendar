@@ -1,16 +1,15 @@
 # Hook checks
 
-**145 of 191 files with React state are checked at their current version.** Updated 2026-12-29 22:14 UTC.
+**147 of 192 files with React state are checked at their current version.** Updated 2026-12-29 22:51 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-Nothing.
+- **069**: `CalendarApp.tsx` (since 2026-12-29 22:51 UTC)
 
 ## Pull requests waiting for you
 
-- [#605](https://github.com/nikgraf/calendar/pull/605) A resting mouse no longer changes which guest or time zone Enter picks on the Mac
 - [#604](https://github.com/nikgraf/calendar/pull/604) A double tap on Download no longer fetches a model over mobile data
 
 ## Rare bugs and open questions, your call
@@ -111,7 +110,7 @@ Nothing.
 - `LocationsSection.tsx`: Clear location cache says nothing when it fails: the button just comes back. That takes a local database that cannot be written, and pressing it again retries. The fix is to show the error under the button, a few lines. ([report](reports/066.md))
 - `LessonBanner.tsx`: In the Create lesson, after the phrases model's download failed and with the speech model never asked for, a double tap on Try Again can also press Download Speech Model, which comes up partly in the same place: 712 MB are then fetched, over Wi-Fi only. Turning the speech model off in Settings › Dictation stops it. The fix is to ignore a tap in that button's first half second, as #604 does for mobile data. ([report](reports/067.md))
 
-## Checked (145)
+## Checked (147)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -149,6 +148,7 @@ Nothing.
 | `apps/desktop/renderer/settingsCode/useQrCamera.ts` | [fixed](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
 | `packages/app-state/src/createdItem.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/assistantRuntime.ts` | [rare bug](reports/037.md) | 2026-12-28 | `9193e479` |  |
+| `apps/ios/src/ui/settings/DictationLanguagePage.tsx` | checked by its PR | | | [#601](https://github.com/nikgraf/calendar/pull/601) |
 | `apps/ios/src/ui/settings/MirrorEditSheet.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/ios/src/ui/settings/ModelChoiceSection.tsx` | [fixed](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
@@ -159,7 +159,7 @@ Nothing.
 | `apps/desktop/renderer/calendars/CalendarDialogs.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/SettingsFileSection.tsx` | [rare bug](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
 | `apps/desktop/renderer/ui/Popover.tsx` | [correct](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
-| `apps/ios/src/parakeetRuntime.ts` | checked by its PR | | | [#594](https://github.com/nikgraf/calendar/pull/594) |
+| `apps/ios/src/parakeetRuntime.ts` | checked by its PR | | | [#601](https://github.com/nikgraf/calendar/pull/601) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/loaded.ts` | [correct](reports/047.md) | 2026-12-28 | `cceb4c09` |  |
 | `apps/desktop/renderer/calendar/assistant/MicButton.tsx` | [fixed](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
@@ -190,7 +190,6 @@ Nothing.
 | `apps/desktop/renderer/ai/parakeetModel.ts` | checked by its PR | | | [#594](https://github.com/nikgraf/calendar/pull/594) |
 | `apps/desktop/renderer/AssistantSessionsSection.tsx` | [rare bug](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
 | `apps/desktop/renderer/calendar/AllDayLane.tsx` | [fixed](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
-| `apps/ios/src/ui/settings/DictationPage.tsx` | checked by its PR | | | [#594](https://github.com/nikgraf/calendar/pull/594) |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/AppleCalendarSection.tsx` | [fixed](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
 | `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | [fixed](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
@@ -209,10 +208,11 @@ Nothing.
 | `apps/desktop/renderer/calendar/panel/EventInspector.tsx` | [fixed](reports/063.md) | 2026-12-29 | `81b6256d` | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/desktop/renderer/SettingsWindow.tsx` | [correct](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/ios/src/ui/lesson/LessonFrame.tsx` | [correct](reports/067.md) | 2026-12-29 | `3d869da8` |  |
-| `apps/desktop/renderer/BirthdayRemindersSection.tsx` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
+| `apps/desktop/renderer/BirthdayRemindersSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | [correct](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/CalendarPage.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
+| `apps/ios/src/ui/settings/DictationPage.tsx` | checked by its PR | | | [#601](https://github.com/nikgraf/calendar/pull/601) |
 | `apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx` | [nothing to model](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/ios/src/ui/EventDetailSheet.tsx` | checked by its PR | | | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -221,7 +221,7 @@ Nothing.
 | `apps/desktop/renderer/calendar/TaskDoneToggle.tsx` | [fixed](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/ios/src/ui/settings/NewCalendarRow.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/calendar/gridAnchor.ts` | [correct](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
-| `apps/desktop/renderer/TimeZonesSection.tsx` | [fixed](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
+| `apps/desktop/renderer/TimeZonesSection.tsx` | checked by its PR | | | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/ios/src/ui/settings/PrPreviewPage.tsx` | [correct](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/TimeZonePickerSheet.tsx` | [correct](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/TimeZonesPage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
@@ -229,6 +229,7 @@ Nothing.
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `apps/desktop/renderer/EventNotificationsSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/LocationsSection.tsx` | [rare bug](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
+| `apps/desktop/renderer/notificationRefusal.ts` | checked by its PR | | | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/TaskNotificationsSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/theme.ts` | [nothing to model](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/update.ts` | [nothing to model](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
@@ -261,7 +262,7 @@ Nothing.
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (46), riskiest first
+## Still to check (45), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
@@ -271,7 +272,6 @@ Nothing.
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | 40 | changed since 2026-12-26 |
 | `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | 29 | changed since 2026-12-28 |
 | `apps/desktop/renderer/DictationSection.tsx` | 23 | changed since 2026-12-28 |
-| `apps/ios/src/ui/settings/DictationLanguagePage.tsx` | 23 | changed since 2026-12-28 |
 | `packages/app-state/src/action.ts` | 10 |  |
 | `packages/app-state/src/calendarNavigation.ts` | 10 |  |
 | `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | 8 |  |

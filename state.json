@@ -1558,7 +1558,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 68,
+  "last": 69,
   "prs": [
     522,
     531,
@@ -1607,7 +1607,14 @@
     604,
     605
   ],
-  "running": {},
+  "running": {
+    "069": {
+      "files": [
+        "apps/desktop/renderer/calendar/CalendarApp.tsx"
+      ],
+      "since": "2026-12-29T22:51:05.901Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
