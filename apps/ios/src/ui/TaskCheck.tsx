@@ -50,13 +50,17 @@ export function TaskCheck({
   const reduceMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const wasChecked = useRef(checked);
+  const poppedInPress = useRef(false);
 
   // The press first, so a release and a completion landing in one commit
-  // end on the pop.
+  // end on the pop. A quick tap's completion lands before its release, which
+  // React Native holds back until 130 ms after the press: that release leaves
+  // the pop alone, which ends at the box's own size anyway.
   useEffect(() => {
-    if (!reduceMotion) {
+    if (!reduceMotion && (pressed || !poppedInPress.current)) {
       scale.value = withTiming(pressed ? 0.86 : 1, { duration: 100 });
     }
+    poppedInPress.current = false;
   }, [pressed, reduceMotion, scale]);
   useEffect(() => {
     if (checked && !wasChecked.current && !reduceMotion) {
@@ -64,9 +68,10 @@ export function TaskCheck({
         withTiming(0.8, { duration: 0 }),
         withSpring(1, { damping: 9, mass: 0.5, stiffness: 320 }),
       );
+      poppedInPress.current = pressed;
     }
     wasChecked.current = checked;
-  }, [checked, reduceMotion, scale]);
+  }, [checked, pressed, reduceMotion, scale]);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   const fill = listColor ?? colors.primary;
