@@ -1,6 +1,6 @@
 # Hook checks
 
-**149 of 189 files with React state are checked at their current version.** Updated 2026-12-29 20:51 UTC.
+**146 of 191 files with React state are checked at their current version.** Updated 2026-12-29 20:57 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -109,8 +109,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `SettingsCodeCard.tsx`: If the app cannot read its own settings when Show Code is pressed, the card says "Reading these settings…" with no error and no way to try again, until a setting changes or the read is made anew. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts, shared with the iPhone) and show it with Try again. ([report](reports/061.md))
 - `EventInspector.tsx`: A reply or a delete that could not be stored shows a message, and it stays after the next try worked, until the panel is closed. Nothing is lost. The fix is to clear the message when a new try starts, in editorModel.ts, two lines. ([report](reports/063.md))
 - `LocationsSection.tsx`: Clear location cache says nothing when it fails: the button just comes back. That takes a local database that cannot be written, and pressing it again retries. The fix is to show the error under the button, a few lines. ([report](reports/066.md))
+- `LessonBanner.tsx`: In the Create lesson, after the phrases model's download failed and with the speech model never asked for, a double tap on Try Again can also press Download Speech Model, which comes up partly in the same place: 712 MB are then fetched, over Wi-Fi only. Turning the speech model off in Settings › Dictation stops it. The fix is to ignore a tap in that button's first half second, as #604 does for mobile data. ([report](reports/067.md))
 
-## Checked (149)
+## Checked (146)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -119,26 +120,23 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/useEventDrag.ts` | fixed | 2026-12-24 | `65709618` | [#527](https://github.com/nikgraf/calendar/pull/527) |
 | `packages/app-state/src/editorModel.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
-| `apps/desktop/renderer/calendar/CalendarApp.tsx` | checked by its PR | | | [#546](https://github.com/nikgraf/calendar/pull/546) |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `2a8373f6` | [#547](https://github.com/nikgraf/calendar/pull/547) |
 | `apps/ios/src/ui/MonthGrid.tsx` | [rare bug](reports/007.md) | 2026-12-26 | `54c78875` |  |
 | `packages/app-state/src/taskEditorModel.ts` | [fixed](reports/008.md) | 2026-12-26 | `87964f5c` | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
-| `packages/app-state/src/hooks.ts` | [correct](reports/064.md) | 2026-12-29 | `3d869da8` |  |
+| `packages/app-state/src/hooks.ts` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | checked by its PR | | | [#587](https://github.com/nikgraf/calendar/pull/587) |
 | `apps/ios/src/ui/AskScreen.tsx` | checked by its PR | | | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
 | `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | [fixed](reports/013.md) | 2026-12-26 | `9f6fd778` | [#553](https://github.com/nikgraf/calendar/pull/553) |
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | checked by its PR | | | [#587](https://github.com/nikgraf/calendar/pull/587) |
-| `apps/ios/src/ui/EventEditSheet.tsx` | [fixed](reports/030.md) | 2026-12-27 | `439982df` | [#572](https://github.com/nikgraf/calendar/pull/572) |
 | `apps/ios/src/ui/assistant/useViewSwitch.ts` | [rare bug](reports/012.md) | 2026-12-26 | `92a46e7b` |  |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | [correct](reports/032.md) | 2026-12-28 | `9193e479` |  |
 | `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | [fixed](reports/014.md) | 2026-12-26 | `200bc2ca` | [#554](https://github.com/nikgraf/calendar/pull/554) |
 | `apps/desktop/renderer/ui/SlidingColumn.tsx` | [rare bug](reports/015.md) | 2026-12-26 | `2d6766ef` |  |
 | `packages/app-state/src/findTimeModel.ts` | fixed | 2026-12-23 | `345d7f92` | [#519](https://github.com/nikgraf/calendar/pull/519) |
+| `apps/desktop/renderer/BirthdayReminderList.tsx` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
 | `apps/ios/src/ui/DayTimeline.tsx` | [fixed](reports/016.md) | 2026-12-26 | `473e814d` | [#556](https://github.com/nikgraf/calendar/pull/556) |
-| `apps/desktop/renderer/BirthdayReminderList.tsx` | [fixed](reports/017.md) | 2026-12-26 | `6563035d` | [#557](https://github.com/nikgraf/calendar/pull/557) |
-| `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | [rare bug](reports/019.md) | 2026-12-26 | `2666be81` |  |
 | `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | [fixed](reports/022.md) | 2026-12-27 | `ff3d3b64` | [#562](https://github.com/nikgraf/calendar/pull/562) |
 | `apps/desktop/renderer/calendar/WeekView.tsx` | checked by its PR | | | [#597](https://github.com/nikgraf/calendar/pull/597) |
 | `apps/desktop/renderer/agents/AgentsSection.tsx` | checked by its PR | | | [#596](https://github.com/nikgraf/calendar/pull/596) |
@@ -148,7 +146,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | [fixed](reports/065.md) | 2026-12-29 | `602f4494` | [#604](https://github.com/nikgraf/calendar/pull/604) |
 | `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | [fixed](reports/025.md) | 2026-12-27 | `ad612e8a` | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/desktop/renderer/calendar/useSlotDrag.ts` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
-| `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/desktop/renderer/ModelSection.tsx` | [fixed](reports/034.md) | 2026-12-28 | `f84b8c34` | [#574](https://github.com/nikgraf/calendar/pull/574) |
 | `apps/desktop/renderer/settingsCode/useQrCamera.ts` | [fixed](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
 | `packages/app-state/src/createdItem.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
@@ -159,13 +156,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/editorKinds.ts` | [correct](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/ios/src/modelChoice.ts` | [rare bug](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
-| `apps/desktop/renderer/DictationSection.tsx` | [fixed](reports/041.md) | 2026-12-28 | `a353c9bb` | [#578](https://github.com/nikgraf/calendar/pull/578) |
 | `apps/ios/src/ui/CalendarScreen.tsx` | [fixed](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
-| `apps/ios/src/ui/settings/DictationLanguagePage.tsx` | [fixed](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
 | `apps/desktop/renderer/calendars/CalendarDialogs.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/SettingsFileSection.tsx` | [rare bug](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
 | `apps/desktop/renderer/ui/Popover.tsx` | [correct](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
-| `apps/ios/src/parakeetRuntime.ts` | [rare bug](reports/046.md) | 2026-12-28 | `cceb4c09` |  |
+| `apps/ios/src/parakeetRuntime.ts` | checked by its PR | | | [#594](https://github.com/nikgraf/calendar/pull/594) |
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/loaded.ts` | [correct](reports/047.md) | 2026-12-28 | `cceb4c09` |  |
 | `apps/desktop/renderer/calendar/assistant/MicButton.tsx` | [fixed](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
@@ -193,9 +188,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/ConflictBanner.tsx` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `apps/ios/src/ui/settings/NotificationSettings.tsx` | [correct](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
+| `apps/desktop/renderer/ai/parakeetModel.ts` | checked by its PR | | | [#594](https://github.com/nikgraf/calendar/pull/594) |
 | `apps/desktop/renderer/AssistantSessionsSection.tsx` | [rare bug](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
 | `apps/desktop/renderer/calendar/AllDayLane.tsx` | [fixed](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
-| `apps/ios/src/ui/settings/DictationPage.tsx` | [rare bug](reports/059.md) | 2026-12-29 | `8fee748d` |  |
+| `apps/ios/src/ui/settings/DictationPage.tsx` | checked by its PR | | | [#594](https://github.com/nikgraf/calendar/pull/594) |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/AppleCalendarSection.tsx` | [fixed](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
 | `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | [fixed](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
@@ -210,10 +206,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/TaskDetailSheet.tsx` | [rare bug](reports/054.md) | 2026-12-29 | `2b9d37c3` | [#593](https://github.com/nikgraf/calendar/pull/593) |
 | `packages/app-state/src/latest.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/locationField.ts` | [fixed](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
-| `apps/desktop/renderer/ai/parakeetModel.ts` | [correct](reports/062.md) | 2026-12-29 | `1d41f4aa` |  |
 | `apps/desktop/renderer/calendar/DeleteConfirm.tsx` | [correct](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
 | `apps/desktop/renderer/calendar/panel/EventInspector.tsx` | [fixed](reports/063.md) | 2026-12-29 | `81b6256d` | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/desktop/renderer/SettingsWindow.tsx` | [correct](reports/066.md) | 2026-12-29 | `f16b5e82` | [#605](https://github.com/nikgraf/calendar/pull/605) |
+| `apps/ios/src/ui/lesson/LessonFrame.tsx` | [correct](reports/067.md) | 2026-12-29 | `3d869da8` |  |
+| `apps/desktop/renderer/BirthdayRemindersSection.tsx` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
 | `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | [correct](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/CalendarPage.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
@@ -221,7 +218,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/EventDetailSheet.tsx` | checked by its PR | | | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
-| `apps/desktop/renderer/BirthdayRemindersSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `f16b5e82` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/Dialog.tsx` | checked by its PR | | | [#596](https://github.com/nikgraf/calendar/pull/596) |
 | `apps/desktop/renderer/calendar/TaskDoneToggle.tsx` | [fixed](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/ios/src/ui/settings/NewCalendarRow.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
@@ -231,7 +227,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/TimeZonePickerSheet.tsx` | [correct](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/TimeZonesPage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/settings/UnsyncedPage.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
-| `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | [rare bug](reports/020.md) | 2026-12-27 | `76e11c63` | [#560](https://github.com/nikgraf/calendar/pull/560) |
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `apps/desktop/renderer/EventNotificationsSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `f16b5e82` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/LocationsSection.tsx` | [rare bug](reports/066.md) | 2026-12-29 | `f16b5e82` | [#605](https://github.com/nikgraf/calendar/pull/605) |
@@ -242,7 +237,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/onboarding.ts` | [nothing to model](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/assistant/TuckAway.tsx` | [rare bug](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
 | `apps/ios/src/ui/settings/AdvancedPage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
-| `apps/ios/src/ui/settings/NotificationsPage.tsx` | [correct](reports/059.md) | 2026-12-29 | `8fee748d` |  |
+| `apps/ios/src/ui/settings/BirthdayPersonPage.tsx` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | checked by its PR | | | [#566](https://github.com/nikgraf/calendar/pull/566) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/agents/CommandLinkLine.tsx` | [correct](reports/056.md) | 2026-12-29 | `ba75a014` | [#596](https://github.com/nikgraf/calendar/pull/596) |
@@ -254,21 +249,29 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/TimeZonePicker.tsx` | [fixed](reports/066.md) | 2026-12-29 | `f16b5e82` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/ios/src/ui/LocationSheet.tsx` | [correct](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
+| `apps/ios/src/ui/settings/BirthdaysPage.tsx` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
 | `packages/app-state/src/editorUnsaved.ts` | [rare bug](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/desktop/renderer/CalendarColorButton.tsx` | [fixed](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
 | `apps/desktop/renderer/onboarding/LessonBanner.tsx` | [correct](reports/060.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/desktop/renderer/settingsCode/SettingsCodeCard.tsx` | [rare bug](reports/061.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/desktop/renderer/settingsCode/SettingsCodeSection.tsx` | [correct](reports/061.md) | 2026-12-29 | `8fee748d` |  |
+| `apps/ios/src/ui/BirthdayReminderRows.tsx` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
+| `apps/ios/src/ui/lesson/LessonBanner.tsx` | [rare bug](reports/067.md) | 2026-12-29 | `3d869da8` |  |
 | `apps/ios/src/ui/settings/MirrorsPage.tsx` | [rare bug](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/ReadCodePage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (40), riskiest first
+## Still to check (45), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/lesson/LessonFrame.tsx` | 10 |  |
+| `apps/desktop/renderer/calendar/CalendarApp.tsx` | 96 | changed since 2026-12-25 |
+| `apps/ios/src/ui/EventEditSheet.tsx` | 49 | changed since 2026-12-27 |
+| `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | 40 | changed since 2026-12-26 |
+| `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | 29 | changed since 2026-12-28 |
+| `apps/desktop/renderer/DictationSection.tsx` | 23 | changed since 2026-12-28 |
+| `apps/ios/src/ui/settings/DictationLanguagePage.tsx` | 23 | changed since 2026-12-28 |
 | `packages/app-state/src/action.ts` | 10 |  |
 | `packages/app-state/src/calendarNavigation.ts` | 10 |  |
 | `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | 8 |  |
@@ -284,6 +287,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/assistant/SwitchCapsule.tsx` | 5 |  |
 | `apps/ios/src/ui/assistant/useKeyboardInset.ts` | 5 |  |
 | `apps/ios/src/ui/GroupedList.tsx` | 5 |  |
+| `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | 4 | changed since 2026-12-27 |
 | `apps/desktop/renderer/calendar/TimedTaskBlock.tsx` | 4 |  |
 | `apps/desktop/renderer/calendar/usePinnedLane.ts` | 4 |  |
 | `apps/desktop/renderer/useMediaQuery.ts` | 4 |  |
@@ -303,7 +307,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/app/(tabs)/tasks.tsx` | 1 |  |
 | `apps/ios/src/ui/assistant/PlaceMap.tsx` | 1 |  |
 | `apps/ios/src/ui/DayColumn.tsx` | 1 |  |
-| `apps/ios/src/ui/lesson/LessonBanner.tsx` | 1 |  |
 | `apps/ios/src/ui/LocationField.tsx` | 1 |  |
 | `apps/ios/src/ui/SearchFiltersSheet.tsx` | 1 |  |
 | `apps/ios/src/ui/useLaneDraft.ts` | 1 |  |

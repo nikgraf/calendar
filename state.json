@@ -1534,6 +1534,27 @@
       "pr": 605,
       "report": "reports/066.md",
       "verdict": "fixed"
+    },
+    "apps/ios/src/ui/lesson/LessonFrame.tsx": {
+      "commits": [
+        "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96"
+      ],
+      "date": "2026-12-29",
+      "job": "067",
+      "report": "reports/067.md",
+      "verdict": "correct"
+    },
+    "apps/ios/src/ui/lesson/LessonBanner.tsx": {
+      "commits": [
+        "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96"
+      ],
+      "date": "2026-12-29",
+      "job": "067",
+      "notes": [
+        "In the Create lesson, after the phrases model's download failed and with the speech model never asked for, a double tap on Try Again can also press Download Speech Model, which comes up partly in the same place: 712 MB are then fetched, over Wi-Fi only. Turning the speech model off in Settings › Dictation stops it. The fix is to ignore a tap in that button's first half second, as #604 does for mobile data."
+      ],
+      "report": "reports/067.md",
+      "verdict": "rare bug"
     }
   },
   "last": 67,
