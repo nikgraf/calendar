@@ -1294,6 +1294,27 @@
       "pr": 595,
       "report": "reports/057.md",
       "verdict": "fixed"
+    },
+    "apps/ios/src/ui/settings/DictationPage.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "059",
+      "notes": [
+        "While the speech model's download waits for Wi-Fi and the page stays open, a switch straight between Low Data Mode Wi-Fi and mobile data keeps the old wording. \"Download Now\" can then fetch 712 MB over mobile data without saying so; the other way round, the page says it waits for Wi-Fi while on Wi-Fi. Opening the page again puts it right. The fix is to read the network as a subscription, or to have the store announce such a change."
+      ],
+      "report": "reports/059.md",
+      "verdict": "rare bug"
+    },
+    "apps/ios/src/ui/settings/NotificationsPage.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "059",
+      "report": "reports/059.md",
+      "verdict": "correct"
     }
   },
   "last": 59,

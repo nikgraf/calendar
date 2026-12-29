@@ -1,6 +1,6 @@
 # Hook checks
 
-**124 of 187 files with React state are checked at their current version.** Updated 2026-12-29 08:51 UTC.
+**126 of 187 files with React state are checked at their current version.** Updated 2026-12-29 08:58 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -103,8 +103,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `AssistantSessionsSection.tsx`: When Keep Assistant Sessions cannot be written to disk (a full disk), the box goes back and nothing says why. The fix is to run it like Export and Delete All, which say so. ([report](reports/057.md))
 - `AssistantSessionsSection.tsx`: When Export and then Delete All both fail, only the export's reason shows, and it stays after a later deletion works. The fix is a line for each. ([report](reports/057.md))
 - `TimeZonesSection.tsx`: A double click on a zone in the list that adds one can press "Add time zone" again, which comes up near it: the list opens once more. Cancel closes it. From reading the code. The fix is to ignore the second click there too. ([report](reports/057.md))
+- `DictationPage.tsx`: While the speech model's download waits for Wi-Fi and the page stays open, a switch straight between Low Data Mode Wi-Fi and mobile data keeps the old wording. "Download Now" can then fetch 712 MB over mobile data without saying so; the other way round, the page says it waits for Wi-Fi while on Wi-Fi. Opening the page again puts it right. The fix is to read the network as a subscription, or to have the store announce such a change. ([report](reports/059.md))
 
-## Checked (124)
+## Checked (126)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -186,6 +187,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/NotificationSettings.tsx` | [correct](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/desktop/renderer/AssistantSessionsSection.tsx` | [rare bug](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
+| `apps/ios/src/ui/settings/DictationPage.tsx` | [rare bug](reports/059.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/ios/src/ui/TaskCheck.tsx` | [fixed](reports/054.md) | 2026-12-29 | `2b9d37c3` | [#593](https://github.com/nikgraf/calendar/pull/593) |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/settingsCode/CodeImportDialog.tsx` | [rare bug](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
@@ -218,6 +220,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/onboarding.ts` | [nothing to model](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/assistant/TuckAway.tsx` | [rare bug](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
 | `apps/ios/src/ui/settings/AdvancedPage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
+| `apps/ios/src/ui/settings/NotificationsPage.tsx` | [correct](reports/059.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | checked by its PR | | | [#566](https://github.com/nikgraf/calendar/pull/566) |
 | `packages/app-state/src/repeatState.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/agents/CommandLinkLine.tsx` | [correct](reports/056.md) | 2026-12-29 | `ba75a014` | [#596](https://github.com/nikgraf/calendar/pull/596) |
@@ -233,12 +236,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (63), riskiest first
+## Still to check (61), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
 | `apps/desktop/renderer/calendar/AllDayLane.tsx` | 13 |  |
-| `apps/ios/src/ui/settings/DictationPage.tsx` | 13 |  |
 | `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | 12 |  |
 | `apps/desktop/renderer/onboarding/enabled.ts` | 11 |  |
 | `apps/desktop/renderer/settingsCode/ReadCodePanel.tsx` | 11 |  |
@@ -281,7 +283,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/InviteeField.tsx` | 4 |  |
 | `apps/ios/src/ui/LoadingOrb.tsx` | 4 |  |
 | `apps/ios/src/ui/searchHandoff.ts` | 4 |  |
-| `apps/ios/src/ui/settings/NotificationsPage.tsx` | 4 |  |
 | `apps/desktop/renderer/calendar/sidebar/UpdateCard.tsx` | 3 |  |
 | `apps/ios/src/ui/StartupFailure.tsx` | 3 |  |
 | `apps/desktop/renderer/TimeZonePicker.tsx` | 2 |  |
