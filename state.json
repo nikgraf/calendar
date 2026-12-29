@@ -1471,14 +1471,6 @@
         "apps/desktop/renderer/onboarding/LessonBanner.tsx"
       ],
       "since": "2026-12-29T11:51:04.309Z"
-    },
-    "061": {
-      "files": [
-        "apps/desktop/renderer/settingsCode/ReadCodePanel.tsx",
-        "apps/desktop/renderer/settingsCode/SettingsCodeCard.tsx",
-        "apps/desktop/renderer/settingsCode/SettingsCodeSection.tsx"
-      ],
-      "since": "2026-12-29T11:51:16.620Z"
     }
   },
   "stalled": [],

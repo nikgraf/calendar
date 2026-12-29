@@ -7,7 +7,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **060**: `enabled.ts`, `LessonBanner.tsx` (since 2026-12-29 11:51 UTC)
-- **061**: `ReadCodePanel.tsx`, `SettingsCodeCard.tsx`, `SettingsCodeSection.tsx` (since 2026-12-29 11:51 UTC)
 
 ## Pull requests waiting for you
 
