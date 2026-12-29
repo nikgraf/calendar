@@ -1558,7 +1558,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 69,
+  "last": 70,
   "prs": [
     522,
     531,
@@ -1613,6 +1613,12 @@
         "apps/desktop/renderer/calendar/CalendarApp.tsx"
       ],
       "since": "2026-12-29T22:51:05.901Z"
+    },
+    "070": {
+      "files": [
+        "apps/ios/src/ui/settings/SettingsContext.tsx"
+      ],
+      "since": "2026-12-29T22:51:29.195Z"
     }
   },
   "stalled": [],

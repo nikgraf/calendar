@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **069**: `CalendarApp.tsx` (since 2026-12-29 22:51 UTC)
+- **070**: `SettingsContext.tsx` (since 2026-12-29 22:51 UTC)
 
 ## Pull requests waiting for you
 
