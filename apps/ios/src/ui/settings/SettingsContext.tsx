@@ -222,6 +222,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   );
 
   const openSettings = useCallback(async () => {
+    setError(null);
     try {
       await Linking.openSettings();
     } catch (error) {

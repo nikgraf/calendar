@@ -1,4 +1,4 @@
-import type { Account } from '@calendar/core';
+import type { Account, SettingsImportSummary } from '@calendar/core';
 import { isValidElement, type ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vite-plus/test';
 
@@ -7,7 +7,9 @@ const state = vi.hoisted(() => ({
   failure: '',
   /** The account whose page is open. */
   id: 'a',
+  /** The Apple accounts a copied setup still has to connect. */
   next: 0,
+  pending: [] as SettingsImportSummary['appleAccountsPending'],
   slots: [] as Array<unknown>,
   /** What the provider hands its pages. */
   value: undefined as unknown,
@@ -43,7 +45,10 @@ vi.mock('react-native', () => ({
   ActionSheetIOS: {},
   Alert: {},
   AppState: {},
-  Linking: { openSettings: () => Promise.reject(new Error(state.failure)) },
+  Linking: {
+    openSettings: () =>
+      state.failure === '' ? Promise.resolve() : Promise.reject(new Error(state.failure)),
+  },
   StyleSheet: { create: () => ({}) },
   Text: () => null,
   View: () => null,
@@ -80,14 +85,18 @@ vi.mock('@calendar/app-state', () => {
     remindersStatusCopy: () => '',
     useAccounts: () => accounts,
     useBackendMutations: () => mutations,
+    useBirthdayReminderSettings: () => undefined,
     useCalendars: () => [],
+    useEventNotificationSettings: () => undefined,
     useGuardedMutations: () => ({}),
+    useLoaded: () => ({}),
     useMirrors: () => [],
     usePendingOps: () => [],
     usePendingOpsRead: () => undefined,
     useRejectedChanges: () => [],
     useSyncStatus: () => [],
     useTaskLists: () => [],
+    useTaskNotificationSettings: () => undefined,
   };
 });
 const client = vi.hoisted(() => async () => {
@@ -113,11 +122,23 @@ vi.mock('../GroupedList.tsx', () => ({
   SettingsPage: () => null,
   VisibilityRow: () => null,
 }));
+vi.mock('../../notifications.ts', () => ({ notificationPermission: undefined }));
 vi.mock('../lossAlert.ts', () => ({}));
 vi.mock('../theme.ts', () => ({ useStyles: () => ({}), useTheme: () => ({ colors: {} }) }));
 vi.mock('./NewCalendarRow.tsx', () => ({ NewCalendarRow: () => null }));
 vi.mock('../setup/SetupContext.tsx', () => ({
-  useSetup: () => ({ sources: {}, stepPosition: () => undefined }),
+  useSetup: () => ({
+    imported: {
+      appleAccountsPending: state.pending,
+      googleAccountsToAdd: [],
+      notes: [],
+      settingsChanged: [],
+      visibilityChanges: 0,
+      visibilityPending: 0,
+    },
+    sources: {},
+    stepPosition: () => undefined,
+  }),
 }));
 vi.mock('../setup/SetupScreen.tsx', () => ({
   SetupButton: () => null,
@@ -131,6 +152,7 @@ const { AccountPage } = await import('./AccountPage.tsx');
 const { DevicePage } = await import('./DevicePage.tsx');
 const { SettingsRoot } = await import('./SettingsRoot.tsx');
 const { SetupApple } = await import('../setup/SetupApple.tsx');
+const { SetupCopied } = await import('../setup/SetupCopied.tsx');
 const { SetupGoogle } = await import('../setup/SetupGoogle.tsx');
 type Connections = ReturnType<typeof import('./SettingsContext.tsx').useSettingsConnections>;
 
@@ -144,6 +166,7 @@ const pages = {
   'On This iPhone': DevicePage,
   Settings: SettingsRoot,
   'Setup: Apple Calendar': () => SetupApple({ provider: 'calendar' }),
+  'Setup: Copied': SetupCopied,
   'Setup: Google': SetupGoogle,
   'Setup: Reminders': () => SetupApple({ provider: 'reminders' }),
 };
@@ -179,13 +202,14 @@ const showing = (message: string) =>
   Object.entries(pages).flatMap(([name, page]) => (failures(page).includes(message) ? [name] : []));
 
 beforeEach(() => {
+  state.pending = [];
   state.slots.length = 0;
 });
 
 it.each([
   {
     act: (connections: Connections) => connections.addAccount({ loginHint: 'a@example.com' }),
-    on: ['Account A', 'Settings', 'Setup: Google'],
+    on: ['Account A', 'Settings', 'Setup: Copied', 'Setup: Google'],
     what: 'one account signing in again',
   },
   {
@@ -208,11 +232,45 @@ it.each([
   {
     act: (connections: Connections) => connections.connectDevice('contacts'),
     message: 'Could not connect Contacts: No.',
-    on: ['On This iPhone', 'Settings'],
+    on: ['On This iPhone', 'Settings', 'Setup: Copied'],
     what: 'connecting Contacts',
   },
 ])('shows what $what failed with only where it was offered', async ({ act, message, on }) => {
   state.failure = 'No.';
   await act(render());
   expect(showing(message ?? 'No.')).toEqual(on);
+});
+
+it('shows a failed Apple Calendar on a copied setup that has it to connect', async () => {
+  state.failure = 'No.';
+  state.pending = [{ kind: 'apple-calendar', pendingCount: 1 }];
+  await render().connectDevice('calendar');
+  expect(failures(SetupCopied)).toEqual(['Could not connect Apple Calendar: No.']);
+});
+
+it("forgets that iOS's Settings did not open once they do", async () => {
+  state.failure = 'No.';
+  await render().openSettings();
+  expect(failures(DevicePage)).toEqual(['Could not open Settings: No.']);
+  state.failure = '';
+  await render().openSettings();
+  expect(failures(DevicePage)).toEqual([]);
+});
+
+// Its failure is said on this step alone: the next one would pass it over.
+it('keeps the setup on the Google step while a sign-in runs', async () => {
+  const onward = () => {
+    render();
+    const step = SetupGoogle();
+    return isValidElement<{ actions: ReactNode }>(step) &&
+      isValidElement<{ disabled?: boolean }>(step.props.actions)
+      ? step.props.actions.props.disabled !== true
+      : undefined;
+  };
+  state.failure = 'No.';
+  expect(onward()).toBe(true);
+  const signingIn = render().addAccount();
+  expect(onward()).toBe(false);
+  await signingIn;
+  expect(onward()).toBe(true);
 });

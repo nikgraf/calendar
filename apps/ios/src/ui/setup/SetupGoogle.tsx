@@ -24,7 +24,13 @@ export function SetupGoogle() {
   return (
     <SetupScreen
       actions={
-        <SetupButton label="Continue" onPress={() => next('google')} testID="setup-continue" />
+        // Off while a sign-in runs: only this step says that it failed.
+        <SetupButton
+          disabled={busy}
+          label="Continue"
+          onPress={() => next('google')}
+          testID="setup-continue"
+        />
       }
       lead="Sign in to each Google account you use. They all show in one calendar."
       onSkip={() => finish('skipped')}
