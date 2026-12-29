@@ -190,18 +190,18 @@
     },
     "apps/desktop/renderer/calendar/CalendarApp.tsx": {
       "commits": [
-        "54c788755eac0e7d5ed532d053a402d0939becfa",
-        "889049ff900e8544234d0733be73419c8337c700"
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
       ],
-      "date": "2026-12-25",
-      "job": "005",
+      "date": "2026-12-29",
+      "job": "069",
       "notes": [
-        "Rare, from reading the code: press Save, leave the editor before the write has answered, and the write is refused. The changes are gone without a message. The fix would keep the editor's words until the write is through.",
-        "Rare: change a to-do, click its own row, press Save, then Discard Changes before the editor closes. It reopens with its old values, and moving it to another list from there writes them back. The fix is new state that hides the question once a save starts."
+        "Press Save, leave the editor before the write has answered, and the write is refused. The changes are gone without a message. The fix would keep the editor's words until the write is through.",
+        "Change a to-do, click its own row, press Save, then Discard Changes before the editor closes. It reopens with its old values, and moving it to another list from there writes them back. The fix is new state that hides the question once a save starts.",
+        "Click a reminder in Notification Center, then another reminder or an event on the grid before the first one is found: the first one can open over the second. Nothing is lost, an editor with changes asks first. The fix is to drop an answer once something else was opened.",
+        "Leave a birthday's dialog open and click a reminder: its event opens behind the dialog, and shows once that is closed. The fix is one line that closes the dialog, as a paste's dialog already does."
       ],
-      "pr": 546,
-      "report": "reports/005.md",
-      "verdict": "fixed"
+      "report": "reports/069.md",
+      "verdict": "rare bug"
     },
     "apps/ios/src/ui/MonthGrid.tsx": {
       "commits": [

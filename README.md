@@ -1,6 +1,6 @@
 # Hook checks
 
-**147 of 192 files with React state are checked at their current version.** Updated 2026-12-29 22:52 UTC.
+**148 of 192 files with React state are checked at their current version.** Updated 2026-12-29 23:16 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -28,8 +28,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `useMonthScroll.ts`: In a window too short for six weeks (about 480 px high or less), the month view opens on the month's first week, so a day late in the month, today included, can be below the edge until you press Today. From reading the code. The fix is to open as Today does, one call. ([report](reports/006.md))
 - `useMonthScroll.ts`: In such a short window, change its height and then save a new event in a week the change hid or uncovered: the list may not move to it, or moves without need. From reading the code. The fix is to say the weeks on screen after a resize too. ([report](reports/006.md))
 - `useMonthScroll.ts`: Save a new event for another month while the list is still scrolling, and a scroll lands in the same few milliseconds: the list can go to the month scrolled past instead. The event is saved. Seen in the model only. The fix is to commit the day and the jump in one step. ([report](reports/006.md))
-- `CalendarApp.tsx`: Rare, from reading the code: press Save, leave the editor before the write has answered, and the write is refused. The changes are gone without a message. The fix would keep the editor's words until the write is through. ([report](reports/005.md))
-- `CalendarApp.tsx`: Rare: change a to-do, click its own row, press Save, then Discard Changes before the editor closes. It reopens with its old values, and moving it to another list from there writes them back. The fix is new state that hides the question once a save starts. ([report](reports/005.md))
+- `CalendarApp.tsx`: Press Save, leave the editor before the write has answered, and the write is refused. The changes are gone without a message. The fix would keep the editor's words until the write is through. ([report](reports/069.md))
+- `CalendarApp.tsx`: Change a to-do, click its own row, press Save, then Discard Changes before the editor closes. It reopens with its old values, and moving it to another list from there writes them back. The fix is new state that hides the question once a save starts. ([report](reports/069.md))
+- `CalendarApp.tsx`: Click a reminder in Notification Center, then another reminder or an event on the grid before the first one is found: the first one can open over the second. Nothing is lost, an editor with changes asks first. The fix is to drop an answer once something else was opened. ([report](reports/069.md))
+- `CalendarApp.tsx`: Leave a birthday's dialog open and click a reminder: its event opens behind the dialog, and shows once that is closed. The fix is one line that closes the dialog, as a paste's dialog already does. ([report](reports/069.md))
 - `MonthGrid.tsx`: Start the app in the month view on one of a month's last days with an invitation waiting. The list is placed for today first and the invitation card arrives after it, so on most iPhones today's week can end up mostly below the edge until a small scroll or Today. The fix would place the list again when its height changes before anyone has scrolled. ([report](reports/007.md))
 - `MonthGrid.tsx`: Press the next arrow and the previous one (or Today) almost at once, before the list has begun to move. The second press is lost and the view ends on the next month; pressing again helps. The fix is to not take the list for being there already while a scroll is on its way, and it also has to cover iOS ignoring a scroll to where the list still is. ([report](reports/007.md))
 - `MonthGrid.tsx`: Flick the month and tap Show day on the invitation card while the list still coasts, for a day already on screen. The list coasts on, and if it reaches another month the shown day is lost; tapping again helps. The fix is to stop the list on its week when the day is on screen. ([report](reports/007.md))
@@ -111,7 +113,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `LocationsSection.tsx`: Clear location cache says nothing when it fails: the button just comes back. That takes a local database that cannot be written, and pressing it again retries. The fix is to show the error under the button, a few lines. ([report](reports/066.md))
 - `LessonBanner.tsx`: In the Create lesson, after the phrases model's download failed and with the speech model never asked for, a double tap on Try Again can also press Download Speech Model, which comes up partly in the same place: 712 MB are then fetched, over Wi-Fi only. Turning the speech model off in Settings › Dictation stops it. The fix is to ignore a tap in that button's first half second, as #604 does for mobile data. ([report](reports/067.md))
 
-## Checked (147)
+## Checked (148)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -120,6 +122,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/useEventDrag.ts` | fixed | 2026-12-24 | `65709618` | [#527](https://github.com/nikgraf/calendar/pull/527) |
 | `packages/app-state/src/editorModel.ts` | [rare bug](reports/068.md) | 2026-12-29 | `6f29d97a` |  |
 | `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
+| `apps/desktop/renderer/calendar/CalendarApp.tsx` | [rare bug](reports/069.md) | 2026-12-29 | `fe32306b` |  |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `2a8373f6` | [#547](https://github.com/nikgraf/calendar/pull/547) |
 | `apps/ios/src/ui/MonthGrid.tsx` | [rare bug](reports/007.md) | 2026-12-26 | `54c78875` |  |
 | `packages/app-state/src/taskEditorModel.ts` | [fixed](reports/008.md) | 2026-12-26 | `87964f5c` | [#549](https://github.com/nikgraf/calendar/pull/549) |
@@ -263,11 +266,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (45), riskiest first
+## Still to check (44), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/calendar/CalendarApp.tsx` | 96 | changed since 2026-12-25 |
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | 50 | changed since 2026-12-24 |
 | `apps/ios/src/ui/EventEditSheet.tsx` | 49 | changed since 2026-12-27 |
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | 40 | changed since 2026-12-26 |
