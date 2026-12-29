@@ -378,3 +378,49 @@ describe('time zones: the settings section', () => {
     await app.closeSettings();
   });
 });
+
+describe('time zones: two others stored', () => {
+  let app: App;
+
+  beforeAll(async () => {
+    app = await launchApp({
+      accounts: [account],
+      calendars: [calendar],
+      deviceSettings: {
+        timeZones: { primary: 'device', zones: ['device', 'Pacific/Honolulu', 'UTC'] },
+      },
+      events: [],
+    });
+  });
+
+  afterAll(async () => {
+    await app?.stop();
+  });
+
+  it(
+    'a double click on Remove takes that zone, not the next one that moves up',
+    { retry: 0 },
+    async () => {
+      const cdp = await app.openSettings('timezones');
+      const at = await cdp.locate('button[aria-label="Remove Honolulu"]');
+      await cdp.click(at.x, at.y);
+      await cdp.waitUntil(($) => !$.has('[data-testid="time-zone-row-Pacific-Honolulu"]'));
+      const stored = () => readDeviceSetting(app.userDataDir, 'timeZones');
+      await expect
+        .poll(stored, { timeout: 10_000 })
+        .toEqual({ primary: 'device', zones: ['device', 'UTC'] });
+      // UTC's Remove is where Honolulu's was.
+      const next = await cdp.locate('button[aria-label="Remove UTC"]');
+      expect(Math.abs(next.y - at.y)).toBeLessThan(5);
+      await cdp.mouse('mousePressed', at.x, at.y, 2);
+      await cdp.mouse('mouseReleased', at.x, at.y, 2);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(await stored()).toEqual({ primary: 'device', zones: ['device', 'UTC'] });
+      // A click of its own removes it.
+      await cdp.click(at.x, at.y);
+      await expect
+        .poll(stored, { timeout: 10_000 })
+        .toEqual({ primary: 'device', zones: ['device'] });
+    },
+  );
+});
