@@ -98,7 +98,7 @@ function PeopleList({
 }) {
   const searching = query.trim() !== '';
   return (
-    <div className="flex w-48 shrink-0 flex-col gap-0.5 border-r border-hairline p-2">
+    <div className="flex shrink-0 flex-col gap-0.5 border-b border-hairline p-2 @[26rem]:w-40 @[26rem]:border-r @[26rem]:border-b-0">
       <input
         aria-label="Search contacts"
         className="mb-1 w-full rounded-control border-0 bg-fill px-2 py-1 text-sm text-ink placeholder:text-ink-secondary"
@@ -108,7 +108,10 @@ function PeopleList({
         type="search"
         value={query}
       />
-      <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto" data-testid="birthday-people">
+      <div
+        className="flex max-h-32 flex-col gap-0.5 overflow-y-auto @[26rem]:max-h-64"
+        data-testid="birthday-people"
+      >
         {searching ? (
           <>
             {(rows ?? []).map((row) =>
@@ -196,16 +199,19 @@ function DetailHead({ action, line, title }: { action?: ReactNode; line: string;
  */
 function PersonDetail({
   onError,
+  onSaved,
   person,
 }: {
   onError: (error: unknown) => void;
+  /** A change of theirs was stored: the lesson's try, and an older failure's notice is over. */
+  onSaved: () => void;
   person: PersonRef;
 }) {
   const editor = useBirthdayOverrideEditor(person);
   if (!editor.loaded) {
     return null;
   }
-  const run = (save: Promise<void>): Promise<void> => save.catch(onError);
+  const run = (save: Promise<void>): Promise<void> => save.then(onSaved, onError);
   return (
     <>
       <DetailHead
@@ -296,7 +302,13 @@ export function BirthdayRemindersSection() {
     useBirthdayReminderSettings(),
     setBirthdayReminderSettings,
   );
-  const [notice, setNotice] = useState<string | null>(null);
+  // What the line under the pane says: a save that failed, or that macOS
+  // lets no notification through. A later save that works takes back the
+  // first; only the general switch's own save knows about the second.
+  const [notice, setNotice] = useState<{
+    readonly kind: 'blocked' | 'failed';
+    readonly text: string;
+  } | null>(null);
   const [query, setQuery] = useState('');
   const [selection, setSelection] = useState<Selection>({ kind: 'everyone' });
   const tried = useLessonTried();
@@ -311,12 +323,19 @@ export function BirthdayRemindersSection() {
         setNotice(
           notificationsGranted
             ? null
-            : 'Notifications are off — allow Maytide in System Settings › Notifications.',
+            : {
+                kind: 'blocked',
+                text: 'Notifications are off — allow Maytide in System Settings › Notifications.',
+              },
         );
       },
-      (error: unknown) => setNotice(errorMessage(error)),
+      (error: unknown) => setNotice({ kind: 'failed', text: errorMessage(error) }),
     );
-  const fail = (error: unknown) => setNotice(errorMessage(error));
+  const fail = (error: unknown) => setNotice({ kind: 'failed', text: errorMessage(error) });
+  const personSaved = () => {
+    tried();
+    setNotice((current) => (current?.kind === 'failed' ? null : current));
+  };
   if (settledBirthdaySelection(selection, people) !== selection) {
     // Render-phase state adjustment (the React "derive from props" pattern):
     // a contact that gained a birthday (or left the address book) is no
@@ -342,45 +361,50 @@ export function BirthdayRemindersSection() {
         />
         Remind me about birthdays
       </label>
+      {/* Side by side where there is room (Settings); the people above
+          their reminders where there is not (the Alerts lesson's panel). */}
       <div
-        className="mt-3 flex overflow-hidden rounded-lg border border-hairline bg-surface"
+        className="@container mt-3 overflow-hidden rounded-lg border border-hairline bg-surface"
         data-testid="birthday-reminders-pane"
       >
-        <PeopleList
-          onQuery={setQuery}
-          onSelect={setSelection}
-          overrides={overrides}
-          query={query}
-          rows={people ? birthdayPeopleRows(people, overrides, query) : null}
-          selection={selection}
-        />
-        <div className="min-h-56 min-w-0 flex-1 p-3" data-testid="birthday-detail-pane">
-          {selection.kind === 'person' ? (
-            <PersonDetail
-              key={birthdayMergeKey(selection.person)}
-              onError={fail}
-              person={selection.person}
-            />
-          ) : without ? (
-            <WithoutDetail contact={without} />
-          ) : (
-            <>
-              <DetailHead
-                line="Every birthday in your contacts, unless a person has reminders of their own."
-                title="Everyone"
+        <div className="flex flex-col @[26rem]:flex-row">
+          <PeopleList
+            onQuery={setQuery}
+            onSelect={setSelection}
+            overrides={overrides}
+            query={query}
+            rows={people ? birthdayPeopleRows(people, overrides, query) : null}
+            selection={selection}
+          />
+          <div className="min-h-56 min-w-0 flex-1 p-3" data-testid="birthday-detail-pane">
+            {selection.kind === 'person' ? (
+              <PersonDetail
+                key={birthdayMergeKey(selection.person)}
+                onError={fail}
+                onSaved={personSaved}
+                person={selection.person}
               />
-              <BirthdayReminderList
-                disabled={!settings.enabled}
-                onChange={(reminders: ReadonlyArray<BirthdayReminder>) => save({ reminders })}
-                reminders={settings.reminders}
-              />
-            </>
-          )}
+            ) : without ? (
+              <WithoutDetail contact={without} />
+            ) : (
+              <>
+                <DetailHead
+                  line="Every birthday in your contacts, unless a person has reminders of their own."
+                  title="Everyone"
+                />
+                <BirthdayReminderList
+                  disabled={!settings.enabled}
+                  onChange={(reminders: ReadonlyArray<BirthdayReminder>) => save({ reminders })}
+                  reminders={settings.reminders}
+                />
+              </>
+            )}
+          </div>
         </div>
       </div>
       {notice ? (
         <p className="mt-3 text-sm text-warning" data-testid="birthday-notice" role="status">
-          {notice}
+          {notice.text}
         </p>
       ) : null}
       <p className="mt-3 text-xs text-ink-secondary" data-testid="birthday-device-only">

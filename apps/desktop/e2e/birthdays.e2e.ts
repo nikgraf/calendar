@@ -1,6 +1,6 @@
 import { Account, CalendarInfo, GoogleBirthday, GoogleContact } from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { type App, launchApp, readDeviceSetting } from './harness.ts';
+import { type App, controlsFit, launchApp, readDeviceSetting } from './harness.ts';
 import type { PageKit } from './page.ts';
 
 const at = (leadDays: number, time = '09:00') => ({ leadDays, time });
@@ -317,6 +317,15 @@ describe('contact birthdays', () => {
         $.has('input[aria-label="Time 1 week before"]'),
     );
     expect(await page.evaluate(($) => $.has('[data-testid="birthday-person-reset"]'))).toBe(false);
+    // The rows fit beside the people, in the Settings window as wide as
+    // it is: the pane once cut the Remove buttons off.
+    expect(
+      await controlsFit(
+        page,
+        '[data-testid="birthday-reminders-pane"]',
+        '[data-testid="birthday-reminder-list"]',
+      ),
+    ).toBe(true);
     // Custom… and Set with the lead as it was changes nothing: saving the
     // general list as hers would make her an exception without a difference.
     await page.evaluate(($) => $.setValue('select[aria-label="Reminder 1 week before"]', 'custom'));
@@ -387,6 +396,13 @@ describe('contact birthdays', () => {
     // A time put back to what it was saves nothing, even as the dialog
     // closes: saving would give the person a list of their own.
     await openDetail();
+    expect(
+      await controlsFit(
+        cdp,
+        '[role="dialog"][aria-label="Birthday"]',
+        '[data-testid="birthday-reminder-list"]',
+      ),
+    ).toBe(true);
     const weekTime = '[data-testid="birthday-reminders"] input[aria-label="Time 1 week before"]';
     await cdp.evaluate(($, field: string) => $.setValue(field, '06:00'), weekTime);
     await cdp.evaluate(($, field: string) => $.setValue(field, '18:30'), weekTime);

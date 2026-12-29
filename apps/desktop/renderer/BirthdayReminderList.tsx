@@ -246,8 +246,11 @@ export function BirthdayReminderList({
     lead !== own && reminders.some((reminder) => reminder.leadDays === lead);
   const free = firstFreeBirthdayLead(reminders);
   return (
+    // A container: its rows fit themselves to the width they get, which
+    // is a third of the Settings window beside the people, and less in
+    // the Alerts lesson's panel.
     <fieldset
-      className="flex flex-col gap-1"
+      className="@container flex min-w-0 flex-col gap-1"
       data-testid="birthday-reminder-list"
       disabled={disabled}
     >
@@ -277,7 +280,8 @@ export function BirthdayReminderList({
               <>
                 <select
                   aria-label={`Reminder ${lower}`}
-                  className={`${POPUP_CLASS} w-36 shrink-0`}
+                  // Gives way before the time and Remove leave the row.
+                  className={`${POPUP_CLASS} w-36 min-w-0`}
                   onChange={(change) => {
                     const picked = change.target.value;
                     if (picked === CUSTOM) {
@@ -300,8 +304,9 @@ export function BirthdayReminderList({
                   ) : null}
                   <option value={CUSTOM}>Custom…</option>
                 </select>
-                <label className="flex items-center gap-2 text-ink-secondary">
-                  at
+                <label className="flex shrink-0 items-center gap-2 text-ink-secondary">
+                  {/* The word goes first where the row has no room for it. */}
+                  <span className="@max-[19rem]:hidden">at</span>
                   <ReminderTimeInput
                     label={`Time ${lower}`}
                     onCommit={(next) => commitTime(leadDays, next)}
@@ -310,7 +315,7 @@ export function BirthdayReminderList({
                 </label>
                 <Button
                   aria-label={`Remove the reminder ${lower}`}
-                  className="ml-auto w-6 px-0!"
+                  className="ml-auto w-6 shrink-0 px-0!"
                   onClick={() => void onChange(removeBirthdayReminder(reminders, leadDays))}
                   size="xs"
                   title="Remove"
