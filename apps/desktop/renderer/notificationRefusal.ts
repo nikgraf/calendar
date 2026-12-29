@@ -5,10 +5,11 @@ export const NOTIFICATIONS_BLOCKED =
   'Notifications are off — allow Maytide in System Settings › Notifications.';
 
 /**
- * Whether macOS last refused notifications, for every section on screen:
- * it allows or refuses them for the app, not for one kind. Forgotten once
- * no section is left, as nothing tells the Mac of a change in System
- * Settings: one that opens later starts without an old answer.
+ * Whether macOS refused notifications when a switch in this window last
+ * asked, for every section on screen here: it allows or refuses them for
+ * the app, not for one kind. Forgotten once no section is left, as nothing
+ * tells the Mac of a change in System Settings: one that opens later
+ * starts without an old answer.
  */
 let refused = false;
 const listeners = new Set<() => void>();
@@ -29,13 +30,14 @@ export const useNotificationsRefused = (): boolean =>
 /**
  * Takes in a notification setting's answer. The Mac asks macOS only as a
  * switch turns on (`asked`) and answers any other save with "granted"
- * (`applyWithPermission`), which says nothing about macOS.
+ * (`applyWithPermission`), which says nothing about macOS. macOS's
+ * question can outlast the sections: with none left, nothing is kept.
  */
 export const hearPermission = (answer: {
   readonly asked: boolean;
   readonly granted: boolean;
 }): void => {
-  if (!answer.asked && answer.granted) {
+  if (listeners.size === 0 || (!answer.asked && answer.granted)) {
     return;
   }
   refused = !answer.granted;

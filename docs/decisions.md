@@ -696,11 +696,12 @@ These choices still shape Maytide. For how they work, see the
   60 days. EventKit makes replies read-only, so use Apple's own interface
   instead of private APIs. Leave alerts to the system to avoid duplicates.
   The Mac link can open the first occurrence instead of the selected one.
-- **A refusal by macOS stays on show** (2026-12-29, #605). The Mac learns of it
-  only as a notification switch turns on. What it learned holds for all three
-  notification sections: each with something on says so until macOS says yes to
-  any of them. Other changes used to take the line away. Open: a Settings
-  window opened anew says nothing until a switch is turned on again.
+- **A refusal by macOS stays on show** (2026-12-29, #605). A window
+  hears it only as one of its notification switches turns on. The answer holds
+  for all three sections there: each with something on says so until macOS says
+  yes to any of them. Other changes used to take the line away. Open: a window
+  opened anew says nothing until a switch is turned on again, and an answer to
+  a settings import, the first start or the other window is not heard.
 - **A double tap answers one invitation** (2026-12-28, #592). The next one
   comes up in its place, and the second tap answered it unread. The answers
   stay off for half a second once one is stored, as a tap on the iPhone does
