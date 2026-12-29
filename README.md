@@ -1,6 +1,6 @@
 # Hook checks
 
-**120 of 187 files with React state are checked at their current version.** Updated 2026-12-29 08:03 UTC.
+**124 of 187 files with React state are checked at their current version.** Updated 2026-12-29 08:06 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -96,8 +96,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `TaskDetailSheet.tsx`: Press Mark as Done or Delete, close the sheet at once, and the write fails: nothing says so. The task stays as it was. A fix would show the failure outside the sheet. ([report](reports/054.md))
 - `AgentApprovalDialog.tsx`: An approved change that then cannot be written (the event changed meanwhile, say) closes the dialog like one that worked. Only Settings › Agents, and the agent, say that it failed. A fix would show a notice for a failed answer. ([report](reports/056.md))
 - `AgentApprovalDialog.tsx`: An answer the app cannot store (a full disk) turns the buttons back on without a word. A fix would show a line in the dialog. ([report](reports/056.md))
+- `AssistantSessionsSection.tsx`: When Keep Assistant Sessions cannot be written to disk (a full disk), the box goes back and nothing says why. The fix is to run it like Export and Delete All, which say so. ([report](reports/057.md))
+- `AssistantSessionsSection.tsx`: When Export and then Delete All both fail, only the export's reason shows, and it stays after a later deletion works. The fix is a line for each. ([report](reports/057.md))
+- `TimeZonesSection.tsx`: A double click on a zone in the list that adds one can press "Add time zone" again, which comes up near it: the list opens once more. Cancel closes it. From reading the code. The fix is to ignore the second click there too. ([report](reports/057.md))
 
-## Checked (120)
+## Checked (124)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -178,12 +181,15 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/ConflictBanner.tsx` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `apps/ios/src/ui/settings/NotificationSettings.tsx` | [correct](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
+| `apps/desktop/renderer/AssistantSessionsSection.tsx` | [rare bug](reports/057.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/ios/src/ui/TaskCheck.tsx` | [fixed](reports/054.md) | 2026-12-29 | `2b9d37c3` | [#593](https://github.com/nikgraf/calendar/pull/593) |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/settingsCode/CodeImportDialog.tsx` | [rare bug](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
 | `apps/desktop/renderer/ui/FocusTrap.tsx` | [fixed](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
 | `apps/ios/src/settingsCodeInbox.ts` | [rare bug](reports/037.md) | 2026-12-28 | `9193e479` |  |
+| `apps/desktop/renderer/AppleCalendarSection.tsx` | [fixed](reports/057.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/desktop/renderer/calendar/panel/SearchOrAsk.tsx` | checked by its PR | | | [#564](https://github.com/nikgraf/calendar/pull/564) |
+| `apps/desktop/renderer/RemindersSection.tsx` | [fixed](reports/057.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/ios/src/ui/settings/MirrorPage.tsx` | [fixed](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
 | `apps/ios/src/ui/TaskDetailSheet.tsx` | [rare bug](reports/054.md) | 2026-12-29 | `2b9d37c3` | [#593](https://github.com/nikgraf/calendar/pull/593) |
 | `packages/app-state/src/latest.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
@@ -197,6 +203,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/desktop/renderer/calendar/TaskDoneToggle.tsx` | [fixed](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/ios/src/ui/settings/NewCalendarRow.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
+| `apps/desktop/renderer/TimeZonesSection.tsx` | [fixed](reports/057.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/ios/src/ui/settings/PrPreviewPage.tsx` | [correct](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/TimeZonePickerSheet.tsx` | [correct](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/TimeZonesPage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
@@ -222,17 +229,14 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (67), riskiest first
+## Still to check (63), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/AssistantSessionsSection.tsx` | 13 |  |
 | `apps/desktop/renderer/calendar/AllDayLane.tsx` | 13 |  |
 | `apps/ios/src/ui/settings/DictationPage.tsx` | 13 |  |
 | `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | 12 |  |
-| `apps/desktop/renderer/AppleCalendarSection.tsx` | 11 |  |
 | `apps/desktop/renderer/onboarding/enabled.ts` | 11 |  |
-| `apps/desktop/renderer/RemindersSection.tsx` | 11 |  |
 | `apps/desktop/renderer/settingsCode/ReadCodePanel.tsx` | 11 |  |
 | `apps/desktop/renderer/ai/parakeetModel.ts` | 10 |  |
 | `apps/desktop/renderer/calendar/DeleteConfirm.tsx` | 10 |  |
@@ -254,7 +258,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settingsCode/CodeScanner.tsx` | 7 |  |
 | `apps/desktop/renderer/calendar/sidebar/CalendarList.tsx` | 6 |  |
 | `apps/desktop/renderer/calendar/gridAnchor.ts` | 5 |  |
-| `apps/desktop/renderer/TimeZonesSection.tsx` | 5 |  |
 | `apps/ios/src/ui/assistant/SwitchCapsule.tsx` | 5 |  |
 | `apps/ios/src/ui/assistant/useKeyboardInset.ts` | 5 |  |
 | `apps/ios/src/ui/EventDetailSheet.tsx` | 5 |  |

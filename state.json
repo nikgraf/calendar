@@ -1235,6 +1235,49 @@
       "job": "056",
       "report": "reports/056.md",
       "verdict": "correct"
+    },
+    "apps/desktop/renderer/AssistantSessionsSection.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "057",
+      "notes": [
+        "When Keep Assistant Sessions cannot be written to disk (a full disk), the box goes back and nothing says why. The fix is to run it like Export and Delete All, which say so.",
+        "When Export and then Delete All both fail, only the export's reason shows, and it stays after a later deletion works. The fix is a line for each."
+      ],
+      "report": "reports/057.md",
+      "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/AppleCalendarSection.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "057",
+      "report": "reports/057.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/RemindersSection.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "057",
+      "report": "reports/057.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/TimeZonesSection.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "057",
+      "notes": [
+        "A double click on a zone in the list that adds one can press \"Add time zone\" again, which comes up near it: the list opens once more. Cancel closes it. From reading the code. The fix is to ignore the second click there too."
+      ],
+      "report": "reports/057.md",
+      "verdict": "fixed"
     }
   },
   "last": 57,
