@@ -1,6 +1,7 @@
 import { failureText } from '@calendar/core';
 import { Effect, Schema } from 'effect';
 import type { NetworkReading } from './assistantModel.ts';
+import { createMobileOffer } from './mobileOffer.ts';
 import {
   PARAKEET_DEFAULT,
   type ParakeetChoice,
@@ -55,7 +56,7 @@ export type ParakeetStoreDeps =
   | { readonly port: ParakeetPort; readonly supported: true };
 
 export interface ParakeetStore {
-  /** Over mobile data too, after the person said so (iPhone). */
+  /** Over mobile data too, after the person said so (iPhone); nothing just after it came to be offered (`createMobileOffer`). */
   readonly allowMobileData: () => Promise<void>;
   /** At app start: the choice kept, the files found, a download asked for picked up. */
   readonly boot: () => Promise<void>;
@@ -113,8 +114,10 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
   let state: ParakeetState = deps.supported
     ? { files: { kind: 'absent' }, on: PARAKEET_DEFAULT.on }
     : { files: { kind: 'unsupported', reason: deps.reason }, on: false };
+  const mobileOffer = createMobileOffer();
   const set = (next: Partial<ParakeetState>) => {
     state = { ...state, ...next };
+    mobileOffer.shown(state.files.kind === 'waiting' && state.files.for === 'wifi');
     for (const listener of listeners) {
       listener();
     }
@@ -286,6 +289,9 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
 
   return {
     allowMobileData: async () => {
+      if (!mobileOffer.takesTap()) {
+        return;
+      }
       await remember({ ...choice, download: 'any' });
       if (state.files.kind !== 'ready') {
         await begin();

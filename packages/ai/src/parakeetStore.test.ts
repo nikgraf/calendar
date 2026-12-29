@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { NetworkReading } from './assistantModel.ts';
 import type { ParakeetChoice } from './parakeetModel.ts';
+import { MOBILE_OFFER_MS } from './mobileOffer.ts';
 import { createParakeetStore, ParakeetNeedsWifi, type ParakeetPort } from './parakeetStore.ts';
 
 const WIFI: NetworkReading = { constrained: false, expensive: false, satisfied: true };
@@ -97,6 +98,10 @@ const fakePort = (
 /** Lets the store's awaits run: a choice written, a download begun. */
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('createParakeetStore', () => {
   it('starts on with nothing asked for, and reads with Parakeet once it is here', async () => {
     const fake = fakePort();
@@ -118,6 +123,7 @@ describe('createParakeetStore', () => {
   });
 
   it('waits for Wi-Fi on mobile data, and goes on there or once mobile data is allowed', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
     const fake = fakePort({ path: MOBILE });
     const store = createParakeetStore({ port: fake.port, supported: true });
     await store.boot();
@@ -131,10 +137,32 @@ describe('createParakeetStore', () => {
     fake.moveTo(MOBILE);
     await fake.finish(false);
     expect(store.getState().files).toEqual({ for: 'wifi', kind: 'waiting', progress: 0.3 });
+    vi.advanceTimersByTime(MOBILE_OFFER_MS);
     void store.allowMobileData();
     await tick();
     expect(fake.choice()).toEqual({ download: 'any', on: true });
     expect(store.getState().files.kind).toBe('downloading');
+  });
+
+  it('leaves mobile data alone at the second tap of a double tap on Download', async () => {
+    vi.useFakeTimers();
+    const fake = fakePort({ path: MOBILE });
+    const store = createParakeetStore({ port: fake.port, supported: true });
+    await store.boot();
+    await store.download('wifi');
+    // "Use Mobile Data" is where Download was now.
+    expect(store.getState().files.kind).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(499);
+    void store.allowMobileData();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.choice()).toEqual({ download: 'wifi', on: true });
+    expect(fake.downloads()).toBe(0);
+    // A tap made for it counts.
+    await vi.advanceTimersByTimeAsync(1);
+    void store.allowMobileData();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.choice()).toEqual({ download: 'any', on: true });
+    expect(fake.downloads()).toBe(1);
   });
 
   it('picks up a download asked for at the last launch, and fetches again what a purge took', async () => {

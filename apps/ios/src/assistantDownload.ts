@@ -1,9 +1,10 @@
 import { failureText } from '@calendar/core';
-import type {
-  AssistantModelManifest,
-  AssistantModelState,
-  NetworkReading,
-  UnsupportedReason,
+import {
+  type AssistantModelManifest,
+  type AssistantModelState,
+  createMobileOffer,
+  type NetworkReading,
+  type UnsupportedReason,
 } from '@calendar/ai';
 
 /**
@@ -80,7 +81,10 @@ export type AssistantDownloadDeps =
 export interface AssistantDownload {
   /** The person agreed: over Wi-Fi only, or over mobile data too. */
   readonly agree: (network: 'mobile' | 'wifi') => Promise<void>;
-  /** Downloading over mobile data too, after the person said so. */
+  /**
+   * Downloading over mobile data too, after the person said so; nothing
+   * just after it came to be offered (`createMobileOffer`).
+   */
   readonly allowMobileData: () => Promise<void>;
   /**
    * At app start, while it is active: picks up where the last launch left
@@ -110,8 +114,10 @@ export const createAssistantDownload = (deps: AssistantDownloadDeps): AssistantD
   let booted: Promise<void> | undefined;
   /** While `boot` waits for the transfer's state: a finish that arrives then is this model's. */
   let booting = false;
+  const mobileOffer = createMobileOffer();
   const set = (next: AssistantModelState) => {
     state = next;
+    mobileOffer.shown(next.kind === 'waiting' && next.for === 'wifi');
     for (const listener of listeners) {
       listener();
     }
@@ -342,6 +348,9 @@ export const createAssistantDownload = (deps: AssistantDownloadDeps): AssistantD
       await begin();
     },
     allowMobileData: async () => {
+      if (!mobileOffer.takesTap()) {
+        return;
+      }
       files.writeAnswer({ answer: 'mobile', version: manifest.version });
       const moved = await transfer.useNetwork('any').catch(() => false);
       if (moved) {
