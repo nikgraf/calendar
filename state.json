@@ -1140,6 +1140,39 @@
       "pr": 590,
       "report": "reports/052.md",
       "verdict": "rare bug"
+    },
+    "packages/app-state/src/captureModel.ts": {
+      "commits": [
+        "b19db7ddf87fab7c89820d1ac2e9a867c4a28895",
+        "36b1428adb53a71f4dbf93ca03b07e52dad93939"
+      ],
+      "date": "2026-12-29",
+      "job": "055",
+      "pr": 592,
+      "report": "reports/055.md",
+      "verdict": "correct"
+    },
+    "packages/app-state/src/oneWrite.ts": {
+      "commits": [
+        "b19db7ddf87fab7c89820d1ac2e9a867c4a28895",
+        "36b1428adb53a71f4dbf93ca03b07e52dad93939"
+      ],
+      "date": "2026-12-29",
+      "job": "055",
+      "pr": 592,
+      "report": "reports/055.md",
+      "verdict": "correct"
+    },
+    "packages/app-state/src/invitations.ts": {
+      "commits": [
+        "b19db7ddf87fab7c89820d1ac2e9a867c4a28895",
+        "36b1428adb53a71f4dbf93ca03b07e52dad93939"
+      ],
+      "date": "2026-12-29",
+      "job": "055",
+      "pr": 592,
+      "report": "reports/055.md",
+      "verdict": "fixed"
     }
   },
   "last": 55,
@@ -1181,7 +1214,8 @@
     583,
     585,
     586,
-    590
+    590,
+    592
   ],
   "running": {
     "054": {

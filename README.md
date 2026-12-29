@@ -1,6 +1,6 @@
 # Hook checks
 
-**111 of 187 files with React state are checked at their current version.** Updated 2026-12-29 03:53 UTC.
+**114 of 187 files with React state are checked at their current version.** Updated 2026-12-29 04:30 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,6 +11,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#592](https://github.com/nikgraf/calendar/pull/592) A double tap on an invitation's answer leaves the next one alone (draft)
 - [#590](https://github.com/nikgraf/calendar/pull/590) "What can I say?" on the iPhone closes for good once a phrase is sent (draft)
 
 ## Rare bugs and open questions, your call
@@ -90,7 +91,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `AssistantView.tsx`: In the Create lesson's demo, with the smallest text on the largest iPhone: undo the first step, open "How it works", put the step back. Its card is not scrolled into view; scrolling helps. The fix is to drop the hold when the conversation changes. ([report](reports/052.md))
 - `TuckAway.tsx`: Scroll the form so the pills go away, tap the title, close the keyboard: the pills fade out once more, almost all of it behind the keyboard. Nothing is lost. The fix is one line: start hidden when tucked. ([report](reports/052.md))
 
-## Checked (111)
+## Checked (114)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -163,7 +164,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/ModelSpikePage.tsx` | [rare bug](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
 | `apps/desktop/renderer/calendar/panel/useStepKeys.ts` | [rare bug](reports/053.md) | 2026-12-28 | `40cecb30` |  |
 | `apps/ios/src/ui/setup/SetupCopied.tsx` | [fixed](reports/050.md) | 2026-12-28 | `93a78a90` | [#585](https://github.com/nikgraf/calendar/pull/585) |
+| `packages/app-state/src/captureModel.ts` | [correct](reports/055.md) | 2026-12-29 | `36b1428a` | [#592](https://github.com/nikgraf/calendar/pull/592) |
 | `apps/desktop/renderer/calendar/panel/LessonPanel.tsx` | [rare bug](reports/053.md) | 2026-12-28 | `40cecb30` |  |
+| `packages/app-state/src/oneWrite.ts` | [correct](reports/055.md) | 2026-12-29 | `36b1428a` | [#592](https://github.com/nikgraf/calendar/pull/592) |
 | `apps/desktop/renderer/calendar/ConflictBanner.tsx` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `apps/ios/src/ui/settings/NotificationSettings.tsx` | [correct](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
@@ -178,6 +181,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | [correct](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/CalendarPage.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
+| `packages/app-state/src/invitations.ts` | [fixed](reports/055.md) | 2026-12-29 | `36b1428a` | [#592](https://github.com/nikgraf/calendar/pull/592) |
 | `apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx` | [nothing to model](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
@@ -206,13 +210,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (76), riskiest first
+## Still to check (73), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
 | `apps/ios/src/ui/DraggableEventBlock.tsx` | 16 |  |
-| `packages/app-state/src/captureModel.ts` | 16 |  |
-| `packages/app-state/src/oneWrite.ts` | 15 |  |
 | `apps/desktop/renderer/agents/AgentApprovalDialog.tsx` | 14 |  |
 | `apps/desktop/renderer/AssistantSessionsSection.tsx` | 13 |  |
 | `apps/desktop/renderer/calendar/AllDayLane.tsx` | 13 |  |
@@ -231,7 +233,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/lesson/LessonFrame.tsx` | 10 |  |
 | `packages/app-state/src/action.ts` | 10 |  |
 | `packages/app-state/src/calendarNavigation.ts` | 10 |  |
-| `packages/app-state/src/invitations.ts` | 9 |  |
 | `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | 8 |  |
 | `apps/desktop/renderer/ui/Copyable.tsx` | 8 |  |
 | `apps/desktop/renderer/ui/useFlash.ts` | 8 |  |
