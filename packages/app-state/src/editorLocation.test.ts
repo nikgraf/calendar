@@ -24,7 +24,7 @@ describe('locationToLookUp', () => {
 
 describe('pinOfPick', () => {
   it('takes no other text of its own pin', () => {
-    const answer = { geo: undefined, location: 'Figlmüller', resolved: figl, stands: true };
+    const answer = { geo: undefined, location: 'Figlmüller', resolved: figl };
     const lugeck = GeoLocation.make({ lat: 48.21, lng: 16.38, source: 'Lugeck' });
     expect(pinOfPick(answer)).toBe(figl);
     // The form went on to another draft: the answer took that one's own pin.
@@ -34,7 +34,6 @@ describe('pinOfPick', () => {
     // Another place picked under the same name.
     const older = GeoLocation.make({ lat: 47, lng: 15, source: 'Figlmüller' });
     expect(pinOfPick({ ...answer, geo: older })).toBe(figl);
-    expect(pinOfPick({ ...answer, stands: false })).toBeUndefined();
     expect(pinOfPick({ ...answer, resolved: null })).toBeUndefined();
   });
 });

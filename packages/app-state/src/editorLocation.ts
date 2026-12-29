@@ -40,27 +40,22 @@ export const locationToLookUp = ({
     : '';
 
 /**
- * The pin a pick's late answer leaves on the form: none once a later word
- * was said (a chip or "As said" pressed since: the same text, maybe, but
- * no pin), nor when the field reads another text by then that has a pin
- * of its own (another draft's or step's), which the answer would take the
- * place of. Over any other text it is kept: it counts again once the
- * picked text is back.
+ * The pin a pick's late answer leaves on the form: none when the field
+ * reads another text by then that has a pin of its own (another draft's or
+ * step's), which the answer would take the place of. Over any other text
+ * it is kept: it counts again once the picked text is back.
  */
 export const pinOfPick = ({
   geo,
   location,
   resolved,
-  stands,
 }: {
   /** The pin the form holds now. */
   readonly geo: GeoLocation | undefined;
   /** What the field reads now. */
   readonly location: string;
   readonly resolved: GeoLocation | null;
-  /** The pick is still the last word on the place (`EventForm.pick`). */
-  readonly stands: boolean;
 }): GeoLocation | undefined =>
-  resolved !== null && stands && (geoMatches(resolved, location) || !geoMatches(geo, location))
+  resolved !== null && (geoMatches(resolved, location) || !geoMatches(geo, location))
     ? resolved
     : undefined;

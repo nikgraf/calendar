@@ -91,13 +91,16 @@ export interface EventForm {
   readonly landed: LandedSave | undefined;
   readonly location: string;
   readonly opened: OpenedForm;
-  /** The last word on the place, while that is a typeahead row picked: a late answer for another counts for nothing. */
+  /**
+   * A typeahead row picked whose coordinates are on their way, while that
+   * is the last word on the place: a late answer for another pick, or once
+   * a chip or "As said" was pressed since (the same text, maybe, but no
+   * pin), counts for nothing.
+   */
   readonly pick: symbol | undefined;
   /** Notifications as the editor shows them, a deferring event's not resolved yet (`shownReminders`). */
   readonly reminders: EventReminders;
   readonly repeat: RepeatState;
-  /** A picked place's coordinates are on their way. */
-  readonly resolving: boolean;
   /** The user's reply as last chosen here, or as the record has it since (`followRecord`). */
   readonly rsvp: Attendee['responseStatus'] | undefined;
   /** The record's reply as the form last saw it. */
@@ -600,7 +603,6 @@ export const openEventForm = (
       existing ? storedRuleOf(facts, times.startTime) : prefill?.recurrence,
       ruleKeyOf(facts),
     ),
-    resolving: false,
     rsvp,
     rsvpStored: rsvp,
     scope: seed.initialScope ?? 'instance',
@@ -833,17 +835,14 @@ const takeDraft = (
 const answerPick = (
   form: EventForm,
   { pick, resolved }: Extract<EventFormEdit, { kind: 'pick-answered' }>,
-): EventForm => ({
-  ...form,
-  geo:
-    pinOfPick({
-      geo: form.geo,
-      location: form.location,
-      resolved,
-      stands: pick === form.pick,
-    }) ?? form.geo,
-  resolving: false,
-});
+): EventForm =>
+  pick === form.pick
+    ? {
+        ...form,
+        geo: pinOfPick({ geo: form.geo, location: form.location, resolved }) ?? form.geo,
+        pick: undefined,
+      }
+    : form;
 
 const shiftBy = (form: EventForm, shift: DraftShift): EventForm => {
   const next = shiftEditorTimes(form, shift);
@@ -952,7 +951,7 @@ const edited = (form: EventForm, edit: EventFormEdit, facts: EventFormFacts): Ev
     case 'pick-answered':
       return answerPick(form, edit);
     case 'picked':
-      return { ...form, location: edit.label, pick: edit.pick, resolving: true };
+      return { ...form, location: edit.label, pick: edit.pick };
     case 'place':
       return {
         ...form,

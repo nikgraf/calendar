@@ -368,6 +368,21 @@ describe('the place', () => {
     expect(editor.read().mapGeo?.lat).toBe(2);
   });
 
+  it('is looked for until the last pick is found, or the text is kept as said', async () => {
+    // The first answer took the map away until the second one was there.
+    const editor = eventEditor();
+    const first = editor.pick('Café Example');
+    const second = editor.pick('Old Town Hall');
+    await first(place('Café Example'));
+    expect(editor.read().mapLoading).toBe(true);
+    await second(place('Old Town Hall'));
+    expect(editor.read()).toMatchObject({ mapGeo: place('Old Town Hall'), mapLoading: false });
+
+    editor.pick('Café Example');
+    editor.edit({ kind: 'as-said', text: 'Café Example' });
+    expect(editor.read().mapLoading).toBe(false);
+  });
+
   it('is what a chip or “as said” made it, not what an earlier pick finds', async () => {
     const editor = eventEditor();
     const late = editor.pick('Café Example');

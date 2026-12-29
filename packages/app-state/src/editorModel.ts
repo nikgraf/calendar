@@ -294,10 +294,8 @@ export const useEventEditorModel = ({
 
   /**
    * A typeahead row was picked: its label becomes the location text and
-   * MapKit resolves that exact place. A slow answer for an older pick is
-   * harmless — coordinates only count while they match the current text —
-   * unless "As said" put that very text back meanwhile, or the field reads
-   * a text with a pin of its own by then: then it is dropped (`pinOfPick`).
+   * MapKit resolves that exact place. Which slow answer still counts is
+   * the form's to say (`EventForm.pick`, `pinOfPick`).
    */
   const pickPlace = async (suggestion: PlaceSuggestion) => {
     const label = placeSuggestionLabel(suggestion);
@@ -340,7 +338,7 @@ export const useEventEditorModel = ({
     keepLocationText: (text: string) => edit({ kind: 'as-said', text }),
     /** Coordinates to map for the current text, if known. */
     mapGeo,
-    mapLoading: form.resolving || (lookupLocation !== '' && lookup.loading),
+    mapLoading: form.pick !== undefined || (lookupLocation !== '' && lookup.loading),
     /** Apple Maps link for the mapped place (https: routes to Maps on macOS and iOS). */
     mapsUrl: mapGeo ? openInMapsUrl(mapGeo) : undefined,
     pickPlace,

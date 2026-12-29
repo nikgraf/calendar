@@ -318,7 +318,7 @@ export const eventEditor = (
       extras: extrasOf(form, facts),
       lookedUp: placeToLookUp(form),
       mapGeo: mapGeoOf(form, null),
-      mapLoading: form.resolving,
+      mapLoading: form.pick !== undefined,
       prefill: prefillOf(form),
       repeatFields: form.repeat.fields,
       values: convertValuesOf(form, facts),
