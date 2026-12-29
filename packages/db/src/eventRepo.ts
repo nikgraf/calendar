@@ -335,13 +335,10 @@ const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient
           AND e.status != 'cancelled' AND e.mirror IS NULL`.pipe(rowsOf(EventRow));
 
           const masterIds = masters.map((row) => row.id);
-          // An override shadows an occurrence of the master it belongs
-          // to — the one in its own account and calendar. Event ids are
-          // Google-global, so two accounts on a shared calendar hold
-          // masters with the same id: an unscoped `IN` handed account
-          // A's exception rows to account B's master and hid B's
-          // occurrences. Same join as the other two queries keeps
-          // hidden calendars out.
+          // Two accounts on a shared calendar see the same master id.
+          // An unscoped `IN` gave account A's exceptions to account B's
+          // master and hid B's occurrences. Join on account and calendar
+          // too, and keep hidden calendars out as in the other queries.
           const overrides =
             masterIds.length === 0
               ? []

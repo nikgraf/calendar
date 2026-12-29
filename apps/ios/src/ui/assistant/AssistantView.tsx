@@ -318,7 +318,7 @@ export function AssistantView({
   readonly editor: ReturnType<typeof useThreadEditor>;
   /** A caveat about the drafts (the shared text was cut short). */
   readonly note?: string | undefined;
-  /** Why the Assistant cannot answer yet (its model downloading, Apple's not ready), in the conversation's place. */
+  /** Shown above the thread when the Assistant cannot answer, including while its model downloads. */
   readonly notice?: ReactNode;
   /** To the form, on the same draft. */
   readonly onEdit: () => void;

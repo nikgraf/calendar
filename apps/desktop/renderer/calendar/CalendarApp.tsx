@@ -414,9 +414,9 @@ function CalendarBody({
   const requestDraftFocus = useRequestDraftFocus();
   useOnDraftReveal(goToDay);
 
-  // Captured events open the editor as one thread of drafts on the first
-  // one's day: each is seen on the grid before anything is written, with
-  // the text it was read from (`source`) in its notes.
+  // Captured events open as one thread on the first draft's day. Each
+  // draft takes its notes from the pasted text. Even a single draft can
+  // carry a warning that other events may be missing.
   const openThread = (
     items: ReadonlyArray<QuickAddItem>,
     utterance: string,
@@ -440,8 +440,6 @@ function CalendarBody({
       () => goToDay(Temporal.PlainDate.from(first.prefill.date)),
     );
   };
-  // Several events found: the same thread, with a draft each (the review
-  // list the dialog used to show), and its warning when some may be missing.
   const { jobs } = useAssistant();
   const capture = useCaptureModel({
     capture: jobs.capture,

@@ -15,10 +15,9 @@ import {
 
 /**
  * How the Assistant works, as the Create lesson's "How it works" and
- * Settings › Assistant (iOS) / AI Model (Mac) show it: one promise (only
- * models on this device), the four steps from what is said to a saved
- * event, and the two models by the names people meet them under — the
- * phrases model (the Assistant's own) and the speech model (Parakeet).
+ * Settings › Assistant (iOS) / AI Model (Mac) show it. Speech recognition
+ * runs on the device. The phrases model or the user's chosen server
+ * turns the words into a draft for the user to check and save.
  */
 
 /** Which of the two downloads a step runs on. */

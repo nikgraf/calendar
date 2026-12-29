@@ -113,7 +113,7 @@ export interface SeedData {
   /** Google People birthday rows (the device half comes from a contacts fixture). */
   readonly birthdays?: ReadonlyArray<GoogleBirthday>;
   readonly calendars: ReadonlyArray<CalendarInfo>;
-  /** Google People cache rows — the typeahead's only source with CALENDAR_CONTACTS=off. */
+  /** Google People cache rows. With CALENDAR_CONTACTS=off, recent guests still appear alongside them. */
   readonly contacts?: ReadonlyArray<GoogleContact>;
   /** device_settings rows (JSON values by key), as the app would have stored them. */
   readonly deviceSettings?: Readonly<Record<string, unknown>>;

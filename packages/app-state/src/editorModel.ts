@@ -262,12 +262,12 @@ const takesGuests = (calendar: CalendarInfo | undefined): boolean =>
   (calendar?.provider ?? 'google') === 'google';
 
 /**
- * What the editor offers for an event, from the calendar it lives in and
- * the one picked. Guests and RSVPs exist only on Google (EventKit cannot
- * write attendees), so a stored event takes guests only where both its
- * own calendar and the picked one do; an event in a calendar we cannot write opens as a
- * viewer; and moving takes the whole series, so an occurrence-scoped edit
- * keeps its calendar.
+ * EventKit supplies guests and their replies, but only Google lets this
+ * editor change them. Guest edits on a stored event need both calendars
+ * to accept guests. An RSVP goes to the source calendar.
+ *
+ * A read-only calendar opens the event in a viewer. Moving a series
+ * takes every occurrence, so an edit to one occurrence keeps its calendar.
  */
 export const editorCapabilities = ({
   hasOwnAttendee,
