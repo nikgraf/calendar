@@ -200,6 +200,22 @@ const calendarRef = async (app: App, token: string, name: string): Promise<strin
 const click = (cdp: App['cdp'], selector: string) =>
   cdp.evaluate(($, target: string) => $.el(target)?.click(), selector);
 
+/** Waits until the request on show takes an answer: its buttons come on a moment after it appears. */
+const requestArmed = (cdp: App['cdp']) =>
+  cdp.waitUntil(($) => $.el<HTMLButtonElement>('[data-testid="agent-later"]')?.disabled === false);
+
+const declineAll = async (cdp: App['cdp']) => {
+  for (const request of (
+    await cdp.evaluate((): Promise<{ pending: ReadonlyArray<{ id: string }> }> =>
+      window.calendarBridge.agentsState(),
+    )
+  ).pending) {
+    await cdp.evaluate(async (_, id: string) => {
+      await window.calendarBridge.agentsDecide(id, 'deny');
+    }, request.id);
+  }
+};
+
 const SEARCH_INPUT = '[data-testid="search-input"]';
 
 /** Whether the text of the inspector's `inspector-<part>` element is `text`. */
@@ -652,17 +668,6 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
       cdp.evaluate((_, options: { key: string; metaKey?: boolean }) => {
         window.dispatchEvent(new KeyboardEvent('keydown', options));
       }, init);
-    const declineAll = async () => {
-      for (const request of (
-        await cdp.evaluate((): Promise<{ pending: ReadonlyArray<{ id: string }> }> =>
-          window.calendarBridge.agentsState(),
-        )
-      ).pending) {
-        await cdp.evaluate(async (_, id: string) => {
-          await window.calendarBridge.agentsDecide(id, 'deny');
-        }, request.id);
-      }
-    };
 
     // A half-written event (⌘N), then a request on top of it.
     await key({ key: 'n', metaKey: true });
@@ -673,6 +678,7 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     await cdp.waitUntil(($) => $.has('[data-testid="agent-approval"]'));
 
     // One Escape: the request goes, the draft stays.
+    await requestArmed(cdp);
     await cdp.pressEscape();
     await cdp.waitUntil(($) => !$.has('[data-testid="agent-approval"]'));
     expect(await cdp.evaluate(($) => $.value('input[placeholder="Title"]'))).toBe('Half written');
@@ -691,7 +697,7 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     expect(await cdp.evaluate(($) => $.text('h1'))).toBe(title);
     expect(await cdp.evaluate(($) => $.count('[role="dialog"]'))).toBe(1);
 
-    await declineAll();
+    await declineAll(cdp);
     expect((await first).code).toBe(1);
     expect((await second).code).toBe(1);
     await cdp.waitUntil(($) => !$.has('[data-testid="agent-approval"]'));
@@ -717,12 +723,14 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     // on their way to the renderer.
     await cdp.waitUntil(($, dialog: string) => $.text(dialog).includes('1 of 4'), DIALOG);
     expect(
-      await cdp.evaluate(() => !!document.activeElement?.closest('[data-testid="agent-approval"]')),
-    ).toBe(true);
+      await cdp.evaluate(() => document.activeElement?.getAttribute('aria-label')),
+      'the dialog itself has the focus, not a button that Space or Return would press',
+    ).toBe('Agent request');
 
     // Each answer opens the next request in a dialog of its own, whichever
     // way it was given: Escape, Decline (whose click disables the button
     // and drops focus on the page) or a click on the scrim.
+    await requestArmed(cdp);
     await cdp.pressEscape();
     await cdp.waitUntil(($, dialog: string) => $.text(dialog).includes('1 of 3'), DIALOG);
     await cdp.waitUntil(
@@ -730,29 +738,73 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     );
     await cdp.clickTestId('agent-deny');
     await cdp.waitUntil(($, dialog: string) => $.text(dialog).includes('1 of 2'), DIALOG);
+    await requestArmed(cdp);
     await cdp.click(8, 8);
     await cdp.waitUntil(
       ($, dialog: string) => $.has(dialog) && !$.text(dialog).includes(' of '),
       DIALOG,
     );
+    await requestArmed(cdp);
     await cdp.pressEscape();
     await cdp.waitUntil(($, dialog: string) => !$.has(dialog), DIALOG);
     expect(
       await cdp.evaluate(($, title: string) => document.activeElement === $.el(title), TITLE),
     ).toBe(true);
 
-    for (const request of (
-      await cdp.evaluate((): Promise<{ pending: ReadonlyArray<{ id: string }> }> =>
-        window.calendarBridge.agentsState(),
-      )
-    ).pending) {
-      await cdp.evaluate(async (_, id: string) => {
-        await window.calendarBridge.agentsDecide(id, 'deny');
-      }, request.id);
-    }
+    await declineAll(cdp);
     for (const ask of asks) {
       expect((await ask).code).toBe(1);
     }
+    await cdp.pressEscape();
+    await cdp.waitUntil(() => !document.body.textContent.includes('New event'));
+  });
+
+  it('keys meant for the title and the second click of a double click put no request aside', async () => {
+    const { cdp } = app;
+    const work = await calendarRef(app, ASKER, 'Work');
+    const TITLE = 'input[placeholder="Title"]';
+    const DIALOG = '[data-testid="agent-approval"]';
+    await cdp.evaluate(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', metaKey: true }));
+    });
+    await cdp.waitUntil(($, title: string) => $.has(title), TITLE);
+    await cdp.showEditorView('form');
+    await cdp.evaluate(($, title: string) => $.el(title)!.focus(), TITLE);
+    await cdp.waitUntil(($, title: string) => document.activeElement === $.el(title), TITLE);
+    const asks = [12, 14].map((hour) =>
+      runAgentCli(app, ASKER, newEvent(work, `Asked at ${String(hour)}`, hour)),
+    );
+    await cdp.waitUntil(($, dialog: string) => $.text(dialog).includes('1 of 2'), DIALOG);
+
+    // Still typing as the dialog takes the focus: Return presses nothing,
+    // neither at once nor when the buttons have come on.
+    await cdp.pressReturn();
+    await requestArmed(cdp);
+    await cdp.pressReturn();
+    expect(await cdp.evaluate(($, dialog: string) => $.text(dialog), DIALOG)).toContain('1 of 2');
+
+    // A double click on Later: the second click lands on the next request's.
+    const later = await cdp.locate('[data-testid="agent-later"]');
+    await cdp.click(later.x, later.y);
+    await cdp.waitUntil(
+      ($, dialog: string) => $.has(dialog) && !$.text(dialog).includes(' of '),
+      DIALOG,
+    );
+    const secondClick = async () => {
+      await cdp.mouse('mousePressed', later.x, later.y, 2);
+      await cdp.mouse('mouseReleased', later.x, later.y, 2);
+    };
+    await secondClick();
+    // Nor does a double click slower than the buttons take to come on.
+    await requestArmed(cdp);
+    await secondClick();
+    expect(await cdp.evaluate(($, dialog: string) => $.has(dialog), DIALOG)).toBe(true);
+
+    await declineAll(cdp);
+    for (const ask of asks) {
+      expect((await ask).code).toBe(1);
+    }
+    await cdp.waitUntil(($, dialog: string) => !$.has(dialog), DIALOG);
     await cdp.pressEscape();
     await cdp.waitUntil(() => !document.body.textContent.includes('New event'));
   });
