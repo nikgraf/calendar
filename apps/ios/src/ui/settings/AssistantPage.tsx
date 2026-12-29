@@ -3,7 +3,8 @@ import {
   FLOW_MODELS,
   type FlowModelStatus,
   flowPromise,
-  PARAKEET_BYTES,
+  speechModelBytes,
+  speechModelName,
   PUBLISHED_MODEL,
   phrasesModelStatus,
   serverPromise,
@@ -118,7 +119,9 @@ export function AssistantPage() {
       />
       <Section header="How It Works">
         <RowSlot testID="assistant-flow-card">
-          <AssistantFlow sizes={{ phrases: size, speech: PARAKEET_BYTES }} />
+          <AssistantFlow
+            sizes={{ phrases: size, speech: speechModelBytes(speechState.recogniser) }}
+          />
         </RowSlot>
       </Section>
       <ModelChoiceSection />
@@ -166,7 +169,7 @@ export function AssistantPage() {
             <NavRow
               href="/settings/dictation"
               testID="assistant-speech-dictation"
-              title="Read With Parakeet"
+              title={`Read With ${speechModelName(speechState.recogniser)}`}
               value={speechState.on ? 'On' : 'Off'}
             />
           )}

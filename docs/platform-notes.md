@@ -48,6 +48,9 @@ atoms and RPC see [Effect notes](effect-v4-notes.md).
 - After an `expo-sharing` upgrade, check the generated extension's display name and `MainTargetUrlScheme`. Verify camera and microphone usage strings with `APP_VARIANT=development npx expo config --type introspect` in `apps/ios`. Disabling the camera plugin's microphone permission can remove the string dictation needs.
 - Keep `withLocalNotificationsOnly.cjs` last so it removes the push entitlement. Keep the location usage string for linked Maps APIs. Place search contacts Apple even though the app does not request the user's current location.
 - A background notification action can arrive before JavaScript starts. Save the answer natively in `maytide-invitation-answers` first. Cancelling scheduled notifications does not remove delivered ones.
+- FluidAudio reaches the Mac helper through SwiftPM and the iPhone through CocoaPods, pinned to one commit in both. After moving the pin, compile both: a library can build under SwiftPM and fail as a pod. Its 0.18.8 uses Swift's `package` access, which needs the `-package-name` flag that only SwiftPM passes; `withFluidAudioPod.cjs` sets it on the pod's target. A local compile takes about ten minutes and saves a failed EAS build: `pnpm --filter @calendar/ios prebuild`, then `xcodebuild` on `MaytideDev.xcworkspace` for the simulator with `CODE_SIGNING_ALLOWED=NO`.
+- FluidAudio's Cohere pipeline reads audio past 35 s in overlapping windows when it finds the language itself, which loses sentences in Japanese and Chinese; it cuts at pauses by itself only for a language it is told. `ParakeetBridge.swift` asks for `.pauseAligned()` where dictation listens in one of them. A cut inside a sentence can leave a full stop there. FluidAudio's check that a model's files are whole (`ModelCache`) is internal, and for Cohere nothing public replaces it: the bridge keeps its own list of the files and sizes a finished download brought (`maytide-download-complete`, in `cohere-transcribe-2.0-nano/q8`).
+- To run `ParakeetBridge.swift` on a Mac without the app or Apple's recogniser, make a throwaway SwiftPM executable outside the repo that links the helper's FluidAudio checkout (`.package(path:)` to `apps/desktop/helper/.build/checkouts/FluidAudio`, Swift 5 language mode), symlinks the bridge and calls `ParakeetEngine.shared`: `configure`, `choose`, `state`, `download`, `readPhrase` with an `AVAudioPCMBuffer` read from a WAV. `say -v Kyoko -o x.aiff` and `afconvert -f WAVE -d LEI16@16000 -c 1` make speech in a language nobody here records.
 
 ### Hermes
 
@@ -58,6 +61,24 @@ the iOS bundle can include, the fakes and e2e fixtures too. For time zones,
 use `runtimeZoneId` for the engine and `canonicalZoneId` for display. A valid
 V8 spelling can fail on Hermes. Keep the [Intl compatibility layer](../packages/core/src/time/intl-compat.ts)
 in place for Temporal.
+
+`Intl`'s locale on the iPhone is the language the app runs in, not the one the
+iPhone is set to ([Speech](#speech), The iPhone's language). Dictation and the
+speech model offered go by one function, `dictationLocale` in
+`apps/ios/src/dictationLanguages.ts`, which takes Automatic from
+`automaticLanguage.ts`: change what Automatic comes to there, never in one of
+the two. Automatic is unknown until the recogniser's languages were asked for:
+whatever goes by it also listens for it becoming known
+(`automaticLanguage.subscribe`), as the speech model's offer does.
+
+Dictation can only listen in a language Apple's `SpeechTranscriber` has. On
+macOS 27.2 it lists 45 locales in 25 languages (`supportedLocales`): Cohere
+reads nine of them (de, en, es, fr, it, ja, ko, pt, zh), Parakeet six, and
+none is one of the 16 languages only Parakeet reads. So the offer comes to
+Cohere for every language that can be picked there; the rule for Parakeet
+waits for Apple to add one. The iPhone's list was not read: the simulator's
+recogniser lists none. `DictationTranscriber` has more (33 languages, Swedish,
+Czech and Ukrainian among them), but the Language page lists the first's.
 
 ## MapKit
 

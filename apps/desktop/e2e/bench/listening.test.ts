@@ -48,15 +48,27 @@ describe('pcmOfWav', () => {
 
 describe('the device a run hears with', () => {
   it('is what the variables name, and nothing for a blank one', () => {
-    expect(deviceOf({})).toEqual({ language: undefined, parakeet: undefined, second: undefined });
+    expect(deviceOf({})).toEqual({
+      language: undefined,
+      parakeet: undefined,
+      recogniser: undefined,
+      second: undefined,
+    });
     expect(
       deviceOf({
         MODEL_BENCH_LANGUAGE: ' en-US ',
         MODEL_BENCH_PARAKEET: '/models/parakeet',
         MODEL_BENCH_SECOND_LANGUAGE: 'off',
       }),
-    ).toEqual({ language: 'en-US', parakeet: '/models/parakeet', second: 'off' });
+    ).toEqual({
+      language: 'en-US',
+      parakeet: '/models/parakeet',
+      recogniser: undefined,
+      second: 'off',
+    });
     expect(deviceOf({ MODEL_BENCH_LANGUAGE: '  ' }).language).toBeUndefined();
+    expect(deviceOf({ MODEL_BENCH_RECOGNISER: 'cohere' }).recogniser).toBe('cohere');
+    expect(deviceOf({ MODEL_BENCH_RECOGNISER: 'parakeet' }).recogniser).toBeUndefined();
   });
 
   it('hears a case in its own language, the bench’s other one beside it', () => {
@@ -79,6 +91,9 @@ describe('the device a run hears with', () => {
     expect(
       deviceText(deviceOf({ MODEL_BENCH_LANGUAGE: 'en-US', MODEL_BENCH_PARAKEET: '/models' })),
     ).toBe('language en-US, second language de-DE, read with Parakeet');
+    expect(
+      deviceText(deviceOf({ MODEL_BENCH_PARAKEET: '/models', MODEL_BENCH_RECOGNISER: 'cohere' })),
+    ).toBe("language each case's own, second language the bench's other one, read with Cohere");
   });
 });
 
@@ -171,6 +186,24 @@ describe('helperSpeech', () => {
       { folder: '/models', on: true, people: ['Anna Lee'], vocabulary: ['Anna Lee', 'Kaffemik'] },
       { folder: '/models', on: true, people: [], vocabulary: ['Anna Lee', 'Kaffemik'] },
     ]);
+  });
+
+  it('names Cohere with every call when it reads in Parakeet’s place', async () => {
+    const { asked, helper } = helperWith([BOTH]);
+    const device = deviceOf({ MODEL_BENCH_PARAKEET: '/models', MODEL_BENCH_RECOGNISER: 'cohere' });
+    const speech = helperSpeech(helper, device, quick);
+    await speech.ready();
+    await speech.hear('clip.m4a', LANGUAGES, ['Tom Baker']);
+    expect(
+      asked.filter((each) => each.method.startsWith('parakeet.')).map((each) => each.params),
+    ).toEqual([
+      { folder: '/models', recogniser: 'cohere' },
+      { folder: '/models', on: true, people: [], recogniser: 'cohere', vocabulary: ['Tom Baker'] },
+      { folder: '/models', recogniser: 'cohere' },
+    ]);
+    await expect(
+      helperSpeech(helperWith([], { here: false }).helper, device).ready(),
+    ).rejects.toThrow("MODEL_BENCH_PARAKEET names a folder without Cohere's files: /models");
   });
 
   it('says a phrase again to a Parakeet still loading, and never passes Apple’s words off as its reading', async () => {

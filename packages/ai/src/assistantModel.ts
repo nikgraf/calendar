@@ -8,9 +8,9 @@ import type { ServedProblem } from './served.ts';
  * how it was made and from what). Each device downloads it once, after
  * the person asks for it (the Create lesson, the Assistant's notice,
  * Settings › Assistant on iOS and › AI Model on the Mac), and
- * checks it by size and SHA-256 before it is loaded. A new version is a
- * new release: the version changes, and it starts unasked (todo.md: how
- * it reaches someone who had the last one).
+ * checks it by size and SHA-256 before it is loaded. Each version needs
+ * consent to download. If the stored answer accepts an earlier version,
+ * the app offers this one as an update.
  */
 export interface AssistantModelManifest {
   readonly bytes: number;

@@ -19,20 +19,22 @@ The first three items wait on others, so they start first.
       sign-in shows Google's warning and admits 100 accounts in all. The
       calendar, tasks and contacts scopes
       (`packages/google/src/oauth/scopes.ts`) go through Google's
-      verification. The domain and the branding are verified. Left, in
-      order: publish the branding by 2027-01-04, when its verification
-      lapses; record both apps on builds that ask for the scopes as they
-      are now; submit the scope review with the reason from the doc and
-      the recording's link. Remove the Mac beta download section's
-      warning and account limit once Google verifies the scopes.
+      verification. The domain and the branding are verified, and the
+      branding is published. The scope review's form has the reason
+      from the doc. Left, in order: record both apps on builds that ask
+      for the scopes as they are now; submit the scope review with the
+      recording's link. Remove the Mac beta download section's warning
+      and account limit once Google verifies the scopes.
 - [ ] Google's request limits for one shared project — every install
       signs in through the same Google Cloud project. Quiet calendars,
-      lists and contacts are now asked less often (`docs/architecture.md`
-      → Sync engine), which is not yet measured. Left:
-  - [ ] Count the requests an install makes in a day with real accounts
-        (a counter in the Google clients, shown in the diagnostics), and
+      lists and contacts are asked less often, and each app counts the
+      requests Google answered (`docs/architecture.md` → Sync engine).
+      Nobody has read a day's counts yet. Left:
+  - [ ] Read a full day's counts off an install with real accounts
+        (Settings › Advanced on the Mac, Diagnostics on the iPhone) and
         work out how many installs the limits carry: Calendar allows
-        10,000 requests a minute for the project, Tasks 50,000 a day.
+        10,000 requests a minute for the project, Tasks 50,000 a day
+        (`docs/architecture.md` → Sync engine says how to read them).
   - [ ] Ask Google for a higher Tasks limit before expanding the beta
         beyond the Google sign-in cap (Nik, in the Cloud console).
         It is the first limit a few hundred installs reach.
@@ -229,6 +231,14 @@ The first three items wait on others, so they start first.
       name said in full can still become another with the same first
       name, "Tom Baker" → "Tom Bauer"; recordings of names said alone,
       short, hyphenated and split ones would test the threshold).
+      Since #594 Cohere Transcribe 2.0 Nano is the speech model
+      offered, Parakeet a choice in Settings › Dictation (64 of the 104
+      recordings against 57; bench README → "Another recogniser").
+      Still to do for it: measure its load time, reading time and
+      memory on an iPhone, the English words it turns into others ("at
+      three" → "at Free"), the session log naming which recogniser
+      read, and the size the download offers (609 MB even when the
+      names model is already there).
       MapKit's structured city/region/country fields in a native build.
       The voice cases say what a change does to the whole way
       (`apps/desktop/e2e/bench/README.md` → Recordings): on an English

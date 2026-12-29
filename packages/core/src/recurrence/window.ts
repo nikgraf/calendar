@@ -19,10 +19,9 @@ export const recurrenceMasterOf = (master: EventRecord): RecurrenceMaster => ({
 /**
  * The slots each series' overrides (cancelled ones included) take over:
  * the original starts its own expansion leaves out. Keyed by account +
- * calendar + master id, not master id alone: event ids are Google-global,
- * so two accounts subscribed to one shared calendar carry masters with
- * identical ids, and an override of one must not hide the other's
- * occurrence.
+ * calendar + master id. Two accounts subscribed to one shared calendar
+ * see the same master id. An override in one account must leave the
+ * other's occurrence visible.
  */
 export const overriddenSlots = (
   overrides: ReadonlyArray<EventRecord>,
@@ -64,9 +63,9 @@ const drawnOccurrenceId = (masterId: string, originalStartUtc: number): string =
   `${masterId}__${originalStartUtc}`;
 
 /**
- * An occurrence the window drew from its master's rule, as opposed to a
- * stored exception (an occurrence edited on its own, under the
- * provider's own id), which keeps its own times through a series edit.
+ * Checks for the id the window gives a generated occurrence. For Google
+ * this distinguishes it from a stored exception with its own id. Apple
+ * uses the same slot-based id even for an occurrence edited on its own.
  */
 export const isDrawnOccurrence = (
   event: Pick<EventRecord, 'id' | 'originalStartUtc' | 'recurringEventId'>,

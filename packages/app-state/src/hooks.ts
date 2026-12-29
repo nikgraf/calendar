@@ -4,6 +4,7 @@ import type {
   MirrorView,
   BackendPayload,
   BirthdayOccurrence,
+  BirthdayPeople,
   BirthdayRecord,
   BirthdayReminder,
   BirthdayReminderOverrides,
@@ -539,6 +540,12 @@ export const useBirthdayReminderSettings = (): BirthdayReminderSettings | null =
   return Option.getOrNull(AsyncResult.value(result));
 };
 
+/** Everyone with a birthday and the contacts without one; null until the first read resolves. */
+export const useBirthdayPeople = (): BirthdayPeople | null => {
+  const result = useAtomValue(useBackendAtoms().birthdayPeople);
+  return Option.getOrNull(AsyncResult.value(result));
+};
+
 /** People with their own birthday reminders; null until the first read resolves. */
 export const useBirthdayReminderOverrides = (): BirthdayReminderOverrides | null => {
   const result = useAtomValue(useBackendAtoms().birthdayReminderOverrides);
@@ -868,6 +875,7 @@ export const useBackendMutations = () => {
       discardPendingOp: set('discardPendingOp'),
       dismissRejectedChanges: set('dismissRejectedChanges'),
       exportSettings: set('exportSettings'),
+      getGoogleRequestCounts: set('getGoogleRequestCounts'),
       importSettings: set('importSettings'),
       moveEvent: set('moveEvent'),
       moveTask: set('moveTask'),

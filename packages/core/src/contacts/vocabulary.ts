@@ -2,8 +2,8 @@ import { isMappableLocation } from '../geo/location.ts';
 import type { Contact, EventRecord } from '../types.ts';
 
 /**
- * The names dictation's Parakeet listens for (Settings › Dictation › Read
- * With Parakeet): the people and places the user is likely to say, so a
+ * The names dictation's speech model listens for (Settings › Dictation ›
+ * Speech Model): the people and places the user is likely to say, so a
  * name it heard almost right is written as the user writes it. Measured
  * on Nik's recordings (#378): with the clips' people listed every full
  * name came out right, with their places too 7 % of the words were wrong

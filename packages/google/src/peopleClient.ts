@@ -50,7 +50,7 @@ export interface GooglePeopleClientShape {
 
 const make: Effect.Effect<GooglePeopleClientShape, never, HttpClient.HttpClient | TokenManager> =
   Effect.gen(function* () {
-    const { requestJson } = yield* makeRequestCore;
+    const { requestJson } = yield* makeRequestCore('people');
 
     const list = (
       url: string,

@@ -19,11 +19,12 @@ let package = Package(
   // Building needs Xcode 27 (the macOS 27 SDK; `.v27` is swift-tools 6.4).
   platforms: [.macOS(.v27)],
   dependencies: [
-    // Parakeet (ParakeetBridge.swift), at the commit the measurements ran
-    // (#378), as the iOS Podfile pins it (apps/ios/plugins/withFluidAudioPod.cjs).
+    // Parakeet and Cohere (ParakeetBridge.swift), at the commit of release
+    // 0.18.8, which the measurements ran, as the iOS Podfile pins it
+    // (apps/ios/plugins/withFluidAudioPod.cjs).
     .package(
       url: "https://github.com/FluidInference/FluidAudio.git",
-      revision: "eb280cede001a9a35f2187d4a117537777eca756")
+      revision: "7e73ea3099706a21cf06e478c4440d1e9cdd0830")
   ],
   targets: [
     .executableTarget(

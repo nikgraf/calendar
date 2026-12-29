@@ -208,11 +208,11 @@ jobs:
           if-no-files-found: ignore
 
   # Real EventKit on the desktop: the Swift helper against the runner's own
-  # Reminders database. The per-user TCC grant is seeded by script (not an
-  # Apple-supported interface — see the script header), then a probe
-  # requires the helper to answer fullAccess before the suite runs; if a
-  # new runner image breaks the seed the job goes red rather than green
-  # while testing nothing. xcode-27 (GitHub's macOS 27 image): build:helper
+  # Reminders and Calendar databases. A script seeds the per-user TCC
+  # grants (an unsupported interface, see the script header), then probes
+  # require fullAccess on both bridges before the suites run. If a
+  # new runner image breaks the seed, the probes fail the job.
+  # xcode-27 (GitHub's macOS 27 image): build:helper
   # needs the macOS 27 SDK, and the helper, built for macOS 27, runs only
   # on a macOS 27 host.
   e2e-reminders:
@@ -267,11 +267,11 @@ jobs:
           if-no-files-found: ignore
 
   # Real EventKit on iOS: Maestro drives the app on a simulator whose
-  # Reminders grant is pre-seeded (simctl privacy, supported). CI never
-  # compiles the app: the native half is the EAS `e2e-simulator` build (the
+  # Reminders, Contacts and Calendar grants are pre-seeded with simctl
+  # privacy. EAS compiles the native half as the `e2e-simulator` build (the
   # dev variant in Release configuration) for this commit's native
-  # fingerprint, kept in the Actions cache so a JS-only push downloads
-  # nothing (a new fingerprint fetches, or first requests, one EAS build).
+  # fingerprint. A cache miss fetches the matching build from EAS or
+  # requests one if none exists.
   # The JS half is bundled here and embedded into that app
   # (repack-app.sh), so there is no Metro and no dev launcher: a launch
   # takes seconds instead of the ~30 s a dev client needs to re-download
@@ -375,7 +375,7 @@ jobs:
           # (flow 22) geocoded against Apple's servers on every run, and the
           # map puts its streets and pins into the accessibility tree — the
           # likely cause of a 16 s hierarchy read that missed a 10 s wait.
-          # Flow 14 is the MapKit flow, local only.
+          # Flows 14 and 30 exercise MapKit locally.
           EXPO_PUBLIC_CALENDAR_GEO: 'off'
           # The in-process fake Google API with a signed-in fixture account,
           # so the Google halves of the flows (create event, task lane, task

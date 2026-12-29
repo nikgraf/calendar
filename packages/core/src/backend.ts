@@ -1,6 +1,7 @@
 import { Cause, Context, Effect, Schema } from 'effect';
 import { Rpc, RpcGroup } from 'effect/rpc';
 import type { RpcClientError } from 'effect/rpc/RpcClientError';
+import { BirthdayPeople } from './birthdays/people.ts';
 import {
   BirthdayReminder,
   BirthdayReminderOverrides,
@@ -14,6 +15,7 @@ import { errorMessage } from './failureText.ts';
 import { Invitation } from './invitations.ts';
 import { PlaceCandidate } from './geo/candidates.ts';
 import { PlaceSuggestion } from './geo/location.ts';
+import { GoogleRequestDay } from './googleRequests.ts';
 import { MirrorCalendarRef, MirrorDefinition } from './mirror/definition.ts';
 import { MirrorPreview, MirrorView } from './mirror/status.ts';
 import { EventNotificationSettings, TaskNotificationSettings } from './notifications/settings.ts';
@@ -579,6 +581,11 @@ export class AppBackendRpcs extends RpcGroup.make(
     payload: { accountId: Schema.String, listId: Schema.String, taskId: Schema.String },
     success: Schema.NullOr(TaskRecord),
   }),
+  /** Everyone with a birthday, and the contacts without one (for Settings' list of people). */
+  Rpc.make('getBirthdayPeople', {
+    error: BackendError,
+    success: BirthdayPeople,
+  }),
   /** Contact birthdays (Google People + device) falling on days in the window, inclusive bounds. */
   Rpc.make('getBirthdaysInRange', {
     error: BackendError,
@@ -608,6 +615,14 @@ export class AppBackendRpcs extends RpcGroup.make(
       strictApple: Schema.optional(Schema.Boolean),
     },
     success: Schema.Array(EventRecord),
+  }),
+  /**
+   * How many answers each Google API gave this device on each of Google's
+   * last days, newest first and the running day always there (diagnostics).
+   */
+  Rpc.make('getGoogleRequestCounts', {
+    error: BackendError,
+    success: Schema.Array(GoogleRequestDay),
   }),
   /**
    * The invitations awaiting the user's reply on shown calendars, soonest

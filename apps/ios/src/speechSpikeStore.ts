@@ -10,7 +10,7 @@ import type { DeviceMemory } from './modelSpikeStore.ts';
  * recordings (once), loads the Assistant's model if asked, loads Parakeet,
  * transcribes every clip and scores it against the sheet, reading the
  * app's memory throughout, then lets Parakeet go. Measured, nothing more:
- * the engine is dictation's (Settings › Dictation › Read With Parakeet),
+ * the engine is dictation's (Settings › Dictation › Speech Model),
  * and a run takes it over until it ends; dictation loads its own again.
  */
 

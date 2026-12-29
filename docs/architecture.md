@@ -183,6 +183,19 @@ While the app stays open and untouched, a change made elsewhere to a quiet
 calendar can take up to its latest time to show. Reads through the agent
 gateway see the same data.
 
+What an install takes of those limits is counted
+([googleRequestCounts.ts](../packages/sync/src/googleRequestCounts.ts)): the
+request core tells `GoogleRequestCounter` of every answer Google gives the
+Calendar, Tasks or People client, and the apps' layer adds one to that API's
+row for the day in `google_request_counts`. A day is Google's, from midnight
+Pacific Time, when its daily limits start over; a week of days is kept.
+Settings › Advanced on the Mac and Settings › Advanced › Diagnostics on the
+iPhone show them, read when opened.
+
+- **Counted:** an answer of any status, a refusal for a limit included, and both answers when a stale token made the client ask twice. Calendar's quota page says error answers count against its per-minute limits; for Tasks' daily limit Google does not say.
+- **Not counted:** a request that got no answer, and a token refresh, which asks Google's sign-in endpoint and none of the three APIs.
+- **Reading it:** Tasks allows the project 50,000 requests a day, so that number over an install's Tasks count for a full day is how many installs it carries. Calendar allows 10,000 a minute for the project and 600 for one user; a day's count over 1,440 is an install's average minute, and a launch, which reads everything once, is its busiest.
+
 - **Events:** fetch full history first, then use one sync token per calendar. Commit one page at a time and yield between pages. Save the new token and prune stale synced rows only after the full list succeeds. Never remove pending work. If a token expires, fetch full history again.
 - **Calendar removal:** a single `404` is inconclusive. Refresh the calendar list in full. When a calendar disappears, remove its rows and sync state together so a returning calendar starts fresh.
 - **Create, rename, delete, unsubscribe:** [direct provider calls](../packages/sync/src/calendarManagement.ts), never queued, so a refusal shows where the person asked. `CalendarInfo.removal` says what a calendar allows. After a removal the engine leaves the calendar out of Google’s list for 15 minutes, also across a restart, since Google goes on naming it. An item still being moved in or out blocks the removal.
@@ -298,7 +311,7 @@ model runs.
 - **Drafts:** `phraseReader.ts` reads the phrase in context. `said.ts` calculates relative values. `tunedResult.ts` validates the result. Resolve contacts and places against real data. Ask when a choice is unclear. The Form and Assistant edit the same draft. A to-do's time and repeat live in its item, as an event's do, and its alerts in its Reminders fields; only a Reminders list keeps any of them. A turn that gives one where the list keeps none is refused, a first phrase's repeat too (its time and alerts are left off the card instead).
 - **Find a time:** the model extracts constraints. `findFreeSlots` computes gaps from local busy events, not guests' remote calendars. Without the app's model or a chosen server, the finder offers the download.
 - **Capture:** read images with Vision, split long schedules into sections and parse events with the Assistant. Review drafts before saving. Source text becomes notes that Google guests can see.
-- **Dictation:** Apple speech recognition produces live text. Optional Parakeet rereads completed phrases locally. What the microphone is doing and what comes next is one pure reducer, [dictation.ts](../packages/app-state/src/dictation.ts), whose header lists the states. `dictationRunner.ts` carries out what it asks for: the speech adapter, the timers and the ear that hears a phrase end. Session logging is opt-in and excludes audio. See [privacy](../PRIVACY.md) and the [model bench](../apps/desktop/e2e/bench/README.md).
+- **Dictation:** Apple speech recognition produces live text. An optional speech model rereads completed phrases locally: Cohere Transcribe 2.0 Nano, or Parakeet where it alone knows the language dictation listens in or Settings › Dictation picks it (one engine, [ParakeetBridge.swift](../packages/ai/swift/ParakeetBridge.swift), each recogniser with its own files; the rule and both language lists are in [parakeetModel.ts](../packages/ai/src/parakeetModel.ts)). What the microphone is doing and what comes next is one pure reducer, [dictation.ts](../packages/app-state/src/dictation.ts), whose header lists the states. `dictationRunner.ts` carries out what it asks for: the speech adapter, the timers and the ear that hears a phrase end. Session logging is opt-in and excludes audio. See [privacy](../PRIVACY.md) and the [model bench](../apps/desktop/e2e/bench/README.md).
 
 ## Calendar views
 

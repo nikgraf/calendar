@@ -75,6 +75,7 @@ const stubHandlers: BackendHandlers = {
   discardPendingOp: () => Effect.void,
   dismissRejectedChanges: () => Effect.void,
   exportSettings: () => Effect.succeed({ version: 1 as const }),
+  getBirthdayPeople: () => Effect.succeed({ birthdays: [], without: [] }),
   getBirthdayReminderOverrides: () => Effect.succeed([]),
   getBirthdayReminderSettings: () =>
     Effect.succeed({ enabled: false, reminders: [{ leadDays: 0, time: '09:00' }] }),
@@ -83,6 +84,7 @@ const stubHandlers: BackendHandlers = {
   getEventNotificationSettings: () =>
     Effect.succeed({ enabled: true, includeAppleCalendar: false }),
   getEventsInRange: () => Effect.succeed([]),
+  getGoogleRequestCounts: () => Effect.succeed([]),
   getInvitations: () => Effect.succeed([]),
   getNewEventSettings: () => Effect.succeed({ calendar: 'lastUsed' as const }),
   getOnboarding: () => Effect.succeed({ card: 'expanded' as const, lessons: {} }),

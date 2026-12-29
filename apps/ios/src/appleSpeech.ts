@@ -1,7 +1,6 @@
 import { failureText } from '@calendar/core';
 import {
   heardFromSegments,
-  listenedLocale,
   MicrophoneDeniedError,
   type PhraseRead,
   secondAfter,
@@ -13,16 +12,8 @@ import { loadSpeechModule, type SpeechRead } from '../modules/maytide-speech/ind
 import { automaticLanguage } from './automaticLanguage.ts';
 import { recordDictationError } from './crashLog.ts';
 import { deviceLocale } from './deviceLocale.ts';
-import { dictationLanguage, secondLanguage } from './dictationLanguages.ts';
+import { dictationLocale, secondLanguage } from './dictationLanguages.ts';
 import { voiceProcessing } from './voiceProcessing.ts';
-
-/**
- * Locale for recognition, so dictating German transcribes German:
- * Settings › Dictation › Language. Automatic is known once the
- * recogniser's languages are (`prepareIn` and `start` wait for them).
- */
-const dictationLocale = (): string =>
-  listenedLocale(dictationLanguage.get(), automaticLanguage.get() ?? deviceLocale());
 
 const unsupported = () =>
   SpeechUnsupportedError.make({ message: 'Speech recognition is not built into this app.' });

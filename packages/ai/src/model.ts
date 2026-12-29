@@ -29,10 +29,8 @@ export interface LanguageModel {
     readonly jsonSchema: unknown;
     readonly prompt: string;
     /**
-     * Let a model that can reason first do so, where the provider asks
-     * it either way (a served model, otherwise asked without thinking).
-     * Find a time sets it: its sentences read far better with thinking
-     * (`docs/decisions.md` → AI). The Assistant's own model ignores it.
+     * Find a time sets this to let the server choose whether to reason
+     * before answering. The Assistant's own model ignores it.
      */
     readonly think?: boolean | undefined;
   }) => Promise<unknown>;

@@ -1,5 +1,5 @@
 import type { AgentPolicy } from '@calendar/agent/policy';
-import type { AssistantSession } from '@calendar/ai';
+import type { AssistantSession, PhraseRecogniser } from '@calendar/ai';
 import type { LessonId } from '@calendar/core';
 import { Effect, Fiber, Schema, Stream } from 'effect';
 import type { RpcClient } from 'effect/rpc';
@@ -101,9 +101,13 @@ export const makeHostBridge = (client: Client) => ({
   openLesson: (id: LessonId) => run(client.openLesson({ id })),
   openSettings: (pane?: SettingsPaneId) => run(client.openSettings({ pane })),
   parakeetDownload: () => run(client.parakeetDownload()),
+  parakeetListens: (language: string, automatic: string) =>
+    run(client.parakeetListens({ automatic, language })),
   parakeetRemove: () => run(client.parakeetRemove()),
   parakeetRetry: () => run(client.parakeetRetry()),
   parakeetSetOn: (on: boolean) => run(client.parakeetSetOn({ on })),
+  parakeetSetRecogniser: (recogniser: PhraseRecogniser) =>
+    run(client.parakeetSetRecogniser({ recogniser })),
   parakeetVocabulary: () => run(client.parakeetVocabulary()),
   privacyGet: () => run(client.privacyGet()),
   privacySet: (choice: 'hidden' | 'pause10m' | 'visible') => run(client.privacySet({ choice })),

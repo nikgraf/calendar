@@ -24,6 +24,7 @@ import {
 } from '@calendar/core';
 import { type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { Button } from '../../ui/Button.tsx';
+import { firstClicksOnly } from '../../ui/firstClick.ts';
 import { IconButton } from '../../ui/IconButton.tsx';
 import {
   ChevronLeftIcon,
@@ -195,7 +196,13 @@ export function EventInspector({
           <XIcon size={14} />
         </IconButton>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-2 pb-4">
+      {/* An answered invitation's card goes, and what follows it comes up
+          under the pointer: a double click on Decline would pick All events,
+          one on Accept could join the meeting. */}
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-2 pb-4"
+        onClickCapture={firstClicksOnly}
+      >
         <h2 className="text-lg leading-tight font-semibold" data-testid="inspector-title">
           {title}
         </h2>

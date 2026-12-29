@@ -43,7 +43,7 @@ export const UPDATE_FIXTURE_FILE = 'update-fixture';
 export const UPDATE_RESTARTED_FILE = 'update-restarted';
 
 /**
- * `CALENDAR_UPDATER=fixture` (the e2e harness's `updater: 'fixture'`): a
+ * `CALENDAR_UPDATER=fixture` (the e2e harness's `updater: { offer }`): a
  * check finds the version named in the profile's `update-fixture` file,
  * downloaded at once, and Restart to Update leaves a marker instead of
  * quitting.

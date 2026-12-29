@@ -94,9 +94,8 @@ describe('assembleWindow', () => {
   });
 
   it("an override of another account's same-id master does not shadow this one", () => {
-    // Event ids are Google-global: two accounts on one shared calendar
-    // hold masters with the same id. Only acc-2 moved its 14 July
-    // occurrence; acc-1 must still render its own.
+    // Both accounts see the same master id on the shared calendar.
+    // Only acc-2 moved its 14 July occurrence. acc-1 still draws its own.
     const theirs = override({ accountId: 'acc-2' });
     const events = assembleWindow(
       {

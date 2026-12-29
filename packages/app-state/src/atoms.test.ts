@@ -73,6 +73,7 @@ const makeStubClient = () => {
         calls.exports += 1;
         return { version: 1 as const };
       }),
+    getBirthdayPeople: () => Effect.succeed({ birthdays: [], without: [] }),
     getBirthdayReminderOverrides: () => Effect.succeed([]),
     getBirthdayReminderSettings: () =>
       Effect.succeed({ enabled: false, reminders: [{ leadDays: 0, time: '09:00' }] }),
@@ -85,6 +86,7 @@ const makeStubClient = () => {
         calls.events += 1;
         return [] as ReadonlyArray<EventRecord>;
       }),
+    getGoogleRequestCounts: () => Effect.succeed([]),
     getInvitations: () => Effect.succeed([]),
     getNewEventSettings: () => Effect.succeed({ calendar: 'lastUsed' as const }),
     getOnboarding: () => Effect.succeed({ card: 'expanded' as const, lessons: {} }),

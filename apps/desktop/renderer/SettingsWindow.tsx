@@ -10,6 +10,7 @@ import { DictationSection } from './DictationSection.tsx';
 import { EventNotificationsSection } from './EventNotificationsSection.tsx';
 import { TaskNotificationsSection } from './TaskNotificationsSection.tsx';
 import { GettingStartedSection } from './GettingStartedSection.tsx';
+import { GoogleRequestsSection } from './GoogleRequestsSection.tsx';
 import { LocationsSection } from './LocationsSection.tsx';
 import { MirrorsSection } from './MirrorsSection.tsx';
 import { AssistantSessionsSection } from './AssistantSessionsSection.tsx';
@@ -51,7 +52,12 @@ const PANE_CONTENT: Record<SettingsPaneId, ReactNode> = {
       <ContactsSection />
     </>
   ),
-  advanced: <LocationsSection />,
+  advanced: (
+    <>
+      <LocationsSection />
+      <GoogleRequestsSection />
+    </>
+  ),
   agents: <AgentsSection />,
   calendar: (
     <>

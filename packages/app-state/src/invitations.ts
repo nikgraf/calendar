@@ -10,6 +10,12 @@ import { useBackendMutations } from './hooks.ts';
  */
 export const NEXT_ANSWER_MS = 500;
 
+/** Over once a second tap can no longer belong to an answer given now. */
+export const secondTapOver = (): Promise<void> =>
+  new Promise((over) => {
+    setTimeout(over, NEXT_ANSWER_MS);
+  });
+
 /**
  * Sends one answer through `run` (a `useAction`'s) and says whether it was
  * stored, as soon as it is; the run itself goes on for `NEXT_ANSWER_MS`.
@@ -23,9 +29,7 @@ export const runAnswer = (
     void run(async () => {
       await send();
       resolve(true);
-      await new Promise((over) => {
-        setTimeout(over, NEXT_ANSWER_MS);
-      });
+      await secondTapOver();
     }).then(() => resolve(false));
   });
 

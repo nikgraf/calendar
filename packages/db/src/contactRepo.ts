@@ -5,7 +5,7 @@ import { committedReactivity } from './committedReactivity.ts';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { CONTACTS_KEY } from './keys.ts';
-import { contactFromRow, ContactRow } from './rows.ts';
+import { contactFromRow, ContactRow, SavedPersonRow } from './rows.ts';
 import { rowsOf } from './sqlRows.ts';
 import { accountGuard } from './repoShared.ts';
 
@@ -18,6 +18,12 @@ export interface ContactRepoShape {
   /** Every cached contact of every account: what a name is matched against (folded, in core). */
   readonly listAll: Effect.Effect<ReadonlyArray<Contact>, SqlError>;
   readonly listByAccount: (accountId: string) => Effect.Effect<ReadonlyArray<Contact>, SqlError>;
+  /**
+   * The saved contacts that have a name, one per person. Not the "other
+   * contacts" Google collects from mail: those are no address book entry
+   * a birthday could be added to.
+   */
+  readonly listSavedPeople: Effect.Effect<ReadonlyArray<SavedPerson>, SqlError>;
   /** Full pass: one transaction swaps the whole tier (saved / other) for the account. */
   readonly replaceTier: (params: {
     readonly accountId: string;
@@ -39,6 +45,14 @@ export interface ContactRepoShape {
     contacts: ReadonlyArray<GoogleContact>,
     syncedAt: number,
   ) => Effect.Effect<void, SqlError>;
+}
+
+/** A saved Google contact as a person, not as one of its email addresses. */
+export interface SavedPerson {
+  readonly accountId: string;
+  readonly displayName: string;
+  /** `people/c…`. */
+  readonly resourceName: string;
 }
 
 /** LIKE wildcards in user input would widen the match; escape them. */
@@ -90,6 +104,18 @@ const makeContactRepo: Effect.Effect<ContactRepoShape, never, Reactivity | SqlCl
                           ORDER BY resource_name, email_lower`.pipe(rowsOf(ContactRow)),
           (rows) => rows.map(contactFromRow),
         ),
+      listSavedPeople: Effect.map(
+        sql`SELECT account_id, resource_name, MIN(display_name) AS display_name FROM contacts
+            WHERE is_other = 0 AND display_name IS NOT NULL
+            GROUP BY account_id, resource_name
+            ORDER BY account_id, resource_name`.pipe(rowsOf(SavedPersonRow)),
+        (rows) =>
+          rows.map((row) => ({
+            accountId: row.account_id,
+            displayName: row.display_name,
+            resourceName: row.resource_name,
+          })),
+      ),
       replaceTier: ({ accountId, contacts, isOther, syncedAt }) =>
         mutation(
           sql.withTransaction(

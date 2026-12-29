@@ -72,6 +72,14 @@ export const ContactRow = Schema.Struct({
 });
 export type ContactRow = typeof ContactRow.Type;
 
+/** One saved contact that has a name, whatever number of addresses it holds. */
+export const SavedPersonRow = Schema.Struct({
+  account_id: Schema.String,
+  display_name: Schema.String,
+  resource_name: Schema.String,
+});
+export type SavedPersonRow = typeof SavedPersonRow.Type;
+
 export const contactFromRow = (row: ContactRow): Contact =>
   Contact.make({
     accountId: row.account_id,
@@ -109,6 +117,13 @@ export const DeviceSettingRow = Schema.Struct({
   value: Schema.String,
 });
 export type DeviceSettingRow = typeof DeviceSettingRow.Type;
+
+export const GoogleRequestCountRow = Schema.Struct({
+  api: Schema.String,
+  count: Schema.Finite,
+  day: Schema.String,
+});
+export type GoogleRequestCountRow = typeof GoogleRequestCountRow.Type;
 
 export const LocationGeoRow = Schema.Struct({
   geo: Schema.NullOr(Schema.String),
