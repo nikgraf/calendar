@@ -72,6 +72,15 @@ describe('built website', () => {
     expect(home).toContain('<link rel="canonical" href="https://maytide.app/">');
   });
 
+  it('distinguishes first-class Assistant languages from those expected to work well', () => {
+    const languages = home.split('id="languages"')[1]?.split('</section>')[0] ?? '';
+    expect(languages).toContain('Maytide’s Assistant');
+    expect(languages).toMatch(/first-class support for English and German/i);
+    expect(languages).toMatch(/other languages the model supports should work well/i);
+    expect(languages).toContain('Coffee with Anna');
+    expect(languages).toMatch(/lang="de">.*?Kaffee mit Anna/s);
+  });
+
   it('offers every platform its own download group', () => {
     for (const platform of ['mac', 'ios', 'windows', 'linux', 'android']) {
       expect(home).toContain(`data-for="${platform}"`);
