@@ -63,11 +63,13 @@ V8 spelling can fail on Hermes. Keep the [Intl compatibility layer](../packages/
 in place for Temporal.
 
 `Intl`'s locale on the iPhone is the language the app runs in, not the one the
-iPhone is set to: the app has no translations, so a Swedish iPhone reports
-`en-SE`. The device's own languages are React Native's
-`Settings.get('AppleLanguages')`. Dictation and the speech model offered go
-by one function, `dictationLocale` in `apps/ios/src/dictationLanguages.ts`:
-change what Automatic comes to there, never in one of the two.
+iPhone is set to ([Speech](#speech), The iPhone's language). Dictation and the
+speech model offered go by one function, `dictationLocale` in
+`apps/ios/src/dictationLanguages.ts`, which takes Automatic from
+`automaticLanguage.ts`: change what Automatic comes to there, never in one of
+the two. Automatic is unknown until the recogniser's languages were asked for:
+whatever goes by it also listens for it becoming known
+(`automaticLanguage.subscribe`), as the speech model's offer does.
 
 Dictation can only listen in a language Apple's `SpeechTranscriber` has. On
 macOS 27.2 it lists 45 locales in 25 languages (`supportedLocales`): Cohere
@@ -93,6 +95,24 @@ can mean `SpeechTranscriber` is unavailable. Check `isAvailable` first.
 include nearby voices. Do not use `SpeechDetector` alone to decide when a
 phrase ends. The user chooses Mic Mode in Control Center while recording. The
 app can read the mode, not set it.
+
+**The iPhone's language.** `Intl.DateTimeFormat().resolvedOptions().locale` is
+the language the app runs in, not the one the iPhone is set to: English on every
+iPhone while the app has no translations (`en-DE` on a German one). The
+iPhone's own languages are `Settings.get('AppleLanguages')` from React Native,
+first choice first. Dictation's Automatic takes the first of them the recogniser
+has (`automaticLanguage.ts`) and falls back to the app's. A language counts as
+one the recogniser has when its language part equals that of a listed locale. On
+macOS 27.2 that agreed with `SpeechTranscriber.supportedLocale(equivalentTo:)`
+for all 1,072 system locales, and it answered a locale for each of its 25
+languages with every region an iPhone may add (`es-DE`, `zh-Hans-AT`), and for
+ids that are no such pair (`es-419`, `hi-Latn`, `zh-Hant`, `en-001`). The
+recogniser listed 45 locales there, among them no Swedish, Dutch, Hungarian,
+Danish, Norwegian or Finnish, and `en-AT` came to `en-US`. The simulator's
+recogniser lists none, so Automatic is the app's language there. A second
+language stored in the language now listened in counts as Automatic
+(`secondAfter`), in dictation and in Settings. To run the app as another device:
+`xcrun simctl launch "$UDID" app.maytide.dev -AppleLanguages "(de-DE)" -AppleLocale de_DE`.
 
 ## On-device models
 

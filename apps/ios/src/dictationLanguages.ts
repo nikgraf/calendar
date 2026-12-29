@@ -1,13 +1,15 @@
 import { AUTOMATIC, listenedLocale, readLanguage, readSecondLanguage } from '@calendar/ai';
 import { isRecord } from '@calendar/core';
 import { File, Paths } from 'expo-file-system';
+import { automaticLanguage } from './automaticLanguage.ts';
 import { deviceLocale } from './deviceLocale.ts';
 
 /**
  * Settings › Dictation › Language and Second Language: this iPhone's
  * choices alone, kept beside the app's other notes (`voice-processing.json`
- * is the other). Automatic until picked: the iPhone's language, and the
- * native side's rule for the second (`SpeechAssets.other`).
+ * is the other). Automatic until picked: the first of the iPhone's
+ * languages the recogniser has (`automaticLanguage`), and the native
+ * side's rule for the second (`SpeechAssets.other`).
  */
 interface Note {
   readonly language: string;
@@ -65,7 +67,7 @@ const subscribe = (listener: () => void) => {
   };
 };
 
-/** The language dictation listens in: `AUTOMATIC` (the iPhone's) or one picked. */
+/** The language dictation listens in: `AUTOMATIC` (`automaticLanguage`) or one picked. */
 export const dictationLanguage = {
   get: (): string => note().language,
   set: (language: string) => write({ ...note(), language: readLanguage(language) }),
@@ -73,14 +75,17 @@ export const dictationLanguage = {
 };
 
 /**
- * The language dictation listens in now: the one picked, else Automatic's.
- * One answer for the two that go by it: the recogniser is told it
- * (appleSpeech.ts), and the speech model offered follows it
- * (parakeetRuntime.ts, which offers again when `dictationLanguage` says it
- * changed). Whatever Automatic comes to is decided here, for both.
+ * The language dictation listens in now: the one picked, else Automatic's
+ * (`automaticLanguage`: the first of the iPhone's languages the recogniser
+ * has; the language the app runs in until its languages are known). One
+ * answer for the two that go by it: the recogniser is told it
+ * (appleSpeech.ts, which waits for Automatic first), and the speech model
+ * offered follows it (parakeetRuntime.ts, which offers again when the pick
+ * changes and when Automatic becomes known). Whatever Automatic comes to
+ * is decided there, for both.
  */
 export const dictationLocale = (): string =>
-  listenedLocale(dictationLanguage.get(), deviceLocale());
+  listenedLocale(dictationLanguage.get(), automaticLanguage.get() ?? deviceLocale());
 
 /** The second language a phrase is read in for places: `AUTOMATIC`, `OFF` or one picked. */
 export const secondLanguage = {

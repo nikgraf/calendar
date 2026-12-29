@@ -498,6 +498,11 @@ These choices still shape Maytide. For how they work, see the
   as one, and any change to the field drops it. Before, every new answer
   cleared it, which lost an arrow pressed right after typing. Rejected: only
   dropping it on each keystroke, which leaves that and a sync that moves it.
+- **Only a mouse that moves highlights a suggestion** (2026-12-29, #605). On
+  the Mac a row that slid under a resting pointer took the highlight, so Enter
+  invited another guest and the arrows never left the time zones in view.
+  Turning the wheel leaves the highlight where it was, too. Rejected: letting
+  the wheel move it, which takes telling the scroll of a wheel from the arrows'.
 - **A place filter is kept as typed, and compared on one line** (2026-12-27,
   #562). Whoever searches trims it; a line break in a saved place reads as a
   space, in the search and where it decides whether a place is already a
@@ -692,6 +697,15 @@ These choices still shape Maytide. For how they work, see the
   nothing while words are heard or on their way. Rejected: replacing the
   typed words, and keeping the microphone closed until a phrase landed.
   Open: Return doesn't say why it does nothing.
+- **Automatic dictation language is the iPhone's own** (2026-12-29, #601). On
+  the iPhone, Automatic listens in the first of the iPhone's languages that
+  Apple's recogniser has, read in JS from `AppleLanguages`, and in the app's
+  language when it has none of them: the app's own locale is English on every
+  iPhone. A stored second in the language listened in counts as Automatic.
+  Rejected: resolving it in Swift (a new build for a few lines), the first
+  language unchecked (the recogniser lacks Swedish and Dutch, so dictation
+  would stop there), and showing the app's language until the list is in.
+  Open: not run on an iPhone; the Mac's Automatic and stored second are as they were.
 - **Assistant history** (2026-11-26, #386). Saving sessions is opt-in. Keep
   at most 200 on the device as text, not audio.
 - **Model evaluation** (2026-11-15, #327). Reserve a blind set to measure
@@ -711,6 +725,12 @@ These choices still shape Maytide. For how they work, see the
   60 days. EventKit makes replies read-only, so use Apple's own interface
   instead of private APIs. Leave alerts to the system to avoid duplicates.
   The Mac link can open the first occurrence instead of the selected one.
+- **A refusal by macOS stays on show** (2026-12-29, #605). A window
+  hears it only as one of its notification switches turns on. The answer holds
+  for all three sections there: each with something on says so until macOS says
+  yes to any of them. Other changes used to take the line away. Open: a window
+  opened anew says nothing until a switch is turned on again, and an answer to
+  a settings import, the first start or the other window is not heard.
 - **A double tap answers one invitation** (2026-12-28, #592). The next one
   comes up in its place, and the second tap answered it unread. The answers
   stay off for half a second once one is stored, as a tap on the iPhone does
@@ -827,6 +847,10 @@ These choices still shape Maytide. For how they work, see the
   drawn editor drifted from the app and the original recording stalled.
   Compare birthday schedules side by side so changing one person leaves
   the defaults in view. Both demos start still for reduced motion.
+- **Birthday demo** (2026-12-29, #607). A fixed two-week reminder hid the
+  choice of days added in #599. Let visitors pick any unused day up to
+  eight weeks ahead for Mom. A native menu keeps the example usable without
+  JavaScript and leaves contact search to the apps.
 - **maytide.app on Cloudflare** (2026-12-24, #533, #534). GitHub Actions
   builds the website and uploads static files,
   free at any traffic; Cloudflare gets no access to the repo, so PRs have no

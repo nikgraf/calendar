@@ -1,7 +1,7 @@
 import { AUTOMATIC, languageOptions, listenedLocale, OFF, secondAfter } from '@calendar/ai';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { loadSpeechModule } from '../../../modules/maytide-speech/index.ts';
-import { deviceLocale } from '../../deviceLocale.ts';
+import { automaticLanguage } from '../../automaticLanguage.ts';
 import { dictationLanguage, secondLanguage } from '../../dictationLanguages.ts';
 import { CheckRow, Section, SettingsPage } from '../GroupedList.tsx';
 
@@ -15,15 +15,20 @@ interface SpeechLanguages {
 /**
  * The languages dictation may listen in, and the second language
  * Automatic comes to for `locale`, as the native module answers; nothing
- * until it has, and nothing on a binary built before it could.
+ * until it has, and nothing on a binary built before it could. `locale`
+ * undefined: the language listened in is not known yet, and nothing is
+ * asked.
  */
 export const useSpeechLanguages = (
-  locale: string,
+  locale: string | undefined,
 ): (SpeechLanguages & { readonly settled: boolean }) | undefined => {
   const [answer, setAnswer] = useState<
     { readonly languages: SpeechLanguages; readonly locale: string } | undefined
   >();
   useEffect(() => {
+    if (locale === undefined) {
+      return undefined;
+    }
     let gone = false;
     loadSpeechModule()
       ?.languages?.(locale)
@@ -52,38 +57,71 @@ export const languageLabel = (locale: string): string =>
   loadSpeechModule()?.languageName?.(locale) ?? locale;
 
 /**
- * The language dictation listens in, Settings › Dictation's choice made
- * reactive. It is worked out from the value the subscription gives: the
- * React Compiler keeps the first answer of a function without arguments.
+ * What Automatic listens in: the first of the iPhone's languages the
+ * recogniser has (`automaticLanguage`). Nothing until the recogniser's
+ * languages are known, a moment after the first page that asks.
  */
-export const useDictationLocale = (): string =>
-  listenedLocale(
-    useSyncExternalStore(dictationLanguage.subscribe, dictationLanguage.get),
-    deviceLocale(),
-  );
+const useAutomaticLanguage = (): string | undefined =>
+  useSyncExternalStore(automaticLanguage.subscribe, automaticLanguage.get);
 
-/** Picks the language listened in; a second picked in that language goes back to Automatic. */
-const pickLanguage = (language: string) => {
-  dictationLanguage.set(language);
-  secondLanguage.set(secondAfter(secondLanguage.get(), listenedLocale(language, deviceLocale())));
+/**
+ * The language dictation listens in, Settings › Dictation's choice made
+ * reactive; nothing while it is Automatic and that is not known yet. It
+ * is worked out from the values the subscriptions give: the React
+ * Compiler keeps the first answer of a function without arguments.
+ */
+export const useDictationLocale = (): string | undefined => {
+  const chosen = useSyncExternalStore(dictationLanguage.subscribe, dictationLanguage.get);
+  const automatic = useAutomaticLanguage();
+  return chosen === AUTOMATIC ? automatic : chosen;
 };
 
 /**
- * Settings › Dictation › Language: Automatic (the iPhone's own language)
- * or one the recogniser has. A language is downloaded the first time
- * dictation is used in it.
+ * Settings › Dictation's second language as it counts. One picked in the
+ * language listened in would only repeat the first reading, so it counts
+ * as Automatic, as dictation takes it (`languagesFor`): Automatic may
+ * have come to listen in that language since it was picked. As picked
+ * while the language listened in is not known yet.
+ */
+export const useSecondLanguage = (): string => {
+  const chosen = useSyncExternalStore(secondLanguage.subscribe, secondLanguage.get);
+  const listened = useDictationLocale();
+  return secondAfter(chosen, listened ?? AUTOMATIC);
+};
+
+/**
+ * Picks the language listened in; a second picked in that language goes
+ * back to Automatic. Automatic picked before it is known leaves the
+ * second as it is: `secondAfter` changes nothing for `AUTOMATIC`.
+ */
+const pickLanguage = (language: string) => {
+  dictationLanguage.set(language);
+  secondLanguage.set(
+    secondAfter(
+      secondLanguage.get(),
+      listenedLocale(language, automaticLanguage.get() ?? AUTOMATIC),
+    ),
+  );
+};
+
+/**
+ * Settings › Dictation › Language: Automatic (the first of the iPhone's
+ * own languages the recogniser has, named under it) or one the
+ * recogniser has. A language is downloaded the first time dictation is
+ * used in it.
  */
 export function DictationLanguagePage() {
   const chosen = useSyncExternalStore(dictationLanguage.subscribe, dictationLanguage.get);
+  const automatic = useAutomaticLanguage();
   const languages = useSpeechLanguages(useDictationLocale());
   const options = languageOptions(languages?.available ?? [], chosen, languageLabel);
   return (
     <SettingsPage testID="settings-page-dictation-language">
-      <Section footer="Automatic listens in this iPhone’s language: change it in the Settings app, under General › Language & Region. Another language is downloaded the first time you dictate in it.">
+      <Section footer="Automatic listens in the first of this iPhone’s languages that dictation has, and in English when it has none of them. Change them in the Settings app, under General › Language & Region. Another language is downloaded the first time you dictate in it.">
         <CheckRow
           checked={chosen === AUTOMATIC}
           onPress={() => pickLanguage(AUTOMATIC)}
-          subtitle={languageLabel(deviceLocale())}
+          subtitle={automatic === undefined ? undefined : languageLabel(automatic)}
           testID={`dictation-language-automatic${chosen === AUTOMATIC ? '-on' : ''}`}
           title="Automatic"
         />
@@ -114,7 +152,7 @@ export function DictationLanguagePage() {
  * first.
  */
 export function SecondLanguagePage() {
-  const chosen = useSyncExternalStore(secondLanguage.subscribe, secondLanguage.get);
+  const chosen = useSecondLanguage();
   const listened = useDictationLocale();
   const languages = useSpeechLanguages(listened);
   const options = languageOptions(languages?.available ?? [], chosen, languageLabel, listened);

@@ -55,8 +55,8 @@ const features = [
   {
     body: (
       <>
-        Set several reminders for every birthday in your contacts. Give anyone their own schedule,
-        down to the hour.{' '}
+        Set reminders on the day or up to 8 weeks ahead. Choose the exact day and time for each
+        person.{' '}
         <a className={inlineLink} href="#birthdays">
           Try the birthday demo
         </a>
@@ -202,12 +202,14 @@ export function HomePage() {
               Time to send a gift. A nudge to call.
             </h2>
             <p className={lead}>
-              In Settings, open Notifications and set reminders for everyone. Get one 3 days before
-              each birthday to buy a card and another on the day to call.
+              Set a schedule for everyone in Settings › Notifications › Birthday Reminders. Get a
+              reminder the evening before each birthday to pick up a card and another on the day to
+              call.
             </p>
             <p className={lead}>
-              Mailing Mom a gift? Open her birthday to add a reminder 2 weeks before. Change the
-              times or remove reminders just for her.
+              Mailing Mom a gift? Search your contacts for her name and add a reminder 10 days
+              ahead. She’ll appear under Exceptions, where you can change her reminders or turn them
+              off.
             </p>
           </div>
           <BirthdayDemo />

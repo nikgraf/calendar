@@ -355,7 +355,7 @@ body {
   display: grid;
   flex: 1.4 1 540px;
   min-width: 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(236px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(252px, 100%), 1fr));
   align-items: start;
   gap: 16px;
   font-size: 14px;
@@ -399,11 +399,20 @@ body {
   font-variant-numeric: tabular-nums;
 }
 #mom-extra {
+  padding-block: 4px;
   border-color: transparent;
   border-radius: var(--radius-control);
   color: var(--on-event-blush);
   background: var(--event-blush);
   font-weight: 500;
+}
+#mom-extra select {
+  height: 37px;
+  border-inline: 6px solid var(--surface-raised);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  background-color: var(--surface-raised);
+  cursor: pointer;
 }
 /* Keep the action in place while the two schedules match. */
 .birthday-card p {

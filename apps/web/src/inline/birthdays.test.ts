@@ -58,6 +58,7 @@ describe('birthday reminder demo', () => {
     expect(button.textContent).toBe('Use defaults');
     click();
     expect(button.setAttribute).toHaveBeenLastCalledWith('aria-expanded', 'false');
+    expect(button.textContent).toBe('Add reminder');
     expect(extra.hidden).toBe(true);
     expect(shared.hidden).toBe(false);
     click();
