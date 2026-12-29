@@ -42,6 +42,33 @@ const at = (leadDays: BirthdayLeadDays, time = '09:00') => ({ leadDays, time });
 const keys = (plans: ReadonlyArray<{ readonly key: string }>) => plans.map((plan) => plan.key);
 
 describe('planBirthdayReminders', () => {
+  it("dates a person's own reminders from the later of the two settings, everyone else's from the general one", () => {
+    const bob = record({ displayName: 'Bob', id: 'device:b' });
+    const plan = (stamps: { overridesSince?: number; since?: number }) =>
+      planBirthdayReminders(
+        [record(), bob],
+        { enabled: true, reminders: [at(0)] },
+        { fromDate: '2026-02-20', horizonDays: 30, timeZone: 'UTC', ...stamps },
+        [{ day: 4, displayName: 'Alice', month: 3, reminders: [at(1)] }],
+      ).map((planned) => [planned.title, planned.since]);
+    expect(plan({ overridesSince: 9, since: 5 })).toEqual([
+      ['🎂 Alice', 9],
+      ['🎂 Bob', 5],
+    ]);
+    expect(plan({ overridesSince: 5, since: 9 })).toEqual([
+      ['🎂 Alice', 9],
+      ['🎂 Bob', 9],
+    ]);
+    expect(plan({ overridesSince: 5 })).toEqual([
+      ['🎂 Alice', 5],
+      ['🎂 Bob', undefined],
+    ]);
+    expect(plan({ since: 5 })).toEqual([
+      ['🎂 Alice', 5],
+      ['🎂 Bob', 5],
+    ]);
+  });
+
   it('plans one notification per lead at the chosen time, sorted by delivery', () => {
     const plans = planBirthdayReminders(
       [record()],

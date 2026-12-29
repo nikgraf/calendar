@@ -37,6 +37,14 @@ export const BirthdayPeople = Schema.Struct({
 });
 export type BirthdayPeople = typeof BirthdayPeople.Type;
 
+/**
+ * Who Settings' list of everyone holds, said where a search comes back
+ * empty: Maytide keeps a contact's name with a birthday or an email
+ * address, so someone saved with a phone number alone is not in it.
+ */
+export const LISTED_CONTACTS_COPY =
+  'Maytide lists contacts that have a birthday or an email address.';
+
 /** A contact as an address book lists it, before anyone asked whether it has a birthday. */
 export interface AddressBookPerson {
   readonly accountEmail?: string | undefined;

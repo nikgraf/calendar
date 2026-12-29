@@ -73,6 +73,14 @@ const seed = {
   events: [],
 };
 
+/**
+ * The people's own reminders as stored. A setting never written has no
+ * row and one emptied again holds `[]`: the same to every test here,
+ * whichever ran before it.
+ */
+const storedOverrides = async (userDataDir: string): Promise<unknown> =>
+  (await readDeviceSetting(userDataDir, 'birthdayReminderOverrides')) ?? [];
+
 describe('contact birthdays', () => {
   let app: App;
 
@@ -260,10 +268,8 @@ describe('contact birthdays', () => {
 
   it('finds anyone from Settings: their reminders, or where a missing birthday goes', async () => {
     const page = await app.openSettings('notifications');
-    const stored = () => readDeviceSetting(app.userDataDir, 'birthdayReminderOverrides');
+    const stored = () => storedOverrides(app.userDataDir);
     await page.waitUntil(($) => $.has('[data-testid="birthday-people-search"]'));
-    // Nobody has reminders of their own yet: the list is Everyone, and says how to add one.
-    expect(await page.evaluate(($) => $.count('[data-testid="birthday-override"]'))).toBe(0);
     const names = () =>
       page.evaluate(($) => $.all('[data-testid="birthday-person"]').map((row) => row.textContent));
     const search = (query: string) =>
@@ -271,6 +277,17 @@ describe('contact birthdays', () => {
         ($, text: string) => $.setValue('[data-testid="birthday-people-search"]', text),
         query,
       );
+    // A retry starts where the failed try stopped, in the same app: take
+    // back the exception it may have stored, and its search.
+    await search('');
+    if (await page.evaluate(($) => $.has('[data-testid="birthday-override"]'))) {
+      await page.clickTestId('birthday-override');
+      await page.waitUntil(($) => $.has('[data-testid="birthday-person-reset"]'));
+      await page.clickTestId('birthday-person-reset');
+      await expect.poll(stored, { timeout: 10_000 }).toEqual([]);
+    }
+    // Nobody has reminders of their own: the list is Everyone, and says how to add one.
+    await page.waitUntil(($) => !$.has('[data-testid="birthday-override"]'));
 
     // A contact no address book gives a birthday: why, and the way to Google Contacts.
     await search('tom');
@@ -306,8 +323,8 @@ describe('contact birthdays', () => {
     await page.waitUntil(($) => $.has('input[aria-label="Custom lead, 1 week before"]'));
     await page.evaluate(($) => $.button('Set')?.click());
     await page.waitUntil(($) => $.has('select[aria-label="Reminder 1 week before"]'));
-    // Nothing was ever stored for anyone: the setting has no row yet.
-    expect(await stored()).toBeNull();
+    // Nothing was stored for anyone.
+    expect(await stored()).toEqual([]);
     expect(await page.evaluate(($) => $.has('[data-testid="birthday-person-reset"]'))).toBe(false);
     await page.evaluate(($) => {
       $.el('button[aria-label="Remove the reminder on the day"]')?.click();
@@ -350,7 +367,7 @@ describe('contact birthdays', () => {
 
   it('gives one person their own reminders from the detail, and resets them', async () => {
     const { cdp } = app;
-    const stored = () => readDeviceSetting(app.userDataDir, 'birthdayReminderOverrides');
+    const stored = () => storedOverrides(app.userDataDir);
     const has = (label: string) =>
       cdp.evaluate(
         ($, aria: string) =>

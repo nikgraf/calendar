@@ -298,7 +298,7 @@ const leadPhrase = (leadDays: number): string => {
  * horizonDays]`, one per reminder, each at its own time of day in
  * `timeZone`. A person with an override gets their own reminders instead
  * of the general ones; the general switch still gates everything.
- * Occurrences are read two weeks past the horizon so a
+ * Occurrences are read past the horizon by the longest lead in use, so a
  * January birthday's two-week lead still fires in December. Fire dates
  * before `fromDate` are dropped; sinks decide what "already fired" means.
  */
@@ -308,6 +308,13 @@ export const planBirthdayReminders = (
   options: {
     readonly fromDate: string;
     readonly horizonDays: number;
+    /**
+     * When the people's own reminders were last changed on this device
+     * (the overrides row's stamp). A person with their own dates from the
+     * later of the two: a reminder just added for them, its moment already
+     * past, stays as silent as one added for everyone.
+     */
+    readonly overridesSince?: number | undefined;
     /** When birthday reminders were last configured on this device (the settings row's stamp). */
     readonly since?: number | undefined;
     readonly timeZone: string;
@@ -336,7 +343,12 @@ export const planBirthdayReminders = (
   const out: Array<PlannedNotification> = [];
   for (const occurrence of birthdaysInRange(records, options.fromDate, until.toString())) {
     const date = Temporal.PlainDate.from(occurrence.date);
-    const reminders = overrideByKey.get(birthdayMergeKey(occurrence.record)) ?? general;
+    const own = overrideByKey.get(birthdayMergeKey(occurrence.record));
+    const reminders = own ?? general;
+    const since =
+      own === undefined || options.overridesSince === undefined
+        ? options.since
+        : Math.max(options.since ?? options.overridesSince, options.overridesSince);
     for (const { leadDays, time } of reminders) {
       const fireDate = date.subtract({ days: leadDays });
       if (Temporal.PlainDate.compare(fireDate, from) < 0) {
@@ -359,7 +371,7 @@ export const planBirthdayReminders = (
         // Prefixed so the merged notification schedule keeps producers apart.
         // One reminder per lead, so the lead names it; a new time keeps the key.
         key: `birthday:${occurrence.record.id}:${occurrence.date}:${String(leadDays)}`,
-        since: options.since,
+        since,
         title: `🎂 ${occurrence.record.displayName}`,
       });
     }

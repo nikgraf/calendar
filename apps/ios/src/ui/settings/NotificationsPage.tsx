@@ -34,6 +34,29 @@ const birthdaySummary = (enabled: boolean, exceptions: number): string => {
 };
 
 /**
+ * iOS said no to notifications while a setting is on: says so, with the
+ * way to the Settings app. On every page that holds such a switch, or a
+ * switch reads on while nothing can arrive.
+ */
+export function NotificationsOff({ footer }: { footer: string }) {
+  const { colors } = useTheme();
+  return (
+    <Section footer={footer} testID="notifications-denied">
+      <Row
+        leading={<LeadingSymbol color={colors.warning} name="exclamationmark.triangle.fill" />}
+        title="Notifications Are Off"
+      />
+      <ActionRow
+        leading={<LeadingSpace />}
+        onPress={() => void Linking.openSettings()}
+        testID="notifications-open-settings"
+        title="Open Settings"
+      />
+    </Section>
+  );
+}
+
+/**
  * Notifications on this iPhone: before events (and, if asked, Apple
  * Calendar events too — the Calendar app already notifies for those), on
  * the day a task is due (Apple Reminders too, unless switched off), and
@@ -103,21 +126,7 @@ export function NotificationsSections() {
         </Section>
       ) : null}
       {blocked ? (
-        <Section
-          footer="Allow Maytide under Settings › Notifications, or none of the notifications below can reach you."
-          testID="notifications-denied"
-        >
-          <Row
-            leading={<LeadingSymbol color={colors.warning} name="exclamationmark.triangle.fill" />}
-            title="Notifications Are Off"
-          />
-          <ActionRow
-            leading={<LeadingSpace />}
-            onPress={() => void Linking.openSettings()}
-            testID="notifications-open-settings"
-            title="Open Settings"
-          />
-        </Section>
+        <NotificationsOff footer="Allow Maytide under Settings › Notifications, or none of the notifications below can reach you." />
       ) : null}
 
       {events.settings ? (

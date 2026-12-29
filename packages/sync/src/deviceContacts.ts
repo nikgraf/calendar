@@ -1,6 +1,6 @@
 import { BirthdayRecord, BirthdaySourceRef, Contact } from '@calendar/core';
 import { ContactsClient, contactsReadable, type DeviceBirthdayJson } from '@calendar/contacts';
-import { BIRTHDAYS_KEY } from '@calendar/db/keys';
+import { BIRTHDAYS_KEY, CONTACTS_KEY } from '@calendar/db/keys';
 import { Clock, Context, Effect, Layer, Ref, type Scope, Semaphore, Stream } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 
@@ -77,6 +77,13 @@ const digest = (birthdays: ReadonlyArray<BirthdayRecord>): string =>
     .sort()
     .join('|');
 
+/** The same for the people: who is in the address book, and under which name. */
+const peopleDigest = (people: ReadonlyArray<DevicePerson>): string =>
+  people
+    .map((person) => `${person.contactId}:${person.displayName}`)
+    .sort()
+    .join('|');
+
 /**
  * The device address book, held in memory for the invitee typeahead and
  * the birthday lane — never written to SQLite. Loaded lazily on first
@@ -100,8 +107,15 @@ const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivit
       Effect.gen(function* () {
         const previous = yield* Ref.get(state);
         yield* Ref.set(state, next);
-        if (digest(previous.birthdays) !== digest(next.birthdays)) {
-          yield* reactivity.invalidate([BIRTHDAYS_KEY]);
+        // The people apart from the birthdays: a contact added, renamed
+        // or deleted without a birthday changes Settings' list of everyone
+        // and no birthday.
+        const changed = [
+          ...(digest(previous.birthdays) === digest(next.birthdays) ? [] : [BIRTHDAYS_KEY]),
+          ...(peopleDigest(previous.people) === peopleDigest(next.people) ? [] : [CONTACTS_KEY]),
+        ];
+        if (changed.length > 0) {
+          yield* reactivity.invalidate(changed);
         }
       });
 

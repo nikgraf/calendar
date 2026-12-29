@@ -341,6 +341,37 @@ describe('LocalNotifications', () => {
     }).pipe(Effect.provide(testLayer(sink)));
   });
 
+  it.effect("a reminder added for one person after its time stays silent, like everyone's", () => {
+    const { shown, sink } = immediateSink();
+    return Effect.gen(function* () {
+      yield* writeBirthdayReminderSettings({
+        enabled: true,
+        reminders: [{ leadDays: 0, time: '09:00' }],
+      });
+      const notifications = yield* LocalNotifications;
+      yield* setClock('2026-03-03T15:00:00Z');
+      yield* notifications.run;
+      // Alice's birthday is tomorrow. "Add reminder" saves a day before at
+      // 09:00, six hours gone: nobody asked to hear about it now.
+      yield* writeBirthdayReminderOverrides([
+        {
+          day: 4,
+          displayName: 'Alice',
+          month: 3,
+          reminders: [
+            { leadDays: 0, time: '09:00' },
+            { leadDays: 1, time: '09:00' },
+          ],
+        },
+      ]);
+      yield* notifications.run;
+      expect(shown).toEqual([]);
+      yield* TestClock.adjust('24 hours');
+      yield* notifications.run;
+      expect(shown).toEqual(['birthday:device:a:2026-03-04:0']);
+    }).pipe(Effect.provide(testLayer(sink)));
+  });
+
   it.effect('a muted person leaves the OS schedule', () => {
     const scheduled = scheduledSink();
     return Effect.gen(function* () {

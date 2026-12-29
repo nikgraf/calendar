@@ -21,6 +21,7 @@ import {
   type BirthdayReminderOverrides,
   type BirthdayReminderSettings,
   DEVICE_ONLY_SETTING_COPY,
+  LISTED_CONTACTS_COPY,
   whereToAddBirthday,
 } from '@calendar/core';
 import { type ReactNode, useState } from 'react';
@@ -73,9 +74,11 @@ const isPerson = (selection: Selection, person: PersonRef): boolean =>
 
 /**
  * The list beside the editor: "Everyone" (the defaults) and the people
- * with reminders of their own. Typing in the field searches every
- * contact instead, with or without a birthday, so a person can get their
- * own reminders without being found in the calendar first.
+ * with reminders of their own. Typing in the field searches the
+ * contacts instead, with or without a birthday, so a person can get their
+ * own reminders without being found in the calendar first. Not every
+ * contact: Maytide keeps those with a birthday or an email address, and
+ * the line under an empty search says so.
  */
 function PeopleList({
   onQuery,
@@ -130,7 +133,9 @@ function PeopleList({
               ),
             )}
             {rows?.length === 0 ? (
-              <p className="px-2 py-1 text-xs text-ink-secondary">No contact matches.</p>
+              <p className="px-2 py-1 text-xs text-ink-secondary" data-testid="birthday-no-match">
+                No contact matches. {LISTED_CONTACTS_COPY}
+              </p>
             ) : null}
           </>
         ) : (

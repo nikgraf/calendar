@@ -9,6 +9,7 @@ import {
   type BirthdayPersonRow,
   type BirthdayRecord,
   birthdayRemindersSummary,
+  LISTED_CONTACTS_COPY,
 } from '@calendar/core';
 import { type Href, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -25,7 +26,8 @@ import {
   Tag,
 } from '../GroupedList.tsx';
 import { SegmentedControl } from '../SegmentedControl.tsx';
-import { useNotificationSettings } from './NotificationSettings.tsx';
+import { notificationsBlocked, useNotificationSettings } from './NotificationSettings.tsx';
+import { NotificationsOff } from './NotificationsPage.tsx';
 
 /** A person with a birthday, as their page needs them named. */
 type PersonRef = Pick<BirthdayRecord, 'day' | 'displayName' | 'month' | 'year'>;
@@ -52,11 +54,13 @@ const stateTag = (row: Extract<BirthdayPersonRow, { kind: 'birthday' }>): string
 /**
  * Settings › Notifications › Birthdays: the switch, the reminders every
  * birthday gets, and the people. "Exceptions" lists those with reminders
- * of their own; "Everyone" is the address book, with a search, where a
- * person gets theirs — and a contact with no birthday says where one can
- * be added. The birthday editor is the one the Notifications page holds
+ * of their own; "Everyone" is the people Maytide knows from the address
+ * books (those with a birthday or an email address: it keeps no others),
+ * with a search, where a person gets theirs — and a contact with no
+ * birthday says where one can be added. The birthday editor is the one the Notifications page holds
  * (`useNotificationSettings`), so a save here asks iOS for permission the
- * same way and the two pages never overwrite each other.
+ * same way and the two pages never overwrite each other. The switch is
+ * on this page, so iOS's refusal is said here too.
  */
 export function BirthdaysPage() {
   const router = useRouter();
@@ -79,6 +83,9 @@ export function BirthdaysPage() {
   }
   return (
     <SettingsPage testID="settings-page-birthdays">
+      {notificationsBlocked(notifications.birthdays, notifications.permission) ? (
+        <NotificationsOff footer="Allow Maytide under Settings › Notifications, or no birthday reminder can reach you." />
+      ) : null}
       <Section
         footer={
           failure ? (
@@ -167,8 +174,8 @@ export function BirthdaysPage() {
                 ? undefined
                 : rows.length === 0
                   ? query.trim() === ''
-                    ? 'Maytide sees no contacts yet. Connect Google Contacts or allow Contacts on this iPhone under Settings.'
-                    : 'No contact matches.'
+                    ? `Maytide sees no contacts yet. ${LISTED_CONTACTS_COPY} Connect Google Contacts or allow Contacts on this iPhone under Settings.`
+                    : `No contact matches. ${LISTED_CONTACTS_COPY}`
                   : rows.length > shown.length
                     ? `The first ${String(shown.length)} of ${String(rows.length)}. Search to find the rest.`
                     : undefined
