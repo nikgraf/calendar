@@ -1,17 +1,16 @@
 # Hook checks
 
-**140 of 189 files with React state are checked at their current version.** Updated 2026-12-29 19:03 UTC.
+**140 of 189 files with React state are checked at their current version.** Updated 2026-12-29 19:04 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-- **064**: `hooks.ts` (since 2026-12-29 18:51 UTC)
 - **065**: `DiagnosticsPage.tsx` (since 2026-12-29 18:51 UTC)
 
 ## Pull requests waiting for you
 
-None.
+- [#604](https://github.com/nikgraf/calendar/pull/604) A double tap on Download no longer fetches a model over mobile data (draft)
 
 ## Rare bugs and open questions, your call
 
