@@ -24,6 +24,7 @@ and tooling, on zsh).
 | `MODEL_BENCH_LANGUAGE`        | The language the device listens in (`en-US`): every recording is heard in it, a German sentence too, as a phone does. Without it each case is heard in its own language.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `MODEL_BENCH_SECOND_LANGUAGE` | The second language a phrase is read in beside it (Settings › Dictation): a locale, `auto` (what this Mac comes to) or `off`. Without it the bench's other language (German beside English, English beside German).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `MODEL_BENCH_PARAKEET`        | The folder Parakeet's files are in: each recording is then read with Parakeet too, listening for the address book's names, and its reading is the phrase, as in the app once it is downloaded. Without it Apple's recogniser alone writes the phrase.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `MODEL_BENCH_RECOGNISER`      | `cohere`: Cohere Transcribe 2.0 Nano reads each recording in Parakeet's place, with the same names to listen for, as Settings › Advanced › Read With Cohere does on the iPhone. `MODEL_BENCH_PARAKEET`'s folder then holds Cohere's files too. Without it Parakeet reads.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `MODEL_BENCH_PLACE_NAMES`     | `cases`: the places the run's cases mean (each `expect.place`'s first name) are Parakeet's names beside the address book's people, as the calendar of someone who has been to each hands them on. Without it Parakeet listens for the people alone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `MODEL_BENCH_PLACES`          | `mapkit`: each place a case says is meant (`expect.place`) is asked of the app's place lookup against MapKit (the helper's), with the hearing's other readings of it, as a dictated turn asks. Without it the location's text decides. MapKit lets through about forty calls a minute, so a run of the recordings takes a quarter of an hour longer; a lookup that the network or the limit let down is asked again, three times in all, and what still failed is counted with the places (its miss may be that).                                                                                                                                                                                                                                                                  |
 | `MODEL_BENCH_CONTAINERS`      | `default`: every case that lists no calendars or to-do lists of its own is shown the default ones (`DEFAULT_CONTAINERS` in `cases.ts`, the ask bench's names), without a name that shares a word with what the case says. What names in the prompt do to phrases that say nothing of them: a calendar the model invents fails the unsaid or the unchanged rule. Without it such a case's prompts list none, as before model v5.                                                                                                                                                                                                                                                                                                                                                    |
@@ -1074,6 +1075,10 @@ Hugging Face, at the commits the app pins; it prints its progress and
 (echo '{"id":1,"method":"parakeet.download","params":{"folder":"<absolute folder>"}}'; cat) | apps/desktop/helper/.build/release/maytide-model-helper
 ```
 
+With `"recogniser":"cohere"` beside the folder it fetches Cohere's files
+into the same folder (609 MB with the names model). Files copied in by
+hand do not count: the helper marks a download it saw finish.
+
 The table's last lines say how many heard turns pass, how many
 were lost to the hearing (the transcript passes) and how many after it,
 and what MapKit made of the places. A selection by `voice` alone also
@@ -1150,3 +1155,39 @@ names at 0.65, #385), against that day's FluidAudio floor:
 What the numbers are not: a phone's microphone, a room with noise or
 other voices, speech that is not read aloud, or a phrase cut where the
 speaker paused. Every clip is one whole phrase.
+
+### Another recogniser
+
+Cohere Transcribe 2.0 Nano in Parakeet's place
+(`MODEL_BENCH_RECOGNISER=cohere`), the same voice and phone, read by
+Assistant v8 as of Wednesday 2026-11-25, MapKit asked on 2026-12-28 and
+2026-12-29, FluidAudio 0.18.8, people's names at 0.65 for both:
+
+| Read with | Pass   | Lost to the hearing | Lost after it | Words wrong | Places taken · offered · text alone · missed |
+| --------- | ------ | ------------------- | ------------- | ----------- | -------------------------------------------- |
+| Parakeet  | 57/104 | 44                  | 3             | 21%         | 32 · 17 · 3 · 27 of 79                       |
+| Cohere    | 64/104 | 37                  | 3             | 18%         | 44 · 13 · 1 · 23 of 81                       |
+
+- Ten phrases pass with Cohere that fail with Parakeet and three the
+  other way round: chance alone flips as many one way about one time in
+  eleven. By set: the German sentences 28 of 40 against 23, the English
+  ones 22 against 19, the turns 14 of 24 against 15.
+- The gain is in the places: MapKit takes 44 unasked against 32.
+  Cohere writes a venue closer to its spelling (Schönbrunn is
+  "Shambrunn" where Parakeet wrote "shampooon", the Wollzeile
+  "Wollzeile" where Parakeet wrote "Wollseile").
+- What Cohere loses: English words turn into others ("at three" → "at
+  Free", "Lunch break" → "Landspreak"). The short turns stay where they
+  were: one or two words give either recogniser little to go on.
+- Cohere knows 14 languages, Parakeet 25. A phrase in any other is left
+  to Apple's words alone.
+- Not measured here: an iPhone's time to load it and to read a phrase,
+  and its memory. On this Mac a phrase takes about a tenth of a second
+  once loaded.
+
+Also measured, with throwaway probes outside the helper (2026-12-28):
+FluidAudio 0.18.8 alone changes nothing for Parakeet (57 before and
+after). Whisper large-v3-turbo (q5_0, the contact names as its prompt)
+passes 59, reads a quarter of the English clips as another language and
+takes about six times as long. A phrase passes with at least one of the
+three in 71 of 104.
