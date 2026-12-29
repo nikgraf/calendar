@@ -4,6 +4,8 @@ import {
   parakeetCopy,
   secondLanguageNow,
   sizeLabel,
+  speechModelCredit,
+  speechModelGap,
   speechModelName,
 } from '@calendar/ai';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -78,17 +80,19 @@ const confirmDelete = (bytes: number) => {
 };
 
 /**
- * Read With Parakeet: the switch (on from the start), where the files
- * stand, and the one action that state offers (download, mobile data, try
- * again), with Delete once it is here. Nothing while this build has none.
- * With Cohere in Parakeet's place (Settings › Advanced) the switch and the
- * credit name it, and the files are its own.
+ * The speech model: the switch (on from the start), named after the
+ * recogniser that reads; which one that is (Model, where the build has
+ * both); where its files stand, and the one action that state offers
+ * (download, mobile data, try again), with Delete once it is here. Nothing
+ * while this build has none. `locale`: the language dictation listens in,
+ * said when the recogniser does not know it.
  */
-function ParakeetSection() {
+function ParakeetSection({ locale }: { locale: string }) {
   const { files, on, recogniser } = useParakeetState();
   if (files.kind === 'unsupported') {
     return null;
   }
+  const gap = speechModelGap(recogniser, locale, languageLabel);
   const copy = parakeetCopy(files, {
     device: 'iPhone',
     network: parakeet().network(),
@@ -115,13 +119,11 @@ function ParakeetSection() {
       footer={
         <>
           <Footer testID="parakeet-status">{copy.line}</Footer>
+          {gap === undefined ? null : <Footer testID="speech-model-gap">{gap}</Footer>}
           <Footer>
             The speech model listens to each phrase again on this iPhone and spells the people and
             places from your calendar and contacts. Off, or until it is downloaded, Apple’s words go
-            as they are.{' '}
-            {recogniser === 'cohere'
-              ? 'Cohere Transcribe 2.0 Nano, Apache 2.0.'
-              : 'NVIDIA’s Parakeet, as moondream’s Ultra, CC BY 4.0.'}
+            as they are. {speechModelCredit(recogniser)}
           </Footer>
         </>
       }
@@ -133,6 +135,15 @@ function ParakeetSection() {
         title={`Read With ${speechModelName(recogniser)}`}
         value={on}
       />
+      {parakeet().canChoose ? (
+        <NavRow
+          href="/settings/speech-model"
+          testID="dictation-speech-model"
+          title="Model"
+          value={speechModelName(recogniser)}
+          valueTestID="dictation-speech-model-value"
+        />
+      ) : null}
       {copy.action === undefined ? null : (
         <ActionRow onPress={act} testID="parakeet-action" title={copy.action.label} />
       )}
@@ -223,7 +234,7 @@ export function DictationPage() {
           />
         </Section>
       )}
-      <ParakeetSection />
+      <ParakeetSection locale={locale} />
     </SettingsPage>
   );
 }

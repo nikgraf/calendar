@@ -86,6 +86,7 @@ const assistant = Schema.Union([
   kind('verifying'),
   Schema.Struct({ ...waiting, received: number, total: number }),
 ]);
+const recogniser = Schema.Literals(['cohere', 'parakeet']);
 const parakeet = Schema.Struct({
   files: Schema.Union([
     kind('absent'),
@@ -99,6 +100,7 @@ const parakeet = Schema.Struct({
     Schema.Struct({ ...waiting, progress: number }),
   ]),
   on: flag,
+  recogniser: Schema.optionalKey(recogniser),
 });
 const update = Schema.Union([
   kind('checking'),
@@ -275,6 +277,7 @@ export const HostRpcs = RpcGroup.make(
   Rpc.make('parakeetRemove', { error }),
   Rpc.make('parakeetRetry', { error }),
   Rpc.make('parakeetSetOn', { error, payload: { on: flag } }),
+  Rpc.make('parakeetSetRecogniser', { error, payload: { recogniser } }),
   Rpc.make('parakeetVocabulary', { error }),
   Rpc.make('privacyGet', { error, success: PrivacyState }),
   Rpc.make('privacySet', {

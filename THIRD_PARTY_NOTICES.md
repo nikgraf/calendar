@@ -8,7 +8,7 @@ Settings › Acknowledgements; Mac: Maytide › About Maytide).
 
 ## Parakeet Ultra
 
-By moondream. The speech recogniser dictation reads each phrase with (Settings › Dictation). <https://huggingface.co/moondream/parakeet-ultra>
+By moondream. The speech recogniser dictation reads each phrase with while Read With Parakeet is on (Settings › Dictation). <https://huggingface.co/moondream/parakeet-ultra>
 
 Changes: Post-trained by moondream from NVIDIA’s Parakeet TDT 0.6B v3; converted to Core ML by FluidInference (FluidInference/parakeet-ultra-coreml).
 
@@ -30,7 +30,7 @@ Licence: Creative Commons Attribution 4.0 (CC-BY-4.0), <https://creativecommons.
 
 ## Cohere Transcribe 2.0 Nano
 
-By Cohere. The speech recogniser dictation reads each phrase with while Read With Cohere is on (iPhone, Settings › Advanced). <https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano>
+By Cohere. The speech recogniser dictation reads each phrase with while Read With Cohere is on (Settings › Dictation). <https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano>
 
 Changes: Converted to Core ML by FluidInference (FluidInference/cohere-transcribe-2.0-nano-coreml).
 

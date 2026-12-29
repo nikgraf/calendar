@@ -9,12 +9,15 @@ import {
   type ParakeetUnsupported,
   type PhraseRecogniser,
   readsWithParakeet,
+  recogniserFor,
+  speechModelBytes,
 } from './parakeetModel.ts';
 
 /**
- * Parakeet on a device, for both apps: the switch (Settings › Dictation ›
- * Read With Parakeet, on from the start), the download the person asked
- * for, and whether dictation reads with it. The platform does the work
+ * The speech model on a device, for both apps: the switch (Settings ›
+ * Dictation › Read With Cohere or Parakeet, on from the start), which of
+ * the two reads, the download the person asked for, and whether dictation
+ * reads with it. The platform does the work
  * through `ParakeetPort` (iOS: maytide-speech; Mac: the helper over
  * Electron main); this decides when. Plain TypeScript over a port, as the
  * Assistant's download stores are.
@@ -30,6 +33,11 @@ export interface ParakeetPort {
    */
   readonly download: (onProgress: (fraction: number) => void, wifiOnly: boolean) => Promise<void>;
   readonly files: () => Promise<{ readonly bytes: number; readonly here: boolean }>;
+  /**
+   * The device's own language ("sv-SE"), for the recogniser offered until
+   * someone chose one; without it, Cohere.
+   */
+  readonly language?: () => string | undefined;
   /** The iPhone's network: without it the download never waits for Wi-Fi (the Mac). */
   readonly network?: {
     readonly path: () => NetworkReading;
@@ -41,7 +49,7 @@ export interface ParakeetPort {
   /**
    * Which recogniser reads, and whose files `files`, `download` and
    * `prepare` mean from then on. Absent where the build has Parakeet alone
-   * (the Mac; an iPhone build from before Cohere).
+   * (an iPhone build from before Cohere).
    */
   readonly recogniser?: (name: PhraseRecogniser) => Promise<void>;
   readonly remove: () => Promise<void>;
@@ -68,7 +76,10 @@ export interface ParakeetStore {
   readonly boot: () => Promise<void>;
   /** Whether this build can read with another recogniser (`setRecogniser`). */
   readonly canChoose: boolean;
-  /** Fetches Parakeet (and switches it on): over Wi-Fi only (`wifi`), or any network. */
+  /**
+   * Fetches the recogniser that reads (and switches it on): over Wi-Fi only
+   * (`wifi`), or any network. It is the one chosen from then on.
+   */
   readonly download: (network: 'any' | 'wifi') => Promise<void>;
   readonly getState: () => ParakeetState;
   /** The network now, for the offer's wording. */
@@ -84,8 +95,8 @@ export interface ParakeetStore {
   /** The switch; off also stops a download under way. */
   readonly setOn: (on: boolean) => Promise<void>;
   /**
-   * Cohere reads in Parakeet's place, or Parakeet again. A download under
-   * way stops, and the new one's is offered, not started: it was not asked
+   * The person chose the recogniser that reads. A download under way
+   * stops, and the new one's is offered, not started: it was not asked
    * for. Files already here are used at once; the other's stay.
    */
   readonly setRecogniser: (name: PhraseRecogniser) => Promise<void>;
@@ -122,9 +133,9 @@ const needsWifi = (error: unknown): boolean =>
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : failureText(error);
 
-/** The recogniser as a choice and a state carry it: nothing for Parakeet. */
+/** The recogniser as a choice and a state carry it: nothing where there is none. */
 const reading = (name: PhraseRecogniser | undefined) =>
-  name === 'cohere' ? { recogniser: name } : {};
+  name === undefined ? {} : { recogniser: name };
 
 /** What a look at the files says when it fails. */
 const NOT_HERE = { bytes: 0, here: false };
@@ -137,10 +148,51 @@ const ready = (found: { bytes: number; here: boolean }): ParakeetFilesState | un
 const progressOf = (files: ParakeetFilesState): number =>
   files.kind === 'downloading' || files.kind === 'waiting' ? files.progress : 0;
 
+/**
+ * The speech model of the e2e runs and the screenshots, for both apps:
+ * kept in memory, a download that is done at once, nothing loaded. Each
+ * recogniser has its own files, as on a device, and Cohere is the one
+ * offered whatever the machine's language.
+ */
+export const fixtureParakeetPort = (): ParakeetPort => {
+  const here = new Set<PhraseRecogniser>();
+  let reads: PhraseRecogniser = 'parakeet';
+  let choice: ParakeetChoice | undefined;
+  return {
+    cancel: () => undefined,
+    download: async (onProgress) => {
+      onProgress(1);
+      here.add(reads);
+    },
+    files: async () => ({
+      bytes: here.has(reads) ? speechModelBytes(reads) : 0,
+      here: here.has(reads),
+    }),
+    readChoice: async () => choice,
+    recogniser: async (name) => {
+      reads = name;
+    },
+    remove: async () => {
+      here.clear();
+    },
+    use: async () => undefined,
+    writeChoice: async (next) => {
+      choice = next;
+    },
+  };
+};
+
 export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
   const listeners = new Set<() => void>();
   let state: ParakeetState = deps.supported
-    ? { files: { kind: 'absent' }, on: PARAKEET_DEFAULT.on }
+    ? {
+        files: { kind: 'absent' },
+        on: PARAKEET_DEFAULT.on,
+        // Until the launch has read what is kept: the one offered.
+        ...reading(
+          deps.port.recogniser === undefined ? undefined : recogniserFor(deps.port.language?.()),
+        ),
+      }
     : { files: { kind: 'unsupported', reason: deps.reason }, on: false };
   const put = (next: ParakeetState) => {
     state = next;
@@ -216,6 +268,18 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
           () => true,
           () => false,
         );
+
+  /**
+   * Nobody chose yet: Parakeet where its files are here from before there
+   * were two, else the one the device's language asks for.
+   */
+  const offered = async (): Promise<PhraseRecogniser> => {
+    const name = recogniserFor(port.language?.());
+    if (name === 'parakeet' || !(await tell('parakeet'))) {
+      return name;
+    }
+    return (await port.files().catch(() => NOT_HERE)).here ? 'parakeet' : name;
+  };
 
   /** What the network allows now: the download, or the wait it needs. */
   const blockedBy = (): 'network' | 'wifi' | undefined => {
@@ -362,23 +426,26 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
   return {
     allowMobileData: () =>
       starting(async () => {
-        await remember({ ...choice, download: 'any' });
+        await remember({ ...choice, download: 'any', ...reading(state.recogniser) });
         return state.files.kind !== 'ready';
       }),
     boot: () =>
       inTurn(async () => {
         const kept = (await port.readChoice().catch(() => undefined)) ?? PARAKEET_DEFAULT;
-        // Told at every start, Parakeet too: the platform may still hold the
-        // last one (a reload). A build that cannot choose reads with Parakeet.
-        const told = await tell(kept.recogniser ?? 'parakeet');
+        // A download kept without a recogniser is from before there were two.
+        const chosen = kept.recogniser ?? (kept.download === undefined ? undefined : 'parakeet');
+        const name = chosen ?? (await offered());
+        // Told at every start: the platform may still hold the last one (a
+        // reload). A build that cannot choose reads with Parakeet.
+        const told = await tell(name);
         // A download asked for of a recogniser this build cannot read with is not Parakeet's.
-        const asked = told || kept.recogniser !== 'cohere' ? kept.download : undefined;
+        const asked = told || name !== 'cohere' ? kept.download : undefined;
         choice = {
           ...(asked === undefined ? {} : { download: asked }),
           on: kept.on,
-          ...reading(told ? kept.recogniser : undefined),
+          ...reading(told ? chosen : undefined),
         };
-        put({ files: state.files, on: choice.on, ...reading(choice.recogniser) });
+        put({ files: state.files, on: choice.on, ...reading(told ? name : undefined) });
         const found = ready(await port.files().catch(() => NOT_HERE));
         if (found !== undefined) {
           set({ files: found });
@@ -391,7 +458,9 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
     canChoose: port.recogniser !== undefined,
     download: (network) =>
       starting(async () => {
-        await remember({ download: network, on: true, ...reading(choice.recogniser) });
+        // The one offered is chosen with its download: a later launch in
+        // another language keeps it.
+        await remember({ download: network, on: true, ...reading(state.recogniser) });
         set({ on: true });
         if (state.files.kind !== 'ready') {
           return true;
@@ -439,7 +508,11 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
       }),
     setRecogniser: (name) =>
       inTurn(async () => {
-        if (name === (state.recogniser ?? 'parakeet')) {
+        if (name === state.recogniser) {
+          // The one offered, chosen now: the device's language no longer moves it.
+          if (choice.recogniser === undefined) {
+            await remember({ ...choice, recogniser: name });
+          }
           return;
         }
         flipping = true;

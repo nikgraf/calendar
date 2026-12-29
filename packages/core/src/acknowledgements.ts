@@ -47,7 +47,7 @@ export const ACKNOWLEDGEMENTS: ReadonlyArray<Acknowledgement> = [
     licence: 'CC-BY-4.0',
     name: 'Parakeet Ultra',
     url: 'https://huggingface.co/moondream/parakeet-ultra',
-    what: 'The speech recogniser dictation reads each phrase with (Settings › Dictation).',
+    what: 'The speech recogniser dictation reads each phrase with while Read With Parakeet is on (Settings › Dictation).',
   },
   {
     by: 'NVIDIA',
@@ -71,7 +71,7 @@ export const ACKNOWLEDGEMENTS: ReadonlyArray<Acknowledgement> = [
     licence: 'Apache-2.0',
     name: 'Cohere Transcribe 2.0 Nano',
     url: 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano',
-    what: 'The speech recogniser dictation reads each phrase with while Read With Cohere is on (iPhone, Settings › Advanced).',
+    what: 'The speech recogniser dictation reads each phrase with while Read With Cohere is on (Settings › Dictation).',
   },
   {
     by: 'FluidInference',

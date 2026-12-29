@@ -7,27 +7,30 @@ import {
 } from './assistantModel.ts';
 
 /**
- * Parakeet, as both apps fetch and describe it: NVIDIA's speech recogniser
- * in moondream's post-trained Ultra, FluidAudio's Core ML port
- * (`FluidInference/parakeet-ultra-coreml`), with the CTC model that lets
- * it listen for names (`FluidInference/parakeet-ctc-110m-coreml`), both
- * from Hugging Face at the commits ParakeetBridge.swift pins. Dictation
- * reads each finished phrase with it once it is here and Settings ›
- * Dictation › Read With Parakeet is on (it is from the start); until then,
- * or off, Apple's recogniser alone writes the phrase. Nothing is fetched
- * before the person asks (the Create lesson, Settings › Dictation, Settings ›
- * Assistant on iOS and › AI Model on the Mac). Measured
- * on Nik's recordings (#378): English sentences 16 % of words wrong
- * against Apple's 30 %, every listed full name right.
+ * The speech model, as both apps fetch and describe it: one of two
+ * recognisers in FluidAudio's Core ML ports, each with the CTC model that
+ * lets it listen for names (`FluidInference/parakeet-ctc-110m-coreml`),
+ * from Hugging Face at the commits ParakeetBridge.swift pins. Cohere
+ * Transcribe 2.0 Nano (`FluidInference/cohere-transcribe-2.0-nano-coreml`)
+ * is the one offered; Parakeet, NVIDIA's recogniser in moondream's
+ * post-trained Ultra (`FluidInference/parakeet-ultra-coreml`), is offered
+ * where it knows the device's language and Cohere does not
+ * (`recogniserFor`), and can be chosen in Settings › Dictation. Each is its
+ * own download. What is named after Parakeet in code means the one chosen:
+ * Parakeet was the only one at first.
  *
- * An experiment on the iPhone (Settings › Advanced › Read With Cohere):
- * Cohere Transcribe 2.0 Nano (`FluidInference/cohere-transcribe-2.0-nano-coreml`)
- * reads in Parakeet's place, with the same model for names. It is its own
- * download, and what is named after Parakeet in code then means it.
+ * Dictation reads each finished phrase with it once it is here and
+ * Settings › Dictation › Read With Cohere (or Parakeet) is on (it is from
+ * the start); until then, or off, Apple's recogniser alone writes the
+ * phrase. Nothing is fetched before the person asks (the Create lesson,
+ * Settings › Dictation, Settings › Assistant on iOS and › AI Model on the
+ * Mac). Measured on Nik's recordings: Parakeet's English sentences 16 % of
+ * words wrong against Apple's 30 % (#378); Cohere 64 of the bench's 104
+ * phrases against Parakeet's 57 (#594).
  */
 
-/** Both models together, as the download is offered (613 MB + 99 MB). */
-export const PARAKEET_BYTES = 712_000_000;
+/** Parakeet with the model for names, as the download is offered (613 MB + 99 MB). */
+const PARAKEET_BYTES = 712_000_000;
 
 /** Cohere with the model for names (510 MB + 99 MB; the second is Parakeet's too). */
 const COHERE_BYTES = 609_000_000;
@@ -35,13 +38,114 @@ const COHERE_BYTES = 609_000_000;
 /** The recogniser that reads a finished phrase whole. */
 export type PhraseRecogniser = 'cohere' | 'parakeet';
 
-/** The download of the recogniser a device reads with. */
-export const speechModelBytes = (recogniser: PhraseRecogniser | undefined): number =>
-  recogniser === 'cohere' ? COHERE_BYTES : PARAKEET_BYTES;
-
 /** The recogniser as its switch names it: "Read With Cohere". */
 export const speechModelName = (recogniser: PhraseRecogniser | undefined): string =>
   recogniser === 'cohere' ? 'Cohere' : 'Parakeet';
+
+/**
+ * The languages each recogniser was trained on, by their model cards. The
+ * engine holds the same lists (`PhraseRecogniser.languages`,
+ * ParakeetBridge.swift): a phrase listened to in another language is
+ * Apple's alone.
+ */
+export const SPEECH_MODEL_LANGUAGES: Record<PhraseRecogniser, ReadonlyArray<string>> = {
+  cohere: ['ar', 'de', 'el', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'vi', 'zh'],
+  parakeet: [
+    'bg',
+    'cs',
+    'da',
+    'de',
+    'el',
+    'en',
+    'es',
+    'et',
+    'fi',
+    'fr',
+    'hr',
+    'hu',
+    'it',
+    'lt',
+    'lv',
+    'mt',
+    'nl',
+    'pl',
+    'pt',
+    'ro',
+    'ru',
+    'sk',
+    'sl',
+    'sv',
+    'uk',
+  ],
+};
+
+/** A locale's language: "de" of "de-AT". */
+const languageOf = (locale: string): string => locale.split(/[-_]/, 1).join('').toLowerCase();
+
+/** Whether a recogniser was trained on a locale's language. */
+export const speechModelKnows = (recogniser: PhraseRecogniser, locale: string): boolean =>
+  SPEECH_MODEL_LANGUAGES[recogniser].includes(languageOf(locale));
+
+/** A recogniser's languages as Settings › Dictation lists them: by name, in the alphabet's order. */
+export const speechModelLanguages = (
+  recogniser: PhraseRecogniser,
+  name: (language: string) => string,
+): string =>
+  SPEECH_MODEL_LANGUAGES[recogniser]
+    .map(name)
+    // `map` made the copy: Hermes has no `toSorted`.
+    .sort((a, b) => a.localeCompare(b))
+    .join(', ');
+
+/** The two, in the order the settings offer them. */
+export const SPEECH_MODELS: ReadonlyArray<PhraseRecogniser> = ['cohere', 'parakeet'];
+
+/**
+ * The recogniser offered until someone chose one: Cohere, and Parakeet
+ * where it knows the device's language and Cohere does not.
+ */
+export const recogniserFor = (locale: string | undefined): PhraseRecogniser =>
+  locale !== undefined &&
+  !speechModelKnows('cohere', locale) &&
+  speechModelKnows('parakeet', locale)
+    ? 'parakeet'
+    : 'cohere';
+
+/** The recogniser a device does not read with. */
+const otherRecogniser = (recogniser: PhraseRecogniser): PhraseRecogniser =>
+  recogniser === 'cohere' ? 'parakeet' : 'cohere';
+
+/**
+ * What Settings › Dictation says where the recogniser that reads does not
+ * know the language dictation listens in (`name` gives a language's):
+ * nothing where it does.
+ */
+export const speechModelGap = (
+  recogniser: PhraseRecogniser | undefined,
+  locale: string,
+  name: (language: string) => string,
+): string | undefined => {
+  const chosen = recogniser ?? 'parakeet';
+  if (speechModelKnows(chosen, locale)) {
+    return undefined;
+  }
+  const other = otherRecogniser(chosen);
+  return `${speechModelName(chosen)} does not know ${name(languageOf(locale))}: Apple’s words go as they are.${
+    recogniser !== undefined && speechModelKnows(other, locale)
+      ? ` ${speechModelName(other)} knows it.`
+      : ''
+  }`;
+};
+
+/** A recogniser as the settings credit it. */
+export const speechModelCredit = (recogniser: PhraseRecogniser | undefined): string =>
+  recogniser === 'cohere'
+    ? 'Cohere Transcribe 2.0 Nano, Apache 2.0.'
+    : 'NVIDIA’s Parakeet, as moondream’s Ultra, CC BY 4.0.';
+
+/** The download of the recogniser a device reads with. */
+export const speechModelBytes = (recogniser: PhraseRecogniser | undefined): number =>
+  recogniser === 'cohere' ? COHERE_BYTES : PARAKEET_BYTES;
 
 /**
  * Why this build has no Parakeet: switched off (e2e, `CALENDAR_PARAKEET=off`),
@@ -68,22 +172,29 @@ export type ParakeetFilesState =
 /** Parakeet on a device: the switch, and the files. */
 export interface ParakeetState {
   readonly files: ParakeetFilesState;
-  /** Settings › Dictation › Read With Parakeet: on from the start. */
+  /** Settings › Dictation › Read With Cohere (or Parakeet): on from the start. */
   readonly on: boolean;
-  /** Cohere reads in Parakeet's place (the iPhone's experiment); absent: Parakeet. */
-  readonly recogniser?: 'cohere';
+  /**
+   * The recogniser that reads, and whose files these are: the one chosen,
+   * or the one offered (`recogniserFor`). Absent where the build has
+   * Parakeet alone (an iPhone build from before Cohere).
+   */
+  readonly recogniser?: PhraseRecogniser;
 }
 
 /**
- * What a device keeps about Parakeet between launches: the switch, that
- * the download was asked for and how (so a launch picks it up, and a
- * purged cache fetches it again), and Cohere when it reads in its place.
+ * What a device keeps about the speech model between launches: the switch,
+ * that the download was asked for and how (so a launch picks it up, and a
+ * purged cache fetches it again), and the recogniser once someone chose
+ * one, in Settings or by downloading the one offered. Until then the one
+ * offered follows the device's language at each launch. A download kept
+ * without a recogniser is from before there were two: Parakeet's.
  * The download stays asked for only while the switch is on: Off forgets it.
  */
 export interface ParakeetChoice {
   readonly download?: 'any' | 'wifi';
   readonly on: boolean;
-  readonly recogniser?: 'cohere';
+  readonly recogniser?: PhraseRecogniser;
 }
 
 /** Before anyone chose: on, nothing asked for. */
@@ -95,10 +206,11 @@ export const readParakeetChoice = (value: unknown): ParakeetChoice => {
     return PARAKEET_DEFAULT;
   }
   const download = value['download'];
+  const recogniser = value['recogniser'];
   return {
     ...(download === 'any' || download === 'wifi' ? { download } : {}),
     on: typeof value['on'] === 'boolean' ? value['on'] : PARAKEET_DEFAULT.on,
-    ...(value['recogniser'] === 'cohere' ? { recogniser: 'cohere' } : {}),
+    ...(recogniser === 'cohere' || recogniser === 'parakeet' ? { recogniser } : {}),
   };
 };
 

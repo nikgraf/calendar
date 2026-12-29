@@ -229,16 +229,14 @@ The first three items wait on others, so they start first.
       name said in full can still become another with the same first
       name, "Tom Baker" → "Tom Bauer"; recordings of names said alone,
       short, hyphenated and split ones would test the threshold).
-      Another recogniser is on trial: Cohere Transcribe 2.0 Nano reads
-      in Parakeet's place behind Settings › Advanced › Read With Cohere
-      on the iPhone (64 of the 104 recordings against 57; bench README
-      → "Another recogniser"). To decide after Nik used it: Cohere,
-      Parakeet, or both kept. Before it could be the default: its load
-      time, reading time and memory on an iPhone, English words it
-      turns into others ("at three" → "at Free"), its 14 languages
-      against 25, the same switch on the Mac, the session log naming which recogniser read,
-      and the size the download offers (609 MB even when the names
-      model is already there).
+      Since #594 Cohere Transcribe 2.0 Nano is the speech model
+      offered, Parakeet a choice in Settings › Dictation (64 of the 104
+      recordings against 57; bench README → "Another recogniser").
+      Still to do for it: measure its load time, reading time and
+      memory on an iPhone, the English words it turns into others ("at
+      three" → "at Free"), the session log naming which recogniser
+      read, and the size the download offers (609 MB even when the
+      names model is already there).
       MapKit's structured city/region/country fields in a native build.
       The voice cases say what a change does to the whole way
       (`apps/desktop/e2e/bench/README.md` → Recordings): on an English

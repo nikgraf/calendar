@@ -2,9 +2,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   createParakeetStore,
-  type ParakeetChoice,
+  fixtureParakeetPort,
   type ParakeetPort,
   type ParakeetStore,
+  type PhraseRecogniser,
   readParakeetChoice,
   readsWithParakeet,
 } from '@calendar/ai';
@@ -13,10 +14,10 @@ import { attempt, changes, type Handlers } from './host.ts';
 import { callHelper, helperAvailable, onHelperEvent } from './helperProcess.ts';
 
 /**
- * Parakeet on the Mac (`createParakeetStore`, shared with the iPhone): its
- * files under the profile's `parakeet/` folder, kept by the helper
- * (`parakeet.*`, ParakeetBridge.swift), the switch and the download asked
- * for in `parakeet.json` beside them. Dictation in the helper reads each
+ * The speech model on the Mac (`createParakeetStore`, shared with the
+ * iPhone): its files under the profile's `parakeet/` folder, kept by the
+ * helper (`parakeet.*`, ParakeetBridge.swift), the switch, the recogniser
+ * chosen and the download asked for in `parakeet.json` beside them. Dictation in the helper reads each
  * phrase with it once it is here and the switch is on; as a phrase starts
  * the renderer says so (`parakeetVocabulary`), and main reads the names to
  * listen for from the backend it hosts (`readNames`): calendar and contact
@@ -29,32 +30,17 @@ import { callHelper, helperAvailable, onHelperEvent } from './helperProcess.ts';
  */
 const SWITCH = process.env['CALENDAR_PARAKEET'];
 
-const fixturePort = (): ParakeetPort => {
-  let here = false;
-  let choice: ParakeetChoice | undefined;
-  return {
-    cancel: () => undefined,
-    download: async (onProgress) => {
-      onProgress(1);
-      here = true;
-    },
-    files: async () => ({ bytes: here ? 712_000_000 : 0, here }),
-    readChoice: async () => choice,
-    remove: async () => {
-      here = false;
-    },
-    use: async () => undefined,
-    writeChoice: async (next) => {
-      choice = next;
-    },
-  };
-};
-
-const helperPort = (userDataDir: string): ParakeetPort => {
+const helperPort = (userDataDir: string, language: () => string): ParakeetPort => {
   const folder = join(userDataDir, 'parakeet');
   const choiceFile = join(userDataDir, 'parakeet.json');
+  // Sent with every call: a helper that started again reads with Parakeet until told.
+  let reads: PhraseRecogniser | undefined;
   const call = (method: string, params: Record<string, unknown> = {}) =>
-    callHelper(method, { folder, ...params });
+    callHelper(method, {
+      folder,
+      ...(reads === undefined ? {} : { recogniser: reads }),
+      ...params,
+    });
   return {
     cancel: () => {
       call('parakeet.cancel').catch(() => undefined);
@@ -80,6 +66,7 @@ const helperPort = (userDataDir: string): ParakeetPort => {
         here: isRecord(found) && found['here'] === true,
       };
     },
+    language,
     prepare: async () => {
       await call('parakeet.prepare');
     },
@@ -89,6 +76,9 @@ const helperPort = (userDataDir: string): ParakeetPort => {
       } catch {
         return undefined;
       }
+    },
+    recogniser: async (name) => {
+      reads = name;
     },
     remove: async () => {
       await call('parakeet.remove');
@@ -103,15 +93,15 @@ const helperPort = (userDataDir: string): ParakeetPort => {
   };
 };
 
-const storeOf = (userDataDir: string): ParakeetStore => {
+const storeOf = (userDataDir: string, language: () => string): ParakeetStore => {
   if (SWITCH === 'off') {
     return createParakeetStore({ reason: 'off', supported: false });
   }
   if (SWITCH === 'fixture') {
-    return createParakeetStore({ port: fixturePort(), supported: true });
+    return createParakeetStore({ port: fixtureParakeetPort(), supported: true });
   }
   return helperAvailable()
-    ? createParakeetStore({ port: helperPort(userDataDir), supported: true })
+    ? createParakeetStore({ port: helperPort(userDataDir, language), supported: true })
     : createParakeetStore({ reason: 'module', supported: false });
 };
 
@@ -119,8 +109,10 @@ export const registerParakeetModel = (
   userDataDir: string,
   /** The names dictation listens for, from the backend (`dictationVocabulary`). */
   readNames: () => Promise<DictationVocabulary>,
+  /** The Mac's own language, for the recogniser offered until someone chose one. */
+  language: () => string,
 ) => {
-  const store = storeOf(userDataDir);
+  const store = storeOf(userDataDir, language);
   // A helper that started again holds no model until told: each phrase's
   // names (`parakeetVocabulary`) tell it again whether to read with it.
   void store.boot();
@@ -138,6 +130,7 @@ export const registerParakeetModel = (
         void store.retry();
       }),
     parakeetSetOn: ({ on }) => attempt(() => store.setOn(on)),
+    parakeetSetRecogniser: ({ recogniser }) => attempt(() => store.setRecogniser(recogniser)),
     // A phrase starts: the names, and the models loaded while it is said. A
     // failed read leaves the names handed on last.
     parakeetVocabulary: () =>

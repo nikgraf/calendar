@@ -103,6 +103,8 @@ const fakePort = (
 const choosingPort = (start: {
   choice?: ParakeetChoice;
   here?: ReadonlyArray<PhraseRecogniser>;
+  /** The device's language; without one, as the fixtures are. */
+  language?: string;
   path?: NetworkReading;
 }) => {
   const fake = fakePort({
@@ -112,6 +114,7 @@ const choosingPort = (start: {
   const here = new Set<PhraseRecogniser>(start.here);
   const told: Array<PhraseRecogniser> = [];
   let reads: PhraseRecogniser = 'parakeet';
+  let { language } = start;
   const port: ParakeetPort = {
     ...fake.port,
     download: async (onProgress, wifiOnly) => {
@@ -120,6 +123,7 @@ const choosingPort = (start: {
       here.add(wanted);
     },
     files: async () => ({ bytes: here.has(reads) ? 609_000_000 : 0, here: here.has(reads) }),
+    language: () => language,
     recogniser: async (name) => {
       told.push(name);
       reads = name;
@@ -131,7 +135,11 @@ const choosingPort = (start: {
   return {
     ...fake,
     has: (name: PhraseRecogniser) => here.has(name),
+    /** The device's language is another at the next launch. */
     port,
+    speaks: (next: string) => {
+      language = next;
+    },
     /** iOS empties the caches, where the files live. */
     purge: () => here.clear(),
     told,
@@ -182,6 +190,13 @@ const holding = (port: ParakeetPort) => {
 };
 
 /** What a person can do to the speech model, in any order: the steps of the test below. */
+/** Parakeet reads, with its files here, on a build that has both. */
+const PARAKEET_HERE = {
+  files: { bytes: 609_000_000, kind: 'ready' },
+  on: true,
+  recogniser: 'parakeet',
+};
+
 const STEPS = ['cohere', 'parakeet', 'download', 'arrive', 'off', 'on', 'delete'] as const;
 type Step = (typeof STEPS)[number];
 
@@ -391,13 +406,97 @@ describe('createParakeetStore', () => {
     expect(store.getState().files).toEqual({ for: 'wifi', kind: 'waiting', progress: 0 });
   });
 
+  it('offers Cohere, and Parakeet where it alone knows the device’s language', async () => {
+    for (const [language, offered] of [
+      [undefined, 'cohere'],
+      ['en-US', 'cohere'],
+      ['ja-JP', 'cohere'],
+      // Neither knows Turkish.
+      ['tr-TR', 'cohere'],
+      ['sv-SE', 'parakeet'],
+      ['uk', 'parakeet'],
+    ] as const) {
+      const fake = choosingPort(language === undefined ? {} : { language });
+      const store = createParakeetStore({ port: fake.port, supported: true });
+      // Before the launch has read what is kept, too.
+      expect(store.getState().recogniser, language).toBe(offered);
+      await store.boot();
+      expect(store.getState(), language).toEqual({
+        files: { kind: 'absent' },
+        on: true,
+        recogniser: offered,
+      });
+      expect(fake.told.at(-1), language).toBe(offered);
+      // Offered, not chosen: nothing is kept.
+      expect(fake.choice(), language).toBeUndefined();
+    }
+  });
+
+  it('follows the device’s language until a download or a pick chose', async () => {
+    const launch = async (fake: ReturnType<typeof choosingPort>) => {
+      const store = createParakeetStore({ port: fake.port, supported: true });
+      await store.boot();
+      return store;
+    };
+    // Nobody chose: the next launch, in English, offers Cohere.
+    const untouched = choosingPort({ language: 'sv-SE' });
+    await (await launch(untouched)).setOn(false);
+    expect(untouched.choice()).toEqual({ on: false });
+    untouched.speaks('en-US');
+    expect((await launch(untouched)).getState().recogniser).toBe('cohere');
+
+    // Downloaded: Parakeet stays.
+    const downloaded = choosingPort({ language: 'sv-SE' });
+    const first = await launch(downloaded);
+    const asked = first.download('wifi');
+    await tick();
+    await downloaded.finish(true);
+    await asked;
+    expect(downloaded.choice()).toEqual({ download: 'wifi', on: true, recogniser: 'parakeet' });
+    downloaded.speaks('en-US');
+    expect((await launch(downloaded)).getState()).toEqual(PARAKEET_HERE);
+
+    // Picked as it was offered: it stays too.
+    const picked = choosingPort({ language: 'sv-SE' });
+    await (await launch(picked)).setRecogniser('parakeet');
+    expect(picked.choice()).toEqual({ on: true, recogniser: 'parakeet' });
+    picked.speaks('en-US');
+    expect((await launch(picked)).getState().recogniser).toBe('parakeet');
+  });
+
+  it('keeps reading with Parakeet’s files from before there were two', async () => {
+    // Downloaded, then switched off: nothing kept says which recogniser.
+    for (const choice of [undefined, { on: false }, { on: true }]) {
+      const fake = choosingPort({
+        ...(choice === undefined ? {} : { choice }),
+        here: ['parakeet'],
+        language: 'en-US',
+      });
+      const store = createParakeetStore({ port: fake.port, supported: true });
+      await store.boot();
+      expect(store.getState()).toEqual({ ...PARAKEET_HERE, on: choice?.on ?? true });
+      expect(fake.told.at(-1)).toBe('parakeet');
+    }
+    // Its download was asked for, and iOS purged the files: fetched again, not Cohere's.
+    const purged = choosingPort({ choice: { download: 'wifi', on: true }, language: 'en-US' });
+    const store = createParakeetStore({ port: purged.port, supported: true });
+    await store.boot();
+    expect(store.getState().recogniser).toBe('parakeet');
+    expect(purged.downloads()).toBe(1);
+    await purged.finish(true);
+    await settle();
+    expect(purged.has('parakeet')).toBe(true);
+    expect(purged.has('cohere')).toBe(false);
+  });
+
   it('offers Cohere’s download when it is chosen, and keeps Parakeet’s files for the way back', async () => {
+    // Kept from before there were two: the download asked for was Parakeet's.
     const fake = choosingPort({ choice: { download: 'wifi', on: true }, here: ['parakeet'] });
     const store = createParakeetStore({ port: fake.port, supported: true });
     expect(store.canChoose).toBe(true);
     await store.boot();
     expect(fake.told).toEqual(['parakeet']);
-    expect(store.getState()).toEqual({ files: { bytes: 609_000_000, kind: 'ready' }, on: true });
+    expect(store.getState()).toEqual(PARAKEET_HERE);
 
     await store.setRecogniser('cohere');
     // Its files are not here, and nobody asked for them yet: offered, not started.
@@ -416,8 +515,8 @@ describe('createParakeetStore', () => {
 
     // Back to Parakeet: its files never left.
     await store.setRecogniser('parakeet');
-    expect(store.getState()).toEqual({ files: { bytes: 609_000_000, kind: 'ready' }, on: true });
-    expect(fake.choice()).toEqual({ download: 'wifi', on: true });
+    expect(store.getState()).toEqual(PARAKEET_HERE);
+    expect(fake.choice()).toEqual({ download: 'wifi', on: true, recogniser: 'parakeet' });
     expect(fake.told).toEqual(['parakeet', 'cohere', 'parakeet']);
   });
 
@@ -431,7 +530,7 @@ describe('createParakeetStore', () => {
     await store.setRecogniser('parakeet');
     // Parakeet's are here, so they stay asked for. Mobile data was allowed
     // for one download, not for the ones after a flip.
-    expect(fake.choice()).toEqual({ download: 'wifi', on: true });
+    expect(fake.choice()).toEqual({ download: 'wifi', on: true, recogniser: 'parakeet' });
 
     fake.purge();
     const next = createParakeetStore({ port: fake.port, supported: true });
@@ -445,21 +544,22 @@ describe('createParakeetStore', () => {
     const store = createParakeetStore({ port: fake.port, supported: true });
     await store.boot();
     await store.setOn(false);
-    expect(fake.choice()).toEqual({ on: false });
+    expect(fake.choice()).toEqual({ on: false, recogniser: 'parakeet' });
     // The other recogniser's files are here too: off, they are not asked for either.
     await store.setRecogniser('cohere');
     await store.setRecogniser('parakeet');
-    expect(fake.choice()).toEqual({ on: false });
+    expect(fake.choice()).toEqual({ on: false, recogniser: 'parakeet' });
 
     fake.purge();
     const second = createParakeetStore({ port: fake.port, supported: true });
     await second.boot();
     await second.setOn(true);
     // Download is offered, and was not pressed.
-    expect(second.getState()).toEqual({ files: { kind: 'absent' }, on: true });
+    const offered = { files: { kind: 'absent' }, on: true, recogniser: 'parakeet' };
+    expect(second.getState()).toEqual(offered);
     const third = createParakeetStore({ port: fake.port, supported: true });
     await third.boot();
-    expect(third.getState()).toEqual({ files: { kind: 'absent' }, on: true });
+    expect(third.getState()).toEqual(offered);
     expect(fake.downloads()).toBe(0);
   });
 
@@ -523,7 +623,11 @@ describe('createParakeetStore', () => {
     await settle();
     // Parakeet still reads, and its download was asked for: it runs now.
     expect(fake.downloads()).toBe(1);
-    expect(store.getState()).toEqual({ files: { kind: 'downloading', progress: 0 }, on: true });
+    expect(store.getState()).toEqual({
+      files: { kind: 'downloading', progress: 0 },
+      on: true,
+      recogniser: 'parakeet',
+    });
   });
 
   it('forgets the download with the switch off while the files are not here', async () => {
@@ -533,7 +637,8 @@ describe('createParakeetStore', () => {
     void store.download('wifi');
     await settle();
     await store.setOn(false);
-    expect(fake.choice()).toEqual({ on: false });
+    // The recogniser downloaded stays the one chosen.
+    expect(fake.choice()).toEqual({ on: false, recogniser: 'cohere' });
     await store.setOn(true);
     const next = createParakeetStore({ port: fake.port, supported: true });
     await next.boot();
@@ -557,10 +662,14 @@ describe('createParakeetStore', () => {
     held.hold(undefined);
     held.release();
     await settle();
-    expect(store.getState()).toEqual({ files: { bytes: 609_000_000, kind: 'ready' }, on: false });
+    expect(store.getState()).toEqual({
+      files: { bytes: 609_000_000, kind: 'ready' },
+      on: false,
+      recogniser: 'cohere',
+    });
     expect(fake.uses.at(-1)).toBe('false []');
     // Off forgot the download asked for, as it does when the files were here before.
-    expect(fake.choice()).toEqual({ on: false });
+    expect(fake.choice()).toEqual({ on: false, recogniser: 'cohere' });
   });
 
   it('reads with Cohere again after a launch, through the switch and a delete', async () => {
@@ -585,8 +694,12 @@ describe('createParakeetStore', () => {
     void store.download('wifi');
     await tick();
     expect(store.getState().files.kind).toBe('downloading');
-    await store.setRecogniser('cohere');
-    expect(store.getState()).toEqual({ files: { kind: 'absent' }, on: true, recogniser: 'cohere' });
+    await store.setRecogniser('parakeet');
+    expect(store.getState()).toEqual({
+      files: { kind: 'absent' },
+      on: true,
+      recogniser: 'parakeet',
+    });
     // Its late end changes nothing.
     await tick();
     expect(store.getState().files).toEqual({ kind: 'absent' });
@@ -599,8 +712,8 @@ describe('createParakeetStore', () => {
     // The second flip lands while the first is still telling the platform.
     void store.setRecogniser('cohere');
     await store.setRecogniser('parakeet');
-    expect(store.getState()).toEqual({ files: { bytes: 609_000_000, kind: 'ready' }, on: true });
-    expect(fake.told).toEqual(['parakeet', 'cohere', 'parakeet']);
+    expect(store.getState()).toEqual(PARAKEET_HERE);
+    expect(fake.told.slice(-2)).toEqual(['cohere', 'parakeet']);
     // And the first flip that lands before the start has read what was kept.
     const early = choosingPort({ choice: { on: true }, here: ['parakeet'] });
     const late = createParakeetStore({ port: early.port, supported: true });
@@ -611,9 +724,16 @@ describe('createParakeetStore', () => {
 
   it('keeps the choice, the files and the reading in step through every short order of steps', async () => {
     // Each order twice: every step awaited, and all of them at once.
+    // From Parakeet's files of before there were two, and from nothing: Cohere is offered.
+    const starts = [
+      { first: 'parakeet', here: ['parakeet'] },
+      { first: 'cohere', here: [] },
+    ] as const;
     for (const order of orders(4)) {
-      for (const atOnce of [false, true]) {
-        const fake = choosingPort({ here: ['parakeet'] });
+      for (const [atOnce, start] of [false, true].flatMap((each) =>
+        starts.map((from) => [each, from] as const),
+      )) {
+        const fake = choosingPort({ here: start.here });
         const store = createParakeetStore({ port: fake.port, supported: true });
         await store.boot();
         const act = (step: Step): unknown => {
@@ -645,17 +765,26 @@ describe('createParakeetStore', () => {
         fake.land(true);
         await settle();
 
-        const told = `${order.join(' ')}${atOnce ? ' (at once)' : ''}`;
+        const told = `${start.first}: ${order.join(' ')}${atOnce ? ' (at once)' : ''}`;
         const state = store.getState();
-        const reads = state.recogniser ?? 'parakeet';
+        const reads = state.recogniser;
         const chosen = order.findLast((step) => step === 'cohere' || step === 'parakeet');
-        // The recogniser is the one chosen last, here and in what is kept.
-        expect(reads, told).toBe(chosen ?? 'parakeet');
-        expect(fake.choice()?.recogniser ?? 'parakeet', told).toBe(reads);
+        // The recogniser is the one chosen last, or the one offered; what is
+        // kept names no other, and names it once it was chosen.
+        expect(reads, told).toBe(chosen ?? start.first);
+        expect(fake.choice()?.recogniser ?? reads, told).toBe(reads);
+        if (chosen !== undefined) {
+          expect(fake.choice()?.recogniser, told).toBe(chosen);
+        }
+        // A download asked for is of a recogniser chosen with it.
+        if (fake.choice()?.download !== undefined) {
+          expect(fake.choice()?.recogniser, told).toBe(reads);
+        }
         expect(fake.told.at(-1), told).toBe(reads);
         // "On this iPhone" is said of its files only, and it reads with them only then.
-        expect(state.files.kind === 'ready', told).toBe(fake.has(reads));
-        expect(fake.uses.at(-1)?.startsWith('true'), told).toBe(state.on && fake.has(reads));
+        const here = reads !== undefined && fake.has(reads);
+        expect(state.files.kind === 'ready', told).toBe(here);
+        expect(fake.uses.at(-1)?.startsWith('true'), told).toBe(state.on && here);
       }
     }
   });
@@ -667,15 +796,19 @@ describe('createParakeetStore', () => {
     await store.boot();
     void store.download('wifi');
     await settle();
-    // Parakeet's download ends, and its files are still being looked at as Cohere is chosen.
+    // Cohere's download ends, and its files are still being looked at as Parakeet is chosen.
     held.hold('files');
     fake.land(true);
     await settle();
     held.hold(undefined);
-    await store.setRecogniser('cohere');
+    await store.setRecogniser('parakeet');
     held.release();
     await settle();
-    expect(store.getState()).toEqual({ files: { kind: 'absent' }, on: true, recogniser: 'cohere' });
+    expect(store.getState()).toEqual({
+      files: { kind: 'absent' },
+      on: true,
+      recogniser: 'parakeet',
+    });
     expect(fake.uses.at(-1)).toBe('false []');
   });
 
@@ -692,19 +825,21 @@ describe('createParakeetStore', () => {
     held.release();
     await settle();
     expect(held.wifiOnly).toEqual([true]);
-    expect(store.getState()).toEqual({ files: { kind: 'absent' }, on: false });
+    const off = { files: { kind: 'absent' }, on: false, recogniser: 'cohere' };
+    expect(store.getState()).toEqual(off);
     // Nothing goes on behind the screen: the download was stopped.
     fake.land(true);
     await settle();
-    expect(store.getState()).toEqual({ files: { kind: 'absent' }, on: false });
-    expect(fake.has('parakeet')).toBe(false);
+    expect(store.getState()).toEqual(off);
+    expect(fake.has('cohere')).toBe(false);
   });
 
   it('reads with files already here when Download was pressed before the flip to them landed', async () => {
-    const fake = choosingPort({ here: ['cohere'] });
+    const fake = choosingPort({ choice: { on: true, recogniser: 'parakeet' }, here: ['cohere'] });
     const held = holding(fake.port);
     const store = createParakeetStore({ port: held.port, supported: true });
     await store.boot();
+    expect(store.getState().files.kind).toBe('absent');
     await store.setOn(false);
     // Cohere is chosen, and Download pressed while the screen still offers Parakeet's.
     held.hold('recogniser');
@@ -748,7 +883,11 @@ describe('createParakeetStore', () => {
     held.hold(undefined);
     held.release();
     await settle();
-    expect(store.getState()).toEqual({ files: { bytes: 609_000_000, kind: 'ready' }, on: true });
+    expect(store.getState()).toEqual({
+      files: { bytes: 609_000_000, kind: 'ready' },
+      on: true,
+      recogniser: 'cohere',
+    });
     expect(fake.downloads()).toBe(2);
   });
 

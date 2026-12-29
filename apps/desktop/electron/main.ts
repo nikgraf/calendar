@@ -165,8 +165,10 @@ void app.whenReady().then(() => {
       ...registerModelHelper(),
       ...registerAssistantModel(profile),
       ...registerAssistantSessions(profile),
-      ...registerParakeetModel(profile, () =>
-        host.run(commonBackendHandlers.dictationVocabulary()),
+      ...registerParakeetModel(
+        profile,
+        () => host.run(commonBackendHandlers.dictationVocabulary()),
+        () => app.getLocale(),
       ),
       ...registerRemindersIpc(),
       ...registerContactsIpc(),

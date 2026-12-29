@@ -1,5 +1,6 @@
 import {
   createParakeetStore,
+  fixtureParakeetPort,
   type ParakeetChoice,
   ParakeetNeedsWifi,
   type ParakeetPort,
@@ -13,14 +14,15 @@ import { Effect } from 'effect';
 import { useSyncExternalStore } from 'react';
 import { loadModelDownloadModule } from '../modules/maytide-model-download/index.ts';
 import { loadParakeet } from '../modules/maytide-speech/index.ts';
+import { deviceLocale } from './deviceLocale.ts';
 import { backendClient } from './backend.ts';
 import { modelFixture } from './model.ts';
 
 /**
- * Parakeet on this iPhone (`createParakeetStore`, shared with the Mac):
- * its files in the app's caches (maytide-speech), the switch and the
- * download asked for in `Documents/parakeet.json`, the network from
- * maytide-model-download. Dictation reads each phrase with it once it is
+ * The speech model on this iPhone (`createParakeetStore`, shared with the
+ * Mac): its files in the app's caches (maytide-speech), the switch, the
+ * recogniser chosen and the download asked for in
+ * `Documents/parakeet.json`, the network from maytide-model-download. Dictation reads each phrase with it once it is
  * here and the switch is on; `beforeListening` hands it the names to
  * listen for as a phrase starts. `EXPO_PUBLIC_CALENDAR_PARAKEET`: `off`
  * (nothing is fetched or loaded), `fixture` (a download that finishes at
@@ -67,35 +69,6 @@ const choiceFile = (fs: typeof import('expo-file-system')) => {
   };
 };
 
-/**
- * The e2e flows' Parakeet: kept in memory, a download that is done at
- * once, nothing loaded. Each recogniser has its own files, as on a device.
- */
-const fixturePort = (): ParakeetPort => {
-  const here = new Set<PhraseRecogniser>();
-  let reads: PhraseRecogniser = 'parakeet';
-  let choice: ParakeetChoice | undefined;
-  return {
-    cancel: () => undefined,
-    download: async (onProgress) => {
-      onProgress(1);
-      here.add(reads);
-    },
-    files: async () => ({ bytes: here.has(reads) ? 712_000_000 : 0, here: here.has(reads) }),
-    readChoice: async () => choice,
-    recogniser: async (name) => {
-      reads = name;
-    },
-    remove: async () => {
-      here.clear();
-    },
-    use: async () => undefined,
-    writeChoice: async (next) => {
-      choice = next;
-    },
-  };
-};
-
 const devicePort = (): ParakeetPort | undefined => {
   const native = loadParakeet();
   const fs = loadFiles();
@@ -124,6 +97,7 @@ const devicePort = (): ParakeetPort | undefined => {
       }
     },
     files: () => native.parakeetState(),
+    language: deviceLocale,
     prepare: () => native.parakeetPrepare(),
     ...(network === undefined
       ? {}
@@ -151,7 +125,7 @@ const makeStore = (): ParakeetStore => {
   if (SWITCH === 'off') {
     return createParakeetStore({ reason: 'off', supported: false });
   }
-  const port = SWITCH === 'fixture' ? fixturePort() : devicePort();
+  const port = SWITCH === 'fixture' ? fixtureParakeetPort() : devicePort();
   return port === undefined
     ? createParakeetStore({ reason: 'module', supported: false })
     : createParakeetStore({ port, supported: true });
