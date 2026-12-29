@@ -401,6 +401,21 @@ describe('Save converts an event', () => {
   });
 });
 
+describe('the reason the last write was refused', () => {
+  it('goes as the next one begins', async () => {
+    const editor = taskEditor({ existing: task() }, { answer: () => false });
+    const refusedFirst = async (press: () => Promise<unknown>) => {
+      editor.edit(title(''));
+      await editor.save();
+      expect(editor.read().error).toBe('A title and task list are required.');
+      await press();
+      expect(editor.read().error).toBeNull();
+    };
+    await refusedFirst(editor.remove);
+    await refusedFirst(() => editor.complete(() => Promise.resolve(false)));
+  });
+});
+
 describe('Delete', () => {
   const address = { accountId: 'ada', taskId: 'bank', taskListId: 'inbox' };
 

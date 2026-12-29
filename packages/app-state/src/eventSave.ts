@@ -551,16 +551,16 @@ export const deleteEventForm = async (
   const { accountId, calendarId, id, title } = existing;
   const { scope } = form;
   const masterId = seriesOf(facts, existing);
-  const answer = await confirm({
-    kind: 'delete',
-    series: masterId ? { question: deleteQuestion(title), scope } : undefined,
-    subject: 'event',
-    summary: deleteQuestion(title, masterId ? scope : undefined),
-  });
-  if (!answer) {
-    return;
-  }
   await orSaidWhy(edit, async () => {
+    const answer = await confirm({
+      kind: 'delete',
+      series: masterId ? { question: deleteQuestion(title), scope } : undefined,
+      subject: 'event',
+      summary: deleteQuestion(title, masterId ? scope : undefined),
+    });
+    if (!answer) {
+      return;
+    }
     await (masterId
       ? writes.deleteRecurring({
           accountId,

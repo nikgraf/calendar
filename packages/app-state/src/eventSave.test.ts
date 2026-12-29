@@ -39,6 +39,9 @@ const repeats = (to: Extract<EventFormEdit, { kind: 'repeat' }>['edit']): EventF
 });
 const refused = () => Promise.reject(new Error('Google said no.'));
 
+/** A move that drops a guest, so it is asked about. */
+const losesAGuest = { previewMove: async () => ({ ...NO_MOVE_LOSS, attendees: 1 }) };
+
 /** What a Save is refused with; nothing is asked or written then. */
 const refusal = async (editor: ReturnType<typeof eventEditor>) => {
   await editor.save();
@@ -436,7 +439,6 @@ describe('Save moves an event to another calendar', () => {
     eventId: 'review',
     target: { accountId: 'work', calendarId: 'team' },
   };
-  const guests = { previewMove: async () => ({ ...NO_MOVE_LOSS, attendees: 1 }) };
 
   it('after the update, which the move takes along', async () => {
     const editor = eventEditor({ event: event() });
@@ -476,7 +478,7 @@ describe('Save moves an event to another calendar', () => {
   });
 
   it('only after a yes to what it drops, and writes nothing on a no', async () => {
-    const editor = eventEditor({ event: event() }, { answer: () => false, backend: guests });
+    const editor = eventEditor({ event: event() }, { answer: () => false, backend: losesAGuest });
     editor.edit(title('Review 2'), toCalendar('work:team'));
     await editor.save();
     expect(editor.asked).toMatchObject([{ kind: 'move', subject: 'event' }]);
@@ -506,6 +508,29 @@ describe('Save moves an event to another calendar', () => {
       originalStartUtc: at('2027-03-10T09:00'),
     });
     expect(editor.ended).toEqual([{ saved: undefined }, 'closed']);
+  });
+});
+
+describe('the reason the last write was refused', () => {
+  // It stayed under a Save that asked about something else, and after a no to it.
+  it('goes as the next one begins', async () => {
+    const editor = eventEditor(
+      { event: event({ attendees: [guest('ada@example.com')] }) },
+      { answer: () => false, backend: losesAGuest },
+    );
+    editor.edit(title(''), toCalendar('work:team'));
+    const refusedFirst = async (press: () => Promise<void>) => {
+      editor.edit(title(''));
+      await editor.save();
+      expect(editor.read().error).toBe('A title and calendar are required.');
+      editor.edit(title('Review'));
+      await press();
+      expect(editor.read().error).toBeNull();
+    };
+    await refusedFirst(editor.save);
+    await refusedFirst(editor.remove);
+    await refusedFirst(() => editor.respond('accepted'));
+    expect(editor.asked.map(({ kind }) => kind)).toEqual(['move', 'delete']);
   });
 });
 

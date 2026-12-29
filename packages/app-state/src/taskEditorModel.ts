@@ -179,12 +179,6 @@ export const useTaskEditorModel = ({
   );
   const view = taskFormView(form, facts);
   const write = useOneWrite();
-  /** One write at a time, the last one's reason gone as the next begins. */
-  const begin = (next: () => Promise<void>) =>
-    write.run(() => {
-      edit({ kind: 'error', message: null });
-      return next();
-    });
   const saved = useLatest<SavedForm>({
     form: taskFormReading(form),
     save: (ask) =>
@@ -226,13 +220,14 @@ export const useTaskEditorModel = ({
         : undefined,
     /** The Reminders-only fields, for a thread to keep with its draft. */
     reminderFields: () => reminderFieldsOf(form),
-    remove: () => begin(() => deleteTaskForm(facts, { confirm, edit, onClose, writes: mutations })),
+    remove: () =>
+      write.run(() => deleteTaskForm(facts, { confirm, edit, onClose, writes: mutations })),
     restoreAlarms: (alarms: ReadonlyArray<number>) => edit({ alarms, kind: 'alarms' }),
     restoreReminderFields: (
       fields: ReminderFields | undefined,
       item: Pick<QuickAddTaskPrefill, 'date' | 'recurrence'>,
     ) => edit({ fields, item, kind: 'reminder' }),
-    save: () => begin(() => runAskedSave({ confirm, latest: () => saved.current })),
+    save: () => write.run(() => runAskedSave({ confirm, latest: () => saved.current })),
     setAlarm: (alarm: number | undefined) => edit({ alarm, kind: 'alarm' }),
     /** The scope the fields a conversion carried in stand for (`switchEditorMode`). */
     setConvertScope: (scope: RecurringScope | undefined) => edit({ kind: 'convert-scope', scope }),
@@ -248,7 +243,7 @@ export const useTaskEditorModel = ({
     setUrl: (url: string) => edit({ kind: 'url', url }),
     toggleCompletion: completable
       ? (confirmDiscard?: () => Promise<boolean>) =>
-          begin(() =>
+          write.run(() =>
             completeTaskForm(completable, confirmDiscard, { edit, onClose, writes: mutations }),
           )
       : undefined,
