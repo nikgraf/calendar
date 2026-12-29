@@ -209,7 +209,7 @@ beforeEach(() => {
 it.each([
   {
     act: (connections: Connections) => connections.addAccount({ loginHint: 'a@example.com' }),
-    on: ['Account A', 'Settings', 'Setup: Copied', 'Setup: Google'],
+    on: ['Account A', 'Settings', 'Setup: Copied'],
     what: 'one account signing in again',
   },
   {

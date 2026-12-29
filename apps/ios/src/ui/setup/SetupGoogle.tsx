@@ -80,7 +80,10 @@ export function SetupGoogle() {
           />
         </Rows>
       </View>
-      {error?.from === 'google' ? <Footer tone="danger">{error.message}</Footer> : null}
+      {/* A sign-in for one account names it, and was started on "Copied". */}
+      {error?.from === 'google' && error.email === undefined ? (
+        <Footer tone="danger">{error.message}</Footer>
+      ) : null}
       <SetupNote>
         {`Google asks for ${googleAsksCopy({ contacts, tasks })}. The sign-in sheet comes straight back here. Nothing leaves this iPhone except to Google.`}
       </SetupNote>
