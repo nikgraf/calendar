@@ -165,6 +165,22 @@ describe('createParakeetStore', () => {
     expect(fake.downloads()).toBe(1);
   });
 
+  it('counts the half second from when mobile data is offered, not from an earlier wait', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const fake = fakePort({ path: { constrained: false, expensive: false, satisfied: false } });
+    const store = createParakeetStore({ port: fake.port, supported: true });
+    await store.boot();
+    await store.download('wifi');
+    expect(store.getState().files).toMatchObject({ for: 'network', kind: 'waiting' });
+    vi.advanceTimersByTime(MOBILE_OFFER_MS);
+    fake.moveTo(MOBILE);
+    expect(store.getState().files).toMatchObject({ for: 'wifi', kind: 'waiting' });
+    void store.allowMobileData();
+    await tick();
+    expect(fake.choice()).toEqual({ download: 'wifi', on: true });
+    expect(fake.downloads()).toBe(0);
+  });
+
   it('picks up a download asked for at the last launch, and fetches again what a purge took', async () => {
     const fake = fakePort({ choice: { download: 'any', on: true } });
     const store = createParakeetStore({ port: fake.port, supported: true });

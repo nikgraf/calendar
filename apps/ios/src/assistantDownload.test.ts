@@ -219,6 +219,24 @@ describe('the Assistant model’s download', () => {
     expect(store.getState().kind).toBe('downloading');
   });
 
+  it('counts the half second from when mobile data is offered, not from an earlier wait', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const files = fakeFiles();
+    const { emit, moves, transfer } = fakeTransfer({
+      path: { constrained: false, expensive: false, satisfied: false },
+    });
+    const store = storeOf(files.files, transfer);
+    await store.boot();
+    await store.agree('wifi');
+    expect(store.getState()).toMatchObject({ for: 'network', kind: 'waiting' });
+    vi.advanceTimersByTime(MOBILE_OFFER_MS);
+    emit().onPath(MOBILE);
+    expect(store.getState()).toMatchObject({ for: 'wifi', kind: 'waiting' });
+    await store.allowMobileData();
+    expect(moves).toEqual([]);
+    expect(files.written().answer).toEqual({ answer: 'wifi', version: 'v1' });
+  });
+
   it('adopts a transfer the last launch started, on the network the answer allows', async () => {
     const files = fakeFiles({ answer: { answer: 'mobile', version: 'v1' } });
     const { moves, starts, transfer } = fakeTransfer({ running: 'wifi' });
