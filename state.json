@@ -1315,6 +1315,48 @@
       "job": "059",
       "report": "reports/059.md",
       "verdict": "correct"
+    },
+    "apps/desktop/renderer/calendar/AllDayLane.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "058",
+      "notes": [
+        "Left as it is: with a folded list of exactly two to-dos, tick one, untick it, then press Escape. Keyboard focus goes to the page instead of the chip; a Tab or a click goes on. The fix is to look the chip up again when the list closes."
+      ],
+      "report": "reports/058.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/TimedEventBlock.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "058",
+      "notes": [
+        "Left as it is: on a crowded day, drag a long event over midnight that is drawn as a line. The title on the other day's piece leaves its place until the drag ends; nothing is lost. The fix is to share the press between the pieces."
+      ],
+      "report": "reports/058.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/DeleteConfirm.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "058",
+      "report": "reports/058.md",
+      "verdict": "correct"
+    },
+    "apps/desktop/renderer/calendar/gridAnchor.ts": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "058",
+      "report": "reports/058.md",
+      "verdict": "correct"
     }
   },
   "last": 59,
