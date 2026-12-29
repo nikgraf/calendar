@@ -1,3 +1,4 @@
+import { listedBirthdayLead } from '@calendar/app-state';
 import {
   addBirthdayReminder,
   BIRTHDAY_LEAD_DAYS,
@@ -219,6 +220,19 @@ export function BirthdayReminderList({
   });
   // The row whose custom lead is being typed, by its lead.
   const [customFor, setCustomFor] = useState<number | null>(null);
+  if (customFor !== null && !listedBirthdayLead({ leadDays: customFor }, reminders)) {
+    // Render-phase state adjustment (the React "derive from props" pattern):
+    // the row went away (another window reset the list). A reminder
+    // added at that lead later is not the one being typed into.
+    setCustomFor(null);
+  }
+  // A lead the row already has, or one another row holds, saves nothing.
+  const move = (from: number, to: number) => {
+    const moved = moveBirthdayReminder(reminders, from, to);
+    if (moved) {
+      void onChange(moved);
+    }
+  };
   // A time already there saves nothing: for a person on the general
   // reminders, a save would give them their own list.
   const commitTime = async (lead: BirthdayReminder['leadDays'], time: string) => {
@@ -255,7 +269,7 @@ export function BirthdayReminderList({
                 onCancel={() => setCustomFor(null)}
                 onSet={(lead) => {
                   setCustomFor(null);
-                  void onChange(moveBirthdayReminder(reminders, leadDays, lead));
+                  move(leadDays, lead);
                 }}
                 taken={(lead) => takenByOther(leadDays, lead)}
               />
@@ -270,7 +284,7 @@ export function BirthdayReminderList({
                       setCustomFor(leadDays);
                       return;
                     }
-                    void onChange(moveBirthdayReminder(reminders, leadDays, Number(picked)));
+                    move(leadDays, Number(picked));
                   }}
                   value={String(leadDays)}
                 >

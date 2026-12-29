@@ -155,18 +155,20 @@ export const firstFreeBirthdayLead = (
 
 /**
  * The list with the reminder at `from` moved to the lead `to`, keeping
- * its time. Unchanged when `from` has no reminder or `to` already has
- * one: a lead holds one reminder, and the other one is not this row's
- * to replace.
+ * its time. `undefined` when nothing moves: `from` has no reminder, it is
+ * already at `to`, or `to` has one (a lead holds one reminder, and the
+ * other one is not this row's to replace). A caller saves nothing then:
+ * for a person on the general reminders, saving the list as it is would
+ * make it their own.
  */
 export const moveBirthdayReminder = (
   reminders: ReadonlyArray<BirthdayReminder>,
   from: BirthdayLeadDays,
   to: BirthdayLeadDays,
-): ReadonlyArray<BirthdayReminder> => {
+): ReadonlyArray<BirthdayReminder> | undefined => {
   const moved = reminders.find((reminder) => reminder.leadDays === from);
   if (!moved || from === to || reminders.some((reminder) => reminder.leadDays === to)) {
-    return canonicalBirthdayReminders(reminders);
+    return undefined;
   }
   return canonicalBirthdayReminders([
     ...reminders.filter((reminder) => reminder.leadDays !== from),

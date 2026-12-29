@@ -300,6 +300,15 @@ describe('contact birthdays', () => {
         $.has('input[aria-label="Time 1 week before"]'),
     );
     expect(await page.evaluate(($) => $.has('[data-testid="birthday-person-reset"]'))).toBe(false);
+    // Custom… and Set with the lead as it was changes nothing: saving the
+    // general list as hers would make her an exception without a difference.
+    await page.evaluate(($) => $.setValue('select[aria-label="Reminder 1 week before"]', 'custom'));
+    await page.waitUntil(($) => $.has('input[aria-label="Custom lead, 1 week before"]'));
+    await page.evaluate(($) => $.button('Set')?.click());
+    await page.waitUntil(($) => $.has('select[aria-label="Reminder 1 week before"]'));
+    // Nothing was ever stored for anyone: the setting has no row yet.
+    expect(await stored()).toBeNull();
+    expect(await page.evaluate(($) => $.has('[data-testid="birthday-person-reset"]'))).toBe(false);
     await page.evaluate(($) => {
       $.el('button[aria-label="Remove the reminder on the day"]')?.click();
     });

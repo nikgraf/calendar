@@ -1,5 +1,7 @@
 import {
+  type BirthdayPaneSelection,
   errorMessage,
+  settledBirthdaySelection,
   useBackendMutations,
   useBirthdayOverrideEditor,
   useBirthdayPeople,
@@ -30,10 +32,7 @@ import { CONTROL_CLASS } from './ui/buttonStyles.ts';
 type PersonRef = Pick<BirthdayRecord, 'day' | 'displayName' | 'month' | 'year'>;
 
 /** What the detail beside the list shows. */
-type Selection =
-  | { readonly kind: 'everyone' }
-  | { readonly kind: 'person'; readonly person: PersonRef }
-  | { readonly id: string; readonly kind: 'without' };
+type Selection = BirthdayPaneSelection<PersonRef>;
 
 const ROW_CLASS =
   'flex w-full items-center justify-between gap-2 rounded-control px-2 py-1 text-left text-sm';
@@ -313,8 +312,12 @@ export function BirthdayRemindersSection() {
       (error: unknown) => setNotice(errorMessage(error)),
     );
   const fail = (error: unknown) => setNotice(errorMessage(error));
-  // A contact that gained a birthday (or left the address book) is no
-  // longer among those without one: back to everyone.
+  if (settledBirthdaySelection(selection, people) !== selection) {
+    // Render-phase state adjustment (the React "derive from props" pattern):
+    // a contact that gained a birthday (or left the address book) is no
+    // longer among those without one. Back to everyone, in the list too.
+    setSelection({ kind: 'everyone' });
+  }
   const without =
     selection.kind === 'without'
       ? people?.without.find((contact) => contact.id === selection.id)

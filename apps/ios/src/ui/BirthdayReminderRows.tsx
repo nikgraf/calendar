@@ -1,5 +1,10 @@
 import {
-  addBirthdayReminder,
+  type BirthdayRowsEvent,
+  listedBirthdayLead,
+  type OpenBirthdayRow,
+  stepBirthdayRows,
+} from '@calendar/app-state';
+import {
   BIRTHDAY_LEAD_DAYS,
   type BirthdayReminder,
   birthdayReminderTimeLabel,
@@ -7,9 +12,7 @@ import {
   isCustomBirthdayLead,
   leadDaysLabel,
   leadDaysShortLabel,
-  moveBirthdayReminder,
   nextFreeBirthdayLead,
-  removeBirthdayReminder,
   setBirthdayReminderTime,
 } from '@calendar/core';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -19,12 +22,6 @@ import { Chip } from './Chip.tsx';
 import { dateFromParts, toTimeString } from './editSheetShared.ts';
 import { ActionRow, ChipsRow, Glyph, Row, Rows, SwipeRow } from './GroupedList.tsx';
 import { type ThemeColors, useStyles, useTheme } from './theme.ts';
-
-/** The row that is open, and whether its custom stepper shows though its lead is a named one. */
-interface OpenRow {
-  readonly custom: boolean;
-  readonly leadDays: number;
-}
 
 /** − and + as one control: a day less, a day more. A side with nowhere to go is dimmed. */
 function LeadStepper({
@@ -95,7 +92,21 @@ export function BirthdayReminderRows({
   testIDPrefix: string;
 }) {
   const { colors } = useTheme();
-  const [open, setOpen] = useState<OpenRow | null>(null);
+  const [open, setOpen] = useState<OpenBirthdayRow | null>(null);
+  if (listedBirthdayLead(open, reminders) !== open) {
+    // Render-phase state adjustment (the React "derive from props" pattern):
+    // the open row went away (a save that failed, Use Default Reminders).
+    setOpen(null);
+  }
+  // What a press does is `stepBirthdayRows`'s: the row left open, and a
+  // list to save only when the press changed it.
+  const act = (event: BirthdayRowsEvent) => {
+    const step = stepBirthdayRows(open, reminders, event);
+    setOpen(step.open);
+    if (step.save) {
+      onChange(step.save);
+    }
+  };
   const free = firstFreeBirthdayLead(reminders);
   const taken = (own: number, leadDays: number): boolean =>
     leadDays !== own && reminders.some((reminder) => reminder.leadDays === leadDays);
@@ -106,14 +117,10 @@ export function BirthdayReminderRows({
         const id = `${testIDPrefix}-${String(leadDays)}`;
         const isOpen = open?.leadDays === leadDays;
         const custom = isCustomBirthdayLead(leadDays) || (isOpen && open.custom);
-        const move = (to: number, asCustom: boolean) => {
-          setOpen({ custom: asCustom, leadDays: to });
-          onChange(moveBirthdayReminder(reminders, leadDays, to));
-        };
-        const remove = () => {
-          setOpen(null);
-          onChange(removeBirthdayReminder(reminders, leadDays));
-        };
+        const move = (to: number, custom: boolean) =>
+          act({ custom, from: leadDays, kind: 'moved', to });
+        // A swipe deletes a closed row too.
+        const remove = () => act({ kind: 'removed', leadDays });
         // A custom lead is a day or more: "On the day" is the named one.
         const less = nextFreeBirthdayLead(reminders, leadDays, -1);
         const row = (
@@ -131,7 +138,7 @@ export function BirthdayReminderRows({
             actionLabel="Delete"
             actionTestID={`${id}-delete`}
             key={`${String(leadDays)}:row`}
-            onPress={() => setOpen(isOpen ? null : { custom: false, leadDays })}
+            onPress={() => act({ kind: 'tapped', leadDays })}
             testID={id}
             title={label}
             value={birthdayReminderTimeLabel(time)}
@@ -155,7 +162,7 @@ export function BirthdayReminderRows({
             ))}
             <Chip
               label="Custom"
-              onPress={() => setOpen({ custom: true, leadDays })}
+              onPress={() => act({ kind: 'custom' })}
               selected={custom}
               testID={`${id}-lead-custom`}
             />
@@ -206,10 +213,7 @@ export function BirthdayReminderRows({
       })}
       {free === undefined ? null : (
         <ActionRow
-          onPress={() => {
-            setOpen({ custom: false, leadDays: free });
-            onChange(addBirthdayReminder(reminders, free));
-          }}
+          onPress={() => act({ kind: 'added' })}
           testID={`${testIDPrefix}-add`}
           title="Add Reminder"
         />

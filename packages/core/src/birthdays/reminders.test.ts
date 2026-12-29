@@ -343,7 +343,9 @@ describe('custom leads', () => {
   it('moves a reminder to another lead with its time, never onto a taken one', () => {
     const list = [at(0, '08:00'), at(7, '18:00')];
     expect(moveBirthdayReminder(list, 7, 4)).toEqual([at(0, '08:00'), at(4, '18:00')]);
-    expect(moveBirthdayReminder(list, 7, 0)).toEqual(list);
-    expect(moveBirthdayReminder(list, 3, 4)).toEqual(list);
+    // Nothing to save: a taken lead, no such reminder, the lead it has.
+    expect(moveBirthdayReminder(list, 7, 0)).toBeUndefined();
+    expect(moveBirthdayReminder(list, 3, 4)).toBeUndefined();
+    expect(moveBirthdayReminder(list, 7, 7)).toBeUndefined();
   });
 });
