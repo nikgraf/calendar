@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **054**: `DraggableEventBlock.tsx`, `TaskCheck.tsx`, `TaskDetailSheet.tsx` (since 2026-12-29 03:51 UTC)
+- **055**: `captureModel.ts`, `oneWrite.ts`, `invitations.ts` (since 2026-12-29 03:52 UTC)
 
 ## Pull requests waiting for you
 

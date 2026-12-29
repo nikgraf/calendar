@@ -1142,7 +1142,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 54,
+  "last": 55,
   "prs": [
     522,
     531,
@@ -1191,6 +1191,14 @@
         "apps/ios/src/ui/TaskDetailSheet.tsx"
       ],
       "since": "2026-12-29T03:51:52.158Z"
+    },
+    "055": {
+      "files": [
+        "packages/app-state/src/captureModel.ts",
+        "packages/app-state/src/oneWrite.ts",
+        "packages/app-state/src/invitations.ts"
+      ],
+      "since": "2026-12-29T03:52:35.627Z"
     }
   },
   "stalled": [],
