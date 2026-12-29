@@ -1447,7 +1447,7 @@
     "apps/desktop/renderer/SettingsWindow.tsx": {
       "commits": [
         "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
-        "f16b5e8247d3ccbc3a26d911af83227c6a1bc686"
+        "950ce4553c3beb7de9c229ed3451c84a64ed6a81"
       ],
       "date": "2026-12-29",
       "job": "066",
@@ -1458,7 +1458,7 @@
     "apps/desktop/renderer/BirthdayRemindersSection.tsx": {
       "commits": [
         "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
-        "f16b5e8247d3ccbc3a26d911af83227c6a1bc686"
+        "950ce4553c3beb7de9c229ed3451c84a64ed6a81"
       ],
       "date": "2026-12-29",
       "job": "066",
@@ -1469,7 +1469,7 @@
     "apps/desktop/renderer/EventNotificationsSection.tsx": {
       "commits": [
         "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
-        "f16b5e8247d3ccbc3a26d911af83227c6a1bc686"
+        "950ce4553c3beb7de9c229ed3451c84a64ed6a81"
       ],
       "date": "2026-12-29",
       "job": "066",
@@ -1480,7 +1480,7 @@
     "apps/desktop/renderer/LocationsSection.tsx": {
       "commits": [
         "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
-        "f16b5e8247d3ccbc3a26d911af83227c6a1bc686"
+        "950ce4553c3beb7de9c229ed3451c84a64ed6a81"
       ],
       "date": "2026-12-29",
       "job": "066",
@@ -1494,7 +1494,7 @@
     "apps/desktop/renderer/TaskNotificationsSection.tsx": {
       "commits": [
         "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
-        "f16b5e8247d3ccbc3a26d911af83227c6a1bc686"
+        "950ce4553c3beb7de9c229ed3451c84a64ed6a81"
       ],
       "date": "2026-12-29",
       "job": "066",
@@ -1505,7 +1505,7 @@
     "apps/desktop/renderer/theme.ts": {
       "commits": [
         "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
-        "f16b5e8247d3ccbc3a26d911af83227c6a1bc686"
+        "950ce4553c3beb7de9c229ed3451c84a64ed6a81"
       ],
       "date": "2026-12-29",
       "job": "066",
@@ -1516,7 +1516,7 @@
     "apps/desktop/renderer/update.ts": {
       "commits": [
         "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
-        "f16b5e8247d3ccbc3a26d911af83227c6a1bc686"
+        "950ce4553c3beb7de9c229ed3451c84a64ed6a81"
       ],
       "date": "2026-12-29",
       "job": "066",
@@ -1527,7 +1527,7 @@
     "apps/desktop/renderer/TimeZonePicker.tsx": {
       "commits": [
         "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
-        "f16b5e8247d3ccbc3a26d911af83227c6a1bc686"
+        "950ce4553c3beb7de9c229ed3451c84a64ed6a81"
       ],
       "date": "2026-12-29",
       "job": "066",
