@@ -1,49 +1,18 @@
 import { errorMessage, useBirthdayOverrideEditor, useBirthdayPeople } from '@calendar/app-state';
-import {
-  birthdayMonthDay,
-  type BirthdaylessContact,
-  type BirthdayRecord,
-  whereToAddBirthday,
-} from '@calendar/core';
+import { birthdayMonthDay, type BirthdaylessContact, whereToAddBirthday } from '@calendar/core';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking } from 'react-native';
 import { BirthdayReminderRows } from '../BirthdayReminderRows.tsx';
 import { ActionRow, Footer, Row, Section, SettingsPage } from '../GroupedList.tsx';
-
-type PersonRef = Pick<BirthdayRecord, 'day' | 'displayName' | 'month' | 'year'>;
-
-/** The route's strings as a person, or null when they name none (a month 13, no name). */
-const personOf = (params: {
-  readonly day?: string;
-  readonly month?: string;
-  readonly name?: string;
-  readonly year?: string;
-}): PersonRef | null => {
-  const day = Number(params.day);
-  const month = Number(params.month);
-  const year = params.year === undefined ? undefined : Number(params.year);
-  if (
-    !params.name ||
-    !Number.isInteger(day) ||
-    !Number.isInteger(month) ||
-    day < 1 ||
-    day > 31 ||
-    month < 1 ||
-    month > 12 ||
-    (year !== undefined && !Number.isInteger(year))
-  ) {
-    return null;
-  }
-  return { day, displayName: params.name, month, ...(year === undefined ? {} : { year }) };
-};
+import { type BirthdayPersonRef, birthdayPersonOfParams } from './birthdayPersonRoute.ts';
 
 /**
  * One person's reminders: the default ones until one is added, changed
  * or deleted, then their own (saved at once). "Use Default Reminders"
  * hands them back and takes the person off the exceptions.
  */
-function PersonReminders({ person }: { person: PersonRef }) {
+function PersonReminders({ person }: { person: BirthdayPersonRef }) {
   const editor = useBirthdayOverrideEditor(person);
   const [failure, setFailure] = useState<string | null>(null);
   if (!editor.loaded) {
@@ -150,7 +119,7 @@ export function BirthdayPersonPage() {
     year?: string;
   }>();
   const people = useBirthdayPeople();
-  const person = personOf(params);
+  const person = birthdayPersonOfParams(params);
   if (person) {
     return (
       <SettingsPage testID="settings-page-birthday-person">

@@ -7,7 +7,6 @@ import {
   birthdayMonthDay,
   birthdayPeopleRows,
   type BirthdayPersonRow,
-  type BirthdayRecord,
   birthdayRemindersSummary,
   LISTED_CONTACTS_COPY,
 } from '@calendar/core';
@@ -26,20 +25,13 @@ import {
   Tag,
 } from '../GroupedList.tsx';
 import { SegmentedControl } from '../SegmentedControl.tsx';
+import { type BirthdayPersonRef, birthdayPersonParams } from './birthdayPersonRoute.ts';
 import { notificationsBlocked, useNotificationSettings } from './NotificationSettings.tsx';
 import { NotificationsOff } from './NotificationsPage.tsx';
 
-/** A person with a birthday, as their page needs them named. */
-type PersonRef = Pick<BirthdayRecord, 'day' | 'displayName' | 'month' | 'year'>;
-
 /** The page of one person with a birthday. */
-export const birthdayPersonHref = (person: PersonRef): Href => ({
-  params: {
-    day: String(person.day),
-    month: String(person.month),
-    name: person.displayName,
-    ...(person.year === undefined ? {} : { year: String(person.year) }),
-  },
+export const birthdayPersonHref = (person: BirthdayPersonRef): Href => ({
+  params: birthdayPersonParams(person),
   pathname: '/settings/birthday-person',
 });
 

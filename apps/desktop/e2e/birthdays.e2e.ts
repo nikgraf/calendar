@@ -403,6 +403,27 @@ describe('contact birthdays', () => {
         '[data-testid="birthday-reminder-list"]',
       ),
     ).toBe(true);
+    // In a window too low for it the dialog scrolls and stays inside:
+    // centered and unbounded, a long list of reminders pushed its top
+    // and its Close button past the window's edges.
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      deviceScaleFactor: 0,
+      height: 400,
+      mobile: false,
+      width: 1024,
+    });
+    try {
+      expect(
+        await cdp.evaluate(() => {
+          const rect = document
+            .querySelector('[role="dialog"][aria-label="Birthday"]')
+            ?.getBoundingClientRect();
+          return rect !== undefined && rect.top >= 0 && rect.bottom <= window.innerHeight;
+        }),
+      ).toBe(true);
+    } finally {
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
+    }
     const weekTime = '[data-testid="birthday-reminders"] input[aria-label="Time 1 week before"]';
     await cdp.evaluate(($, field: string) => $.setValue(field, '06:00'), weekTime);
     await cdp.evaluate(($, field: string) => $.setValue(field, '18:30'), weekTime);
