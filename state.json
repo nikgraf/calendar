@@ -1260,16 +1260,7 @@
     592,
     593
   ],
-  "running": {
-    "054": {
-      "files": [
-        "apps/ios/src/ui/DraggableEventBlock.tsx",
-        "apps/ios/src/ui/TaskCheck.tsx",
-        "apps/ios/src/ui/TaskDetailSheet.tsx"
-      ],
-      "since": "2026-12-29T03:51:52.158Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
