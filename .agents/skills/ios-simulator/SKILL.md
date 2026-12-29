@@ -286,6 +286,15 @@ With a simulator tool, if the session has one, or `simctl`:
   from the screen.
 - Leave about a second between taps: a second tap sent right after the
   first can be dropped.
+- Another device language for one launch, without touching the
+  simulator's settings: `xcrun simctl launch "$UDID" $APP -AppleLanguages
+  "(sv)" -AppleLocale sv_SE`, then open the Metro URL. The app then runs
+  as `en-SE` (it has no Swedish) while the device's first language is `sv`.
+- The speech model's section in Settings › Dictation is off under
+  `EXPO_PUBLIC_CALENDAR_MODEL=fixture`. `EXPO_PUBLIC_CALENDAR_PARAKEET=fixture`
+  shows it with a fake port that knows no device language;
+  `EXPO_PUBLIC_CALENDAR_PARAKEET=device` asks the native module, which
+  answers on the simulator (nothing downloaded, nothing read).
 - A tool's swipe across the day timeline holds long enough to fire the
   300 ms hold-to-create, and a New Event editor opens. Drive swipes with a
   Maestro `swipe` and `duration: 250`.

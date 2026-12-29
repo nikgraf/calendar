@@ -14,7 +14,7 @@ import { Effect } from 'effect';
 import { useSyncExternalStore } from 'react';
 import { loadModelDownloadModule } from '../modules/maytide-model-download/index.ts';
 import { loadParakeet } from '../modules/maytide-speech/index.ts';
-import { deviceLocale } from './deviceLocale.ts';
+import { deviceLanguage } from './deviceLanguage.ts';
 import { backendClient } from './backend.ts';
 import { modelFixture } from './model.ts';
 
@@ -97,7 +97,7 @@ const devicePort = (): ParakeetPort | undefined => {
       }
     },
     files: () => native.parakeetState(),
-    language: deviceLocale,
+    language: deviceLanguage,
     prepare: () => native.parakeetPrepare(),
     ...(network === undefined
       ? {}

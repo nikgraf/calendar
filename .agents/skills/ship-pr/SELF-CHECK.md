@@ -27,6 +27,12 @@ The class found in the most PRs (54), almost all by Opus.
   number or branch (never a placeholder), the decision rather than the
   mechanism.
 
+- A rule that goes by "the device's language": where does the code read
+  it? `Intl`'s locale on the iPhone is the app's language (`en-SE` on a
+  Swedish iPhone), and the fixture port names none, so a walk on the
+  simulator with fixtures shows nothing of it (#594, found by a
+  reviewer's doubt). Launch once with another language.
+
 ## Tests
 
 - Revert the non-test part of the change: does this exact assertion fail?

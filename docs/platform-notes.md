@@ -60,6 +60,12 @@ use `runtimeZoneId` for the engine and `canonicalZoneId` for display. A valid
 V8 spelling can fail on Hermes. Keep the [Intl compatibility layer](../packages/core/src/time/intl-compat.ts)
 in place for Temporal.
 
+`Intl`'s locale on the iPhone is the language the app runs in, not the one the
+iPhone is set to: the app has no translations, so a Swedish iPhone reports
+`en-SE`. For the device's own language read its first preferred language
+(`deviceLanguage` in `apps/ios/src/deviceLanguage.ts`, React Native's
+`Settings.get('AppleLanguages')`).
+
 ## MapKit
 
 - A region biases results but does not restrict them. Check both name and distance. Offer uncertain matches instead of silently selecting a distant namesake. Ignore stale completions and limit requests.
