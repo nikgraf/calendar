@@ -141,6 +141,21 @@ describe('homepage demo', () => {
     expect(page.video.paused).toBe(true);
   });
 
+  it('captures the playing frame before a theme switch unloads the old clip', async () => {
+    const page = setup();
+    page.show(true);
+    await vi.waitFor(() => expect(page.video.paused).toBe(false));
+    page.video.readyState = 4;
+    page.video.dispatchEvent(new Event('playing'));
+    // The browser queues the pause event, but replacing the source resets the clock immediately.
+    page.video.currentTime = 6.5;
+    page.dark();
+    await vi.waitFor(() => expect(page.video.src).toBe('blob:dark.mp4'));
+    page.video.dispatchEvent(new Event('loadedmetadata'));
+    expect(page.video.currentTime).toBe(6.5);
+    expect(page.video.paused).toBe(false);
+  });
+
   it('freezes the last frame during a loop seek instead of jumping to an earlier pause', async () => {
     const page = setup();
     page.show(true);
