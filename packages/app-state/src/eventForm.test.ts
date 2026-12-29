@@ -184,6 +184,19 @@ describe('the days of the form', () => {
     expect(editor.read().endDate).toBe('2027-03-22');
   });
 
+  it('keep it over an end that is emptied on the way', () => {
+    const late = event({ endUtc: at('2027-03-11T01:00'), startUtc: at('2027-03-10T22:30') });
+    const editor = eventEditor({ event: late });
+    const emptied = { date: '', kind: 'end-date' } as const;
+    editor.edit(emptied, { date: '2027-03-20', kind: 'date' });
+    expect(editor.read().endDate).toBe('2027-03-21');
+    editor.edit({ kind: 'phrase', prefill: phrase({ endDate: '2027-03-14' }) }, emptied, {
+      date: '2027-03-20',
+      kind: 'date',
+    });
+    expect(editor.read().endDate).toBe('2027-03-22');
+  });
+
   it('move together, the end by as much as the start', () => {
     const editor = eventEditor({
       event: event({ endUtc: at('2027-03-12T09:00'), startUtc: at('2027-03-10T10:00') }),
@@ -753,6 +766,8 @@ describe('a task’s fields in the form', () => {
       title: 'Call the bank',
       values: { timeChosen: false },
     });
+    editor.edit({ keepTimes: false, kind: 'adopted', values: { ...values, timeChosen: true } });
+    expect(editor.read().values.timeChosen).toBe(true);
   });
 
   it('leave days and times that came from here', () => {
@@ -875,6 +890,20 @@ describe('a series’ occurrence', () => {
       isAllDay: false,
       otherDayInOwnZone: false,
       switchesByOccurrence: false,
+    });
+  });
+
+  it('goes by its own kind and lines until the series is read', () => {
+    const existing = occurrence({
+      endDate: '2027-03-11',
+      isAllDay: true,
+      recurrence: ['RRULE:FREQ=WEEKLY', 'RDATE;VALUE=DATE:20270311'],
+      startDate: '2027-03-10',
+    });
+    const unread = eventEditor({ event: existing }, { facts: { master: UNREAD } });
+    expect(unread.read().openedOccurrence).toMatchObject({
+      isAllDay: true,
+      switchesByOccurrence: true,
     });
   });
 
