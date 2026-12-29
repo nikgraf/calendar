@@ -143,6 +143,8 @@ describe('built website', () => {
     }
     expect(home).toContain('aria-label="Replay animation"');
     expect(home).toContain('class="hero-controls" hidden');
+    // Both glyphs reach (20, 21). A smaller viewBox crops the second pause bar.
+    expect(home).toMatch(/<button [^>]*data-play[^>]*><svg [^>]*viewBox="0 0 24 24"/);
     expect(home).toContain('Dinner with Jamie');
   });
 

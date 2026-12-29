@@ -67,7 +67,7 @@ export function HeroShots() {
           </svg>
         </button>
         <button data-play="" type="button">
-          <svg aria-hidden="true" fill="currentColor" height="14" viewBox="0 0 16 16" width="14">
+          <svg aria-hidden="true" fill="currentColor" height="14" viewBox="0 0 24 24" width="14">
             <path d="M4 3h6v18H4zM14 3h6v18h-6z" data-pause-icon="" />
             <path d="M5 3l15 9-15 9z" data-play-icon="" />
           </svg>
