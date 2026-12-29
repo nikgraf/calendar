@@ -224,6 +224,11 @@ describe('built website', () => {
     }
   });
 
+  it('explains who receives a request for the Mac beta in the website privacy notice', () => {
+    const website = privacy.split('id="the-website"')[1]?.split('<h2')[0];
+    expect(website).toMatch(/Mac beta[^.]*GitHub[^.]*IP address/i);
+  });
+
   it('renders the privacy policy from its Markdown', async () => {
     expect(privacy).toContain('<title>Privacy Policy — Maytide</title>');
     expect(privacy).toContain('<h1 id="privacy-policy">Privacy Policy</h1>');

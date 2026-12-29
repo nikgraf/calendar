@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: December 28, 2026_
+_Last updated: December 29, 2026_
 
 Maytide has no server of its own. The app talks directly from your device to Google and Apple.
 We do not collect, sell, share or transfer your personal data. The app has no
@@ -97,6 +97,9 @@ address, not your calendar, contacts, audio, images or pasted text.
 
 Cloudflare hosts maytide.app and sees the network information that comes with
 every request, such as your IP address.
+
+When you click Download Mac beta, your browser contacts GitHub for the current
+release and GitHub sees your IP address.
 
 We use Cloudflare Web Analytics to count visits. It reports the page, the site
 that linked to it, your country, browser, operating system and device type, and
