@@ -179,9 +179,11 @@ describe('What a drag shows', () => {
     await cdp.mouse('mouseMoved', edge.x, edge.y - 20);
     await cdp.mouse('mouseMoved', edge.x, y);
     await new Promise((resolve) => setTimeout(resolve, 200));
-    const held = await blocks();
+    // Checked while held: a failure lets go of it unchanged, still over midnight for the retry.
+    expect(await blocks()).toEqual([
+      { day: before[0]!.day, height: before[0]!.height - HOUR_HEIGHT },
+    ]);
     await cdp.mouse('mouseReleased', edge.x, y);
-    expect(held).toEqual([{ day: before[0]!.day, height: before[0]!.height - HOUR_HEIGHT }]);
     await expect.poll(hours, { timeout: 5000 }).toEqual([start, 23]);
   });
 
