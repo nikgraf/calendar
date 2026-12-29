@@ -1,6 +1,6 @@
 # Hook checks
 
-**117 of 187 files with React state are checked at their current version.** Updated 2026-12-29 04:35 UTC.
+**117 of 187 files with React state are checked at their current version.** Updated 2026-12-29 04:37 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,6 +11,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#593](https://github.com/nikgraf/calendar/pull/593) Ticking a task with a quick tap always plays the box's pop (iOS) (draft)
 - [#592](https://github.com/nikgraf/calendar/pull/592) A double tap on an invitation's answer leaves the next one alone (draft)
 - [#590](https://github.com/nikgraf/calendar/pull/590) "What can I say?" on the iPhone closes for good once a phrase is sent (draft)
 
@@ -91,7 +92,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `AssistantView.tsx`: In the Create lesson's demo, with the smallest text on the largest iPhone: undo the first step, open "How it works", put the step back. Its card is not scrolled into view; scrolling helps. The fix is to drop the hold when the conversation changes. ([report](reports/052.md))
 - `TuckAway.tsx`: Scroll the form so the pills go away, tap the title, close the keyboard: the pills fade out once more, almost all of it behind the keyboard. Nothing is lost. The fix is one line: start hidden when tucked. ([report](reports/052.md))
 - `DraggableEventBlock.tsx`: Drag an event while a sync changes that same event's time: the block jumps to its new time, and if the finger lifts without moving again, the event is saved at a time (and day) other than the one shown. Nothing else is lost; it can be dragged back. A fix would hold the block's old time until the drag ends. ([report](reports/054.md))
-- `TaskCheck.tsx`: Tick a task with a quick tap: its release arrives after the task is done and stopped the box's pop. The release now leaves the pop alone. The PR is on its way. ([report](reports/054.md))
+- `TaskCheck.tsx`: Tick a task with a quick tap: its release arrives after the task is done and stopped the box's pop. The release now leaves the pop alone. ([report](reports/054.md))
 - `TaskDetailSheet.tsx`: Press Mark as Done or Delete, close the sheet at once, and the write fails: nothing says so. The task stays as it was. A fix would show the failure outside the sheet. ([report](reports/054.md))
 
 ## Checked (117)
@@ -166,7 +167,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/assistant/AssistantBar.tsx` | [correct](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
 | `apps/ios/src/ui/settings/ModelSpikePage.tsx` | [rare bug](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
 | `apps/desktop/renderer/calendar/panel/useStepKeys.ts` | [rare bug](reports/053.md) | 2026-12-28 | `40cecb30` |  |
-| `apps/ios/src/ui/DraggableEventBlock.tsx` | [rare bug](reports/054.md) | 2026-12-29 | `b19db7dd` |  |
+| `apps/ios/src/ui/DraggableEventBlock.tsx` | [rare bug](reports/054.md) | 2026-12-29 | `2b9d37c3` | [#593](https://github.com/nikgraf/calendar/pull/593) |
 | `apps/ios/src/ui/setup/SetupCopied.tsx` | [fixed](reports/050.md) | 2026-12-28 | `93a78a90` | [#585](https://github.com/nikgraf/calendar/pull/585) |
 | `packages/app-state/src/captureModel.ts` | [correct](reports/055.md) | 2026-12-29 | `36b1428a` | [#592](https://github.com/nikgraf/calendar/pull/592) |
 | `apps/desktop/renderer/calendar/panel/LessonPanel.tsx` | [rare bug](reports/053.md) | 2026-12-28 | `40cecb30` |  |
@@ -174,14 +175,14 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/ConflictBanner.tsx` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `apps/ios/src/ui/settings/NotificationSettings.tsx` | [correct](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
-| `apps/ios/src/ui/TaskCheck.tsx` | [fixed](reports/054.md) | 2026-12-29 | `b19db7dd` |  |
+| `apps/ios/src/ui/TaskCheck.tsx` | [fixed](reports/054.md) | 2026-12-29 | `2b9d37c3` | [#593](https://github.com/nikgraf/calendar/pull/593) |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/settingsCode/CodeImportDialog.tsx` | [rare bug](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
 | `apps/desktop/renderer/ui/FocusTrap.tsx` | [fixed](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
 | `apps/ios/src/settingsCodeInbox.ts` | [rare bug](reports/037.md) | 2026-12-28 | `9193e479` |  |
 | `apps/desktop/renderer/calendar/panel/SearchOrAsk.tsx` | checked by its PR | | | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/ios/src/ui/settings/MirrorPage.tsx` | [fixed](reports/024.md) | 2026-12-27 | `c8d66241` | [#563](https://github.com/nikgraf/calendar/pull/563) |
-| `apps/ios/src/ui/TaskDetailSheet.tsx` | [rare bug](reports/054.md) | 2026-12-29 | `b19db7dd` |  |
+| `apps/ios/src/ui/TaskDetailSheet.tsx` | [rare bug](reports/054.md) | 2026-12-29 | `2b9d37c3` | [#593](https://github.com/nikgraf/calendar/pull/593) |
 | `packages/app-state/src/latest.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/locationField.ts` | [fixed](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | [correct](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |

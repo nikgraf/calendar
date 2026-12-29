@@ -1176,37 +1176,43 @@
     },
     "apps/ios/src/ui/DraggableEventBlock.tsx": {
       "commits": [
-        "b19db7ddf87fab7c89820d1ac2e9a867c4a28895"
+        "b19db7ddf87fab7c89820d1ac2e9a867c4a28895",
+        "2b9d37c3e27d761595424db1d3ef31aa8483a03a"
       ],
       "date": "2026-12-29",
       "job": "054",
       "notes": [
         "Drag an event while a sync changes that same event's time: the block jumps to its new time, and if the finger lifts without moving again, the event is saved at a time (and day) other than the one shown. Nothing else is lost; it can be dragged back. A fix would hold the block's old time until the drag ends."
       ],
+      "pr": 593,
       "report": "reports/054.md",
       "verdict": "rare bug"
     },
     "apps/ios/src/ui/TaskCheck.tsx": {
       "commits": [
-        "b19db7ddf87fab7c89820d1ac2e9a867c4a28895"
+        "b19db7ddf87fab7c89820d1ac2e9a867c4a28895",
+        "2b9d37c3e27d761595424db1d3ef31aa8483a03a"
       ],
       "date": "2026-12-29",
       "job": "054",
       "notes": [
-        "Tick a task with a quick tap: its release arrives after the task is done and stopped the box's pop. The release now leaves the pop alone. The PR is on its way."
+        "Tick a task with a quick tap: its release arrives after the task is done and stopped the box's pop. The release now leaves the pop alone."
       ],
+      "pr": 593,
       "report": "reports/054.md",
       "verdict": "fixed"
     },
     "apps/ios/src/ui/TaskDetailSheet.tsx": {
       "commits": [
-        "b19db7ddf87fab7c89820d1ac2e9a867c4a28895"
+        "b19db7ddf87fab7c89820d1ac2e9a867c4a28895",
+        "2b9d37c3e27d761595424db1d3ef31aa8483a03a"
       ],
       "date": "2026-12-29",
       "job": "054",
       "notes": [
         "Press Mark as Done or Delete, close the sheet at once, and the write fails: nothing says so. The task stays as it was. A fix would show the failure outside the sheet."
       ],
+      "pr": 593,
       "report": "reports/054.md",
       "verdict": "rare bug"
     }
@@ -1251,7 +1257,8 @@
     585,
     586,
     590,
-    592
+    592,
+    593
   ],
   "running": {
     "054": {
