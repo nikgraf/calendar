@@ -69,7 +69,9 @@ const sourceOrder = (source: BirthdaylessSource): number => (source.source === '
  * The contacts with no birthday, one per name (folded like a birthday's
  * merge key), by name. Someone whose name has a birthday in any address
  * book is left out: the same person in a second book that lacks the date
- * is not missing one. Contacts without a name have nothing to list.
+ * is not missing one. Contacts without a name have nothing to list. An
+ * address book that holds the name twice is one source, the first with a
+ * page to open: the same line twice says nothing more.
  */
 export const contactsWithoutBirthday = (
   birthdays: ReadonlyArray<Pick<BirthdayRecord, 'displayName'>>,
@@ -95,13 +97,21 @@ export const contactsWithoutBirthday = (
       ...(contact.url === undefined ? {} : { url: contact.url }),
     };
     const entry = byName.get(key);
-    if (entry) {
-      entry.sources.push(source);
-      if (contact.source === 'google' && entry.sources[0]?.source !== 'google') {
-        entry.id = contact.id;
-      }
-    } else {
+    if (entry === undefined) {
       byName.set(key, { displayName, id: contact.id, sources: [source] });
+      continue;
+    }
+    if (contact.source === 'google' && entry.sources.every((held) => held.source !== 'google')) {
+      entry.id = contact.id;
+    }
+    const sameBook = entry.sources.findIndex(
+      (held) => held.source === source.source && held.accountEmail === source.accountEmail,
+    );
+    const held = entry.sources[sameBook];
+    if (held === undefined) {
+      entry.sources.push(source);
+    } else if (held.url === undefined && source.url !== undefined) {
+      entry.sources[sameBook] = source;
     }
   }
   return [...byName.values()]

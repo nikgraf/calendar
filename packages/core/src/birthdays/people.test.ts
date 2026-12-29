@@ -68,6 +68,39 @@ describe('contactsWithoutBirthday', () => {
     ]);
   });
 
+  it('names an address book once when it holds the name twice, with a page to open', () => {
+    const unsaved: AddressBookPerson = { ...google('Tom Brandt', 'c1'), url: undefined };
+    const [tom] = contactsWithoutBirthday(
+      [],
+      [
+        device('Tom Brandt', 'd1'),
+        unsaved,
+        google('tom brandt', 'c2'),
+        google('Tom Brandt', 'c3'),
+        {
+          ...google('Tom Brandt', 'c4'),
+          accountEmail: 'work@example.com',
+          url: googleContactUrl('people/c4', 'work@example.com'),
+        },
+        device('Tom Brandt', 'd2'),
+      ],
+    );
+    expect(tom?.id).toBe('google:acc-1:people/c1');
+    expect(tom?.sources).toEqual([
+      {
+        accountEmail: 'me@example.com',
+        source: 'google',
+        url: 'https://contacts.google.com/person/c2?authuser=me%40example.com',
+      },
+      {
+        accountEmail: 'work@example.com',
+        source: 'google',
+        url: 'https://contacts.google.com/person/c4?authuser=work%40example.com',
+      },
+      { source: 'device' },
+    ]);
+  });
+
   it('says where the birthday can be added', () => {
     const [both, googleOnly] = contactsWithoutBirthday(
       [],
