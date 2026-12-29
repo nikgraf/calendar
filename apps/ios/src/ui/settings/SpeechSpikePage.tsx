@@ -41,7 +41,14 @@ const VERSIONS: ReadonlyArray<{
 }> = [
   { name: 'Parakeet Ultra', size: '613 MB', version: 'ultra' },
   { name: 'Parakeet TDT 0.6B v3', size: '470 MB', version: 'v3' },
+  { name: 'Cohere Transcribe 2.0 Nano', size: '510 MB', version: 'cohere' },
 ];
+
+/** The models this binary can load: Cohere only where it was built with it. */
+const versions = () =>
+  loadParakeet()?.parakeetRecogniser === undefined
+    ? VERSIONS.filter((each) => each.version !== 'cohere')
+    : VERSIONS;
 
 /** Native modules lazily and inside a try, as on the Model Spike page. */
 const loadNative = () => {
@@ -255,7 +262,7 @@ export function SpeechSpikePage() {
         }
         header="Model"
       >
-        {VERSIONS.map((each) => (
+        {versions().map((each) => (
           <CheckRow
             checked={options.version === each.version}
             disabled={!idle}

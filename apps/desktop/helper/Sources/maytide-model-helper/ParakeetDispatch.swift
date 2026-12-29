@@ -4,7 +4,9 @@ import Foundation
 /// the iOS Expo module): Electron main keeps the state (when to download,
 /// whether dictation reads with it), the helper the files and the model.
 /// `folder` comes with every call: the Mac app's profile holds the files,
-/// and each variant has its own.
+/// and each variant has its own. `recogniser` may come with one (the bench,
+/// to hear with Cohere in Parakeet's place): the app sends none, and reads
+/// with Parakeet.
 enum ParakeetDispatch {
   private static let downloads = HelperParakeetDownloads()
 
@@ -13,6 +15,12 @@ enum ParakeetDispatch {
       throw HelperError.badRequest("folder required")
     }
     await ParakeetEngine.shared.configure(folder: URL(fileURLWithPath: folder, isDirectory: true))
+    if let name = params["recogniser"]?.stringValue {
+      guard let recogniser = PhraseRecogniser(rawValue: name) else {
+        throw HelperError.badRequest("unknown recogniser \(name)")
+      }
+      await ParakeetEngine.shared.choose(recogniser)
+    }
     switch method {
     case "parakeet.state":
       return await ParakeetEngine.shared.state().json

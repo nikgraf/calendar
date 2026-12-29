@@ -124,6 +124,22 @@ describe('parakeetCopy', () => {
       line: 'On this Mac · 711 MB',
     });
   });
+
+  it('offers Cohere’s own download where it reads in Parakeet’s place', () => {
+    expect(
+      parakeetCopy(
+        { kind: 'absent' },
+        { device: 'iPhone', network: undefined, recogniser: 'cohere' },
+      ).action,
+    ).toEqual({ kind: 'download', label: 'Download Speech Model (609 MB)' });
+    expect(
+      lessonOffer(
+        undefined,
+        { files: { kind: 'absent' }, on: true, recogniser: 'cohere' },
+        { assistantBytes: ASSISTANT_BYTES, device: 'iPhone' },
+      )?.action,
+    ).toEqual({ kind: 'parakeet', label: 'Download Speech Model (609 MB)' });
+  });
 });
 
 describe('readParakeetChoice', () => {
@@ -134,5 +150,10 @@ describe('readParakeetChoice', () => {
       on: false,
     });
     expect(readParakeetChoice({ download: 'anything', on: 'yes' })).toEqual({ on: true });
+    expect(readParakeetChoice({ on: true, recogniser: 'cohere' })).toEqual({
+      on: true,
+      recogniser: 'cohere',
+    });
+    expect(readParakeetChoice({ on: true, recogniser: 'another' })).toEqual({ on: true });
   });
 });

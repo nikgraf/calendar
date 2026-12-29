@@ -7,10 +7,10 @@ import {
   sizeLabel,
 } from './assistantModel.ts';
 import {
-  PARAKEET_BYTES,
   type ParakeetAction,
   parakeetCopy,
   type ParakeetState,
+  speechModelBytes,
 } from './parakeetModel.ts';
 
 /**
@@ -147,7 +147,7 @@ export const speechModelStatus = (
   state: ParakeetState,
   options: { readonly device: AssistantDevice; readonly network: NetworkReading | undefined },
 ): FlowModelStatus => {
-  const copy = parakeetCopy(state.files, options);
+  const copy = parakeetCopy(state.files, { ...options, recogniser: state.recogniser });
   if (!state.on && state.files.kind !== 'ready' && state.files.kind !== 'unsupported') {
     return { line: 'Off. Dictation uses Apple’s words as they are.' };
   }
@@ -159,7 +159,9 @@ export const speechModelStatus = (
           action: {
             kind: action.kind,
             label:
-              action.kind === 'download' ? `Download (${sizeLabel(PARAKEET_BYTES)})` : action.label,
+              action.kind === 'download'
+                ? `Download (${sizeLabel(speechModelBytes(state.recogniser))})`
+                : action.label,
           },
         }),
     line:

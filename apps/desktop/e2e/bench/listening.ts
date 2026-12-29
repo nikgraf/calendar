@@ -22,6 +22,8 @@ export interface Device {
   readonly language: string | undefined;
   /** The folder Parakeet's files are in, when the run reads with it. */
   readonly parakeet: string | undefined;
+  /** `cohere`: Cohere Transcribe 2.0 Nano reads in Parakeet's place, its files in the same folder. */
+  readonly recogniser: 'cohere' | undefined;
   /** The second language: a locale, `auto` (the helper's Mac decides) or `off`; the bench's other one where the run names none. */
   readonly second: string | undefined;
 }
@@ -34,6 +36,7 @@ const named = (value: string | undefined): string | undefined => {
 export const deviceOf = (env: Readonly<Record<string, string | undefined>>): Device => ({
   language: named(env['MODEL_BENCH_LANGUAGE']),
   parakeet: named(env['MODEL_BENCH_PARAKEET']),
+  recogniser: named(env['MODEL_BENCH_RECOGNISER']) === 'cohere' ? 'cohere' : undefined,
   second: named(env['MODEL_BENCH_SECOND_LANGUAGE']),
 });
 
@@ -42,12 +45,21 @@ const otherOf = (locale: string): string =>
   locale.toLowerCase().startsWith('de') ? 'en-US' : 'de-DE';
 
 /** A device as a report's settings line names it: two runs heard by two devices are two results. */
-export const deviceText = ({ language, parakeet, second }: Device): string =>
+export const deviceText = ({ language, parakeet, recogniser, second }: Device): string =>
   [
     `language ${language ?? "each case's own"}`,
     `second language ${second ?? (language === undefined ? "the bench's other one" : otherOf(language))}`,
-    parakeet === undefined ? "Apple's recogniser alone" : 'read with Parakeet',
+    parakeet === undefined ? "Apple's recogniser alone" : `read with ${modelName(recogniser)}`,
   ].join(', ');
+
+const modelName = (recogniser: Device['recogniser']): string =>
+  recogniser === 'cohere' ? 'Cohere' : 'Parakeet';
+
+/** What every `parakeet.*` call of a run carries: the files' folder, and the recogniser when it is not Parakeet. */
+const filesOf = ({ parakeet, recogniser }: Device) => ({
+  folder: parakeet,
+  ...(recogniser === undefined ? {} : { recogniser }),
+});
 
 /** The languages a case is heard in on a device: its own, and the bench's other one as the second. */
 export const languagesFor = (
@@ -214,7 +226,7 @@ export const helperSpeech = (
         const key = JSON.stringify([names, people]);
         if (key !== listeningFor) {
           await helper.request('parakeet.use', {
-            folder: device.parakeet,
+            ...filesOf(device),
             on: true,
             people,
             vocabulary: names,
@@ -222,7 +234,7 @@ export const helperSpeech = (
           listeningFor = key;
         }
         // As the app does when a phrase starts: the models load while it is said.
-        await helper.request('parakeet.prepare', { folder: device.parakeet });
+        await helper.request('parakeet.prepare', filesOf(device));
       }
       const samples = samplesOf(path);
       let result = await listen(samples, languages);
@@ -237,7 +249,7 @@ export const helperSpeech = (
       ) {
         if (tries >= PARAKEET_TRIES) {
           throw new Error(
-            `Parakeet gave no reading in ${String(PARAKEET_TRIES)} tries (MODEL_BENCH_PARAKEET=${device.parakeet})`,
+            `${modelName(device.recogniser)} gave no reading in ${String(PARAKEET_TRIES)} tries (MODEL_BENCH_PARAKEET=${device.parakeet})`,
           );
         }
         result = await listen(samples, languages);
@@ -251,12 +263,12 @@ export const helperSpeech = (
       if (device.parakeet === undefined) {
         return;
       }
-      const files = (await helper.request('parakeet.state', { folder: device.parakeet })) as {
+      const files = (await helper.request('parakeet.state', filesOf(device))) as {
         readonly here?: boolean;
       };
       if (files.here !== true) {
         throw new Error(
-          `MODEL_BENCH_PARAKEET names a folder without Parakeet's files: ${device.parakeet}`,
+          `MODEL_BENCH_PARAKEET names a folder without ${modelName(device.recogniser)}'s files: ${device.parakeet}`,
         );
       }
     },

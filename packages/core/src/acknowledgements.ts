@@ -65,11 +65,20 @@ export const ACKNOWLEDGEMENTS: ReadonlyArray<Acknowledgement> = [
     what: 'Listens for the names of the people and places in your calendar and contacts while Parakeet reads.',
   },
   {
+    by: 'Cohere',
+    changes:
+      'Converted to Core ML by FluidInference (FluidInference/cohere-transcribe-2.0-nano-coreml).',
+    licence: 'Apache-2.0',
+    name: 'Cohere Transcribe 2.0 Nano',
+    url: 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano',
+    what: 'The speech recogniser dictation reads each phrase with while Read With Cohere is on (iPhone, Settings › Advanced).',
+  },
+  {
     by: 'FluidInference',
     licence: 'Apache-2.0',
     name: 'FluidAudio',
     url: 'https://github.com/FluidInference/FluidAudio',
-    what: 'Runs Parakeet on the device’s Neural Engine.',
+    what: 'Runs the speech recognisers on the device’s Neural Engine.',
   },
   {
     by: 'Qwen, Alibaba Cloud',

@@ -19,10 +19,29 @@ import {
  * Assistant on iOS and › AI Model on the Mac). Measured
  * on Nik's recordings (#378): English sentences 16 % of words wrong
  * against Apple's 30 %, every listed full name right.
+ *
+ * An experiment on the iPhone (Settings › Advanced › Read With Cohere):
+ * Cohere Transcribe 2.0 Nano (`FluidInference/cohere-transcribe-2.0-nano-coreml`)
+ * reads in Parakeet's place, with the same model for names. It is its own
+ * download, and what is named after Parakeet in code then means it.
  */
 
 /** Both models together, as the download is offered (613 MB + 99 MB). */
 export const PARAKEET_BYTES = 712_000_000;
+
+/** Cohere with the model for names (510 MB + 99 MB; the second is Parakeet's too). */
+const COHERE_BYTES = 609_000_000;
+
+/** The recogniser that reads a finished phrase whole. */
+export type PhraseRecogniser = 'cohere' | 'parakeet';
+
+/** The download of the recogniser a device reads with. */
+export const speechModelBytes = (recogniser: PhraseRecogniser | undefined): number =>
+  recogniser === 'cohere' ? COHERE_BYTES : PARAKEET_BYTES;
+
+/** The recogniser as its switch names it: "Read With Cohere". */
+export const speechModelName = (recogniser: PhraseRecogniser | undefined): string =>
+  recogniser === 'cohere' ? 'Cohere' : 'Parakeet';
 
 /**
  * Why this build has no Parakeet: switched off (e2e, `CALENDAR_PARAKEET=off`),
@@ -51,16 +70,19 @@ export interface ParakeetState {
   readonly files: ParakeetFilesState;
   /** Settings › Dictation › Read With Parakeet: on from the start. */
   readonly on: boolean;
+  /** Cohere reads in Parakeet's place (the iPhone's experiment); absent: Parakeet. */
+  readonly recogniser?: 'cohere';
 }
 
 /**
- * What a device keeps about Parakeet between launches: the switch, and
- * that the download was asked for and how (so a launch picks it up, and a
- * purged cache fetches it again).
+ * What a device keeps about Parakeet between launches: the switch, that
+ * the download was asked for and how (so a launch picks it up, and a
+ * purged cache fetches it again), and Cohere when it reads in its place.
  */
 export interface ParakeetChoice {
   readonly download?: 'any' | 'wifi';
   readonly on: boolean;
+  readonly recogniser?: 'cohere';
 }
 
 /** Before anyone chose: on, nothing asked for. */
@@ -75,6 +97,7 @@ export const readParakeetChoice = (value: unknown): ParakeetChoice => {
   return {
     ...(download === 'any' || download === 'wifi' ? { download } : {}),
     on: typeof value['on'] === 'boolean' ? value['on'] : PARAKEET_DEFAULT.on,
+    ...(value['recogniser'] === 'cohere' ? { recogniser: 'cohere' } : {}),
   };
 };
 
@@ -99,13 +122,19 @@ export const parakeetCopy = (
   {
     device,
     network,
-  }: { readonly device: AssistantDevice; readonly network: NetworkReading | undefined },
+    recogniser,
+  }: {
+    readonly device: AssistantDevice;
+    readonly network: NetworkReading | undefined;
+    /** The recogniser whose download is offered: Parakeet without it. */
+    readonly recogniser?: PhraseRecogniser | undefined;
+  },
 ): {
   readonly action?: ParakeetAction;
   readonly line: string;
   readonly progress?: number;
 } => {
-  const size = sizeLabel(PARAKEET_BYTES);
+  const size = sizeLabel(speechModelBytes(recogniser));
   switch (files.kind) {
     case 'absent':
       return {
@@ -229,10 +258,12 @@ const lessonOfferOf = (
   },
 ): LessonOffer | undefined => {
   const wanted = parakeet.on && parakeet.files.kind === 'absent';
-  const line = `The speech model spells the names and places you say better. It runs on this ${device} too: ${sizeLabel(PARAKEET_BYTES)}.`;
+  const { recogniser } = parakeet;
+  const bytes = speechModelBytes(recogniser);
+  const line = `The speech model spells the names and places you say better. It runs on this ${device} too: ${sizeLabel(bytes)}.`;
   const speechAction = {
     kind: 'parakeet',
-    label: `Download Speech Model (${sizeLabel(PARAKEET_BYTES)})`,
+    label: `Download Speech Model (${sizeLabel(bytes)})`,
   } as const;
   const decline = 'Skip Speech Model';
   const pending =
@@ -249,7 +280,7 @@ const lessonOfferOf = (
       return undefined;
     }
     // Asked for here: where it stands, and its one action (mobile data, try again).
-    const copy = parakeetCopy(parakeet.files, { device, network });
+    const copy = parakeetCopy(parakeet.files, { device, network, recogniser });
     return {
       ...(copy.action === undefined || copy.action.kind === 'download'
         ? {}
@@ -268,7 +299,7 @@ const lessonOfferOf = (
       ...assistant,
       action: { kind: 'both', label: 'Download Models' },
       decline: 'Download Only Phrases Model',
-      text: `${flowPromise(device)} They are a one-time download of ${sizeLabel(assistantBytes + PARAKEET_BYTES)}${device === 'iPhone' ? ', over Wi-Fi' : ''}. Until then, try the demo below.`,
+      text: `${flowPromise(device)} They are a one-time download of ${sizeLabel(assistantBytes + bytes)}${device === 'iPhone' ? ', over Wi-Fi' : ''}. Until then, try the demo below.`,
     };
   }
   if (wanted && assistant.action === undefined) {
@@ -291,7 +322,7 @@ const lessonOfferOf = (
     // Waiting or failed: said beside the Assistant's offer; Settings › Dictation acts on it.
     return {
       ...assistant,
-      text: `${assistant.text} ${parakeetCopy(parakeet.files, { device, network }).line}`,
+      text: `${assistant.text} ${parakeetCopy(parakeet.files, { device, network, recogniser }).line}`,
     };
   }
   return assistant;

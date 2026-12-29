@@ -28,9 +28,17 @@ Changes: Converted to Core ML by FluidInference (FluidInference/parakeet-ctc-110
 
 Licence: Creative Commons Attribution 4.0 (CC-BY-4.0), <https://creativecommons.org/licenses/by/4.0/>
 
+## Cohere Transcribe 2.0 Nano
+
+By Cohere. The speech recogniser dictation reads each phrase with while Read With Cohere is on (iPhone, Settings › Advanced). <https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano>
+
+Changes: Converted to Core ML by FluidInference (FluidInference/cohere-transcribe-2.0-nano-coreml).
+
+Licence: Apache License 2.0 (Apache-2.0), <https://www.apache.org/licenses/LICENSE-2.0>
+
 ## FluidAudio
 
-By FluidInference. Runs Parakeet on the device’s Neural Engine. <https://github.com/FluidInference/FluidAudio>
+By FluidInference. Runs the speech recognisers on the device’s Neural Engine. <https://github.com/FluidInference/FluidAudio>
 
 Licence: Apache License 2.0 (Apache-2.0), <https://www.apache.org/licenses/LICENSE-2.0>
 

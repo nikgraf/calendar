@@ -7,6 +7,7 @@ import {
   type ParakeetFilesState,
   type ParakeetState,
   type ParakeetUnsupported,
+  type PhraseRecogniser,
   readsWithParakeet,
 } from './parakeetModel.ts';
 
@@ -37,6 +38,12 @@ export interface ParakeetPort {
   /** Loads the models in the background (as a phrase starts); nothing where they are loaded. */
   readonly prepare?: () => Promise<void>;
   readonly readChoice: () => Promise<ParakeetChoice | undefined>;
+  /**
+   * Which recogniser reads, and whose files `files`, `download` and
+   * `prepare` mean from then on. Absent where the build has Parakeet alone
+   * (the Mac; an iPhone build from before Cohere).
+   */
+  readonly recogniser?: (name: PhraseRecogniser) => Promise<void>;
   readonly remove: () => Promise<void>;
   /**
    * Dictation reads with Parakeet, with these names, or no longer does;
@@ -59,18 +66,29 @@ export interface ParakeetStore {
   readonly allowMobileData: () => Promise<void>;
   /** At app start: the choice kept, the files found, a download asked for picked up. */
   readonly boot: () => Promise<void>;
+  /** Whether this build can read with another recogniser (`setRecogniser`). */
+  readonly canChoose: boolean;
   /** Fetches Parakeet (and switches it on): over Wi-Fi only (`wifi`), or any network. */
   readonly download: (network: 'any' | 'wifi') => Promise<void>;
   readonly getState: () => ParakeetState;
   /** The network now, for the offer's wording. */
   readonly network: () => NetworkReading | undefined;
-  /** Deletes the files; the switch stays as it was, and the download is offered again. */
+  /**
+   * Deletes the files, the other recogniser's too; the switch stays as it
+   * was, and the download is offered again.
+   */
   readonly remove: () => Promise<void>;
   /** The app is in front again: a download the background cut goes on. */
   readonly resume: () => void;
   readonly retry: () => Promise<void>;
   /** The switch; off also stops a download under way. */
   readonly setOn: (on: boolean) => Promise<void>;
+  /**
+   * Cohere reads in Parakeet's place, or Parakeet again. A download under
+   * way stops, and the new one's is offered, not started: it was not asked
+   * for. Files already here are used at once; the other's stay.
+   */
+  readonly setRecogniser: (name: PhraseRecogniser) => Promise<void>;
   readonly subscribe: (listener: () => void) => () => void;
   /**
    * As a phrase starts: the names dictation listens for, handed on when it
@@ -104,6 +122,10 @@ const needsWifi = (error: unknown): boolean =>
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : failureText(error);
 
+/** The recogniser as a choice and a state carry it: nothing for Parakeet. */
+const reading = (name: PhraseRecogniser | undefined) =>
+  name === 'cohere' ? { recogniser: name } : {};
+
 /** Where a download stands: its last progress, kept while it waits. */
 const progressOf = (files: ParakeetFilesState): number =>
   files.kind === 'downloading' || files.kind === 'waiting' ? files.progress : 0;
@@ -113,12 +135,13 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
   let state: ParakeetState = deps.supported
     ? { files: { kind: 'absent' }, on: PARAKEET_DEFAULT.on }
     : { files: { kind: 'unsupported', reason: deps.reason }, on: false };
-  const set = (next: Partial<ParakeetState>) => {
-    state = { ...state, ...next };
+  const put = (next: ParakeetState) => {
+    state = next;
     for (const listener of listeners) {
       listener();
     }
   };
+  const set = (next: Partial<ParakeetState>) => put({ ...state, ...next });
   const subscribe = (listener: () => void) => {
     listeners.add(listener);
     return () => {
@@ -129,6 +152,7 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
     return {
       allowMobileData: nothing,
       boot: nothing,
+      canChoose: false,
       download: nothing,
       getState: () => state,
       network: () => undefined,
@@ -136,6 +160,7 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
       resume: () => undefined,
       retry: nothing,
       setOn: nothing,
+      setRecogniser: nothing,
       subscribe,
       vocabulary: nothing,
     };
@@ -170,6 +195,15 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
     await port.writeChoice(next).catch(() => undefined);
   };
 
+  /** Tells the platform which recogniser reads; false where it cannot, or failed to. */
+  const tell = async (name: PhraseRecogniser): Promise<boolean> =>
+    port.recogniser === undefined
+      ? false
+      : port.recogniser(name).then(
+          () => true,
+          () => false,
+        );
+
   /** What the network allows now: the download, or the wait it needs. */
   const blockedBy = (): 'network' | 'wifi' | undefined => {
     const path = port.network?.path();
@@ -182,12 +216,16 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
     return choice.download === 'wifi' && (path.expensive || path.constrained) ? 'wifi' : undefined;
   };
 
-  const settle = async () => {
+  const settle = async (mine: number) => {
     const found = await port.files().catch(() => ({ bytes: 0, here: false }));
+    // Stopped while the files were looked at (a delete, the other recogniser).
+    if (mine !== current) {
+      return;
+    }
     set({
       files: found.here
         ? { bytes: found.bytes, kind: 'ready' }
-        : { kind: 'failed', message: 'Not every file of Parakeet arrived.' },
+        : { kind: 'failed', message: 'Not every file of the speech model arrived.' },
     });
     await apply();
     // The Neural Engine prepares a new download once, for half a minute:
@@ -212,7 +250,7 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
         }
       }, choice.download === 'wifi')
       .then(
-        () => (mine === current ? settle() : undefined),
+        () => (mine === current ? settle(mine) : undefined),
         (error: unknown) => {
           if (mine !== current) {
             return;
@@ -284,64 +322,116 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
     });
   };
 
+  /**
+   * What the person asks for, one after the other: each change reads the
+   * choice, writes it and asks the platform, and another in between would
+   * start from half of it (a download over mobile data that was asked for
+   * on Wi-Fi, the other recogniser's files called this one's). A download
+   * it starts runs on after its turn.
+   */
+  let turn: Promise<unknown> = Promise.resolve();
+  const inTurn = <A>(work: () => Promise<A>): Promise<A> => {
+    const mine = turn.then(work, work);
+    turn = mine;
+    return mine;
+  };
+  /** A turn that may start the download, which is waited for after it. */
+  const starting = async (work: () => Promise<boolean>): Promise<void> => {
+    const { download } = await inTurn(async () => ({
+      download: (await work()) ? begin() : undefined,
+    }));
+    await download;
+  };
+
   return {
-    allowMobileData: async () => {
-      await remember({ ...choice, download: 'any' });
-      if (state.files.kind !== 'ready') {
-        await begin();
-      }
-    },
-    boot: async () => {
-      choice = (await port.readChoice().catch(() => undefined)) ?? PARAKEET_DEFAULT;
-      set({ on: choice.on });
-      const found = await port.files().catch(() => ({ bytes: 0, here: false }));
-      if (found.here) {
-        set({ files: { bytes: found.bytes, kind: 'ready' } });
-      } else if (choice.download !== undefined && choice.on) {
-        // Asked for and not here: an unfinished download, or a purged cache.
-        void begin();
-      }
-      await apply();
-    },
-    download: async (network) => {
-      await remember({ download: network, on: true });
-      set({ on: true });
-      if (state.files.kind !== 'ready') {
-        await begin();
-      }
-    },
+    allowMobileData: () =>
+      starting(async () => {
+        await remember({ ...choice, download: 'any' });
+        return state.files.kind !== 'ready';
+      }),
+    boot: () =>
+      inTurn(async () => {
+        const kept = (await port.readChoice().catch(() => undefined)) ?? PARAKEET_DEFAULT;
+        // Told at every start, Parakeet too: the platform may still hold the
+        // last one (a reload). A build that cannot choose reads with Parakeet.
+        const told = await tell(kept.recogniser ?? 'parakeet');
+        choice = {
+          ...(kept.download === undefined ? {} : { download: kept.download }),
+          on: kept.on,
+          ...reading(told ? kept.recogniser : undefined),
+        };
+        put({ files: state.files, on: choice.on, ...reading(choice.recogniser) });
+        const found = await port.files().catch(() => ({ bytes: 0, here: false }));
+        if (found.here) {
+          set({ files: { bytes: found.bytes, kind: 'ready' } });
+        } else if (choice.download !== undefined && choice.on) {
+          // Asked for and not here: an unfinished download, or a purged cache.
+          void begin();
+        }
+        await apply();
+      }),
+    canChoose: port.recogniser !== undefined,
+    download: (network) =>
+      starting(async () => {
+        await remember({ download: network, on: true, ...reading(choice.recogniser) });
+        set({ on: true });
+        if (state.files.kind !== 'ready') {
+          return true;
+        }
+        // Here by now (the other recogniser's files, asked for while it was chosen): it reads.
+        await apply();
+        return false;
+      }),
     getState: () => state,
     network: () => port.network?.path(),
-    remove: async () => {
-      stop();
-      await remember({ on: choice.on });
-      await port.remove().catch(() => undefined);
-      set({ files: { kind: 'absent' } });
-      await apply();
-    },
+    remove: () =>
+      inTurn(async () => {
+        stop();
+        await remember({ on: choice.on, ...reading(choice.recogniser) });
+        await port.remove().catch(() => undefined);
+        set({ files: { kind: 'absent' } });
+        await apply();
+      }),
     resume: () => {
       if (paused && choice.download !== undefined) {
         void begin();
       }
     },
-    retry: async () => {
-      if (choice.download !== undefined) {
-        await begin();
-      }
-    },
-    setOn: async (on) => {
-      if (!on) {
-        stop();
-        await remember({ on: false });
-        if (state.files.kind !== 'ready') {
-          set({ files: { kind: 'absent' } });
+    // Not once the files are here: the press may have waited behind the download that brought them.
+    retry: () =>
+      starting(async () => choice.download !== undefined && state.files.kind !== 'ready'),
+    setOn: (on) =>
+      inTurn(async () => {
+        if (!on) {
+          stop();
+          await remember({ on: false, ...reading(choice.recogniser) });
+          if (state.files.kind !== 'ready') {
+            set({ files: { kind: 'absent' } });
+          }
+        } else {
+          await remember({ ...choice, on: true });
         }
-      } else {
-        await remember({ ...choice, on: true });
-      }
-      set({ on });
-      await apply();
-    },
+        set({ on });
+        await apply();
+      }),
+    setRecogniser: (name) =>
+      inTurn(async () => {
+        if (name === (state.recogniser ?? 'parakeet') || !(await tell(name))) {
+          return;
+        }
+        const found = await port.files().catch(() => ({ bytes: 0, here: false }));
+        // In one step, after the last wait: a download under way was the
+        // other recogniser's, also one the network started again meanwhile.
+        stop();
+        paused = false;
+        put({
+          files: found.here ? { bytes: found.bytes, kind: 'ready' } : { kind: 'absent' },
+          on: state.on,
+          ...reading(name),
+        });
+        await remember({ on: choice.on, ...reading(name) });
+        await apply();
+      }),
     subscribe,
     vocabulary: async (next, nextPeople = []) => {
       terms = next;

@@ -2,7 +2,8 @@ import { useBackendMutations } from '@calendar/app-state';
 import { useState } from 'react';
 import { loadParakeet } from '../../../modules/maytide-speech/index.ts';
 import { loadOpenModelRuntime } from '../../openModel.ts';
-import { ActionRow, Footer, NavRow, Section, SettingsPage } from '../GroupedList.tsx';
+import { parakeet, useParakeetState } from '../../parakeetRuntime.ts';
+import { ActionRow, Footer, NavRow, Section, SettingsPage, SwitchRow } from '../GroupedList.tsx';
 
 /**
  * Advanced: the location cache, as on the Mac, then troubleshooting a
@@ -11,10 +12,13 @@ import { ActionRow, Footer, NavRow, Section, SettingsPage } from '../GroupedList
  * model of its own: both variants since llama.rn is linked in both, so a
  * TestFlight build measures too, as PR Preview loads a pull request there.
  * Speech Spike likewise where the binary has Parakeet (`maytide-speech`).
+ * Read With Cohere is an experiment: another recogniser in Parakeet's
+ * place, where the binary has it.
  */
 export function AdvancedPage() {
   const { clearLocationCache } = useBackendMutations();
   const [cache, setCache] = useState<'busy' | 'cleared' | 'idle'>('idle');
+  const speech = useParakeetState();
 
   const clearCache = async () => {
     setCache('busy');
@@ -52,6 +56,25 @@ export function AdvancedPage() {
           title="Clear Location Cache"
         />
       </Section>
+      {parakeet().canChoose && speech.files.kind !== 'unsupported' ? (
+        <Section
+          footer="An experiment. Cohere Transcribe 2.0 Nano reads each dictated phrase in place of Parakeet. In our recordings it spelt more places right. It knows 14 languages, fewer than Parakeet, and is its own download, offered in Dictation."
+          header="Speech Model"
+          testID="speech-experiment-section"
+        >
+          <SwitchRow
+            onValueChange={(next) => void parakeet().setRecogniser(next ? 'cohere' : 'parakeet')}
+            switchTestID="read-with-cohere"
+            title="Read With Cohere"
+            value={speech.recogniser === 'cohere'}
+          />
+          <NavRow
+            href="/settings/dictation"
+            testID="speech-experiment-dictation"
+            title="Dictation"
+          />
+        </Section>
+      ) : null}
       <Section
         footer="PR Preview loads a pull request’s update into a TestFlight build."
         header="Troubleshooting"
