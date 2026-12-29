@@ -13,7 +13,7 @@
     extra.hidden = !custom;
     shared.hidden = custom;
     button.setAttribute('aria-expanded', String(custom));
-    button.textContent = custom ? 'Use defaults' : 'Add 2-week reminder';
+    button.textContent = custom ? 'Use defaults' : 'Add reminder';
   }
 
   function stop() {
