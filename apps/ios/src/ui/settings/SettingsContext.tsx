@@ -29,6 +29,15 @@ const GRANTED = ['authorized', 'fullAccess', 'limited'];
 export type Connection = 'calendar' | 'contacts' | 'google' | 'reminders';
 export type DeviceConnection = Exclude<Connection, 'google'>;
 
+/** A failed action, and what it was for: a page shows only failures of what it offers. */
+interface ConnectionFailure {
+  /** The Google account that was to sign in; none for a new one. */
+  readonly email?: string | undefined;
+  /** `settings`: iOS's own Settings did not open. */
+  readonly from: Connection | 'settings';
+  readonly message: string;
+}
+
 interface SettingsConnections {
   /**
    * Google sign-in; `loginHint` is the account being reconnected, so
@@ -51,8 +60,8 @@ interface SettingsConnections {
   contacts: string;
   /** The last Contacts connection did not finish, whatever iOS reports now. */
   contactsConnectionFailed: boolean;
-  /** The last failure of an action started on any Settings page. */
-  error: string | null;
+  /** The last failure of an action started on any page, until the next one starts. */
+  error: ConnectionFailure | null;
   openSettings: () => Promise<void>;
   reminders: string;
 }
@@ -78,7 +87,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const mutations = useBackendMutations();
   const [connecting, setConnecting] = useState<Connection | null>(null);
   const busyRef = useRef(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ConnectionFailure | null>(null);
   const [contacts, setContacts] = useState('checking…');
   const [contactsConnectionFailed, setContactsConnectionFailed] = useState(false);
   const [reminders, setReminders] = useState('checking…');
@@ -162,7 +171,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         if (provider === 'contacts') {
           setContactsConnectionFailed(true);
         }
-        setError(`Could not connect ${name}: ${errorMessage(error)}`);
+        setError({
+          from: provider,
+          message: `Could not connect ${name}: ${errorMessage(error)}`,
+        });
       } finally {
         let statuses = await refreshPermissions();
         // iOS records the answer shortly after the prompt closes: a read right
@@ -183,11 +195,17 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         if (granted === false) {
           const status = statuses[provider];
           if (status === 'notDetermined') {
-            setError(`The ${name} permission prompt did not open. Try again.`);
+            setError({
+              from: provider,
+              message: `The ${name} permission prompt did not open. Try again.`,
+            });
           } else if (status === 'authorized' || status === 'limited' || status === 'fullAccess') {
-            setError(`${name} access is allowed, but the connection did not finish. Try again.`);
+            setError({
+              from: provider,
+              message: `${name} access is allowed, but the connection did not finish. Try again.`,
+            });
           } else if (!['denied', 'restricted', 'unavailable', 'writeOnly'].includes(status)) {
-            setError(`${name}: ${status} Try again.`);
+            setError({ from: provider, message: `${name}: ${status} Try again.` });
           }
         }
         busyRef.current = false;
@@ -207,7 +225,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     try {
       await Linking.openSettings();
     } catch (error) {
-      setError(`Could not open Settings: ${errorMessage(error)}`);
+      setError({ from: 'settings', message: `Could not open Settings: ${errorMessage(error)}` });
     }
   }, []);
 
@@ -230,7 +248,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         // A dismissed sheet is the user changing their mind, not an error.
         if (!isSignInCancelled(error)) {
-          setError(errorMessage(error));
+          setError({ email: options.loginHint, from: 'google', message: errorMessage(error) });
         }
       } finally {
         busyRef.current = false;

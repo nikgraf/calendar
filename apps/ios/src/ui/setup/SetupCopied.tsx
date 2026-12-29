@@ -234,7 +234,7 @@ export function SetupCopied() {
           </View>
         </>
       ) : null}
-      {error ? <Footer tone="danger">{error}</Footer> : null}
+      {error ? <Footer tone="danger">{error.message}</Footer> : null}
       {imported ? (
         <>
           <Text style={styles.header}>Already applied</Text>

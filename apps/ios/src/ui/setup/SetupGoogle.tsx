@@ -74,7 +74,7 @@ export function SetupGoogle() {
           />
         </Rows>
       </View>
-      {error ? <Footer tone="danger">{error}</Footer> : null}
+      {error?.from === 'google' ? <Footer tone="danger">{error.message}</Footer> : null}
       <SetupNote>
         {`Google asks for ${googleAsksCopy({ contacts, tasks })}. The sign-in sheet comes straight back here. Nothing leaves this iPhone except to Google.`}
       </SetupNote>
