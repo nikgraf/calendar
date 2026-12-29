@@ -48,6 +48,7 @@ atoms and RPC see [Effect notes](effect-v4-notes.md).
 - After an `expo-sharing` upgrade, check the generated extension's display name and `MainTargetUrlScheme`. Verify camera and microphone usage strings with `APP_VARIANT=development npx expo config --type introspect` in `apps/ios`. Disabling the camera plugin's microphone permission can remove the string dictation needs.
 - Keep `withLocalNotificationsOnly.cjs` last so it removes the push entitlement. Keep the location usage string for linked Maps APIs. Place search contacts Apple even though the app does not request the user's current location.
 - A background notification action can arrive before JavaScript starts. Save the answer natively in `maytide-invitation-answers` first. Cancelling scheduled notifications does not remove delivered ones.
+- FluidAudio reaches the Mac helper through SwiftPM and the iPhone through CocoaPods, pinned to one commit in both. After moving the pin, compile both: a library can build under SwiftPM and fail as a pod. Its 0.18.8 uses Swift's `package` access, which needs the `-package-name` flag that only SwiftPM passes; `withFluidAudioPod.cjs` sets it on the pod's target. A local compile takes about ten minutes and saves a failed EAS build: `pnpm --filter @calendar/ios prebuild`, then `xcodebuild` on `MaytideDev.xcworkspace` for the simulator with `CODE_SIGNING_ALLOWED=NO`.
 
 ### Hermes
 
