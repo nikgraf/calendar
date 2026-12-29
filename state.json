@@ -1565,7 +1565,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 70,
+  "last": 71,
   "prs": [
     522,
     531,
@@ -1621,6 +1621,12 @@
         "apps/ios/src/ui/settings/SettingsContext.tsx"
       ],
       "since": "2026-12-29T22:51:29.195Z"
+    },
+    "071": {
+      "files": [
+        "apps/ios/src/ui/EventEditSheet.tsx"
+      ],
+      "since": "2026-12-29T23:51:04.049Z"
     }
   },
   "stalled": [],
