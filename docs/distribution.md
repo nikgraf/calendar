@@ -188,8 +188,10 @@ Every install signs in through one Google Cloud project, `maytide`. Its state
 is in the console under **Google Auth Platform**; what Google asks for is in
 its [verification requirements](https://support.google.com/cloud/answer/13464321).
 
-As read off on 2026-12-28: in production, External, not verified; the branding
-is verified; the scope review is not submitted.
+As read off on 2026-12-28: in production, External, not verified. On
+2026-12-29 the branding read as verified and published, and the scope review,
+not yet submitted, had the reason and lacked only the recording ("Missing the
+following fields for one or more requested scopes: demo video").
 
 - **Audience** shows the publishing status. In Testing only listed test
   users sign in, 100 at most, and a grant ends after seven days. In
@@ -211,8 +213,9 @@ is verified; the scope review is not submitted.
   account's verification: "The website of your home page URL is not
   registered to you." Each account adds its own TXT record beside the
   others. Google asks for 24 hours before the next try.
-- **Publish branding** after it is verified. Unpublished, the result lapses
-  after seven days: verified on 2026-12-28, so by 2027-01-04.
+- **Publish branding** after it is verified: unpublished, the result lapses
+  after seven days. Published, the page reads "Your branding has been
+  verified and is being shown to users."
 - **The scope review** needs the project in production and the branding
   published, and can take up to 10 days. It takes the reason below and a link
   to one recording. Google's
