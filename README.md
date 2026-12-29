@@ -1,6 +1,6 @@
 # Hook checks
 
-**136 of 187 files with React state are checked at their current version.** Updated 2026-12-29 12:55 UTC.
+**137 of 187 files with React state are checked at their current version.** Updated 2026-12-29 12:59 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -105,8 +105,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `TimedEventBlock.tsx`: Left as it is: on a crowded day, drag a long event over midnight that is drawn as a line. The title on the other day's piece leaves its place until the drag ends; nothing is lost. The fix is to share the press between the pieces. ([report](reports/058.md))
 - `ReadCodePanel.tsx`: Paste a settings code that cannot be read, then a text that is no code, then the first code again: the message stays "That isn’t a Maytide code" instead of saying the code is damaged. In the same way, a good code whose preview failed for a passing reason is not tried again when pasted again, only after closing and opening the reader. Nothing is lost. The fix is to let a paste always read, and keep only the camera from trying the same code twice. ([report](reports/061.md))
 - `SettingsCodeCard.tsx`: If the app cannot read its own settings when Show Code is pressed, the card says "Reading these settings…" with no error and no way to try again, until a setting changes or the read is made anew. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts, shared with the iPhone) and show it with Try again. ([report](reports/061.md))
+- `EventInspector.tsx`: A reply or a delete that could not be stored shows a message, and it stays after the next try worked, until the panel is closed. Nothing is lost. The fix is to clear the message when a new try starts, in editorModel.ts, two lines. ([report](reports/063.md))
 
-## Checked (136)
+## Checked (137)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -208,6 +209,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/locationField.ts` | [fixed](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/desktop/renderer/ai/parakeetModel.ts` | [correct](reports/062.md) | 2026-12-29 | `1d41f4aa` |  |
 | `apps/desktop/renderer/calendar/DeleteConfirm.tsx` | [correct](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
+| `apps/desktop/renderer/calendar/panel/EventInspector.tsx` | [rare bug](reports/063.md) | 2026-12-29 | `e575119e` |  |
 | `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | [correct](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/CalendarPage.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
@@ -247,11 +249,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (51), riskiest first
+## Still to check (50), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/calendar/panel/EventInspector.tsx` | 10 |  |
 | `apps/desktop/renderer/SettingsWindow.tsx` | 10 |  |
 | `apps/ios/src/ui/lesson/LessonFrame.tsx` | 10 |  |
 | `packages/app-state/src/action.ts` | 10 |  |
