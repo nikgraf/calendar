@@ -1398,6 +1398,24 @@
       "job": "061",
       "report": "reports/061.md",
       "verdict": "correct"
+    },
+    "apps/desktop/renderer/onboarding/enabled.ts": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "060",
+      "report": "reports/060.md",
+      "verdict": "correct"
+    },
+    "apps/desktop/renderer/onboarding/LessonBanner.tsx": {
+      "commits": [
+        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92"
+      ],
+      "date": "2026-12-29",
+      "job": "060",
+      "report": "reports/060.md",
+      "verdict": "correct"
     }
   },
   "last": 61,
