@@ -11,7 +11,11 @@ import {
   notifiesInvitations,
 } from '@calendar/core';
 import { useState } from 'react';
-import { noticeAfterSave } from './notificationNotice.ts';
+import {
+  hearPermission,
+  NOTIFICATIONS_BLOCKED,
+  useNotificationsRefused,
+} from './notificationRefusal.ts';
 
 /**
  * Whether event reminders notify on this Mac, whether Apple Calendar
@@ -27,26 +31,27 @@ export function EventNotificationsSection() {
     useEventNotificationSettings(),
     setEventNotificationSettings,
   );
-  const [notice, setNotice] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const refused = useNotificationsRefused();
   const tried = useLessonTried();
 
   if (!settings) {
     return null;
   }
   const save = (next: Partial<EventNotificationSettings>) => {
-    const after = { ...settings, ...next };
     const asked = next.enabled === true || next.invitations === true;
-    const on = after.enabled || notifiesInvitations(after);
     void persist(next).then(
       ({ notificationsGranted }) => {
         tried();
-        setNotice((current) =>
-          noticeAfterSave(current, { asked, granted: notificationsGranted, on }),
-        );
+        setFailure(null);
+        hearPermission({ asked, granted: notificationsGranted });
       },
-      (error: unknown) => setNotice(errorMessage(error)),
+      (error: unknown) => setFailure(errorMessage(error)),
     );
   };
+
+  const on = settings.enabled || notifiesInvitations(settings);
+  const notice = failure ?? (refused && on ? NOTIFICATIONS_BLOCKED : null);
 
   return (
     <section className="rounded-popover bg-surface-subtle p-4">

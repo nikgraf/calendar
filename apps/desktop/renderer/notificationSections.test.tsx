@@ -1,41 +1,77 @@
 import { isValidElement, type ReactNode } from 'react';
-import { beforeEach, expect, it, vi } from 'vite-plus/test';
-import { NOTIFICATIONS_BLOCKED } from './notificationNotice.ts';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { NOTIFICATIONS_BLOCKED } from './notificationRefusal.ts';
 
-type Change = (change: { readonly target: { readonly checked: boolean } }) => void;
+/** A checkbox's change, or the birthday list's new reminders. */
+type Change = (
+  change: ReadonlyArray<never> | { readonly target: { readonly checked: boolean } },
+) => void;
+type Setting = 'birthday' | 'event' | 'task';
 
 const state = vi.hoisted(() => ({
-  granted: true,
-  notice: null as string | null,
-  settings: {} as Record<string, boolean | string>,
+  /** How the next save ends: macOS's answer when it asks, or a failure. */
+  answer: (_asked: boolean): Promise<boolean> => Promise.resolve(true),
+  drawn: 'event' as 'birthday' | 'event' | 'task',
+  failure: {
+    birthday: null as string | null,
+    event: null as string | null,
+    task: null as string | null,
+  },
+  leave: [] as Array<() => void>,
+  settings: { birthday: {}, event: {}, task: {} } as Record<
+    'birthday' | 'event' | 'task',
+    Record<string, unknown>
+  >,
 }));
-// The one state a section holds itself is its notice.
+// A section holds one state itself, its last failure, and reads one shared one.
 vi.mock('react', async (original) => ({
   ...(await original<object>()),
-  useState: () => [
-    state.notice,
-    (next: string | null | ((current: string | null) => string | null)) => {
-      state.notice = typeof next === 'function' ? next(state.notice) : next;
-    },
-  ],
+  useState: () => {
+    const { drawn } = state;
+    return [
+      state.failure[drawn],
+      (next: string | null) => {
+        state.failure[drawn] = next;
+      },
+    ];
+  },
+  useSyncExternalStore: (
+    subscribe: (listener: () => void) => () => void,
+    read: () => unknown,
+  ): unknown => {
+    state.leave.push(subscribe(() => {}));
+    return read();
+  },
 }));
 vi.mock('@calendar/app-state', () => ({
   errorMessage: String,
   useBackendMutations: () => ({}),
+  useBirthdayReminderOverrides: () => [],
+  useBirthdayReminderSettings: () => null,
   useEventNotificationSettings: () => null,
   useLessonTried: () => () => {},
-  useSettingsEditor: () => [
-    state.settings,
-    (change: Record<string, boolean>) => {
-      // As the Mac answers: macOS is asked only as a switch turns on.
-      const asked = change['enabled'] === true || change['invitations'] === true;
-      state.settings = { ...state.settings, ...change };
-      return Promise.resolve({ notificationsGranted: !asked || state.granted });
-    },
-  ],
+  useSettingsEditor: () => {
+    const { drawn } = state;
+    return [
+      state.settings[drawn],
+      async (change: Record<string, boolean>) => {
+        const before = state.settings[drawn];
+        state.settings[drawn] = { ...before, ...change };
+        // As the Mac answers: macOS is asked only as a switch turns on.
+        const asked = change['enabled'] === true || change['invitations'] === true;
+        try {
+          return { notificationsGranted: await state.answer(asked) };
+        } catch (error) {
+          state.settings[drawn] = before;
+          throw error;
+        }
+      },
+    ];
+  },
   useTaskNotificationSettings: () => null,
 }));
 
+const { BirthdayRemindersSection } = await import('./BirthdayRemindersSection.tsx');
 const { EventNotificationsSection } = await import('./EventNotificationsSection.tsx');
 const { TaskNotificationsSection } = await import('./TaskNotificationsSection.tsx');
 
@@ -43,55 +79,116 @@ interface Props {
   readonly 'aria-label'?: string;
   readonly children?: ReactNode;
   readonly onChange?: Change;
+  readonly reminders?: ReadonlyArray<unknown>;
+  readonly role?: string;
 }
 
-const find = (node: ReactNode, label: string): Props | undefined => {
+const find = (node: ReactNode, wanted: (props: Props) => boolean): Props | undefined => {
   if (Array.isArray(node)) {
-    return node.map((child: ReactNode) => find(child, label)).find(Boolean);
+    return node.map((child: ReactNode) => find(child, wanted)).find(Boolean);
   }
   if (!isValidElement<Props>(node)) {
     return undefined;
   }
-  return node.props['aria-label'] === label ? node.props : find(node.props.children, label);
+  return wanted(node.props) ? node.props : find(node.props.children, wanted);
 };
 
-const click = async (Section: () => ReactNode, label: string, checked: boolean) => {
-  find(Section(), label)!.onChange!({ target: { checked } });
-  await Promise.resolve();
-  await Promise.resolve();
+const draw = (setting: Setting): ReactNode => {
+  state.drawn = setting;
+  switch (setting) {
+    case 'birthday':
+      return BirthdayRemindersSection();
+    case 'event':
+      return EventNotificationsSection();
+    case 'task':
+      return TaskNotificationsSection();
+  }
 };
+const line = (setting: Setting) =>
+  find(draw(setting), ({ role }) => role === 'status')?.children ?? null;
+const settle = () => new Promise((done) => setTimeout(done, 0));
+const click = async (setting: Setting, label: string, checked: boolean) => {
+  find(draw(setting), (props) => props['aria-label'] === label)!.onChange!({ target: { checked } });
+  await settle();
+};
+const macOS = (allows: boolean) => {
+  state.answer = (asked) => Promise.resolve(!asked || allows);
+};
+
+const EVENTS = 'Notify me before events';
+const BIRTHDAYS = 'Remind me about birthdays';
+const TASKS = 'Notify me about tasks';
 
 beforeEach(() => {
-  state.granted = false;
-  state.notice = null;
+  for (const leave of state.leave.splice(0)) {
+    leave();
+  }
+  state.failure = { birthday: null, event: null, task: null };
   state.settings = {
-    enabled: false,
-    includeAppleCalendar: false,
-    includeAppleReminders: false,
-    invitations: false,
-    time: '09:00',
+    birthday: { enabled: false, reminders: [] },
+    event: { enabled: false, includeAppleCalendar: false, invitations: false },
+    task: { enabled: false, includeAppleReminders: false, time: '09:00' },
   };
+  macOS(false);
+});
+
+describe.each([
+  ['event', EVENTS, 'Also for Apple Calendar events'],
+  ['task', TASKS, 'Also for Apple Reminders'],
+] as const)('the %s section, refused by macOS', (setting, main, also) => {
+  it('says so through other changes, until it is off', async () => {
+    await click(setting, main, true);
+    expect(line(setting)).toBe(NOTIFICATIONS_BLOCKED);
+    await click(setting, also, true);
+    expect(line(setting)).toBe(NOTIFICATIONS_BLOCKED);
+    await click(setting, main, false);
+    expect(line(setting)).toBeNull();
+  });
+
+  it('says so again after a change that failed', async () => {
+    await click(setting, main, true);
+    state.answer = () => Promise.reject(new Error('disk full'));
+    await click(setting, also, true);
+    expect(line(setting)).toContain('disk full');
+    macOS(false);
+    await click(setting, also, true);
+    expect(line(setting)).toBe(NOTIFICATIONS_BLOCKED);
+  });
+
+  it('says nothing when the refusal comes after it was turned off', async () => {
+    const waiting: Array<(granted: boolean) => void> = [];
+    state.answer = () => new Promise((done) => waiting.push(done));
+    await click(setting, main, true);
+    macOS(false);
+    await click(setting, main, false);
+    waiting[0]!(false);
+    await settle();
+    expect(line(setting)).toBeNull();
+  });
 });
 
 it.each([
-  [EventNotificationsSection, 'Notify me before events', 'Also for Apple Calendar events'],
-  [TaskNotificationsSection, 'Notify me about tasks', 'Also for Apple Reminders'],
-])('%o keeps saying macOS refuses notifications until they are off', async (Section, on, also) => {
-  await click(Section, on, true);
-  expect(state.notice).toBe(NOTIFICATIONS_BLOCKED);
-  await click(Section, also, true);
-  expect(state.notice).toBe(NOTIFICATIONS_BLOCKED);
-  await click(Section, on, false);
-  expect(state.notice).toBeNull();
+  ['task', TASKS],
+  ['birthday', BIRTHDAYS],
+] as const)('believes a yes that the %s section got', async (setting, main) => {
+  await click('event', EVENTS, true);
+  macOS(true);
+  await click(setting, main, true);
+  expect(line('event')).toBeNull();
 });
 
-it('takes the refusal back when a switch turned on again is let through', async () => {
-  await click(EventNotificationsSection, 'Notify me before events', true);
-  // Events off, invitations on: still something macOS refuses.
-  await click(EventNotificationsSection, 'Notify me about invitations', true);
-  await click(EventNotificationsSection, 'Notify me before events', false);
-  expect(state.notice).toBe(NOTIFICATIONS_BLOCKED);
-  state.granted = true;
-  await click(EventNotificationsSection, 'Notify me before events', true);
-  expect(state.notice).toBeNull();
+it('says so under birthday reminders too, until they are off', async () => {
+  await click('birthday', BIRTHDAYS, true);
+  find(draw('birthday'), (props) => props.reminders !== undefined)!.onChange!([]);
+  await settle();
+  expect(line('birthday')).toBe(NOTIFICATIONS_BLOCKED);
+  await click('birthday', BIRTHDAYS, false);
+  expect(line('birthday')).toBeNull();
+});
+
+it('keeps saying it while invitations are still on', async () => {
+  await click('event', EVENTS, true);
+  await click('event', 'Notify me about invitations', true);
+  await click('event', EVENTS, false);
+  expect(line('event')).toBe(NOTIFICATIONS_BLOCKED);
 });

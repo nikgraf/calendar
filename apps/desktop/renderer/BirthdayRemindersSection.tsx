@@ -13,6 +13,11 @@ import {
 } from '@calendar/core';
 import { useState } from 'react';
 import { BirthdayReminderList } from './BirthdayReminderList.tsx';
+import {
+  hearPermission,
+  NOTIFICATIONS_BLOCKED,
+  useNotificationsRefused,
+} from './notificationRefusal.ts';
 import { Button } from './ui/Button.tsx';
 
 /**
@@ -31,7 +36,8 @@ export function BirthdayRemindersSection() {
     useBirthdayReminderSettings(),
     setBirthdayReminderSettings,
   );
-  const [notice, setNotice] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const refused = useNotificationsRefused();
   const tried = useLessonTried();
 
   if (!settings) {
@@ -41,14 +47,12 @@ export function BirthdayRemindersSection() {
     persist(next).then(
       ({ notificationsGranted }) => {
         tried();
-        setNotice(
-          notificationsGranted
-            ? null
-            : 'Notifications are off — allow Maytide in System Settings › Notifications.',
-        );
+        setFailure(null);
+        hearPermission({ asked: next.enabled === true, granted: notificationsGranted });
       },
-      (error: unknown) => setNotice(errorMessage(error)),
+      (error: unknown) => setFailure(errorMessage(error)),
     );
+  const notice = failure ?? (refused && settings.enabled ? NOTIFICATIONS_BLOCKED : null);
   return (
     <section className="rounded-popover bg-surface-subtle p-4">
       <h2 className="font-medium">Birthday reminders</h2>
@@ -91,7 +95,7 @@ export function BirthdayRemindersSection() {
                   aria-label={`Reset reminders for ${override.displayName}`}
                   onClick={() =>
                     void setBirthdayReminderOverride({ ...override, reminders: null }).catch(
-                      (error: unknown) => setNotice(errorMessage(error)),
+                      (error: unknown) => setFailure(errorMessage(error)),
                     )
                   }
                   size="xs"

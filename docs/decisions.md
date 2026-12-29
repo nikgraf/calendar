@@ -697,9 +697,10 @@ These choices still shape Maytide. For how they work, see the
   instead of private APIs. Leave alerts to the system to avoid duplicates.
   The Mac link can open the first occurrence instead of the selected one.
 - **A refusal by macOS stays on show** (2026-12-29, #605). The Mac learns of it
-  only as a notification switch turns on, so other changes in the event and
-  task sections leave the line up until all is off or macOS says yes. Open:
-  the birthday section, which #599 rewrites, and a Settings window opened anew.
+  only as a notification switch turns on. What it learned holds for all three
+  notification sections: each with something on says so until macOS says yes to
+  any of them. Other changes used to take the line away. Open: a Settings
+  window opened anew says nothing until a switch is turned on again.
 - **A double tap answers one invitation** (2026-12-28, #592). The next one
   comes up in its place, and the second tap answered it unread. The answers
   stay off for half a second once one is stored, as a tap on the iPhone does
