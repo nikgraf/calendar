@@ -1,6 +1,6 @@
 # Hook checks
 
-**148 of 192 files with React state are checked at their current version.** Updated 2026-12-29 23:18 UTC.
+**149 of 192 files with React state are checked at their current version.** Updated 2026-12-29 23:23 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#610](https://github.com/nikgraf/calendar/pull/610) A failed Google sign-in no longer shows on the iPhone's Apple Calendar step (draft)
 - [#604](https://github.com/nikgraf/calendar/pull/604) A double tap on Download no longer fetches a model over mobile data
 
 ## Rare bugs and open questions, your call
@@ -24,6 +25,8 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `taskEditorModel.ts`: Switching an event whose repeat end day was emptied to a reminder shows "Never" there, so Save would write a repeat without an end. The form shows it. The fix is to carry the typed repeat fields over with the kind. ([report](reports/008.md))
 - `EditorHost.tsx`: Scan a settings code while a sheet is open and tap something on the calendar in the half second the sheet slides away: the code is dropped, or its reader opens on top of what was tapped. Scanning again helps. The fix is one slot for what waits behind a closing sheet, which a later tap clears. ([report](reports/027.md))
 - `EditorHost.tsx`: Share something over an edited editor, press Keep Editing, then tap an invitation and discard: the shared events open over the invitation's card. Nothing is lost, the card is there once they are closed. The fix is new state that tells the host how long an invitation is being looked at. ([report](reports/027.md))
+- `SettingsContext.tsx`: Contacts fails to connect in Settings, then a lesson opened from there connects it: Settings keeps the old red line until the next action or until it closes. Nothing is lost. The fix is to clear that failure when the lesson's connect is told to Settings. ([report](reports/070.md))
+- `SettingsContext.tsx`: Google refuses a change on a calendar's page and the sign-in offered there fails: that page does not say so, only the account's page one step back does. The fix is to show the failure on the calendar's page too. ([report](reports/070.md))
 - `useMonthScroll.ts`: In a window too short for six weeks (about 480 px high or less), the month view opens on the month's first week, so a day late in the month, today included, can be below the edge until you press Today. From reading the code. The fix is to open as Today does, one call. ([report](reports/006.md))
 - `useMonthScroll.ts`: In such a short window, change its height and then save a new event in a week the change hid or uncovered: the list may not move to it, or moves without need. From reading the code. The fix is to say the weeks on screen after a resize too. ([report](reports/006.md))
 - `useMonthScroll.ts`: Save a new event for another month while the list is still scrolling, and a scroll lands in the same few milliseconds: the list can go to the month scrolled past instead. The event is saved. Seen in the model only. The fix is to commit the day and the jump in one step. ([report](reports/006.md))
@@ -112,7 +115,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `LocationsSection.tsx`: Clear location cache says nothing when it fails: the button just comes back. That takes a local database that cannot be written, and pressing it again retries. The fix is to show the error under the button, a few lines. ([report](reports/066.md))
 - `LessonBanner.tsx`: In the Create lesson, after the phrases model's download failed and with the speech model never asked for, a double tap on Try Again can also press Download Speech Model, which comes up partly in the same place: 712 MB are then fetched, over Wi-Fi only. Turning the speech model off in Settings › Dictation stops it. The fix is to ignore a tap in that button's first half second, as #604 does for mobile data. ([report](reports/067.md))
 
-## Checked (148)
+## Checked (149)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -131,6 +134,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/AskScreen.tsx` | checked by its PR | | | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
 | `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | [fixed](reports/013.md) | 2026-12-26 | `9f6fd778` | [#553](https://github.com/nikgraf/calendar/pull/553) |
+| `apps/ios/src/ui/settings/SettingsContext.tsx` | [fixed](reports/070.md) | 2026-12-29 | `b2e75820` | [#610](https://github.com/nikgraf/calendar/pull/610) |
 | `apps/ios/src/ui/assistant/useViewSwitch.ts` | [rare bug](reports/012.md) | 2026-12-26 | `92a46e7b` |  |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | [correct](reports/032.md) | 2026-12-28 | `9193e479` |  |
 | `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | [fixed](reports/014.md) | 2026-12-26 | `200bc2ca` | [#554](https://github.com/nikgraf/calendar/pull/554) |
@@ -265,11 +269,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (44), riskiest first
+## Still to check (43), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/settings/SettingsContext.tsx` | 50 | changed since 2026-12-24 |
 | `apps/ios/src/ui/EventEditSheet.tsx` | 49 | changed since 2026-12-27 |
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | 40 | changed since 2026-12-26 |
 | `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | 29 | changed since 2026-12-28 |

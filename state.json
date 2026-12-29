@@ -124,10 +124,17 @@
     },
     "apps/ios/src/ui/settings/SettingsContext.tsx": {
       "commits": [
-        "136aca9436462d457b400ae4cf009dd39ff8cace"
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "b2e7582082f29adf444d7cc48002d59508ee2745"
       ],
-      "date": "2026-12-24",
-      "pr": 521,
+      "date": "2026-12-29",
+      "job": "070",
+      "notes": [
+        "Contacts fails to connect in Settings, then a lesson opened from there connects it: Settings keeps the old red line until the next action or until it closes. Nothing is lost. The fix is to clear that failure when the lesson's connect is told to Settings.",
+        "Google refuses a change on a calendar's page and the sign-in offered there fails: that page does not say so, only the account's page one step back does. The fix is to show the failure on the calendar's page too."
+      ],
+      "pr": 610,
+      "report": "reports/070.md",
       "verdict": "fixed"
     },
     "apps/desktop/renderer/calendar/useEventDrag.ts": {
@@ -1605,7 +1612,8 @@
     597,
     598,
     604,
-    605
+    605,
+    610
   ],
   "running": {
     "070": {
