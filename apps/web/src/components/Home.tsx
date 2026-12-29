@@ -180,8 +180,11 @@ export function HomePage() {
               First-class support for English and German.
             </h2>
             <p className={lead}>
-              We currently fine-tune and test Maytide’s Assistant on calendar requests in both
-              languages. Other languages the model supports should work well too.
+              We fine-tune and test Maytide’s Assistant in both languages. Describing events should
+              also work well in every other language the model supports.
+            </p>
+            <p className={lead}>
+              For now, use English or German to ask about your schedule or find a time to meet.
             </p>
           </div>
           <dl className="m-0 flex min-w-0 flex-[1_1_380px] flex-col gap-6">

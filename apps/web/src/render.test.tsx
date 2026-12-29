@@ -76,7 +76,8 @@ describe('built website', () => {
     const languages = home.split('id="languages"')[1]?.split('</section>')[0] ?? '';
     expect(languages).toContain('Maytide’s Assistant');
     expect(languages).toMatch(/first-class support for English and German/i);
-    expect(languages).toMatch(/other languages the model supports should work well/i);
+    expect(languages).toMatch(/describing events should[^.]*work well[^.]*other language/i);
+    expect(languages).toMatch(/use English or German[^.]*ask[^.]*find a time/i);
     expect(languages).toContain('Coffee with Anna');
     expect(languages).toMatch(/lang="de">.*?Kaffee mit Anna/s);
   });
