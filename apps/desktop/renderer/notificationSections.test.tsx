@@ -17,17 +17,25 @@ const state = vi.hoisted(() => ({
     event: null as string | null,
     task: null as string | null,
   },
+  held: 0,
   leave: [] as Array<() => void>,
+  selection: null as unknown,
   settings: { birthday: {}, event: {}, task: {} } as Record<
     'birthday' | 'event' | 'task',
     Record<string, unknown>
   >,
 }));
-// A section holds one state itself, its last failure, and reads one shared one.
+// A section's first state is its last failure; the others keep what they start with.
+// It reads one shared state.
 vi.mock('react', async (original) => ({
   ...(await original<object>()),
-  useState: () => {
+  useState: (initial: unknown) => {
     const { drawn } = state;
+    state.held += 1;
+    if (state.held > 1) {
+      const isSelection = typeof initial === 'object' && state.selection !== null;
+      return [isSelection ? state.selection : initial, () => {}];
+    }
     return [
       state.failure[drawn],
       (next: string | null) => {
@@ -43,9 +51,11 @@ vi.mock('react', async (original) => ({
     return read();
   },
 }));
-vi.mock('@calendar/app-state', () => ({
+vi.mock('@calendar/app-state', async () => ({
+  ...(await vi.importActual<object>('../../../packages/app-state/src/birthdayReminderRows.ts')),
   errorMessage: String,
   useBackendMutations: () => ({}),
+  useBirthdayPeople: () => null,
   useBirthdayReminderOverrides: () => [],
   useBirthdayReminderSettings: () => null,
   useEventNotificationSettings: () => null,
@@ -79,6 +89,8 @@ interface Props {
   readonly 'aria-label'?: string;
   readonly children?: ReactNode;
   readonly onChange?: Change;
+  readonly onError?: (error: unknown) => void;
+  readonly onSaved?: () => void;
   readonly reminders?: ReadonlyArray<unknown>;
   readonly role?: string;
 }
@@ -95,6 +107,7 @@ const find = (node: ReactNode, wanted: (props: Props) => boolean): Props | undef
 
 const draw = (setting: Setting): ReactNode => {
   state.drawn = setting;
+  state.held = 0;
   switch (setting) {
     case 'birthday':
       return BirthdayRemindersSection();
@@ -123,6 +136,7 @@ beforeEach(() => {
   for (const leave of state.leave.splice(0)) {
     leave();
   }
+  state.selection = null;
   state.failure = { birthday: null, event: null, task: null };
   state.settings = {
     birthday: { enabled: false, reminders: [] },
@@ -191,4 +205,14 @@ it('keeps saying it while invitations are still on', async () => {
   await click('event', 'Notify me about invitations', true);
   await click('event', EVENTS, false);
   expect(line('event')).toBe(NOTIFICATIONS_BLOCKED);
+});
+
+it("keeps saying so behind one person's failed save", async () => {
+  await click('birthday', BIRTHDAYS, true);
+  state.selection = { kind: 'person', person: { day: 1, displayName: 'Ada', month: 2 } };
+  const detail = find(draw('birthday'), (props) => props.onSaved !== undefined)!;
+  detail.onError!('disk full');
+  expect(line('birthday')).toBe('disk full');
+  detail.onSaved!();
+  expect(line('birthday')).toBe(NOTIFICATIONS_BLOCKED);
 });

@@ -6,7 +6,7 @@ import {
   type OnboardingState,
 } from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { type App, launchApp, readAccounts, readDeviceSetting } from './harness.ts';
+import { type App, controlsFit, launchApp, readAccounts, readDeviceSetting } from './harness.ts';
 
 const onboarding = (app: App) =>
   readDeviceSetting(app.userDataDir, 'onboarding') as Promise<OnboardingState | null>;
@@ -214,6 +214,16 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
     const { cdp } = app;
     await cdp.clickTestId('getting-started-row-alerts');
     await cdp.waitUntil(($) => $.el('[data-testid="lesson-panel"]')?.dataset.lesson === 'alerts');
+    // The panel is a third as wide as Settings: the birthday reminders
+    // stack the people above the rows there, and every control stays in.
+    await cdp.waitUntil(($) => $.has('[data-testid="birthday-reminder-list"]'));
+    expect(
+      await controlsFit(
+        cdp,
+        '[data-testid="birthday-reminders-pane"]',
+        '[data-testid="birthday-reminder-list"]',
+      ),
+    ).toBe(true);
     await cdp.evaluate(($) => {
       $.el('input[aria-label="Notify me before events"]')!.click();
     });

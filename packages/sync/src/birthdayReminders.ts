@@ -5,6 +5,7 @@ import type { SqlError } from 'effect/sql/SqlError';
 import { loadMergedBirthdays } from './birthdays.ts';
 import type { DeviceContacts } from './deviceContacts.ts';
 import {
+  BIRTHDAY_REMINDER_OVERRIDES_KEY,
   BIRTHDAY_REMINDERS_KEY,
   readBirthdayReminderOverrides,
   readBirthdayReminderSettings,
@@ -40,13 +41,15 @@ export const loadBirthdayPlans = (
       .toPlainDate()
       .subtract({ days: 1 })
       .toString();
+    const stamps = yield* DeviceSettingsRepo;
     return planBirthdayReminders(
       records,
       settings,
       {
         fromDate,
         horizonDays: HORIZON_DAYS,
-        since: (yield* (yield* DeviceSettingsRepo).updatedAt(BIRTHDAY_REMINDERS_KEY)) ?? undefined,
+        overridesSince: (yield* stamps.updatedAt(BIRTHDAY_REMINDER_OVERRIDES_KEY)) ?? undefined,
+        since: (yield* stamps.updatedAt(BIRTHDAY_REMINDERS_KEY)) ?? undefined,
         timeZone,
       },
       overrides,

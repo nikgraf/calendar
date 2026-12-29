@@ -569,6 +569,16 @@ These choices still shape Maytide. For how they work, see the
 - **Birthdays** (2026-10-04, #108). Match people by normalized name, month
   and day to avoid showing one birthday twice. Use the same key for personal
   reminder settings so they survive a change of source. A rename resets them.
+- **Birthday reminders for everyone and for one person** (2026-12-29, #599).
+  Settings shows one list of people with the defaults as its first entry, so
+  an exception is made where the defaults are. Rejected: the exceptions below
+  the defaults with a separate picker for people. A lead is any number of days
+  up to 8 weeks. Maytide still only reads contacts: a Google contact without a
+  birthday links to Google Contacts, since write access to every account for
+  one date is a poor trade. A person's own reminders count from the last
+  change to the exceptions, so one added after its time stays silent. Open:
+  setting a birthday on a device contact needs native code, and "Use defaults"
+  on the Mac can still show a default reminder whose time has passed.
 - **Contacts access taken back** (2026-12-17, #486). When an account loses
   the People scopes, sync deletes its contacts, birthdays and People sync
   tokens instead of keeping a stale copy on show. A lost scope found during
@@ -666,6 +676,16 @@ These choices still shape Maytide. For how they work, see the
 - **Hands-free dictation** (2026-11-24, #377, #378, #381). Pause live speech
   recognition while processing a phrase, then resume. Parakeet can reread
   a finished phrase locally when installed.
+- **Cohere reads dictation by default** (2026-12-29, #594). Cohere
+  Transcribe 2.0 Nano is the speech model both apps offer: 64 of the bench's
+  104 recordings against Parakeet's 57, more place names taken. Parakeet
+  stays a choice in Settings › Dictation, and is offered where it alone (25
+  languages against 14) knows the language dictation listens in. A download
+  or a pick settles it; whoever downloaded Parakeet keeps it. Nik chose the
+  default before it was measured on an iPhone. Open: Apple's recogniser has
+  none of the 16 languages only Parakeet reads, so the offer is Cohere today.
+  Rejected: Whisper large-v3-turbo (59, six times as slow), the best of three
+  readings, an offer that reads the device's language apart from dictation's.
 - **A closed field sends no more words** (2026-12-23, #518). A field that goes
   drops what was said into it and not sent yet, also while it is still read:
   on the Mac, words left behind in Ask opened the editor over the search.

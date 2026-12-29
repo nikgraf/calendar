@@ -88,10 +88,10 @@ const NotificationSettingsContext = createContext<NotificationSettingsValue | nu
 
 /**
  * The notification settings' editors, held above the Settings pages. The
- * birthday settings are edited on two pages (Notifications, and Remind
- * Me pushed over it); each editor sends its own last value as the whole
- * struct, so two of them would overwrite each other's changes. One shared
- * editor per setting keeps them in step.
+ * birthday settings are edited on two pages (Birthdays, and Notifications
+ * in the Alerts lesson, which also summarises them); each editor sends
+ * its own last value as the whole struct, so two of them would overwrite
+ * each other's changes. One shared editor per setting keeps them in step.
  */
 export function NotificationSettingsProvider({ children }: { children: ReactNode }) {
   const { setBirthdayReminderSettings, setEventNotificationSettings, setTaskNotificationSettings } =

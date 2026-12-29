@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { lessonOffer, parakeetCopy, readParakeetChoice } from './parakeetModel.ts';
+import {
+  lessonOffer,
+  parakeetCopy,
+  readParakeetChoice,
+  recogniserFor,
+  SPEECH_MODEL_LANGUAGES,
+  speechModelGap,
+  speechModelKnows,
+  speechModelLanguages,
+} from './parakeetModel.ts';
 
 const ASSISTANT_BYTES = 833_592_288;
 const absent = { files: { kind: 'absent' }, on: true } as const;
@@ -124,6 +133,22 @@ describe('parakeetCopy', () => {
       line: 'On this Mac · 711 MB',
     });
   });
+
+  it('offers Cohere’s own download where it is the one that reads', () => {
+    expect(
+      parakeetCopy(
+        { kind: 'absent' },
+        { device: 'iPhone', network: undefined, recogniser: 'cohere' },
+      ).action,
+    ).toEqual({ kind: 'download', label: 'Download Speech Model (609 MB)' });
+    expect(
+      lessonOffer(
+        undefined,
+        { files: { kind: 'absent' }, on: true, recogniser: 'cohere' },
+        { assistantBytes: ASSISTANT_BYTES, device: 'iPhone' },
+      )?.action,
+    ).toEqual({ kind: 'parakeet', label: 'Download Speech Model (609 MB)' });
+  });
 });
 
 describe('readParakeetChoice', () => {
@@ -134,5 +159,73 @@ describe('readParakeetChoice', () => {
       on: false,
     });
     expect(readParakeetChoice({ download: 'anything', on: 'yes' })).toEqual({ on: true });
+    expect(readParakeetChoice({ on: true, recogniser: 'cohere' })).toEqual({
+      on: true,
+      recogniser: 'cohere',
+    });
+    expect(readParakeetChoice({ on: false, recogniser: 'parakeet' })).toEqual({
+      on: false,
+      recogniser: 'parakeet',
+    });
+    expect(readParakeetChoice({ on: true, recogniser: 'another' })).toEqual({ on: true });
+  });
+});
+
+describe('the recognisers’ languages', () => {
+  const names: Record<string, string> = {
+    de: 'German',
+    en: 'English',
+    sv: 'Swedish',
+    tr: 'Turkish',
+  };
+  const name = (language: string) => names[language] ?? language;
+
+  it('lists 14 for Cohere and 25 for Parakeet, nine of them shared', () => {
+    expect(SPEECH_MODEL_LANGUAGES.cohere).toHaveLength(14);
+    expect(SPEECH_MODEL_LANGUAGES.parakeet).toHaveLength(25);
+    const shared = SPEECH_MODEL_LANGUAGES.cohere.filter((language) =>
+      SPEECH_MODEL_LANGUAGES.parakeet.includes(language),
+    );
+    expect(shared).toEqual(['de', 'el', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt']);
+  });
+
+  it('knows a language by its locale, whatever the region or the case', () => {
+    expect(speechModelKnows('cohere', 'de-AT')).toBe(true);
+    expect(speechModelKnows('cohere', 'zh_Hans_CN')).toBe(true);
+    expect(speechModelKnows('parakeet', 'SV-se')).toBe(true);
+    expect(speechModelKnows('cohere', 'sv-SE')).toBe(false);
+    expect(speechModelKnows('parakeet', 'ja-JP')).toBe(false);
+  });
+
+  it('offers Parakeet only where it knows the language and Cohere does not', () => {
+    expect(recogniserFor(undefined)).toBe('cohere');
+    expect(recogniserFor('en-GB')).toBe('cohere');
+    expect(recogniserFor('ko-KR')).toBe('cohere');
+    expect(recogniserFor('tr-TR')).toBe('cohere');
+    for (const language of SPEECH_MODEL_LANGUAGES.parakeet) {
+      expect(recogniserFor(language), language).toBe(
+        SPEECH_MODEL_LANGUAGES.cohere.includes(language) ? 'cohere' : 'parakeet',
+      );
+    }
+  });
+
+  it('names them in the alphabet’s order', () => {
+    expect(speechModelLanguages('cohere', (language) => names[language] ?? 'Zulu')).toMatch(
+      /^English, German, Zulu, /,
+    );
+  });
+
+  it('says so where the one that reads does not know the language listened in', () => {
+    expect(speechModelGap('cohere', 'de-AT', name)).toBeUndefined();
+    expect(speechModelGap('cohere', 'sv-SE', name)).toBe(
+      'Cohere does not know Swedish: Apple’s words go as they are. Parakeet knows it.',
+    );
+    expect(speechModelGap('parakeet', 'tr-TR', name)).toBe(
+      'Parakeet does not know Turkish: Apple’s words go as they are.',
+    );
+    // A build with Parakeet alone has no other to name.
+    expect(speechModelGap(undefined, 'ja-JP', (language) => language)).toBe(
+      'Parakeet does not know ja: Apple’s words go as they are.',
+    );
   });
 });

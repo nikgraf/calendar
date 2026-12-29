@@ -52,7 +52,7 @@ import {
   lessonModelCopy,
   lessonOffer,
   type ModelStatus,
-  PARAKEET_BYTES,
+  speechModelBytes,
   PUBLISHED_MODEL,
   tunedReader,
 } from '@calendar/ai';
@@ -704,7 +704,13 @@ function LessonFrame({
       }
       explain={
         copy !== undefined && 'explain' in copy && copy.explain === true ? (
-          <AssistantFlow compact sizes={{ phrases: assistantBytes, speech: PARAKEET_BYTES }} />
+          <AssistantFlow
+            compact
+            sizes={{
+              phrases: assistantBytes,
+              speech: speechModelBytes(parakeetState.recogniser),
+            }}
+          />
         ) : undefined
       }
       id={id}

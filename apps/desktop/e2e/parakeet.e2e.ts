@@ -3,10 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp } from './harness.ts';
 
 /**
- * Parakeet on the Mac under `parakeet: 'fixture'` (CALENDAR_PARAKEET=fixture):
- * its state in main's memory, a download that is done at once and nothing
- * loaded. What dictation reads with it is the helper's (ParakeetBridge.swift);
- * here, what Settings › Dictation and the Create lesson offer and do.
+ * The speech model on the Mac under `parakeet: 'fixture'`
+ * (CALENDAR_PARAKEET=fixture): its state in main's memory, a download that
+ * is done at once and nothing loaded, Cohere the one offered. What
+ * dictation reads with it is the helper's (ParakeetBridge.swift); here,
+ * what Settings › Dictation and the Create lesson offer and do.
  */
 
 /** An account already there: no setup, the Getting started card at once. */
@@ -47,7 +48,7 @@ const manifest = JSON.stringify({
   version: 'e2e-1',
 });
 
-describe('Settings › Dictation › Read With Parakeet', () => {
+describe('Settings › Dictation › Speech Model', () => {
   let app: App;
 
   beforeAll(async () => {
@@ -70,12 +71,12 @@ describe('Settings › Dictation › Read With Parakeet', () => {
       'Not on this Mac yet. It is a one-time download.',
     );
     expect(await settings.evaluate(($) => $.text('[data-testid="parakeet-action"]'))).toBe(
-      'Download Speech Model (712 MB)',
+      'Download Speech Model (609 MB)',
     );
 
     await settings.clickTestId('parakeet-action');
     await settings.waitUntil(
-      ($) => $.text('[data-testid="parakeet-status"]') === 'On this Mac · 712 MB',
+      ($) => $.text('[data-testid="parakeet-status"]') === 'On this Mac · 609 MB',
     );
     expect(await settings.evaluate(($) => $.has('[data-testid="parakeet-action"]'))).toBe(false);
 
@@ -85,7 +86,7 @@ describe('Settings › Dictation › Read With Parakeet', () => {
       ($) => !$.el<HTMLInputElement>('[data-testid="read-with-parakeet"]')!.checked,
     );
     expect(await settings.evaluate(($) => $.text('[data-testid="parakeet-status"]'))).toBe(
-      'On this Mac · 712 MB',
+      'On this Mac · 609 MB',
     );
 
     // Deleted while off: the download is offered again, and the switch stays off.
@@ -93,7 +94,7 @@ describe('Settings › Dictation › Read With Parakeet', () => {
     const remove = await settings.locate('[data-testid="parakeet-delete"]');
     await settings.click(remove.x, remove.y);
     await settings.waitUntil(
-      ($) => $.text('[data-testid="parakeet-action"]') === 'Download Speech Model (712 MB)',
+      ($) => $.text('[data-testid="parakeet-action"]') === 'Download Speech Model (609 MB)',
     );
     await settings.mouse('mousePressed', remove.x, remove.y, 2);
     await settings.mouse('mouseReleased', remove.x, remove.y, 2);
@@ -106,6 +107,94 @@ describe('Settings › Dictation › Read With Parakeet', () => {
         ($) => $.el<HTMLInputElement>('[data-testid="read-with-parakeet"]')!.checked,
       ),
     ).toBe(false);
+  });
+});
+
+describe('Settings › Dictation › Model', () => {
+  let app: App;
+
+  beforeAll(async () => {
+    app = await launchApp(seed, { parakeet: 'fixture' });
+  });
+
+  afterAll(async () => {
+    await app?.stop();
+  });
+
+  it('reads with Cohere until Parakeet is picked, lists both models’ languages, and keeps each one’s files', async () => {
+    const settings = await app.openSettings('dictation');
+    const model = '[data-testid="speech-model-select"]';
+    const reads = () =>
+      settings.evaluate(($) =>
+        $.el('[data-testid="read-with-parakeet"]')?.getAttribute('aria-label'),
+      );
+    await settings.waitUntil(($, select: string) => $.value(select) === 'cohere', model);
+    expect(await reads()).toBe('Read with Cohere');
+    expect(
+      await settings.evaluate(
+        ($, select: string) => $.all(`${select} option`).map((option) => option.textContent),
+        model,
+      ),
+    ).toEqual(['Cohere — 14 languages, 609 MB', 'Parakeet — 25 languages, 712 MB']);
+    expect(
+      await settings.evaluate(($) => $.text('[data-testid="speech-model-languages-cohere"]')),
+    ).toBe(
+      'Cohere: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, Vietnamese.',
+    );
+    expect(
+      await settings.evaluate(($) => $.text('[data-testid="speech-model-languages-parakeet"]')),
+    ).toBe(
+      'Parakeet: Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Ukrainian.',
+    );
+    // English is listened in, and both know it.
+    expect(await settings.evaluate(($) => $.has('[data-testid="speech-model-gap"]'))).toBe(false);
+
+    // Swedish is picked to listen in (in the calendar window: the fixture's
+    // recogniser does not list it), and nobody chose a model: Parakeet, which
+    // alone knows it, is the one offered, and Cohere again without it.
+    await app.cdp.evaluate(() => localStorage.setItem('dictation.language', 'sv-SE'));
+    await settings.waitUntil(($, select: string) => $.value(select) === 'parakeet', model);
+    expect(await reads()).toBe('Read with Parakeet');
+    expect(await settings.evaluate(($) => $.text('[data-testid="parakeet-action"]'))).toBe(
+      'Download Speech Model (712 MB)',
+    );
+    expect(await settings.evaluate(($) => $.has('[data-testid="speech-model-gap"]'))).toBe(false);
+    await app.cdp.evaluate(() => localStorage.removeItem('dictation.language'));
+    await settings.waitUntil(($, select: string) => $.value(select) === 'cohere', model);
+
+    await settings.clickTestId('parakeet-action');
+    await settings.waitUntil(
+      ($) => $.text('[data-testid="parakeet-status"]') === 'On this Mac · 609 MB',
+    );
+
+    // Downloaded, so chosen: Swedish no longer moves it. Cohere does not
+    // know it, and the page says who does.
+    await app.cdp.evaluate(() => localStorage.setItem('dictation.language', 'sv-SE'));
+    await settings.waitUntil(
+      ($) =>
+        $.text('[data-testid="speech-model-gap"]') ===
+        'Cohere does not know Swedish: Apple’s words go as they are. Parakeet knows it.',
+    );
+    expect(await settings.evaluate(($, select: string) => $.value(select), model)).toBe('cohere');
+    await app.cdp.evaluate(() => localStorage.removeItem('dictation.language'));
+    await settings.waitUntil(($) => !$.has('[data-testid="speech-model-gap"]'));
+
+    // Parakeet is its own download: offered, not started.
+    await settings.evaluate(($, select: string) => $.setValue(select, 'parakeet'), model);
+    await settings.waitUntil(
+      ($) => $.text('[data-testid="parakeet-action"]') === 'Download Speech Model (712 MB)',
+    );
+    expect(await reads()).toBe('Read with Parakeet');
+    expect(await settings.evaluate(($) => $.text('[data-testid="parakeet-status"]'))).toBe(
+      'Not on this Mac yet. It is a one-time download.',
+    );
+
+    // Back: Cohere's files never left.
+    await settings.evaluate(($, select: string) => $.setValue(select, 'cohere'), model);
+    await settings.waitUntil(
+      ($) => $.text('[data-testid="parakeet-status"]') === 'On this Mac · 609 MB',
+    );
+    expect(await reads()).toBe('Read with Cohere');
   });
 });
 
@@ -136,7 +225,7 @@ describe('Settings › AI Model explains the Assistant', () => {
 
     await settings.clickTestId('assistant-model-speech-action');
     await settings.waitUntil(
-      ($) => $.text('[data-testid="assistant-model-speech-status"]') === 'On this Mac · 712 MB',
+      ($) => $.text('[data-testid="assistant-model-speech-status"]') === 'On this Mac · 609 MB',
     );
     expect(
       await settings.evaluate(($) => $.has('[data-testid="assistant-model-speech-action"]')),
@@ -167,7 +256,7 @@ describe('the Create lesson offers Parakeet beside the Assistant’s model', () 
     await cdp.waitUntil(($) => $.el('[data-testid="lesson-banner"]')?.dataset.lesson === 'create');
     await cdp.waitUntil(($) => $.text('[data-testid="lesson-model-action"]') === 'Download Models');
     expect(await cdp.evaluate(($) => $.text('[data-testid="lesson-banner-note"]'))).toBe(
-      'The Assistant reads what you say only with models on this Mac, never with an AI in the cloud. They are a one-time download of 1.5 GB. Until then, try the demo below.',
+      'The Assistant reads what you say only with models on this Mac, never with an AI in the cloud. They are a one-time download of 1.4 GB. Until then, try the demo below.',
     );
     expect(await cdp.evaluate(($) => $.text('[data-testid="lesson-model-decline"]'))).toBe(
       'Download Only Phrases Model',
