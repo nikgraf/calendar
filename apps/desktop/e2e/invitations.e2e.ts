@@ -362,12 +362,12 @@ describe('A double click on an invitation’s answer', () => {
     // A click of its own answers it.
     await cdp.click(at.x, at.y);
     await expect.poll(() => answerTo('evt-second')).toBe('accepted');
+    // Off the list too, so the next test's row has stopped moving.
+    await cdp.waitUntil(($, selector) => !$.has(selector), row('evt-second'));
   });
 
   it('leaves what comes up under it in the open event alone', { retry: 0 }, async () => {
     const { cdp } = app;
-    // The answered ones are off the list, so this one has stopped moving.
-    await cdp.waitUntil(($, selector) => $.count(`${selector} li`) === 1, RAIL);
     const show = await cdp.locate(`${row('evt-weekly')} [data-testid="invitation-show"]`);
     await cdp.click(show.x, show.y);
     const at = await cdp.locate('[data-testid="inspector-rsvp-declined"]');
@@ -380,7 +380,7 @@ describe('A double click on an invitation’s answer', () => {
     await cdp.mouse('mouseReleased', at.x, at.y, 2);
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(await picked()).toBe('This event');
-    expect(await answerTo('evt-weekly')).toBe('declined');
+    await expect.poll(() => answerTo('evt-weekly')).toBe('declined');
     // The scope's last choice is where Decline was: a click of its own picks it.
     await cdp.click(at.x, at.y);
     await expect.poll(picked).toBe('All events');
