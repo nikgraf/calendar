@@ -62,7 +62,7 @@ export function AppleCalendarSection() {
           {lists.length > 0 ? `: ${lists.map((calendar) => calendar.summary).join(', ')}` : ''}
         </p>
       ) : null}
-      {/* Once System Settings allows it, a sync connects it without another ask. */}
+      {/* An account that lost its access: a sync connects it again once it is back, without an ask. */}
       {connected || ask.error === null ? null : (
         <p className="mt-2 text-sm text-danger">{ask.error}</p>
       )}

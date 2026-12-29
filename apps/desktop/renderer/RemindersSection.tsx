@@ -63,7 +63,7 @@ export function RemindersSection() {
           {lists.length > 0 ? `: ${lists.map((list) => list.title).join(', ')}` : ''}
         </p>
       ) : null}
-      {/* Once System Settings allows it, a sync connects it without another ask. */}
+      {/* An account that lost its access: a sync connects it again once it is back, without an ask. */}
       {connected || ask.error === null ? null : (
         <p className="mt-2 text-sm text-danger">{ask.error}</p>
       )}

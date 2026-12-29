@@ -377,6 +377,25 @@ describe('time zones: the settings section', () => {
     );
     await app.closeSettings();
   });
+});
+
+describe('time zones: two others stored', () => {
+  let app: App;
+
+  beforeAll(async () => {
+    app = await launchApp({
+      accounts: [account],
+      calendars: [calendar],
+      deviceSettings: {
+        timeZones: { primary: 'device', zones: ['device', 'Pacific/Honolulu', 'UTC'] },
+      },
+      events: [],
+    });
+  });
+
+  afterAll(async () => {
+    await app?.stop();
+  });
 
   it(
     'a double click on Remove takes that zone, not the next one that moves up',
@@ -399,7 +418,6 @@ describe('time zones: the settings section', () => {
       await expect
         .poll(stored, { timeout: 10_000 })
         .toEqual({ primary: 'device', zones: ['device'] });
-      await app.closeSettings();
     },
   );
 });
