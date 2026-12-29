@@ -96,11 +96,13 @@ const besideEvent = (
 ) =>
   EventRecord.make({
     accountId: 'acc-e2e',
+    // The declined one has a call, which draws an icon in a block.
     ...(declined
       ? {
           attendees: [
             Attendee.make({ email: 'e2e@example.com', isSelf: true, responseStatus: 'declined' }),
           ],
+          hangoutLink: 'https://meet.example.com/vendor-fair',
         }
       : {}),
     calendarId: 'cal-work',
@@ -588,9 +590,13 @@ describe('a crowded day', () => {
       expect(day.right - declined.right).toBeLessThanOrEqual(4);
       expect(early.left - day.left).toBeLessThanOrEqual(2);
       expect(early.right).toBeLessThanOrEqual(declined.left);
-      // Its title alone; the event beside it says its time too.
+      // Its title alone, without the icon of an event with a call; the
+      // event beside it says its time too.
       const words = ($: PageKit, selector: string) => $.el(selector)?.textContent ?? '';
+      const icons = ($: PageKit, selector: string) =>
+        $.el(selector)?.querySelectorAll('svg').length ?? -1;
       expect(await cdp.evaluate(words, block('next-declined'))).toBe('Vendor fair');
+      expect(await cdp.evaluate(icons, block('next-declined'))).toBe(0);
       expect(await cdp.evaluate(words, block('next-early'))).toMatch(/^Breakfast briefing.+–/);
     } finally {
       await cdp.clickTestId('today');

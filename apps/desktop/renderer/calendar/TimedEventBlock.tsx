@@ -301,7 +301,7 @@ function BlockText({
   endUtc: number;
   look: ReturnType<typeof eventLook>;
   secondaryZones: ReadonlyArray<string>;
-  /** In the slim column: the title alone. */
+  /** In the slim column: the title alone, without the time, the zones or the icons. */
   slim: boolean;
   startUtc: number;
   timeZone: string;
@@ -336,8 +336,12 @@ function BlockText({
           ) : null}
           {title}
         </span>
-        {look.repeats ? <RepeatIcon className="mt-[3px] shrink-0 opacity-70" size={10} /> : null}
-        {look.hasMeeting ? <VideoIcon className="mt-[3px] shrink-0 opacity-70" size={10} /> : null}
+        {look.repeats && !slim ? (
+          <RepeatIcon className="mt-[3px] shrink-0 opacity-70" size={10} />
+        ) : null}
+        {look.hasMeeting && !slim ? (
+          <VideoIcon className="mt-[3px] shrink-0 opacity-70" size={10} />
+        ) : null}
       </p>
       {compact ? null : (
         <p className="w-full truncate text-[10px] opacity-80">

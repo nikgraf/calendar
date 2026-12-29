@@ -681,7 +681,7 @@ describe('layoutDayColumn', () => {
       expect(points(narrow, 'review', MAC_WEEK)).toEqual([134, 6]);
     });
 
-    it('lays the events the user attends out in the rest, as in a narrower column', () => {
+    it('moves the events beside it over, three abreast while each keeps a title', () => {
       const day = [
         declined('fair', '09:00', '12:00'),
         at('a', '09:00', '10:00'),
@@ -695,26 +695,105 @@ describe('layoutDayColumn', () => {
       expect(points(placed, 'c', PHONE_DAY)).toEqual([159, 79]);
       // Nothing declined runs beside it.
       expect(byId(placed).later).toMatchObject({ left: 0, width: 1 });
-      // A fourth leaves no title's width in the rest: the events overlap there.
-      const crowded = layoutDayColumn([...day, at('d', '09:30', '10:30')], PHONE_DAY);
-      expect(byId(crowded).d).toMatchObject({ kind: 'block', layer: 1 });
-      expect(points(crowded, 'd', PHONE_DAY)[0]! + points(crowded, 'd', PHONE_DAY)[1]!).toBe(238);
     });
 
-    it('keeps a declined event out of the rails, and the rails clear of it', () => {
+    it('is a line where the slim column would leave the events beside it no title', () => {
+      // Four abreast have 85 points each on an iPhone's day; less three tenths, under 68.
+      const four = layoutDayColumn(
+        [
+          declined('fair', '09:00', '12:00'),
+          at('a', '09:00', '10:00'),
+          at('b', '09:00', '10:00'),
+          at('c', '09:00', '10:00'),
+          at('d', '09:30', '10:30'),
+        ],
+        PHONE_DAY,
+      );
+      expect(byId(four).fair).toMatchObject({ kind: 'stripe' });
+      expect(points(four, 'fair', PHONE_DAY)).toEqual([334, 6]);
+      for (const id of ['a', 'b', 'c', 'd']) {
+        expect(byId(four)[id]).toMatchObject({ kind: 'block', layer: 0 });
+        expect(byId(four)[id]!.width * PHONE_DAY).toBeCloseTo(83.5);
+      }
+      // Two abreast in the Mac's week: 70 points each, and 49 beside a slim column.
+      const two = layoutDayColumn(
+        [
+          declined('demo', '14:00', '15:00'),
+          at('workshop', '14:00', '15:00'),
+          at('review', '14:00', '15:00'),
+        ],
+        MAC_WEEK,
+      );
+      expect(byId(two).demo).toMatchObject({ kind: 'stripe' });
+      expect(points(two, 'workshop', MAC_WEEK)).toEqual([0, 67]);
+      expect(points(two, 'review', MAC_WEEK)).toEqual([67, 67]);
+    });
+
+    it('leaves an event alone that already ends short of the slim column', () => {
+      // The standup halves the conference; the declined hour finds room beside it.
+      const day = [
+        at('conference', '09:00', '17:00'),
+        at('standup', '10:00', '11:00'),
+        declined('sync', '14:00', '15:00'),
+      ];
+      const phone = layoutDayColumn(day, PHONE_DAY);
+      expect(points(phone, 'conference', PHONE_DAY)).toEqual([0, 170]);
+      expect(points(phone, 'standup', PHONE_DAY)).toEqual([170, 170]);
+      expect(points(phone, 'sync', PHONE_DAY)).toEqual([238, 102]);
+      expect(byId(phone).sync).toMatchObject({ kind: 'block', slim: true });
+      // And no narrower column makes the conference a rail for it.
+      const mac = layoutDayColumn(day, MAC_WEEK, 45);
+      expect(byId(mac).conference).toMatchObject({ kind: 'block' });
+      expect(points(mac, 'conference', MAC_WEEK)).toEqual([0, 70]);
+    });
+
+    it('moves only the events beside it and those to their left, not the rest of their cluster', () => {
+      const placed = layoutDayColumn(
+        [
+          at('early', '09:00', '12:00'),
+          at('other', '09:00', '10:00'),
+          at('late', '11:00', '13:00'),
+          declined('sync', '12:30', '13:00'),
+        ],
+        PHONE_DAY,
+      );
+      // `late` stands in the slim column's way, and `early` to its left.
+      expect(points(placed, 'early', PHONE_DAY)).toEqual([0, 119]);
+      expect(points(placed, 'late', PHONE_DAY)).toEqual([119, 119]);
+      // `other` is to the right of `early` and over before the declined event starts.
+      expect(points(placed, 'other', PHONE_DAY)).toEqual([170, 170]);
+      expect(points(placed, 'sync', PHONE_DAY)).toEqual([238, 102]);
+    });
+
+    it('takes a declined event without a length as beside the event that starts with it', () => {
+      const placed = layoutDayColumn(
+        [declined('ping', '09:00', '09:00'), at('standup', '09:00', '10:00')],
+        PHONE_DAY,
+      );
+      expect(byId(placed).ping).toMatchObject({ kind: 'block', slim: true });
+      expect(points(placed, 'ping', PHONE_DAY)).toEqual([238, 102]);
+      expect(points(placed, 'standup', PHONE_DAY)).toEqual([0, 238]);
+    });
+
+    it('keeps a declined event out of the rails, and every block clear of it', () => {
       const placed = layoutDayColumn(
         [...CROWDED, declined('fair', '09:00', '18:00')],
         PHONE_DAY,
         45,
       );
-      expect(byId(placed).fair).toMatchObject({ kind: 'block', slim: true });
-      expect(points(placed, 'fair', PHONE_DAY)).toEqual([238, 102]);
+      // The day is too crowded for a slim column: a line at the right edge.
+      expect(byId(placed).fair).toMatchObject({ kind: 'stripe' });
+      expect(byId(placed).fair?.head).toBeUndefined();
+      expect(points(placed, 'fair', PHONE_DAY)).toEqual([334, 6]);
+      const edge = 334 / PHONE_DAY + 1e-9;
       for (const entry of placed.filter((other) => other.id !== 'fair')) {
-        expect(entry.left + entry.width).toBeLessThanOrEqual(0.7 + 1e-9);
+        expect(entry.left + entry.width).toBeLessThanOrEqual(edge);
         if (entry.head) {
-          expect(entry.head.left + entry.head.width).toBeLessThanOrEqual(0.7 + 1e-9);
+          expect(entry.head.left + entry.head.width).toBeLessThanOrEqual(edge);
         }
       }
+      // The long events are rails as without it.
+      expect(byId(placed).workshops).toMatchObject({ kind: 'rail' });
     });
 
     it('lays a column not measured yet out with the slim column at three tenths', () => {
