@@ -7,6 +7,7 @@ import {
   overlapLine,
 } from '@calendar/core';
 import { Button } from '../../ui/Button.tsx';
+import { firstClick } from '../../ui/firstClick.ts';
 import { EnvelopeIcon } from '../../ui/icons.tsx';
 
 /**
@@ -15,7 +16,8 @@ import { EnvelopeIcon } from '../../ui/icons.tsx';
  * Decline beside it (an Apple calendar's: "Answer in Calendar", which
  * opens it in Calendar.app). A click on one shows its day in the grid with it in
  * the inspector, so the rest of the day can be checked before answering.
- * An answered one leaves the list; nothing is drawn while none waits.
+ * An answered one leaves the list, and the next comes up under the
+ * pointer: a double click answers one. Nothing is drawn while none waits.
  */
 export function InvitationsSection({
   onShow,
@@ -69,7 +71,7 @@ export function InvitationsSection({
                       data-testid={`invitation-${option.value}`}
                       disabled={busy}
                       key={option.value}
-                      onClick={() => void answer(invitation, option.value)}
+                      onClick={firstClick(() => void answer(invitation, option.value))}
                       size="sm"
                       variant={option.value === 'accepted' ? 'primary' : 'secondary'}
                     >
@@ -83,12 +85,13 @@ export function InvitationsSection({
                 <Button
                   className="mt-2 w-full"
                   data-testid="invitation-open-calendar"
-                  onClick={() =>
-                    void window.calendarBridge.appleCalendarOpen(
-                      invitation.answerEventId,
-                      invitation.event.originalStartUtc,
-                    )
-                  }
+                  onClick={firstClick(
+                    () =>
+                      void window.calendarBridge.appleCalendarOpen(
+                        invitation.answerEventId,
+                        invitation.event.originalStartUtc,
+                      ),
+                  )}
                   size="sm"
                 >
                   Answer in Calendar

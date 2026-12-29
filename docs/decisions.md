@@ -674,6 +674,11 @@ These choices still shape Maytide. For how they work, see the
   60 days. EventKit makes replies read-only, so use Apple's own interface
   instead of private APIs. Leave alerts to the system to avoid duplicates.
   The Mac link can open the first occurrence instead of the selected one.
+- **A double tap answers one invitation** (2026-12-28, #592). The next one
+  comes up in its place, and the second tap answered it unread. The answers
+  stay off for half a second once one is stored, as a tap on the iPhone does
+  not say that it is a second one; the Mac also ignores the second click, as
+  for conflicts (#576). Open: a slower double tap on the iPhone is two taps.
 - **Calendar mirrors** (2026-10-02, #103). Copy events one way. Read the
   destination to see which copies need changes instead of keeping a local
   mapping table. Another device can finish an interrupted run.
