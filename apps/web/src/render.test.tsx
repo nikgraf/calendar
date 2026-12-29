@@ -171,6 +171,8 @@ describe('built website', () => {
     expect(hero).toContain('href="/#download">iPhone details</a>');
     expect(section).toContain('Apple silicon');
     expect(section).toContain('macOS 27');
+    expect(section).toMatch(/Google sign-in[^.]*100 accounts/i);
+    expect(section).toContain('unverified app');
     expect(section).toContain('iPhone app is in private testing');
     expect(section).not.toContain('href="/#download"');
   });

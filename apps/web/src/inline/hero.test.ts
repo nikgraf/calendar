@@ -178,6 +178,23 @@ describe('homepage demo', () => {
     expect(page.animation.play).toHaveBeenCalledTimes(2);
   });
 
+  it('resumes at the loop start if the theme changes during the seek to zero', async () => {
+    const page = setup();
+    page.show(true);
+    await vi.waitFor(() => expect(page.video.paused).toBe(false));
+    page.video.readyState = 4;
+    page.video.currentTime = 5;
+    page.video.dispatchEvent(new Event('playing'));
+    page.video.seeking = true;
+    page.video.currentTime = 0;
+    page.video.readyState = 1;
+    page.dark();
+    await vi.waitFor(() => expect(page.video.src).toBe('blob:dark.mp4'));
+    page.video.seeking = false;
+    page.video.dispatchEvent(new Event('loadedmetadata'));
+    expect(page.video.currentTime).toBe(0);
+  });
+
   it('ignores a superseded download and honors a pause while loading', async () => {
     const page = setup();
     let finish!: (file: string) => void;

@@ -258,6 +258,10 @@ export function HomePage() {
               Requires a Mac with Apple silicon and macOS 27 or later. Unzip Maytide Beta and move
               it to Applications before opening it.
             </p>
+            <p className="m-0 text-on-primary/70">
+              Until Google verifies Maytide, Google sign-in is limited to 100 accounts in total. You
+              may see an “unverified app” warning when connecting Google.
+            </p>
             {!releases.iphone && (
               <p className="m-0 text-on-primary/70">
                 The iPhone app is in private testing. Its AI features require 8 GB of memory.

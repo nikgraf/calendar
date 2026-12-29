@@ -22,12 +22,15 @@
       return;
     }
     const hasFrame = video.readyState >= 2 && !video.seeking;
-    if (hasFrame) {
+    // Keep a seek's destination for a theme change even before the frame arrives.
+    if (hasFrame || video.seeking) {
       position = video.currentTime;
+    }
+    if (hasFrame) {
       video.dataset.frame = '';
     }
     for (const animation of animations) {
-      // During a loop seek, position can still name a much earlier pause.
+      // Hold the last drawn frame until the seek completes.
       if (hasFrame) {
         animation.currentTime = position * 1000;
       }
