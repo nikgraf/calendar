@@ -52,11 +52,9 @@ const KOLKATA_SERIES_START = localNoonWeeksBack(3);
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * The signed-in Google account the Maestro flows see when Metro runs
- * with EXPO_PUBLIC_CALENDAR_GOOGLE=fixture (CI does): one writable
- * calendar for the create-event flow, one task list for the task lane,
- * task-convert and navigation flows, one contact birthday for the
- * birthday flow, three contacts for the quick-add flow's guests. A
+ * With EXPO_PUBLIC_CALENDAR_GOOGLE=fixture the Maestro flows have two
+ * writable calendars (the mirror needs a destination), one task list,
+ * one contact birthday and three contacts for the quick-add guests. A
  * second account is listed but signed out, as an import leaves one: its
  * row makes the Settings root scroll, as it does for anyone with two
  * accounts (Back to such a root froze iOS 26 while it had a large title),

@@ -18,9 +18,8 @@ import { iosRemindersClient } from '../../remindersClient.ts';
 
 export const IOS_SETTINGS_PATH = 'Settings › Privacy & Security';
 /**
- * Re-reads of a permission status after a prompt was answered (~10 s in
- * all): iOS records the answer a moment after the alert closes, and a CI
- * runner has shown several seconds of "notDetermined" after "Allow".
+ * Retry a stale permission status after the prompt closes. A CI runner
+ * has shown several seconds of "notDetermined" after "Allow".
  */
 const STATUS_SETTLE_TRIES = 40;
 const STATUS_SETTLE_MS = 200;

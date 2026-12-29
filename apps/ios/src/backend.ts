@@ -95,10 +95,9 @@ const dbLayer = reposLayer.pipe(
   ),
 );
 
-// Metro inlines EXPO_PUBLIC_* at bundle time: with `fixture` (CI's Metro)
-// the Google wire is the in-process fake API with a signed-in fixture
-// account, so the Maestro flows exercise Google paths without a real
-// account. The fixture module is tiny and inert otherwise.
+// Metro inlines EXPO_PUBLIC_* at bundle time. CI's embedded bundle uses
+// `fixture` so Maestro can exercise Google paths with a signed-in fixture
+// account and the in-process fake API. The fixture is inert otherwise.
 const useGoogleFixture = process.env['EXPO_PUBLIC_CALENDAR_GOOGLE'] === 'fixture';
 
 // `live` (the nightly live suite's Metro): the real API signed in as the

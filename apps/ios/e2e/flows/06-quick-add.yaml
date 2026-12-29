@@ -5,13 +5,10 @@ tags:
 ---
 - runFlow: ../common/launch.yaml
 - runFlow: ../common/open-new-item.yaml
-# The Assistant's bar renders only after an async availability check
-# resolves, so wait for the marker the app emits either way before
-# deciding to skip — checking `quick-add-type` directly would race the
-# mount and report a silent pass on hardware that does have a model. Under
-# the fixture model (CI's bundle) the marker's id ends in `-fixture`.
-# Without a model the editor has fallen back to its form by then, and
-# there is nothing to say a phrase to.
+# Wait for the view switch before checking for Type. An earlier check
+# could skip the flow while the Assistant is still opening. Without a
+# model the editor falls back to the form. The fixture-only steps below
+# check the bar's separate `quick-add-state-fixture` marker.
 - extendedWaitUntil:
     visible:
       id: 'editor-view-(form|assistant)'

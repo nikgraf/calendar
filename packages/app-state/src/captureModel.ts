@@ -25,7 +25,7 @@ export type CaptureState =
   | { readonly kind: 'extracting' }
   | { readonly kind: 'idle' }
   | { readonly kind: 'reading' }
-  /** The Assistant's model is not on the device: the caller shows its notice. */
+  /** The selected model cannot answer. The caller shows its notice. */
   | { readonly kind: 'unavailable' }
   | {
       readonly kind: 'review';
@@ -65,11 +65,10 @@ export const captureMissingNote = (missing: CaptureMissing): string => {
 };
 
 /**
- * One capture, start to finish, as events: the phases while it runs, then
- * exactly one of `single` (open the editor directly), `review` (show the
- * list), `unavailable` (the Assistant's model is not here) or `error`.
- * Pure apart from the model and OCR calls, so it is the part under test;
- * the hook below only threads it into React state.
+ * A run reports its phases, then one outcome. A lone draft without a
+ * warning goes to `single`. Other successful reads send the drafts and
+ * any warning to `review`. A failed model readiness check gives
+ * `unavailable`. Other failures give `error`.
  */
 export const runCapture = async (
   {
@@ -156,9 +155,8 @@ export const markCaptureRowAdded = (state: CaptureState, id: string): CaptureSta
     : state;
 
 /**
- * The state behind the capture review (desktop CaptureDialog, iOS
- * CaptureSheet). A single extracted event never shows the list: it goes to
- * `onSingle`, and the caller opens its editor exactly as for quick-add.
+ * Both apps open captured events as one thread in the editor. The Mac
+ * shows progress and errors in CaptureDialog, the iPhone in CaptureBanner.
  */
 export const useCaptureModel = ({
   capture,
@@ -170,11 +168,9 @@ export const useCaptureModel = ({
   /** How a text is read: the Assistant's job set's `capture`. */
   readonly capture: CaptureJob;
   /**
-   * Takes several found events instead of the review list (both apps
-   * open them as one thread of drafts); without it the state goes to
-   * `review` and the caller shows the list. `missingNote` says why some
-   * events may be missing (`captureMissingNote`), where some may be;
-   * `notes` is the text they were read from, for each draft's notes.
+   * Receives several drafts or a single draft with a warning. Without
+   * this callback the drafts stay in the `review` state as rows.
+   * Each draft takes its notes from the source text (`notes`).
    */
   readonly onMany?:
     | ((

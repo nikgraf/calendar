@@ -4,7 +4,7 @@ tags:
   - ci
   - ci-bootstrap
 ---
-# CI installs a fresh EAS dev client, which opens on its launcher screen.
+# The live Google job installs a fresh EAS dev client on its launcher screen.
 # Point it at the runner's Metro through the development-client URL once;
 # afterwards the dev client reopens the last server by itself, so every
 # other flow can `launchApp` normally. expo-dev-menu's onboarding sheet,
