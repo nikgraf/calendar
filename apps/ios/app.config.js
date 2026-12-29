@@ -4,10 +4,10 @@
  * - production (`app.maytide`): TestFlight and the App Store. This is
  *   `app.json` as written, and the default — a release job that forgets
  *   `APP_VARIANT` can never ship the dev identity.
- * - development (`app.maytide.dev`): the dev client, for a device and
- *   for the simulator CI drives. Selected with `APP_VARIANT=development`,
- *   which the two development profiles in `eas.json`, the `start`/`ios`/
- *   `prebuild` scripts and the iOS e2e jobs set.
+ * - development (`app.maytide.dev`): the dev client on a device or
+ *   simulator and the standalone e2e simulator build. Their EAS profiles,
+ *   the `start`/`ios`/`prebuild` scripts and the iOS e2e jobs set
+ *   `APP_VARIANT=development`.
  *
  * Everything iOS keys on the bundle id (database, Keychain, permissions,
  * notifications) separates by itself. What must differ on top is what two
@@ -55,11 +55,10 @@ module.exports = ({ config }) => {
     // `expo-updates runtimeversion:resolve` — a full fingerprint of the
     // project — for every manifest request; on a small CI runner that
     // takes longer than the dev launcher's 10 s request timeout, so the
-    // dev client never loaded ("The request timed out"). The e2e jobs pin
-    // the version to the hash they already computed: the manifest is
-    // instant and still matches the EAS dev client built for that
-    // fingerprint. Set for Metro only, never while the fingerprint itself
-    // is computed — an explicit runtimeVersion would change it.
+    // dev client never loaded ("The request timed out"). The live Google
+    // job pins the version to the hash it already computed for the dev
+    // client. Set the pin only for Metro. An explicit runtimeVersion
+    // during fingerprinting would change the hash itself.
     runtimeVersion: process.env.EXPO_RUNTIME_VERSION_PIN || config.runtimeVersion,
     // e2e/ci/repack-app.sh sets E2E_REPACK: the repacked app runs with
     // expo-updates off, so the repack skips writing an `app.manifest` for

@@ -206,7 +206,7 @@ describe('reminders sync', () => {
         'rem-allday',
         'rem-far',
       ]);
-      // Undated: mirrored (for the future list view) but in no due window.
+      // An undated reminder is stored but falls outside every due-date window.
       const sql = yield* SqlClient;
       const undated = yield* sql`SELECT COUNT(*) AS n FROM tasks WHERE id = 'rem-undated'`.pipe(
         rowsOf(Schema.Struct({ n: Schema.Finite })),

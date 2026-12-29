@@ -3,9 +3,9 @@ name: A reminder converts to an event and back, then to a Google task and back
 tags:
   - ci
 ---
-# Needs the fixture Google account (Metro started with
-# EXPO_PUBLIC_CALENDAR_GOOGLE=fixture, as CI does) beside a connected
-# Reminders list. Without the fixture the flow is a no-op, like 07/08.
+# Run the conversions only with the fixture Google account
+# (EXPO_PUBLIC_CALENDAR_GOOGLE=fixture) and a connected Reminders list.
+# Flows 07 and 08 can also write to real accounts.
 # One reminder takes both paths of the editor's kind control: to an event
 # and back, and to a Google task and back. Google writes go
 # to the in-process fake API, so each converted item's create pushes and

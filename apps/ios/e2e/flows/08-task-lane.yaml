@@ -5,13 +5,11 @@ tags:
 ---
 - runFlow: ../common/launch.yaml
 - runFlow: ../common/open-new-event.yaml
-# The Event | Task toggle only exists in create mode.
+# Switch the new item to Task before filling in the form.
 - assertVisible:
     id: 'mode-task'
 - runFlow: ../common/switch-to-task.yaml
-# Saving needs a task list, which needs a signed-in account whose token
-# carries the tasks scope. Everywhere else the flow is a no-op rather
-# than a false failure — the same shape as 06/07.
+# The save and cleanup steps need a Google task list.
 - runFlow:
     when:
       visible:

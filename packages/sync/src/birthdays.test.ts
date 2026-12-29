@@ -1,12 +1,12 @@
 import { ContactsClient, makeFakeContactsClient } from '@calendar/contacts';
-import { Account, birthdaysInRange, GoogleBirthday } from '@calendar/core';
-import { AccountRepo, BirthdayRepo, reposLayer, runMigrations } from '@calendar/db';
+import { Account, birthdaysInRange, GoogleBirthday, GoogleContact } from '@calendar/core';
+import { AccountRepo, BirthdayRepo, ContactRepo, reposLayer, runMigrations } from '@calendar/db';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
-import { loadMergedBirthdays } from './birthdays.ts';
+import { loadBirthdayPeople, loadMergedBirthdays } from './birthdays.ts';
 import { DeviceContacts } from './deviceContacts.ts';
 
 const testLayer = (client: ContactsClient['Service']) =>
@@ -99,6 +99,60 @@ describe('loadMergedBirthdays', () => {
       yield* seed;
       const records = yield* loadMergedBirthdays;
       expect(records.map((record) => record.displayName)).toEqual(['Alice Example', 'Only Google']);
+    }).pipe(Effect.provide(testLayer(client)));
+  });
+});
+
+const googleContact = (displayName: string | undefined, id: string, isOther = false) =>
+  GoogleContact.make({
+    accountId: 'acc-1',
+    displayName,
+    email: `${id}@example.com`,
+    isOther,
+    resourceName: isOther ? `otherContacts/${id}` : `people/${id}`,
+  });
+
+describe('loadBirthdayPeople', () => {
+  it.effect('lists the contacts no address book gives a birthday, with where to add one', () => {
+    const { client } = makeFakeContactsClient({
+      birthdays: [{ contactId: 'DEF', day: 9, displayName: 'Only Device', month: 3 }],
+      contacts: [
+        { contactId: 'DEF', displayName: 'Only Device', email: 'device@example.com' },
+        { contactId: 'GHI', displayName: 'No Date', email: 'nodate@example.com' },
+        { contactId: 'GHI', displayName: 'No Date', email: 'nodate@work.example' },
+        { contactId: 'JKL', email: 'nameless@example.com' },
+      ],
+    });
+    return Effect.gen(function* () {
+      yield* seed;
+      yield* (yield* ContactRepo).upsertMany(
+        [
+          // Has a birthday (the seed's people/c1), under a second address too.
+          googleContact('Alice Example', 'c1'),
+          googleContact('Tom Brandt', 'c7'),
+          googleContact('no date', 'c8'),
+          googleContact('Mailed Once', 'o1', true),
+        ],
+        1,
+      );
+      const people = yield* loadBirthdayPeople;
+      expect(people.birthdays.map((record) => record.displayName)).toEqual([
+        'Alice Example',
+        'Only Google',
+        'Only Device',
+      ]);
+      expect(people.without.map((contact) => [contact.displayName, contact.id])).toEqual([
+        ['no date', 'google:acc-1:people/c8'],
+        ['Tom Brandt', 'google:acc-1:people/c7'],
+      ]);
+      expect(people.without[0]?.sources).toEqual([
+        {
+          accountEmail: 'nik@example.com',
+          source: 'google',
+          url: 'https://contacts.google.com/person/c8?authuser=nik%40example.com',
+        },
+        { source: 'device' },
+      ]);
     }).pipe(Effect.provide(testLayer(client)));
   });
 });

@@ -167,9 +167,9 @@ const holds = (haystack: string | undefined, needle: string): boolean =>
   haystack !== undefined && foldFilterText(haystack).includes(foldFilterText(needle));
 
 /**
- * The event answers every filter of the query (its words are matched
- * apart, `eventMatchesSearch`). Calendars pick events, lists pick tasks:
- * with only lists set, no event matches. Location is looked for in the
+ * The event answers every filter of the query. `TextIndex.match` handles
+ * the words separately. Calendars pick events and lists pick tasks.
+ * With only lists set, no event matches. Location is looked for in the
  * place text and the picked place's name; each person must be a guest's
  * name or address, or the organizer's.
  */

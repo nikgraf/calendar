@@ -86,7 +86,14 @@ export function SuggestionList<T>({
             }
           }}
           onMouseDown={(mouseEvent) => mouseEvent.preventDefault()}
-          onMouseEnter={() => setHighlight(index)}
+          // Only a mouse that moves: a row also slides under a resting one, as
+          // the arrows scroll the list or it opens there, and would take the
+          // highlight from the keyboard. A move is not sent for that, an enter is.
+          onMouseMove={() => {
+            if (index !== highlight) {
+              setHighlight(index);
+            }
+          }}
           role="option"
           type="button"
         >

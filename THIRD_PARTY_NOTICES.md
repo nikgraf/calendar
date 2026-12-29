@@ -8,7 +8,7 @@ Settings › Acknowledgements; Mac: Maytide › About Maytide).
 
 ## Parakeet Ultra
 
-By moondream. The speech recogniser dictation reads each phrase with (Settings › Dictation). <https://huggingface.co/moondream/parakeet-ultra>
+By moondream. The speech recogniser dictation reads each phrase with while Read With Parakeet is on (Settings › Dictation). <https://huggingface.co/moondream/parakeet-ultra>
 
 Changes: Post-trained by moondream from NVIDIA’s Parakeet TDT 0.6B v3; converted to Core ML by FluidInference (FluidInference/parakeet-ultra-coreml).
 
@@ -22,15 +22,23 @@ Licence: Creative Commons Attribution 4.0 (CC-BY-4.0), <https://creativecommons.
 
 ## Parakeet TDT-CTC 110M
 
-By NVIDIA. Listens for the names of the people and places in your calendar and contacts while Parakeet reads. <https://huggingface.co/nvidia/parakeet-tdt_ctc-110m>
+By NVIDIA. Listens for the names of the people and places in your calendar and contacts while the speech model reads. <https://huggingface.co/nvidia/parakeet-tdt_ctc-110m>
 
 Changes: Converted to Core ML by FluidInference (FluidInference/parakeet-ctc-110m-coreml).
 
 Licence: Creative Commons Attribution 4.0 (CC-BY-4.0), <https://creativecommons.org/licenses/by/4.0/>
 
+## Cohere Transcribe 2.0 Nano
+
+By Cohere. The speech recogniser dictation reads each phrase with while Read With Cohere is on (Settings › Dictation). <https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano>
+
+Changes: Converted to Core ML by FluidInference (FluidInference/cohere-transcribe-2.0-nano-coreml).
+
+Licence: Apache License 2.0 (Apache-2.0), <https://www.apache.org/licenses/LICENSE-2.0>
+
 ## FluidAudio
 
-By FluidInference. Runs Parakeet on the device’s Neural Engine. <https://github.com/FluidInference/FluidAudio>
+By FluidInference. Runs the speech recognisers on the device’s Neural Engine. <https://github.com/FluidInference/FluidAudio>
 
 Licence: Apache License 2.0 (Apache-2.0), <https://www.apache.org/licenses/LICENSE-2.0>
 

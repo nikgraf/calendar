@@ -7,7 +7,7 @@ import {
 import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import { TestClock } from 'effect/testing';
-import { BIRTHDAYS_KEY } from '@calendar/db/keys';
+import { BIRTHDAYS_KEY, CONTACTS_KEY } from '@calendar/db/keys';
 import { layer as reactivityLayer, Reactivity } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
 import { DeviceContacts } from './deviceContacts.ts';
@@ -163,6 +163,56 @@ describe('DeviceContacts', () => {
       ),
     );
   });
+
+  it.effect(
+    'a contact added, renamed or deleted without a birthday invalidates the contacts key',
+    () => {
+      const { client, state } = makeFakeContactsClient({ contacts: [alice] });
+      return Effect.gen(function* () {
+        const contacts = yield* DeviceContacts;
+        const reactivity = yield* Reactivity;
+        const invalidated = { birthdays: 0, contacts: 0 };
+        reactivity.registerUnsafe([BIRTHDAYS_KEY], () => {
+          invalidated.birthdays += 1;
+        });
+        reactivity.registerUnsafe([CONTACTS_KEY], () => {
+          invalidated.contacts += 1;
+        });
+        const names = Effect.map(contacts.people, (people) =>
+          people.map((person) => person.displayName),
+        );
+        expect(yield* names).toEqual(['Alice']);
+        expect(invalidated).toEqual({ birthdays: 0, contacts: 1 });
+
+        state.contacts.push({ contactId: 'c2', displayName: 'Tom', email: 'tom@example.com' });
+        yield* TestClock.adjust('6 minutes');
+        expect(yield* names).toEqual(['Alice', 'Tom']);
+        expect(invalidated).toEqual({ birthdays: 0, contacts: 2 });
+
+        state.contacts[1] = { ...state.contacts[1]!, displayName: 'Thomas' };
+        yield* TestClock.adjust('6 minutes');
+        expect(yield* names).toEqual(['Alice', 'Thomas']);
+        expect(invalidated).toEqual({ birthdays: 0, contacts: 3 });
+
+        state.contacts.pop();
+        yield* TestClock.adjust('6 minutes');
+        expect(yield* names).toEqual(['Alice']);
+        expect(invalidated).toEqual({ birthdays: 0, contacts: 4 });
+
+        // An unchanged address book invalidates nothing.
+        yield* TestClock.adjust('6 minutes');
+        yield* names;
+        expect(invalidated).toEqual({ birthdays: 0, contacts: 4 });
+      }).pipe(
+        Effect.provide(
+          DeviceContacts.layer.pipe(
+            Layer.provide(Layer.succeed(ContactsClient, client)),
+            Layer.provideMerge(reactivityLayer),
+          ),
+        ),
+      );
+    },
+  );
 
   it.effect('a change notification refreshes the birthdays', () => {
     const { client, state } = makeFakeContactsClient({ contacts: [alice] });

@@ -1,6 +1,6 @@
 import { BirthdayRecord, BirthdaySourceRef, Contact } from '@calendar/core';
 import { ContactsClient, contactsReadable, type DeviceBirthdayJson } from '@calendar/contacts';
-import { BIRTHDAYS_KEY } from '@calendar/db/keys';
+import { BIRTHDAYS_KEY, CONTACTS_KEY } from '@calendar/db/keys';
 import { Clock, Context, Effect, Layer, Ref, type Scope, Semaphore, Stream } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 
@@ -16,17 +16,40 @@ export interface DeviceContactsShape {
   readonly birthdays: Effect.Effect<ReadonlyArray<BirthdayRecord>>;
   /** The cached address book (empty without access); refreshes when stale. */
   readonly list: Effect.Effect<ReadonlyArray<Contact>>;
+  /** The same address book as people: one per contact that has a name. */
+  readonly people: Effect.Effect<ReadonlyArray<DevicePerson>>;
   /** Refetches now — after a grant, or a change notification. Never fails. */
   readonly refresh: Effect.Effect<void>;
+}
+
+/** A device contact as a person, not as one of its email addresses. */
+export interface DevicePerson {
+  readonly contactId: string;
+  readonly displayName: string;
 }
 
 interface Snapshot {
   readonly birthdays: ReadonlyArray<BirthdayRecord>;
   readonly contacts: ReadonlyArray<Contact>;
   readonly loadedAt: number | null;
+  readonly people: ReadonlyArray<DevicePerson>;
 }
 
-const EMPTY: Snapshot = { birthdays: [], contacts: [], loadedAt: null };
+const EMPTY: Snapshot = { birthdays: [], contacts: [], loadedAt: null, people: [] };
+
+/** One person per contact id, named by its first row that has a name. */
+const peopleOf = (
+  rows: ReadonlyArray<{ readonly contactId: string; readonly displayName?: string | undefined }>,
+): ReadonlyArray<DevicePerson> => {
+  const byId = new Map<string, DevicePerson>();
+  for (const row of rows) {
+    const displayName = row.displayName?.trim();
+    if (displayName && !byId.has(row.contactId)) {
+      byId.set(row.contactId, { contactId: row.contactId, displayName });
+    }
+  }
+  return [...byId.values()];
+};
 
 const birthdayRecord = (row: DeviceBirthdayJson): BirthdayRecord | undefined => {
   const displayName = row.displayName?.trim();
@@ -54,6 +77,13 @@ const digest = (birthdays: ReadonlyArray<BirthdayRecord>): string =>
     .sort()
     .join('|');
 
+/** The same for the people: who is in the address book, and under which name. */
+const peopleDigest = (people: ReadonlyArray<DevicePerson>): string =>
+  people
+    .map((person) => `${person.contactId}:${person.displayName}`)
+    .sort()
+    .join('|');
+
 /**
  * The device address book, held in memory for the invitee typeahead and
  * the birthday lane — never written to SQLite. Loaded lazily on first
@@ -77,8 +107,15 @@ const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivit
       Effect.gen(function* () {
         const previous = yield* Ref.get(state);
         yield* Ref.set(state, next);
-        if (digest(previous.birthdays) !== digest(next.birthdays)) {
-          yield* reactivity.invalidate([BIRTHDAYS_KEY]);
+        // The people apart from the birthdays: a contact added, renamed
+        // or deleted without a birthday changes Settings' list of everyone
+        // and no birthday.
+        const changed = [
+          ...(digest(previous.birthdays) === digest(next.birthdays) ? [] : [BIRTHDAYS_KEY]),
+          ...(peopleDigest(previous.people) === peopleDigest(next.people) ? [] : [CONTACTS_KEY]),
+        ];
+        if (changed.length > 0) {
+          yield* reactivity.invalidate(changed);
         }
       });
 
@@ -88,7 +125,7 @@ const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivit
         Effect.orElseSucceed(() => 'unavailable' as const),
       );
       if (!contactsReadable(authorization)) {
-        yield* setSnapshot({ birthdays: [], contacts: [], loadedAt: now });
+        yield* setSnapshot({ birthdays: [], contacts: [], loadedAt: now, people: [] });
         return;
       }
       const fetched = yield* Effect.result(client.snapshot);
@@ -120,7 +157,7 @@ const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivit
         Effect.map((rows) => rows.flatMap((row) => birthdayRecord(row) ?? [])),
         Effect.orElseSucceed(() => previous.birthdays),
       );
-      yield* setSnapshot({ birthdays, contacts, loadedAt: now });
+      yield* setSnapshot({ birthdays, contacts, loadedAt: now, people: peopleOf(fetched.success) });
     });
 
     const refresh: Effect.Effect<void> = inFlight.withPermits(1)(fetchSnapshot);
@@ -156,6 +193,7 @@ const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivit
     return {
       birthdays: Effect.map(ensureFresh(), (snapshot) => snapshot.birthdays),
       list: Effect.map(ensureFresh(), (snapshot) => snapshot.contacts),
+      people: Effect.map(ensureFresh(), (snapshot) => snapshot.people),
       refresh,
     };
   });

@@ -103,18 +103,30 @@ describe('built website', () => {
     expect(features.match(/<li /g)).toHaveLength(6);
   });
 
-  it('shows both birthday schedules without JavaScript and adds the early reminder only for Mom', () => {
+  it('shows both birthday schedules without JavaScript and lets Mom’s extra reminder go up to 8 weeks ahead', () => {
     const start = home.indexOf('id="birthdays"');
-    expect(home.slice(home.indexOf('id="features"'), start)).toContain('href="#birthdays"');
+    const features = home.slice(home.indexOf('id="features"'), start);
+    expect(features).toContain('href="#birthdays"');
+    expect(features).toContain('8 weeks');
     const demo = home.slice(start, home.indexOf('id="privacy"'));
-    const [everyone, mom] = demo.slice(demo.indexOf('Everyone</h3>')).split('Mom’s birthday</h3>');
+    expect(demo).toContain('Exceptions');
+    const [everyone, mom = ''] = demo
+      .slice(demo.indexOf('Everyone</h3>'))
+      .split('Mom’s birthday</h3>');
     expect(everyone).toContain('Everyone');
     for (const schedule of [everyone, mom]) {
       expect(schedule).toContain('On the day');
-      expect(schedule).toContain('3 days before');
+      expect(schedule).toContain('1 day before');
     }
-    expect(everyone).not.toContain('2 weeks before');
-    expect(mom).toContain('2 weeks before');
+    expect(everyone).not.toContain('<select');
+    expect(mom).toContain('aria-label="Extra reminder for Mom’s birthday"');
+    expect(mom).toMatch(/<option [^>]*selected[^>]*>10 days before<\/option>/);
+    const choices = [...mom.matchAll(/<option [^>]*>(\d+) (week|weeks|days) before<\/option>/g)];
+    expect(choices.map(([, count, unit]) => Number(count) * (unit === 'days' ? 1 : 7))).toEqual(
+      Array.from({ length: 55 }, (_, index) => index + 2),
+    );
+    expect(mom).toContain('1 week before');
+    expect(mom).toContain('8 weeks before');
     expect(mom).toContain('Use defaults');
   });
 

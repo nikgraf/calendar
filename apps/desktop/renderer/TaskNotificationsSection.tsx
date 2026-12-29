@@ -8,6 +8,11 @@ import {
 import { DEVICE_ONLY_SETTING_COPY, type TaskNotificationSettings } from '@calendar/core';
 import { useState } from 'react';
 import { ReminderTimeInput } from './BirthdayReminderList.tsx';
+import {
+  hearPermission,
+  NOTIFICATIONS_BLOCKED,
+  useNotificationsRefused,
+} from './notificationRefusal.ts';
 
 /**
  * Whether tasks notify on this Mac — on the day a task is due, at the
@@ -25,7 +30,8 @@ export function TaskNotificationsSection() {
     useTaskNotificationSettings(),
     setTaskNotificationSettings,
   );
-  const [notice, setNotice] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const refused = useNotificationsRefused();
   const tried = useLessonTried();
 
   if (!settings) {
@@ -35,14 +41,13 @@ export function TaskNotificationsSection() {
     persist(next).then(
       ({ notificationsGranted }) => {
         tried();
-        setNotice(
-          notificationsGranted
-            ? null
-            : 'Notifications are off — allow Maytide in System Settings › Notifications.',
-        );
+        setFailure(null);
+        hearPermission({ asked: next.enabled === true, granted: notificationsGranted });
       },
-      (error: unknown) => setNotice(errorMessage(error)),
+      (error: unknown) => setFailure(errorMessage(error)),
     );
+
+  const notice = failure ?? (refused && settings.enabled ? NOTIFICATIONS_BLOCKED : null);
 
   return (
     <section className="rounded-popover bg-surface-subtle p-4">

@@ -511,15 +511,11 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // A tapped event reminder opens that occurrence's detail, over any tab
-  // and in place of whatever sheet was open — a capture's review included,
-  // which would otherwise stay up beside it (two sheets cannot present) and
-  // could replace the detail when its run finished, or its held thread
-  // once the detail closed. An editor that holds something asks first
-  // (`leaveEditor`), and what was shared behind it waits on
-  // (`passCapture`). An event deleted since opens nothing and leaves the
-  // capture alone.
   const openTask = (task: TaskRecord) => setSheet({ kind: 'task-detail', task });
+  // Look up the item before leaving the editor or dismissing a capture.
+  // A tap on a deleted item leaves both alone. For an item we can open,
+  // `leaveEditor` asks about unsaved edits first and `passCapture` keeps
+  // a share that was waiting behind the editor.
   const onNotificationTap = useEffectEvent((target: NotificationTarget) => {
     if (target.kind === 'task') {
       // A task notification opens its detail, checked off or not; one deleted since opens nothing.

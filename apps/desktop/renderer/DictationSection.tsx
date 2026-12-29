@@ -5,6 +5,14 @@ import {
   OFF,
   parakeetCopy,
   secondAfter,
+  SPEECH_MODEL_LANGUAGES,
+  SPEECH_MODELS,
+  sizeLabel,
+  speechModelBytes,
+  speechModelCredit,
+  speechModelGap,
+  speechModelLanguages,
+  speechModelName,
 } from '@calendar/ai';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
@@ -63,17 +71,22 @@ const useSpeechLanguages = (
 };
 
 /**
- * Read With Parakeet, as on the iPhone: the switch (on from the start),
- * where the files stand with the one action that state offers, and Delete
- * once they are here. Nothing until main answered, or where this run has none.
+ * The speech model, as on the iPhone: the switch (on from the start),
+ * named after the recogniser that reads; which one that is, Cohere or
+ * Parakeet, each with the languages it knows; where its files stand with
+ * the one action that state offers, and Delete once they are here.
+ * Nothing until main answered, or where this run has none. `locale`: the
+ * language dictation listens in, said when the recogniser does not know it.
  */
-function ParakeetSection() {
+function ParakeetSection({ locale }: { locale: string }) {
   const state = useParakeetState();
   if (state === undefined || state.files.kind === 'unsupported') {
     return null;
   }
-  const { files, on } = state;
-  const copy = parakeetCopy(files, { device: 'Mac', network: undefined });
+  const { files, on, recogniser } = state;
+  const copy = parakeetCopy(files, { device: 'Mac', network: undefined, recogniser });
+  const gap = speechModelGap(recogniser, locale, languageName);
+  const name = speechModelName(recogniser);
   const act = () => {
     if (copy.action?.kind === 'retry') {
       void window.calendarBridge.parakeetRetry();
@@ -87,7 +100,7 @@ function ParakeetSection() {
       <p className="mt-1 text-sm text-ink-secondary">
         The speech model listens to each phrase again on this Mac and spells the people and places
         from your calendar and contacts. Off, or until it is downloaded, Apple&rsquo;s words go as
-        they are. NVIDIA&rsquo;s Parakeet, as moondream&rsquo;s Ultra, CC BY 4.0.{' '}
+        they are. {speechModelCredit(recogniser)}{' '}
         <button
           className={TEXT_LINK_CLASS}
           data-testid="dictation-how-assistant-works"
@@ -99,14 +112,49 @@ function ParakeetSection() {
       </p>
       <label className="mt-3 flex items-center gap-2 text-sm">
         <input
-          aria-label="Read with Parakeet"
+          aria-label={`Read with ${name}`}
           checked={on}
           data-testid="read-with-parakeet"
           onChange={(change) => void window.calendarBridge.parakeetSetOn(change.target.checked)}
           type="checkbox"
         />
-        Read with Parakeet
+        Read with {name}
       </label>
+      <label className={`${LABEL_CLASS} mt-3 block`}>
+        Model
+        <select
+          className={`${FIELD_CLASS} mt-1`}
+          data-testid="speech-model-select"
+          onChange={(change) => {
+            const picked = SPEECH_MODELS.find((model) => model === change.target.value);
+            if (picked !== undefined) {
+              void window.calendarBridge.parakeetSetRecogniser(picked);
+            }
+          }}
+          value={recogniser}
+        >
+          {SPEECH_MODELS.map((model) => (
+            <option key={model} value={model}>
+              {speechModelName(model)} — {String(SPEECH_MODEL_LANGUAGES[model].length)} languages,{' '}
+              {sizeLabel(speechModelBytes(model))}
+            </option>
+          ))}
+        </select>
+      </label>
+      {SPEECH_MODELS.map((model) => (
+        <p
+          className="mt-2 text-sm text-ink-secondary"
+          data-testid={`speech-model-languages-${model}`}
+          key={model}
+        >
+          {speechModelName(model)}: {speechModelLanguages(model, languageName)}.
+        </p>
+      ))}
+      {gap === undefined ? null : (
+        <p className="mt-2 text-sm" data-testid="speech-model-gap">
+          {gap}
+        </p>
+      )}
       <p className="mt-3 text-sm" data-testid="parakeet-status">
         {copy.line}
       </p>
@@ -231,7 +279,7 @@ export function DictationSection() {
           </select>
         </label>
       </section>
-      <ParakeetSection />
+      <ParakeetSection locale={listened} />
     </>
   );
 }

@@ -1,4 +1,13 @@
-import { AUTOMATIC, OFF, parakeetCopy, secondLanguageNow } from '@calendar/ai';
+import {
+  AUTOMATIC,
+  OFF,
+  parakeetCopy,
+  secondLanguageNow,
+  sizeLabel,
+  speechModelCredit,
+  speechModelGap,
+  speechModelName,
+} from '@calendar/ai';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, AppState } from 'react-native';
 import { type MicrophoneMode, loadSpeechModule } from '../../../modules/maytide-speech/index.ts';
@@ -58,11 +67,11 @@ const secondValue = (
   return second === undefined ? 'None' : languageLabel(second);
 };
 
-/** Asks before the files go: getting them back is the download again. */
-const confirmDelete = () => {
+/** Asks before the files go (`bytes` of them): getting them back is the download again. */
+const confirmDelete = (bytes: number) => {
   Alert.alert(
     'Delete the Speech Model?',
-    'Its 712 MB leave this iPhone. Dictation uses Apple’s words as they are until you download it again.',
+    `Its ${sizeLabel(bytes)} leave this iPhone. Dictation uses Apple’s words as they are until you download it again.`,
     [
       { style: 'cancel', text: 'Cancel' },
       { onPress: () => void parakeet().remove(), style: 'destructive', text: 'Delete' },
@@ -71,16 +80,24 @@ const confirmDelete = () => {
 };
 
 /**
- * Read With Parakeet: the switch (on from the start), where the files
- * stand, and the one action that state offers (download, mobile data, try
- * again), with Delete once it is here. Nothing while this build has none.
+ * The speech model: the switch (on from the start), named after the
+ * recogniser that reads; which one that is (Model, where the build has
+ * both); where its files stand, and the one action that state offers
+ * (download, mobile data, try again), with Delete once it is here. Nothing
+ * while this build has none. `locale`: the language dictation listens in,
+ * said when the recogniser does not know it.
  */
-function ParakeetSection() {
-  const { files, on } = useParakeetState();
+function ParakeetSection({ locale }: { locale: string }) {
+  const { files, on, recogniser } = useParakeetState();
   if (files.kind === 'unsupported') {
     return null;
   }
-  const copy = parakeetCopy(files, { device: 'iPhone', network: parakeet().network() });
+  const gap = speechModelGap(recogniser, locale, languageLabel);
+  const copy = parakeetCopy(files, {
+    device: 'iPhone',
+    network: parakeet().network(),
+    recogniser,
+  });
   const act = () => {
     const store = parakeet();
     switch (copy.action?.kind) {
@@ -102,10 +119,11 @@ function ParakeetSection() {
       footer={
         <>
           <Footer testID="parakeet-status">{copy.line}</Footer>
+          {gap === undefined ? null : <Footer testID="speech-model-gap">{gap}</Footer>}
           <Footer>
             The speech model listens to each phrase again on this iPhone and spells the people and
             places from your calendar and contacts. Off, or until it is downloaded, Apple’s words go
-            as they are. NVIDIA’s Parakeet, as moondream’s Ultra, CC BY 4.0.
+            as they are. {speechModelCredit(recogniser)}
           </Footer>
         </>
       }
@@ -114,15 +132,24 @@ function ParakeetSection() {
       <SwitchRow
         onValueChange={(next) => void parakeet().setOn(next)}
         switchTestID="read-with-parakeet"
-        title="Read With Parakeet"
+        title={`Read With ${speechModelName(recogniser)}`}
         value={on}
       />
+      {parakeet().canChoose ? (
+        <NavRow
+          href="/settings/speech-model"
+          testID="dictation-speech-model"
+          title="Model"
+          value={speechModelName(recogniser)}
+          valueTestID="dictation-speech-model-value"
+        />
+      ) : null}
       {copy.action === undefined ? null : (
         <ActionRow onPress={act} testID="parakeet-action" title={copy.action.label} />
       )}
       {files.kind === 'ready' ? (
         <ActionRow
-          onPress={confirmDelete}
+          onPress={() => confirmDelete(files.bytes)}
           testID="parakeet-delete"
           title="Delete Speech Model"
           tone="destructive"
@@ -207,7 +234,7 @@ export function DictationPage() {
           />
         </Section>
       )}
-      <ParakeetSection />
+      <ParakeetSection locale={locale} />
     </SettingsPage>
   );
 }

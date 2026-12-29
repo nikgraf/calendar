@@ -1,5 +1,6 @@
 import { errorMessage, useBirthdayOverrideEditor } from '@calendar/app-state';
 import {
+  birthdayMonthDay,
   type BirthdayOccurrence,
   type BirthdayRecord,
   describeBirthday,
@@ -9,15 +10,6 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BirthdayReminderRows } from './BirthdayReminderRows.tsx';
 import { actionText, type ThemeColors, useStyles } from './theme.ts';
-
-// Through a PlainDate in a leap year: the polyfill cannot localise a
-// PlainMonthDay ("cannot format PlainMonthDay with calendar iso8601"),
-// and 2000 keeps Feb 29 formattable.
-const monthDay = (record: { readonly day: number; readonly month: number }): string =>
-  Temporal.PlainDate.from({ day: record.day, month: record.month, year: 2000 }).toLocaleString(
-    'en-US',
-    { day: 'numeric', month: 'long' },
-  );
 
 const countdown = (daysUntil: number, ageTurning: number | undefined): string => {
   const turns = ageTurning === undefined ? '' : ` — turns ${String(ageTurning)}`;
@@ -97,7 +89,7 @@ export function BirthdayDetail({
         {record.displayName}
       </Text>
       <Text selectable style={styles.date}>
-        🎂 {monthDay(record)}
+        🎂 {birthdayMonthDay(record)}
         {record.year === undefined ? '' : ` · born ${String(record.year)}`}
       </Text>
       <Text style={styles.countdown}>{countdown(next.daysUntil, next.ageTurning)}</Text>

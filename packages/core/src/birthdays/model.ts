@@ -3,6 +3,15 @@ import { BirthdayOccurrence, BirthdayRecord, type BirthdaySourceRef } from '../t
 
 const pad2 = (value: number): string => String(value).padStart(2, '0');
 
+/** A name as two address books would agree on it: diacritics stripped, case and whitespace normalised. */
+export const personNameKey = (displayName: string): string =>
+  displayName
+    .normalize('NFKD')
+    .replaceAll(/\p{M}/gu, '')
+    .toLowerCase()
+    .replaceAll(/\s+/g, ' ')
+    .trim();
+
 /**
  * The identity a person keeps across address books: their name, folded
  * (diacritics stripped, case and whitespace normalised), plus the month
@@ -12,15 +21,7 @@ export const birthdayMergeKey = (record: {
   readonly day: number;
   readonly displayName: string;
   readonly month: number;
-}): string => {
-  const name = record.displayName
-    .normalize('NFKD')
-    .replaceAll(/\p{M}/gu, '')
-    .toLowerCase()
-    .replaceAll(/\s+/g, ' ')
-    .trim();
-  return `${name}:${pad2(record.month)}-${pad2(record.day)}`;
-};
+}): string => `${personNameKey(record.displayName)}:${pad2(record.month)}-${pad2(record.day)}`;
 
 const sourceOrder = (source: BirthdaySourceRef): number => (source.source === 'google' ? 0 : 1);
 

@@ -283,7 +283,7 @@ jobs:
       - name: Start Metro (live Google)
         working-directory: apps/ios
         env:
-          # Read by app.config.js (see ci.yml's ios-e2e-shards).
+          # app.config.js uses the pin to avoid fingerprinting on every manifest request.
           EXPO_RUNTIME_VERSION_PIN: ${{ steps.fingerprint.outputs.hash }}
           # Inlined into this dev bundle at Metro start: the real API signed
           # in as the live account, refreshed with the desktop OAuth client,
@@ -310,9 +310,9 @@ jobs:
           time curl -fsS -o /dev/null --max-time 900 "$BUNDLE_URL"
           grep -a "Bundled" "$RUNNER_TEMP/metro.log" | tail -1
       - name: Simulator ↔ Metro diagnostics
-        # Diagnostic only, as in ci.yml: Metro's listener, manifest latency,
-        # Safari's view of Metro (screenshot in the failure artifact), then
-        # Safari out of the way before the bootstrap flow.
+        # Check the listener and manifest latency, then capture Safari's
+        # view of Metro for the failure artifact. Close Safari before
+        # the bootstrap flow so the dev client receives the URL.
         run: |
           lsof -nP -iTCP:8081 -sTCP:LISTEN || true
           for _ in 1 2 3; do
