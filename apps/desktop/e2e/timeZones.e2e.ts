@@ -405,13 +405,16 @@ describe('time zones: two others stored', () => {
       const at = await cdp.locate('button[aria-label="Remove Honolulu"]');
       await cdp.click(at.x, at.y);
       await cdp.waitUntil(($) => !$.has('[data-testid="time-zone-row-Pacific-Honolulu"]'));
+      const stored = () => readDeviceSetting(app.userDataDir, 'timeZones');
+      await expect
+        .poll(stored, { timeout: 10_000 })
+        .toEqual({ primary: 'device', zones: ['device', 'UTC'] });
       // UTC's Remove is where Honolulu's was.
       const next = await cdp.locate('button[aria-label="Remove UTC"]');
       expect(Math.abs(next.y - at.y)).toBeLessThan(5);
       await cdp.mouse('mousePressed', at.x, at.y, 2);
       await cdp.mouse('mouseReleased', at.x, at.y, 2);
       await new Promise((resolve) => setTimeout(resolve, 500));
-      const stored = () => readDeviceSetting(app.userDataDir, 'timeZones');
       expect(await stored()).toEqual({ primary: 'device', zones: ['device', 'UTC'] });
       // A click of its own removes it.
       await cdp.click(at.x, at.y);
