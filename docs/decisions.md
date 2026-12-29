@@ -357,8 +357,16 @@ These choices still shape Maytide. For how they work, see the
   one changed for all events goes along, not the stored one, and at This event
   it stops the switch and says why. The last kind tapped wins over one still
   loading. Rejected: merging both forms field by field; locking the kind
-  control while a preview loads. Open: “Convert to task” without any task list
-  opens the event with no reason given.
+  control while a preview loads. On the Mac, “Convert to task” without any
+  task list still opens the event with no reason given.
+- **Choose what to replace on iPhone** (2026-12-29, #606). Event details
+  name the two destinations separately. Picking the last used list could
+  send a tap to the wrong one. Edit starts on one date, but converting asks
+  which dates to replace unless the person already chose a compatible scope.
+  Assuming that default lost the repeat. A full-width row leaves room for
+  “This and following events” in Edit and Delete. Converting only supports
+  one date or the whole series. Reminders must be able to keep the rule.
+  Tasks keep just the date.
 - **What Save can't keep, it refuses by name** (2026-12-25, #549). A due day the
   month does not have, and a repeat that ends on a date whose date was cleared,
   stop Save and “Add all” with the reason. The first was stored and could not be
