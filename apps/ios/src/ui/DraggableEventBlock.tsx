@@ -120,6 +120,8 @@ const snapPx = (px: number): number => {
  * start, or none where the rail is a stripe. The head is a view of its
  * own beside the line, so it can lie between the blocks' layers; scrolled
  * past the start it stays at the top of the view until the rail ends.
+ * A stripe at the column's right edge is a declined event of any length,
+ * beside an event the user attends where the slim column has no room.
  */
 export function DraggableEventBlock({
   clearHeight,
@@ -153,7 +155,7 @@ export function DraggableEventBlock({
   columnDate: string;
   columnIndex: number;
   columns: DayColumns;
-  /** Seven columns on a phone: smaller type, no time line. */
+  /** Seven columns on a phone, or a block in the slim column: smaller type, no time line. */
   compact: boolean;
   edgeScroll: EdgeScroll;
   /** Whether the event ends on this column's day: one over midnight is resized there only. */

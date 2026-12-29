@@ -317,7 +317,9 @@ The first three items wait on others, so they start first.
       selected block to bring forward as the desktop has, so it needs a
       way in first: a resize handle on the opened event, or a block
       brought forward by its first hold. With it, what a tap on a week's
-      stripe opens (the event, or the day).
+      stripe opens (the event, or the day): the line of a declined event
+      at a day's right edge takes a tap on about 6 pt, since the block
+      beside it and the next day take the touches around it.
 - [ ] Agent gateway follow-ups (shipped 2026-10-01, docs/agent-gateway.md)
       — a login item and a menu-bar item, so agents work without anyone
       having opened the app (today: it keeps running after the last

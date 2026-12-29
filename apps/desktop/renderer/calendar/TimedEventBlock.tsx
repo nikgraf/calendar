@@ -401,7 +401,9 @@ const resizedOnDay = (
  * follows only where it still fits. On a crowded day the layout hands a
  * long event a rail instead (`box.kind`): the same item, a line as tall
  * as its hours with its words in a head at its start (`EventHead`), or
- * none where the rail is a stripe.
+ * none where the rail is a stripe. A stripe at the column's right edge is
+ * a declined event of any length, beside an event the user attends where
+ * the slim column has no room.
  */
 export function TimedEventBlock({
   box,
