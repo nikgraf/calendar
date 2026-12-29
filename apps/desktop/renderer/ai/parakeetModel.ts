@@ -1,22 +1,25 @@
 import type { ParakeetState } from '@calendar/ai';
 import { useSyncExternalStore } from 'react';
-import { dictationLanguage } from './dictationSettings.ts';
+import { deviceLocale, dictationLanguage } from './dictationSettings.ts';
 
 /**
  * Parakeet as this window sees it (electron/parakeetModel.ts): where it
  * stands, followed over `onParakeet`, and the start of a phrase, which
  * main answers with the names to listen for (`beforeListening`, from
  * desktopSpeech.ts). Main is told the language picked for dictation, which
- * lives in this window's storage: the model offered follows it.
+ * lives in this window's storage, and what Automatic is here: the model
+ * offered follows the language dictation listens in.
  */
 
 let state: ParakeetState | undefined;
 const listeners = new Set<() => void>();
 let following = false;
 
-/** Tells main the language picked for dictation: Automatic, or one. */
+/** Tells main the language picked for dictation (Automatic, or one) and what Automatic is. */
 const tellLanguage = () => {
-  void window.calendarBridge.parakeetListens(dictationLanguage.get()).catch(() => undefined);
+  void window.calendarBridge
+    .parakeetListens(dictationLanguage.get(), deviceLocale())
+    .catch(() => undefined);
 };
 
 const follow = () => {

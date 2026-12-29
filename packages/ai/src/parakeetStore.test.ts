@@ -497,6 +497,12 @@ describe('createParakeetStore', () => {
     await store.offerAgain();
     expect(store.getState().recogniser).toBe('cohere');
     expect(fake.told.at(-1)).toBe('cohere');
+    // Cohere before and after: the platform is on it again after the look
+    // at Parakeet's files, so a download fetches the one shown.
+    fake.speaks('en-US');
+    await store.offerAgain();
+    expect(store.getState().recogniser).toBe('cohere');
+    expect(fake.told.at(-1)).toBe('cohere');
 
     // Downloaded: Cohere stays, and reads on.
     const asked = store.download('wifi');
@@ -528,6 +534,22 @@ describe('createParakeetStore', () => {
     await kept.offerAgain();
     expect(kept.getState()).toEqual(PARAKEET_HERE);
     expect(before.told.at(-1)).toBe('parakeet');
+    // Nor a look at them that fails just then (the Mac's helper starting again).
+    let down = false;
+    const flaky = choosingPort({ here: ['parakeet'], language: 'en-US' });
+    const shaky = createParakeetStore({
+      port: {
+        ...flaky.port,
+        files: () =>
+          down ? Promise.reject(new Error('The helper is not running.')) : flaky.port.files(),
+      },
+      supported: true,
+    });
+    await shaky.boot();
+    down = true;
+    flaky.speaks('ja-JP');
+    await shaky.offerAgain();
+    expect(shaky.getState()).toEqual(PARAKEET_HERE);
 
     // A build with Parakeet alone has nothing to offer.
     const alone = fakePort({});

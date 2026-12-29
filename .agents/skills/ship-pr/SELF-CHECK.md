@@ -32,6 +32,10 @@ The class found in the most PRs (54), almost all by Opus.
   Swedish iPhone), and the fixture port names none, so a walk on the
   simulator with fixtures shows nothing of it (#594, found by a
   reviewer's doubt). Launch once with another language.
+- Two features that go by "the language" (dictation, the speech model
+  offered): do they read it from one function? In #594 the offer went by
+  the device's first language while dictation listened in the app's, each
+  right by its own comment.
 
 ## Tests
 

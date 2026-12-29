@@ -103,7 +103,7 @@ export const SPEECH_MODELS: ReadonlyArray<PhraseRecogniser> = ['cohere', 'parake
 /**
  * The recogniser offered until someone chose one: Cohere, and Parakeet
  * where it knows the language dictation listens in (`locale`: the one
- * picked in Settings › Dictation, else the device's own) and Cohere does
+ * picked in Settings › Dictation, else what Automatic is there) and Cohere does
  * not.
  */
 export const recogniserFor = (locale: string | undefined): PhraseRecogniser =>

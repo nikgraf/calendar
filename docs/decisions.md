@@ -648,12 +648,12 @@ These choices still shape Maytide. For how they work, see the
   Transcribe 2.0 Nano is the speech model both apps offer: 64 of the bench's
   104 recordings against Parakeet's 57, more place names taken. Parakeet
   stays a choice in Settings › Dictation, and is offered where it knows the
-  language dictation listens in (the one picked, else the device's) and
+  language dictation listens in (the one picked, else Automatic's) and
   Cohere (14 languages against 25) does not. A download or a pick settles
   it; whoever downloaded Parakeet keeps it. Nik chose the default before it
   was measured on an iPhone. The library moved to 0.18.8. Rejected: Whisper
-  large-v3-turbo (59, six times as slow), the best of three readings,
-  offering by the device's language whatever is picked for dictation.
+  large-v3-turbo (59, six times as slow), the best of three readings, and
+  an offer that reads the device's language apart from dictation's own.
 - **A closed field sends no more words** (2026-12-23, #518). A field that goes
   drops what was said into it and not sent yet, also while it is still read:
   on the Mac, words left behind in Ask opened the editor over the search.

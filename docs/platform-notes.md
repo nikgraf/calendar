@@ -64,9 +64,10 @@ in place for Temporal.
 
 `Intl`'s locale on the iPhone is the language the app runs in, not the one the
 iPhone is set to: the app has no translations, so a Swedish iPhone reports
-`en-SE`. For the device's own language read its first preferred language
-(`deviceLanguage` in `apps/ios/src/deviceLanguage.ts`, React Native's
-`Settings.get('AppleLanguages')`).
+`en-SE`. The device's own languages are React Native's
+`Settings.get('AppleLanguages')`. Dictation and the speech model offered go
+by one function, `dictationLocale` in `apps/ios/src/dictationLanguages.ts`:
+change what Automatic comes to there, never in one of the two.
 
 ## MapKit
 

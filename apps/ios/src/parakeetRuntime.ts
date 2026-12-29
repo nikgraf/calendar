@@ -2,7 +2,6 @@ import {
   AUTOMATIC,
   createParakeetStore,
   fixtureParakeetPort,
-  listenedLocale,
   type ParakeetChoice,
   ParakeetNeedsWifi,
   type ParakeetPort,
@@ -16,8 +15,7 @@ import { Effect } from 'effect';
 import { useSyncExternalStore } from 'react';
 import { loadModelDownloadModule } from '../modules/maytide-model-download/index.ts';
 import { loadParakeet } from '../modules/maytide-speech/index.ts';
-import { deviceLanguage } from './deviceLanguage.ts';
-import { dictationLanguage } from './dictationLanguages.ts';
+import { dictationLanguage, dictationLocale } from './dictationLanguages.ts';
 import { backendClient } from './backend.ts';
 import { modelFixture } from './model.ts';
 
@@ -51,13 +49,6 @@ const loadAppState = (): typeof import('react-native').AppState | undefined => {
   }
 };
 /* eslint-enable typescript/no-require-imports */
-
-/**
- * The language dictation listens in, for the model offered until one was
- * chosen: the one picked in Settings › Dictation › Language, else the
- * iPhone's own.
- */
-const listened = (): string => listenedLocale(dictationLanguage.get(), deviceLanguage());
 
 /** The language picked, for the fixture: its offer never follows the simulator's own. */
 const picked = (): string | undefined => {
@@ -113,7 +104,8 @@ const devicePort = (): ParakeetPort | undefined => {
       }
     },
     files: () => native.parakeetState(),
-    language: listened,
+    // The language dictation listens in, as the recogniser is told it.
+    language: dictationLocale,
     prepare: () => native.parakeetPrepare(),
     ...(network === undefined
       ? {}

@@ -35,8 +35,9 @@ export interface ParakeetPort {
   readonly files: () => Promise<{ readonly bytes: number; readonly here: boolean }>;
   /**
    * The language dictation listens in ("sv-SE": the one picked in
-   * Settings › Dictation, else the device's own), for the recogniser
-   * offered until someone chose one; without it, Cohere.
+   * Settings › Dictation, else what Automatic is there), as the platform's
+   * recogniser is told it, for the recogniser offered until someone chose
+   * one; without it, Cohere.
    */
   readonly language?: () => string | undefined;
   /** The iPhone's network: without it the download never waits for Wi-Fi (the Mac). */
@@ -489,8 +490,15 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
     network: () => port.network?.path(),
     offerAgain: () =>
       inTurn(async () => {
-        // Chosen, with a pick or a download, or a build with Parakeet alone: no language moves it.
-        if (port.recogniser === undefined || choice.recogniser !== undefined) {
+        // Chosen, with a pick or a download, or a build with Parakeet alone:
+        // no language moves it. Nor files that are here and read (Parakeet's
+        // from before there were two): a look at them that failed now would
+        // take them for gone.
+        if (
+          port.recogniser === undefined ||
+          choice.recogniser !== undefined ||
+          state.files.kind === 'ready'
+        ) {
           return;
         }
         const name = await offered();

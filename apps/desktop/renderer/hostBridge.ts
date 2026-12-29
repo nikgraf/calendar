@@ -101,7 +101,8 @@ export const makeHostBridge = (client: Client) => ({
   openLesson: (id: LessonId) => run(client.openLesson({ id })),
   openSettings: (pane?: SettingsPaneId) => run(client.openSettings({ pane })),
   parakeetDownload: () => run(client.parakeetDownload()),
-  parakeetListens: (language: string) => run(client.parakeetListens({ language })),
+  parakeetListens: (language: string, automatic: string) =>
+    run(client.parakeetListens({ automatic, language })),
   parakeetRemove: () => run(client.parakeetRemove()),
   parakeetRetry: () => run(client.parakeetRetry()),
   parakeetSetOn: (on: boolean) => run(client.parakeetSetOn({ on })),

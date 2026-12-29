@@ -120,15 +120,17 @@ export const registerParakeetModel = (
   userDataDir: string,
   /** The names dictation listens for, from the backend (`dictationVocabulary`). */
   readNames: () => Promise<DictationVocabulary>,
-  /** The Mac's own language: what dictation listens in until one is picked. */
+  /** The language the app runs in: what Automatic is until a window says. */
   language: () => string,
 ) => {
-  // Settings › Dictation › Language lives in the renderer's storage: the
-  // windows say what is picked (`parakeetListens`), Automatic until they have.
+  // Settings › Dictation › Language lives in the renderer's storage, and
+  // Automatic is the window's own language: the windows say both
+  // (`parakeetListens`). Until one has: Automatic, in the app's language.
   let picked = AUTOMATIC;
+  let automatic: string | undefined;
   const store = storeOf(
     userDataDir,
-    () => listenedLocale(picked, language()),
+    () => listenedLocale(picked, automatic ?? language()),
     () => (picked === AUTOMATIC ? undefined : picked),
   );
   // A helper that started again holds no model until told: each phrase's
@@ -142,13 +144,15 @@ export const registerParakeetModel = (
       attempt(() => {
         void store.download('any');
       }),
-    // The language picked for dictation, at a window's start and when it
-    // changes: the model offered follows it until one was chosen.
-    parakeetListens: ({ language: said }) =>
+    // The language picked for dictation and what Automatic is, at a
+    // window's start and when the pick changes: the model offered follows
+    // the language dictation listens in until one was chosen.
+    parakeetListens: ({ automatic: device, language: said }) =>
       attempt(async () => {
         const next = readLanguage(said);
-        if (next !== picked) {
+        if (next !== picked || device !== automatic) {
           picked = next;
+          automatic = device;
           await store.offerAgain();
         }
       }),
