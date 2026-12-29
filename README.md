@@ -1,6 +1,6 @@
 # Hook checks
 
-**149 of 189 files with React state are checked at their current version.** Updated 2026-12-29 20:11 UTC.
+**149 of 189 files with React state are checked at their current version.** Updated 2026-12-29 20:25 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -107,7 +107,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `ReadCodePanel.tsx`: Paste a settings code that cannot be read, then a text that is no code, then the first code again: the message stays "That isn’t a Maytide code" instead of saying the code is damaged. In the same way, a good code whose preview failed for a passing reason is not tried again when pasted again, only after closing and opening the reader. Nothing is lost. The fix is to let a paste always read, and keep only the camera from trying the same code twice. ([report](reports/061.md))
 - `SettingsCodeCard.tsx`: If the app cannot read its own settings when Show Code is pressed, the card says "Reading these settings…" with no error and no way to try again, until a setting changes or the read is made anew. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts, shared with the iPhone) and show it with Try again. ([report](reports/061.md))
 - `EventInspector.tsx`: A reply or a delete that could not be stored shows a message, and it stays after the next try worked, until the panel is closed. Nothing is lost. The fix is to clear the message when a new try starts, in editorModel.ts, two lines. ([report](reports/063.md))
-- `BirthdayRemindersSection.tsx`: With notifications refused by macOS, turn birthday reminders on and then change a reminder or its time: the line that says notifications are off goes away, though they still are. The event and task sections are fixed in #605. The fix here is the same few lines, best made once #599 is merged, which rewrites this section. ([report](reports/066.md))
 - `LocationsSection.tsx`: Clear location cache says nothing when it fails: the button just comes back. That takes a local database that cannot be written, and pressing it again retries. The fix is to show the error under the button, a few lines. ([report](reports/066.md))
 
 ## Checked (149)
@@ -213,7 +212,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/ai/parakeetModel.ts` | [correct](reports/062.md) | 2026-12-29 | `1d41f4aa` |  |
 | `apps/desktop/renderer/calendar/DeleteConfirm.tsx` | [correct](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
 | `apps/desktop/renderer/calendar/panel/EventInspector.tsx` | [fixed](reports/063.md) | 2026-12-29 | `81b6256d` | [#598](https://github.com/nikgraf/calendar/pull/598) |
-| `apps/desktop/renderer/SettingsWindow.tsx` | [correct](reports/066.md) | 2026-12-29 | `02271053` | [#605](https://github.com/nikgraf/calendar/pull/605) |
+| `apps/desktop/renderer/SettingsWindow.tsx` | [correct](reports/066.md) | 2026-12-29 | `f16b5e82` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | [correct](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/CalendarPage.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
@@ -221,7 +220,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/EventDetailSheet.tsx` | checked by its PR | | | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
-| `apps/desktop/renderer/BirthdayRemindersSection.tsx` | [rare bug](reports/066.md) | 2026-12-29 | `02271053` | [#605](https://github.com/nikgraf/calendar/pull/605) |
+| `apps/desktop/renderer/BirthdayRemindersSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `f16b5e82` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/Dialog.tsx` | checked by its PR | | | [#596](https://github.com/nikgraf/calendar/pull/596) |
 | `apps/desktop/renderer/calendar/TaskDoneToggle.tsx` | [fixed](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/ios/src/ui/settings/NewCalendarRow.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
@@ -233,11 +232,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/UnsyncedPage.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | [rare bug](reports/020.md) | 2026-12-27 | `76e11c63` | [#560](https://github.com/nikgraf/calendar/pull/560) |
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#576](https://github.com/nikgraf/calendar/pull/576) |
-| `apps/desktop/renderer/EventNotificationsSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `02271053` | [#605](https://github.com/nikgraf/calendar/pull/605) |
-| `apps/desktop/renderer/LocationsSection.tsx` | [rare bug](reports/066.md) | 2026-12-29 | `02271053` | [#605](https://github.com/nikgraf/calendar/pull/605) |
-| `apps/desktop/renderer/TaskNotificationsSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `02271053` | [#605](https://github.com/nikgraf/calendar/pull/605) |
-| `apps/desktop/renderer/theme.ts` | [nothing to model](reports/066.md) | 2026-12-29 | `02271053` | [#605](https://github.com/nikgraf/calendar/pull/605) |
-| `apps/desktop/renderer/update.ts` | [nothing to model](reports/066.md) | 2026-12-29 | `02271053` | [#605](https://github.com/nikgraf/calendar/pull/605) |
+| `apps/desktop/renderer/EventNotificationsSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `f16b5e82` | [#605](https://github.com/nikgraf/calendar/pull/605) |
+| `apps/desktop/renderer/LocationsSection.tsx` | [rare bug](reports/066.md) | 2026-12-29 | `f16b5e82` | [#605](https://github.com/nikgraf/calendar/pull/605) |
+| `apps/desktop/renderer/TaskNotificationsSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `f16b5e82` | [#605](https://github.com/nikgraf/calendar/pull/605) |
+| `apps/desktop/renderer/theme.ts` | [nothing to model](reports/066.md) | 2026-12-29 | `f16b5e82` | [#605](https://github.com/nikgraf/calendar/pull/605) |
+| `apps/desktop/renderer/update.ts` | [nothing to model](reports/066.md) | 2026-12-29 | `f16b5e82` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `apps/ios/src/onboarding.ts` | [nothing to model](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/assistant/TuckAway.tsx` | [rare bug](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
@@ -252,7 +251,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/ui/LoadFailed.tsx` | [nothing to model](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
 | `apps/ios/src/ui/settings/GoogleRequestsSection.tsx` | checked by its PR | | | [#591](https://github.com/nikgraf/calendar/pull/591) |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
-| `apps/desktop/renderer/TimeZonePicker.tsx` | [fixed](reports/066.md) | 2026-12-29 | `02271053` | [#605](https://github.com/nikgraf/calendar/pull/605) |
+| `apps/desktop/renderer/TimeZonePicker.tsx` | [fixed](reports/066.md) | 2026-12-29 | `f16b5e82` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/ios/src/ui/LocationSheet.tsx` | [correct](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
 | `packages/app-state/src/editorUnsaved.ts` | [rare bug](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/desktop/renderer/CalendarColorButton.tsx` | [fixed](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
