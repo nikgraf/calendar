@@ -1443,6 +1443,100 @@
       "pr": 598,
       "report": "reports/063.md",
       "verdict": "fixed"
+    },
+    "apps/desktop/renderer/SettingsWindow.tsx": {
+      "commits": [
+        "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
+        "02271053f301e41e3c9423cbb823b744815d6f4d"
+      ],
+      "date": "2026-12-29",
+      "job": "066",
+      "pr": 605,
+      "report": "reports/066.md",
+      "verdict": "correct"
+    },
+    "apps/desktop/renderer/BirthdayRemindersSection.tsx": {
+      "commits": [
+        "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
+        "02271053f301e41e3c9423cbb823b744815d6f4d"
+      ],
+      "date": "2026-12-29",
+      "job": "066",
+      "notes": [
+        "With notifications refused by macOS, turn birthday reminders on and then change a reminder or its time: the line that says notifications are off goes away, though they still are. The event and task sections are fixed in #605. The fix here is the same few lines, best made once #599 is merged, which rewrites this section."
+      ],
+      "pr": 605,
+      "report": "reports/066.md",
+      "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/EventNotificationsSection.tsx": {
+      "commits": [
+        "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
+        "02271053f301e41e3c9423cbb823b744815d6f4d"
+      ],
+      "date": "2026-12-29",
+      "job": "066",
+      "pr": 605,
+      "report": "reports/066.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/LocationsSection.tsx": {
+      "commits": [
+        "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
+        "02271053f301e41e3c9423cbb823b744815d6f4d"
+      ],
+      "date": "2026-12-29",
+      "job": "066",
+      "notes": [
+        "Clear location cache says nothing when it fails: the button just comes back. That takes a local database that cannot be written, and pressing it again retries. The fix is to show the error under the button, a few lines."
+      ],
+      "pr": 605,
+      "report": "reports/066.md",
+      "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/TaskNotificationsSection.tsx": {
+      "commits": [
+        "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
+        "02271053f301e41e3c9423cbb823b744815d6f4d"
+      ],
+      "date": "2026-12-29",
+      "job": "066",
+      "pr": 605,
+      "report": "reports/066.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/theme.ts": {
+      "commits": [
+        "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
+        "02271053f301e41e3c9423cbb823b744815d6f4d"
+      ],
+      "date": "2026-12-29",
+      "job": "066",
+      "pr": 605,
+      "report": "reports/066.md",
+      "verdict": "nothing to model"
+    },
+    "apps/desktop/renderer/update.ts": {
+      "commits": [
+        "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
+        "02271053f301e41e3c9423cbb823b744815d6f4d"
+      ],
+      "date": "2026-12-29",
+      "job": "066",
+      "pr": 605,
+      "report": "reports/066.md",
+      "verdict": "nothing to model"
+    },
+    "apps/desktop/renderer/TimeZonePicker.tsx": {
+      "commits": [
+        "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
+        "02271053f301e41e3c9423cbb823b744815d6f4d"
+      ],
+      "date": "2026-12-29",
+      "job": "066",
+      "pr": 605,
+      "report": "reports/066.md",
+      "verdict": "fixed"
     }
   },
   "last": 66,
@@ -1491,7 +1585,8 @@
     596,
     597,
     598,
-    604
+    604,
+    605
   ],
   "running": {
     "065": {
