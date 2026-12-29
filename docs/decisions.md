@@ -697,6 +697,13 @@ These choices still shape Maytide. For how they work, see the
   Rejected: a "may create calendars" switch, and leaving the new calendar at
   the agent's default level. Open: the time
   zone Google gives a new calendar.
+- **An agent's request takes only a press made for it** (2026-12-29, #596).
+  Later, Escape and a click beside the dialog wait 0.7 seconds, as Approve
+  and Decline did, and it opens with no button focused: typing pressed Later,
+  and a double click put the next request aside too. A second click beside
+  any Mac dialog, or a held Escape, closes nothing more. Rejected: only
+  moving the focus off Later. Open: a drag that begins as the dialog comes
+  up and ends beside it still puts the request aside.
 - **Apple events marked free** (2026-12-22, #507). Only EventKit's `free`
   leaves an event's time open; busy, tentative, unavailable and calendars
   that keep no availability block it. A move or a split carries the mark,

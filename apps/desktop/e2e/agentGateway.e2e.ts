@@ -12,7 +12,7 @@ import {
 } from '@calendar/core';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import {
   agentEnv,
   agentRelayPath,
@@ -276,6 +276,12 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
       }
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
+  });
+
+  // A spec that failed halfway leaves its requests waiting: its retry and
+  // the specs after it count the ones they made.
+  afterEach(async () => {
+    await declineAll(app.cdp);
   });
 
   afterAll(async () => {
