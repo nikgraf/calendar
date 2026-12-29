@@ -18,6 +18,7 @@ import {
   foldTaskBacklog,
   formatPlainTime,
   freeLaneRow,
+  isDeclinedBySelf,
   type FreeSlot,
   isShadedDay,
   laneRowsByDay,
@@ -609,7 +610,10 @@ export function WeekView({
                     .filter(
                       (event) => event.startUtc < range.endUtc && event.endUtc > range.startUtc,
                     )
-                    .map((event) => timedEventBox(event, eventIdentity(event), range, timeZone))
+                    .map((event): TimedBox => ({
+                      ...timedEventBox(event, eventIdentity(event), range, timeZone),
+                      yields: isDeclinedBySelf(event, undefined),
+                    }))
                     .concat(
                       timedTaskLayout.byDay.get(iso) ?? [],
                       timedDrafts.flatMap((draft) => {

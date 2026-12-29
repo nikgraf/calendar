@@ -30,6 +30,7 @@ describe('useEventColors', () => {
       ...tint,
       awaiting: false,
       declined: false,
+      line: tint.fill,
       struck: null,
     });
   });
@@ -42,11 +43,14 @@ describe('useEventColors', () => {
       awaiting: false,
       declined: true,
       fill: mixHex(tint.fill, colors.canvas, 0.45),
+      // A line has no title to strike through: it takes the stronger color.
+      line: mixHex(tint.edge, colors.canvas, 0.45),
       struck: { textDecorationLine: 'line-through' },
       text: colors['text-secondary'],
     });
     // A color of its own, not the calendar's fill seen through an opacity.
     expect(drawn.fill).not.toBe(tint.fill);
+    expect(drawn.line).not.toBe(drawn.fill);
   });
 
   it('keeps the text of an invitation awaiting a reply at full strength', () => {
@@ -56,6 +60,7 @@ describe('useEventColors', () => {
       awaiting: true,
       declined: false,
       fill: mixHex(tint.fill, colors.canvas, 0.45),
+      line: mixHex(tint.fill, colors.canvas, 0.45),
       struck: null,
     });
   });

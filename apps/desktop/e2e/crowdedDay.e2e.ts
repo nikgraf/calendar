@@ -74,8 +74,8 @@ const events = [
 ];
 
 // A neighbouring day in the same week (yesterday on a Sunday): a long
-// event the user declined, which starts while an earlier one runs, so its
-// head lies over that one.
+// event the user declined, which runs while two others do, so it gives
+// them the width.
 const beside = new Date().getDay() === 0 ? -1 : 1;
 const besideAt = (hour: number, minute: number): number => {
   const now = new Date();
@@ -416,16 +416,25 @@ describe('a crowded day', () => {
     }
   });
 
-  it('keeps the head of a declined long event over the block it starts inside', async () => {
+  it('draws a declined event as a line at the right edge beside the events the user attends', async () => {
     const { cdp } = app;
-    await cdp.locate(head('next-declined'));
-    const early = await cdp.evaluate(boxOf, '[data-testid="timed-event-next-early"]');
-    const words = await cdp.evaluate(boxOf, head('next-declined'));
-    expect(overlap(early, words)).toBe(true);
-    // Paler like any declined event, and still on top of the earlier block.
-    expect(await cdp.evaluate(blockAtRightOf, head('next-declined'))).toBe(
-      'timed-event-next-declined',
-    );
+    await cdp.locate(block('next-early'));
+    const declined = await cdp.evaluate(boxOf, block('next-declined'));
+    const early = await cdp.evaluate(boxOf, block('next-early'));
+    const inside = await cdp.evaluate(boxOf, block('next-inside'));
+    const day = await cdp.evaluate(boxOf, `[data-day]:has(${block('next-declined')})`);
+    // A week's column has no room for a second title: a line, no head.
+    expect(declined.kind).toBe('stripe');
+    expect(await cdp.evaluate(($, selector) => $.has(selector), head('next-declined'))).toBe(false);
+    expect(declined.right - declined.left).toBeLessThanOrEqual(6);
+    expect(day.right - declined.right).toBeLessThanOrEqual(4);
+    // The two it runs beside are blocks with the rest of the width.
+    for (const attended of [early, inside]) {
+      expect(attended.kind).toBe('block');
+      expect(attended.left - day.left).toBeLessThanOrEqual(2);
+      expect(attended.right).toBeLessThanOrEqual(declined.left);
+      expect(declined.left - attended.right).toBeLessThanOrEqual(4);
+    }
   });
 
   it('keeps a head over the line of a long event that starts while it runs', async () => {
@@ -561,6 +570,36 @@ describe('a crowded day', () => {
       block('evt-workshops'),
     );
     expect(await cdp.evaluate(overlappingPairs, BLOCKS)).toBeGreaterThan(0);
+  });
+
+  it('gives a declined event a slim column at the right edge where the day view has the room', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('view-day');
+    await cdp.clickTestId(beside > 0 ? 'nav-next' : 'nav-prev');
+    try {
+      await cdp.locate(block('next-declined'));
+      const declined = await cdp.evaluate(boxOf, block('next-declined'));
+      const early = await cdp.evaluate(boxOf, block('next-early'));
+      const day = await cdp.evaluate(boxOf, `[data-day]:has(${block('next-declined')})`);
+      const width = day.right - day.left;
+      expect(declined.kind).toBe('block');
+      // Three tenths of the day, less the gap a block keeps to its right.
+      expect((declined.left - day.left) / width).toBeCloseTo(0.7, 2);
+      expect(day.right - declined.right).toBeLessThanOrEqual(4);
+      expect(early.left - day.left).toBeLessThanOrEqual(2);
+      expect(early.right).toBeLessThanOrEqual(declined.left);
+      // Its title alone; the event beside it says its time too.
+      const words = ($: PageKit, selector: string) => $.el(selector)?.textContent ?? '';
+      expect(await cdp.evaluate(words, block('next-declined'))).toBe('Vendor fair');
+      expect(await cdp.evaluate(words, block('next-early'))).toMatch(/^Breakfast briefing.+–/);
+    } finally {
+      await cdp.clickTestId('today');
+      await cdp.clickTestId('view-week');
+      await cdp.waitUntil(
+        ($, selector) => $.el(selector)?.dataset.kind === 'rail',
+        block('evt-workshops'),
+      );
+    }
   });
 
   // The last three change an event each.

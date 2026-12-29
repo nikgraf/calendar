@@ -48,7 +48,7 @@ export const stripes = (edge: string): string =>
 
 /**
  * The fill of an invitation awaiting a reply, and of a declined one: the
- * calendar's, paler toward the surface it lies on (a week column's
+ * calendar's color, paler toward the surface it lies on (a week column's
  * `--day-surface`, else the canvas behind the all-day lane and the month).
  */
 const paleFill = (fill: string): string =>
@@ -58,12 +58,19 @@ const paleFill = (fill: string): string =>
  * The fill and text an event's block or chip is drawn with. Colors of
  * their own for a declined one, not an opacity: nothing under the block
  * shows through, and an opacity on a rail would make it the stacking
- * context its head's z-index counts in.
+ * context its head's z-index counts in. `line` is the fill of a line
+ * without words (a stripe): a declined one has no title to strike
+ * through, and the pale fill alone is lost on the canvas, so it is the
+ * calendar's edge color made paler.
  */
 export const lookColors = (
   tint: EventTint,
   look: EventLook,
-): { readonly fill: string; readonly text: string } => ({
-  fill: look.awaiting || look.declined ? paleFill(tint.fill) : tint.fill,
-  text: look.declined ? 'var(--text-secondary)' : tint.text,
-});
+): { readonly fill: string; readonly line: string; readonly text: string } => {
+  const fill = look.awaiting || look.declined ? paleFill(tint.fill) : tint.fill;
+  return {
+    fill,
+    line: look.declined ? paleFill(tint.edge) : fill,
+    text: look.declined ? 'var(--text-secondary)' : tint.text,
+  };
+};

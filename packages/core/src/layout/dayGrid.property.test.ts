@@ -5,7 +5,12 @@ import { layoutDayColumn } from './dayGrid.ts';
 const Start = Schema.Int.check(Schema.isBetween({ maximum: 1380, minimum: 0 }));
 const Duration = Schema.Int.check(Schema.isBetween({ maximum: 600, minimum: 5 }));
 const Boxes = Schema.Array(
-  Schema.Struct({ duration: Duration, keepsColumn: Schema.Boolean, start: Start }),
+  Schema.Struct({
+    duration: Duration,
+    keepsColumn: Schema.Boolean,
+    start: Start,
+    yields: Schema.Boolean,
+  }),
 ).check(Schema.isMaxLength(24));
 // From an iPhone week's column to a wide day.
 const ColumnWidth = Schema.Int.check(Schema.isBetween({ maximum: 900, minimum: 40 }));
@@ -24,7 +29,10 @@ it.prop(
       id: String(index),
       keepsColumn: box.keepsColumn,
       startMinute: box.start,
+      yields: box.yields,
     }));
+    const meets = (a: (typeof input)[number], b: (typeof input)[number]) =>
+      a.startMinute < b.endMinute && b.startMinute < a.endMinute;
     const placed = layoutDayColumn(input, columnWidth, headMinutes);
 
     expect(placed.map((entry) => entry.id).toSorted()).toEqual(
@@ -77,7 +85,20 @@ it.prop(
       expect(entry.left + entry.width).toBeLessThanOrEqual(1 + EPSILON);
       expect(entry.clearHeight).toBeGreaterThan(0);
       expect(entry.clearHeight).toBeLessThanOrEqual(entry.height + EPSILON);
-      if (entry.kind !== 'block') {
+      // An event that yields leaves the columns exactly while one that does
+      // not runs beside it: for a slim column with room for a word, or a
+      // line, at the right edge.
+      const aside = source.yields && input.some((other) => !other.yields && meets(other, source));
+      expect(entry.slim === true || (entry.kind === 'stripe' && entry.left >= 0.6 - EPSILON)).toBe(
+        aside,
+      );
+      if (entry.slim) {
+        expect(entry.kind).toBe('block');
+        expect(entry.layer).toBe(0);
+        expect(entry.width * columnWidth).toBeGreaterThanOrEqual(48 - 1e-6);
+        expect(entry.left * columnWidth).toBeGreaterThanOrEqual(68 - 1e-6);
+      }
+      if (entry.kind !== 'block' && !aside) {
         // A rail is a long event that was never asked to keep its column.
         expect(source.keepsColumn).toBe(false);
         expect(source.endMinute - source.startMinute).toBeGreaterThanOrEqual(120);

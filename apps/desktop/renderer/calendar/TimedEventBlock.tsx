@@ -28,8 +28,9 @@ import {
 import { eventLook, lookColors, stripes, useTint } from './tint.ts';
 import type { useEventDrag } from './useEventDrag.ts';
 
-/** The title's line height (`leading-4`). */
+/** The title's line height (`leading-4`), and in a slim column (`leading-3`). */
 const TITLE_LINE = 16;
+const SLIM_TITLE_LINE = 12;
 /** Below this width, in points, a block trades its side padding for letters. */
 const NARROW_BLOCK = 48;
 
@@ -287,6 +288,7 @@ function BlockText({
   endUtc,
   look,
   secondaryZones,
+  slim,
   startUtc,
   timeZone,
   title,
@@ -299,25 +301,29 @@ function BlockText({
   endUtc: number;
   look: ReturnType<typeof eventLook>;
   secondaryZones: ReadonlyArray<string>;
+  /** In the slim column: the title alone. */
+  slim: boolean;
   startUtc: number;
   timeZone: string;
   title: string;
 }) {
+  // A slim column is a few letters wide: smaller type, as in a rail's head.
+  const line = slim ? SLIM_TITLE_LINE : TITLE_LINE;
   // Inside the padding, and above the gap a covering block draws around itself.
-  const room = Math.max(clearPx - 4 - (covered ? 2 : 0), TITLE_LINE);
+  const room = Math.max(clearPx - 4 - (covered ? 2 : 0), line);
   // Three lines need ~46px; the primary line alone hides below 28.
-  const compact = isCompact(clearPx);
-  const showZones = secondaryZones.length > 0 && clearPx >= 46;
+  const compact = slim || isCompact(clearPx);
+  const showZones = !slim && secondaryZones.length > 0 && clearPx >= 46;
   return (
     <div className="flex flex-col flex-wrap content-start overflow-hidden" style={{ height: room }}>
       <p
-        className={`flex w-full items-start gap-1 text-xs leading-4 font-medium ${look.declined ? 'line-through' : ''}`}
+        className={`flex w-full items-start gap-1 font-medium ${slim ? 'text-[11px] leading-3' : 'text-xs leading-4'} ${look.declined ? 'line-through' : ''}`}
       >
         <span
           className="min-w-0 flex-1 overflow-hidden [-webkit-box-orient:vertical] [overflow-wrap:anywhere]"
           style={{
             display: '-webkit-box',
-            WebkitLineClamp: Math.floor(room / TITLE_LINE),
+            WebkitLineClamp: Math.floor(room / line),
           }}
         >
           {look.awaiting ? (
@@ -464,9 +470,11 @@ export function TimedEventBlock({
   const draggable = !event.recurrence && !readOnly;
   const rail = box.kind !== 'block';
   // A block a few letters wide spends its width on them, not on padding.
-  const narrow = box.width * columnWidth < NARROW_BLOCK;
+  const narrow = box.slim === true || box.width * columnWidth < NARROW_BLOCK;
   const [headGrab, setHeadGrab] = useState(0);
-  const { fill, text } = lookColors(tint, look);
+  const colors = lookColors(tint, look);
+  const { text } = colors;
+  const fill = box.kind === 'stripe' ? colors.line : colors.fill;
   return (
     <div
       aria-label={`${event.title}, ${formatClockTime(event.startUtc, timeZone)} to ${formatClockTime(event.endUtc, timeZone)}`}
@@ -557,6 +565,7 @@ export function TimedEventBlock({
           endUtc={previewEnd}
           look={look}
           secondaryZones={secondaryZones}
+          slim={box.slim === true}
           startUtc={previewStart}
           timeZone={timeZone}
           title={event.title}

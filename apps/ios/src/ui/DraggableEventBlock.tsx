@@ -97,6 +97,10 @@ export interface HeadPlace {
 export const titleLines = (room: number, compact: boolean, fontScale: number): number =>
   Math.max(1, Math.floor((room - 4) / ((compact ? TITLE_LINE_COMPACT : TITLE_LINE) * fontScale)));
 
+/** What the event's own view is filled with: a stripe is a line without words. */
+const groundOf = (tint: EventColors, kind: PositionedBox['kind']): string =>
+  kind === 'stripe' ? tint.line : tint.fill;
+
 const snapPx = (px: number): number => {
   'worklet';
   return Math.round(px / SNAP_PX) * SNAP_PX;
@@ -497,7 +501,7 @@ export function DraggableEventBlock({
           style={[
             styles.eventBlock,
             kind === 'stripe' && styles.stripe,
-            { backgroundColor: tint.fill, left, top, width },
+            { backgroundColor: groundOf(tint, kind), left, top, width },
             layerGap !== null && { borderColor: layerGap, borderWidth: 1 },
             styles.eventShadow,
             animatedStyle,

@@ -88,11 +88,19 @@ export const BOX_FONT_SCALE = 1.35;
 export interface EventColors extends EventTint {
   readonly awaiting: boolean;
   readonly declined: boolean;
+  /**
+   * The fill of a line without words (a stripe). A declined one has no
+   * title to strike through, and the pale fill alone is lost on the
+   * canvas: it is the calendar's edge color made paler.
+   */
+  readonly line: string;
   /** The style a declined event's title takes on top of its color; nothing otherwise. */
   readonly struck: typeof STRUCK | null;
 }
 
 const STRUCK = { textDecorationLine: 'line-through' } as const;
+/** How much of its own color a paler fill keeps; the rest is the canvas. */
+const PALE = 0.45;
 
 /**
  * `useEventTint` for one event. An invitation awaiting the user's reply
@@ -112,12 +120,20 @@ export const useEventColors = (
   const awaiting = useAwaitingReply()(event);
   const declined = isDeclinedBySelf(event, undefined);
   if (!awaiting && !declined) {
-    return { ...tint, awaiting, declined, struck: null };
+    return { ...tint, awaiting, declined, line: tint.fill, struck: null };
   }
-  const fill = mixHex(tint.fill, colors.canvas, 0.45);
+  const fill = mixHex(tint.fill, colors.canvas, PALE);
   return declined
-    ? { ...tint, awaiting: false, declined, fill, struck: STRUCK, text: colors['text-secondary'] }
-    : { ...tint, awaiting, declined, fill, struck: null };
+    ? {
+        ...tint,
+        awaiting: false,
+        declined,
+        fill,
+        line: mixHex(tint.edge, colors.canvas, PALE),
+        struck: STRUCK,
+        text: colors['text-secondary'],
+      }
+    : { ...tint, awaiting, declined, fill, line: fill, struck: null };
 };
 
 /** An event's title as a block shows it: with an envelope before it while it awaits a reply. */
