@@ -1200,7 +1200,7 @@ function CalendarBody({
           key={`birthday:${viewBirthday.record.id}:${viewBirthday.date}`}
           label="Birthday"
           onClose={() => setViewBirthday(null)}
-          panelClassName="w-[420px] rounded-popover bg-surface-raised p-6 shadow-2xl"
+          panelClassName="max-h-[85vh] w-[420px] overflow-y-auto rounded-popover bg-surface-raised p-6 shadow-2xl"
           zIndex={30}
         >
           <h2 className="mb-4 text-lg font-semibold">Birthday</h2>

@@ -14,12 +14,16 @@ export const OPS_KEY = 'pendingOps';
 export const TASKS_KEY = 'tasks';
 /** Google Tasks: the set of task lists (or their visibility) changed. */
 export const TASKLISTS_KEY = 'taskLists';
-/** Contact rows (Google People cache) changed. */
+/**
+ * The contacts changed: rows of the Google People cache, or who is in
+ * the device address book and under which name.
+ */
 export const CONTACTS_KEY = 'contacts';
 /**
  * Birthday rows changed (Google cache or the device snapshot). Separate
  * from CONTACTS_KEY so the invitee typeahead never refetches on a birthday
- * change and vice versa.
+ * change, and the birthday lane never on a contact's. Settings' list of
+ * everyone is made of both and listens to both.
  */
 export const BIRTHDAYS_KEY = 'birthdays';
 /**

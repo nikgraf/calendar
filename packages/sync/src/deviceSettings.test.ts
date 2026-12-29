@@ -136,7 +136,7 @@ describe('birthday reminder overrides', () => {
   it.effect('an entry that no longer decodes is skipped, the others survive', () =>
     Effect.gen(function* () {
       yield* (yield* DeviceSettingsRepo).set(BIRTHDAY_REMINDER_OVERRIDES_KEY, [
-        { day: 4, displayName: 'Alice', month: 3, reminders: [{ leadDays: 5, time: '09:00' }] },
+        { day: 4, displayName: 'Alice', month: 3, reminders: [{ leadDays: 57, time: '09:00' }] },
         { day: 10, displayName: 'Bob', month: 3, reminders: [at(14)] },
       ]);
       expect(yield* readBirthdayReminderOverrides).toEqual([

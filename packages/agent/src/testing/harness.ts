@@ -410,6 +410,7 @@ export const makeWorld = (
       Layer.succeed(DeviceContacts, {
         birthdays: Effect.succeed([]),
         list: Effect.succeed([]),
+        people: Effect.succeed([]),
         refresh: Effect.void,
       }),
     ),

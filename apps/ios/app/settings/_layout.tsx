@@ -58,6 +58,8 @@ export default function SettingsLayout() {
             <Stack.Screen name="device" options={{ title: 'On This iPhone' }} />
             <Stack.Screen name="time-zones" options={{ title: 'Time Zones' }} />
             <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+            <Stack.Screen name="birthdays" options={{ title: 'Birthdays' }} />
+            <Stack.Screen name="birthday-person" options={{ title: '' }} />
             <Stack.Screen name="dictation" options={{ title: 'Dictation' }} />
             <Stack.Screen name="dictation-language" options={{ title: 'Language' }} />
             <Stack.Screen name="dictation-second-language" options={{ title: 'Second Language' }} />

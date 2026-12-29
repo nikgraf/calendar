@@ -3,7 +3,7 @@ name: Push one page from the Settings root (shared)
 ---
 # Run on the Settings root (open-settings.yaml). PAGE is the root row's
 # id suffix: device, time-zones, notifications, file, advanced, mirrors or
-# unsynced.
+# unsynced. On the Notifications page, `birthdays` pushes the page under it.
 - scrollUntilVisible:
     element:
       id: 'settings-row-${PAGE}'
