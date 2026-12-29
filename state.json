@@ -1341,17 +1341,7 @@
     595,
     596
   ],
-  "running": {
-    "057": {
-      "files": [
-        "apps/desktop/renderer/AssistantSessionsSection.tsx",
-        "apps/desktop/renderer/AppleCalendarSection.tsx",
-        "apps/desktop/renderer/RemindersSection.tsx",
-        "apps/desktop/renderer/TimeZonesSection.tsx"
-      ],
-      "since": "2026-12-29T07:51:15.015Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }

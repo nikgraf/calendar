@@ -6,7 +6,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Running now
 
-- **057**: `AssistantSessionsSection.tsx`, `AppleCalendarSection.tsx`, `RemindersSection.tsx`, `TimeZonesSection.tsx` (since 2026-12-29 07:51 UTC)
+Nothing.
 
 ## Pull requests waiting for you
 
