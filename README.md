@@ -14,7 +14,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 - [#597](https://github.com/nikgraf/calendar/pull/597) An event over midnight is resized only where it ends (draft)
 - [#596](https://github.com/nikgraf/calendar/pull/596) An agent's request on the Mac is no longer put aside unread by typing or a double click (draft)
 - [#595](https://github.com/nikgraf/calendar/pull/595) A double click on Remove takes one time zone, and Settings no longer calls a connected Apple account refused (draft)
-- [#593](https://github.com/nikgraf/calendar/pull/593) Ticking a task with a quick tap always plays the box's pop (iOS)
 
 ## Rare bugs and open questions, your call
 
@@ -183,6 +182,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/DraggableEventBlock.tsx` | [rare bug](reports/054.md) | 2026-12-29 | `2b9d37c3` | [#593](https://github.com/nikgraf/calendar/pull/593) |
 | `apps/ios/src/ui/setup/SetupCopied.tsx` | [fixed](reports/050.md) | 2026-12-28 | `93a78a90` | [#585](https://github.com/nikgraf/calendar/pull/585) |
 | `packages/app-state/src/captureModel.ts` | [correct](reports/055.md) | 2026-12-29 | `36b1428a` | [#592](https://github.com/nikgraf/calendar/pull/592) |
+| `packages/app-state/src/invitations.ts` | [fixed](reports/055.md) | 2026-12-29 | `36b1428a` | [#592](https://github.com/nikgraf/calendar/pull/592) |
 | `apps/desktop/renderer/calendar/panel/LessonPanel.tsx` | [rare bug](reports/053.md) | 2026-12-28 | `40cecb30` |  |
 | `packages/app-state/src/oneWrite.ts` | [correct](reports/055.md) | 2026-12-29 | `36b1428a` | [#592](https://github.com/nikgraf/calendar/pull/592) |
 | `apps/desktop/renderer/agents/AgentApprovalDialog.tsx` | [fixed](reports/056.md) | 2026-12-29 | `ba75a014` | [#596](https://github.com/nikgraf/calendar/pull/596) |
@@ -211,7 +211,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | [correct](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/CalendarPage.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
-| `packages/app-state/src/invitations.ts` | [fixed](reports/055.md) | 2026-12-29 | `36b1428a` | [#592](https://github.com/nikgraf/calendar/pull/592) |
 | `apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx` | [nothing to model](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
