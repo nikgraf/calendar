@@ -104,6 +104,7 @@ export interface BackendAtoms {
     registry: AtomRegistry.AtomRegistry,
     subscribe: (listener: (keys: ReadonlyArray<unknown>) => void) => () => void,
   ) => () => void;
+  readonly birthdayPeople: ReturnType<typeof buildAtoms>['birthdayPeople'];
   readonly birthdayReminderOverrides: ReturnType<typeof buildAtoms>['birthdayReminderOverrides'];
   readonly birthdayReminderSettings: ReturnType<typeof buildAtoms>['birthdayReminderSettings'];
   readonly birthdaysInRange: ReturnType<typeof buildAtoms>['birthdaysInRange'];
@@ -402,6 +403,17 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
       .pipe(reactive([TASKS_KEY])),
   );
 
+  // Everyone with a birthday and the contacts without one. Both keys: a
+  // contact sync can add a person who has no birthday yet.
+  const birthdayPeople = runtime
+    .atom(
+      Effect.gen(function* () {
+        const backend = yield* AppBackend;
+        return yield* backend.getBirthdayPeople(undefined);
+      }),
+    )
+    .pipe(reactive([BIRTHDAYS_KEY, CONTACTS_KEY]));
+
   const birthdayReminderOverrides = runtime
     .atom(
       Effect.gen(function* () {
@@ -695,6 +707,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
   return {
     accounts,
     bindInvalidations,
+    birthdayPeople,
     birthdayReminderOverrides,
     birthdayReminderSettings,
     birthdaysInRange,

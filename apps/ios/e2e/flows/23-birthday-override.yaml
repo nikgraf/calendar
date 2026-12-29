@@ -40,9 +40,10 @@ tags:
     timeout: 5000
 - assertVisible: 'Birthday Fixture'
 # The rows start on the general reminders ("On the day" by default), one
-# row per reminder. Add two weeks for this person only, from the action
-# sheet of lead times not taken. The general switch is never touched (it
-# would raise the permission alert).
+# row per reminder. Add one for this person only: it starts on the first
+# named lead not taken (a day before) and opens in place, with the leads
+# as chips. Pick two weeks. The general switch is never touched (it would
+# raise the permission alert).
 - assertVisible:
     id: 'birthday-override-0'
 - scrollUntilVisible:
@@ -52,7 +53,13 @@ tags:
     timeout: 10000
 - tapOn:
     id: 'birthday-override-add'
-- tapOn: '2 weeks before'
+- scrollUntilVisible:
+    element:
+      id: 'birthday-override-1-lead-14'
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: 'birthday-override-1-lead-14'
 - extendedWaitUntil:
     visible:
       id: 'birthday-override-14'
@@ -67,7 +74,7 @@ tags:
     visible:
       id: 'birthday-override-14'
     timeout: 5000
-# Settings › Notifications lists the person under "Custom per Person".
+# Settings › Notifications › Birthdays lists the person under Exceptions.
 - tapOn: 'Done'
 - runFlow: ../common/open-settings.yaml
 # The root offers another Google account even with one signed in.
@@ -77,34 +84,74 @@ tags:
     env:
       PAGE: notifications
 # Below the Events and Tasks sections: scroll it into view first.
-- scrollUntilVisible:
-    element:
-      id: 'birthday-reminders'
-    direction: DOWN
-    timeout: 10000
+- runFlow:
+    file: ../common/open-settings-page.yaml
+    env:
+      PAGE: birthdays
 - assertVisible: 'Birthday Reminders'
 - scrollUntilVisible:
     element:
-      id: 'birthday-overrides'
+      id: 'birthday-override-row-0'
     direction: DOWN
     timeout: 10000
 - assertVisible: 'Birthday Fixture.*'
-# Reset from Settings (swipe the row, tap Reset) leaves the state as found
-# for the next flow.
-- swipe:
-    from:
-      id: 'birthday-override-row-0'
-    direction: LEFT
+# The row opens the person's own page; "Use Default Reminders" there
+# leaves the state as found for the next flow.
 - tapOn:
-    id: 'birthday-override-reset-0'
+    id: 'birthday-override-row-0'
+- extendedWaitUntil:
+    visible:
+      id: 'birthday-person-reset'
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible:
+    id: 'birthday-person-reminder-14'
+- tapOn:
+    id: 'birthday-person-reset'
 - extendedWaitUntil:
     notVisible:
-      id: 'birthday-overrides'
+      id: 'birthday-person-reset'
     timeout: 5000
-# The general reminders, for everyone without their own, persist too,
-# on the page itself (no page pushed over it). "On the day" is the
-# default; add a week ahead. The enable switch is never touched: it would
-# raise the notification permission alert on the simulator.
+- tapOn:
+    id: 'BackButton'
+- extendedWaitUntil:
+    visible:
+      id: 'birthday-people-everyone'
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertNotVisible:
+    id: 'birthday-override-row-0'
+# Everyone lists the contacts without a birthday too. Maytide cannot add
+# one, so the page says where to: a Google contact gets a link out.
+- tapOn:
+    id: 'birthday-people-everyone'
+- scrollUntilVisible:
+    element: 'Anna Lee.*'
+    direction: DOWN
+    timeout: 10000
+- tapOn: 'Anna Lee.*'
+- extendedWaitUntil:
+    visible:
+      id: 'birthday-without'
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible:
+    id: 'birthday-open-google'
+- tapOn:
+    id: 'BackButton'
+- extendedWaitUntil:
+    visible:
+      id: 'birthday-people-everyone'
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 5000
+# The default reminders, for everyone without their own, persist too.
+# "On the day" is the default; add a week ahead. The enable switch is
+# never touched: it would raise the notification permission alert on the
+# simulator.
 - scrollUntilVisible:
     element:
       id: 'birthday-reminder-add'
@@ -114,7 +161,8 @@ tags:
     id: 'birthday-reminder-0'
 - tapOn:
     id: 'birthday-reminder-add'
-- tapOn: '1 week before'
+- tapOn:
+    id: 'birthday-reminder-1-lead-7'
 - extendedWaitUntil:
     visible:
       id: 'birthday-reminder-7'
@@ -126,18 +174,18 @@ tags:
     file: ../common/open-settings-page.yaml
     env:
       PAGE: notifications
-- scrollUntilVisible:
-    element:
-      id: 'birthday-reminder-7'
-    direction: DOWN
-    timeout: 10000
-# Leave the settings as found for the next flow: swipe the week away.
-- swipe:
-    from:
-      id: 'birthday-reminder-7'
-    direction: LEFT
+- runFlow:
+    file: ../common/open-settings-page.yaml
+    env:
+      PAGE: birthdays
+- assertVisible:
+    id: 'birthday-reminder-7'
+# Leave the settings as found for the next flow. A tap opens the reminder,
+# and "Delete Reminder" is spelled out there (a swipe left deletes too).
 - tapOn:
-    id: 'birthday-reminder-7-delete'
+    id: 'birthday-reminder-7'
+- tapOn:
+    id: 'birthday-reminder-7-remove'
 - extendedWaitUntil:
     notVisible:
       id: 'birthday-reminder-7'

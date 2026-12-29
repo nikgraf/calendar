@@ -87,6 +87,30 @@ describe('ContactRepo', () => {
     }).pipe(Effect.provide(freshDbLayer())),
   );
 
+  it.effect('lists saved contacts as people: one per person with a name, no other contacts', () =>
+    Effect.gen(function* () {
+      const repo = yield* ContactRepo;
+      yield* repo.upsertMany(
+        [
+          contact(),
+          contact({ email: 'alice@work.example' }),
+          contact({
+            displayName: undefined,
+            email: 'nameless@example.com',
+            resourceName: 'people/c3',
+          }),
+          contact({ email: 'mailed@example.com', isOther: true, resourceName: 'otherContacts/o1' }),
+          contact({ accountId: 'acc-2', displayName: 'Bob', email: 'bob@example.com' }),
+        ],
+        1,
+      );
+      expect(yield* repo.listSavedPeople).toEqual([
+        { accountId: 'acc-1', displayName: 'Alice Example', resourceName: 'people/c1' },
+        { accountId: 'acc-2', displayName: 'Bob', resourceName: 'people/c1' },
+      ]);
+    }).pipe(Effect.provide(freshDbLayer())),
+  );
+
   it.effect('escapes LIKE wildcards in the query', () =>
     Effect.gen(function* () {
       const repo = yield* ContactRepo;

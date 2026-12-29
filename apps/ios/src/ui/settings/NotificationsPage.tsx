@@ -1,19 +1,11 @@
+import { useBirthdayReminderOverrides, useInLesson, useLessonTried } from '@calendar/app-state';
 import {
-  errorMessage,
-  useBackendMutations,
-  useBirthdayReminderOverrides,
-  useInLesson,
-  useLessonTried,
-} from '@calendar/app-state';
-import {
-  birthdayRemindersSummary,
   DEVICE_ONLY_SETTING_COPY,
   dismissesWhenDone,
   dismissesWhenOver,
   notifiesInvitations,
 } from '@calendar/core';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useState } from 'react';
 import { Linking } from 'react-native';
 import { BirthdayReminderRows } from '../BirthdayReminderRows.tsx';
 import { dateFromParts, toTimeString } from '../editSheetShared.ts';
@@ -23,21 +15,32 @@ import {
   Footer,
   LeadingSpace,
   LeadingSymbol,
+  NavRow,
   Row,
   Section,
   SettingsPage,
-  SwipeRow,
   SwitchRow,
 } from '../GroupedList.tsx';
 import { notificationsBlocked, useNotificationSettings } from './NotificationSettings.tsx';
 
+/** "On · 2 exceptions" — what the Birthdays row says before it is opened. */
+const birthdaySummary = (enabled: boolean, exceptions: number): string => {
+  if (!enabled) {
+    return 'Off';
+  }
+  return exceptions === 0
+    ? 'On'
+    : `On · ${String(exceptions)} ${exceptions === 1 ? 'exception' : 'exceptions'}`;
+};
+
 /**
  * Notifications on this iPhone: before events (and, if asked, Apple
  * Calendar events too — the Calendar app already notifies for those), on
- * the day a task is due (Apple Reminders too, unless switched off), for
- * contact birthdays at each reminder's lead and time, and the people with
- * reminders of their own. All device-local; a save that switches one on asks iOS
- * for permission, and the page says up front when iOS has said no.
+ * the day a task is due (Apple Reminders too, unless switched off), and
+ * a row into Birthdays, which holds the birthday reminders and the
+ * people with reminders of their own. All device-local; a save that
+ * switches one on asks iOS for permission, and the page says up front
+ * when iOS has said no.
  */
 export function NotificationsPage() {
   return (
@@ -55,11 +58,9 @@ export function NotificationsPage() {
  */
 export function NotificationsSections() {
   const { colors } = useTheme();
-  const { setBirthdayReminderOverride } = useBackendMutations();
   const overrides = useBirthdayReminderOverrides() ?? [];
   const notifications = useNotificationSettings();
   const { permission } = notifications;
-  const [overrideFailure, setOverrideFailure] = useState<string | null>(null);
   const tried = useLessonTried();
   // Every change is a try, in a lesson; outside one `tried` is nothing.
   const events = {
@@ -247,78 +248,54 @@ export function NotificationsSections() {
       ) : null}
 
       {birthdays.settings ? (
-        <Section
-          footer={
-            <>
-              <Footer>
-                A notification for every birthday in your contacts, at each reminder’s time. Swipe
-                left on a reminder to delete it.
-              </Footer>
-              {birthdays.failure ? (
-                <Footer testID="birthday-notifications-failed" tone="danger">
-                  {birthdays.failure}
+        inLesson ? (
+          // The lesson's own stack has no Birthdays page, and a push from
+          // here opened Settings' stack, whose editor never saw the
+          // lesson's changes: the reminders stay on this page there.
+          <Section
+            footer={
+              <>
+                <Footer>
+                  A notification for every birthday in your contacts, at each reminder’s time. Tap a
+                  reminder to change or delete it.
                 </Footer>
-              ) : null}
-            </>
-          }
-          header="Birthdays"
-          testID="birthday-reminders"
-        >
-          <SwitchRow
-            onValueChange={(enabled) => birthdays.save({ enabled })}
-            switchTestID="birthday-reminders-enabled"
-            title="Birthday Reminders"
-            value={birthdays.settings.enabled}
-          />
-          {/* On this page, not one pushed over it: the Alerts lesson shows
-              these sections in a stack of its own, and a push from there
-              opened Settings' stack, whose editor never saw the lesson's
-              changes (the row kept reading "On the day"). */}
-          <BirthdayReminderRows
-            onChange={(reminders) => birthdays.save({ reminders })}
-            reminders={birthdays.settings.reminders}
-            testIDPrefix="birthday-reminder"
-          />
-        </Section>
-      ) : null}
-
-      {overrides.length > 0 ? (
-        <Section
-          footer={
-            <>
-              <Footer>
-                Change a person’s reminders from their birthday in the calendar. Swipe left on a
-                name to go back to the reminders above.
-              </Footer>
-              {overrideFailure ? (
-                <Footer testID="birthday-override-failed" tone="danger">
-                  {overrideFailure}
-                </Footer>
-              ) : null}
-            </>
-          }
-          header="Custom per Person"
-          testID="birthday-overrides"
-        >
-          {overrides.map((override, index) => (
-            <SwipeRow
-              action={() =>
-                void setBirthdayReminderOverride({ ...override, reminders: null }).then(
-                  () => setOverrideFailure(null),
-                  (error: unknown) => setOverrideFailure(errorMessage(error)),
-                )
-              }
-              actionLabel="Reset"
-              actionTestID={`birthday-override-reset-${String(index)}`}
-              key={`${override.displayName}:${String(override.month)}-${String(override.day)}`}
-              // Below the name, where it can wrap: a list with times is
-              // longer than a row's value column.
-              subtitle={birthdayRemindersSummary(override.reminders)}
-              testID={`birthday-override-row-${String(index)}`}
-              title={override.displayName}
+                {birthdays.failure ? (
+                  <Footer testID="birthday-notifications-failed" tone="danger">
+                    {birthdays.failure}
+                  </Footer>
+                ) : null}
+              </>
+            }
+            header="Birthdays"
+            testID="birthday-reminders"
+          >
+            <SwitchRow
+              onValueChange={(enabled) => birthdays.save({ enabled })}
+              switchTestID="birthday-reminders-enabled"
+              title="Birthday Reminders"
+              value={birthdays.settings.enabled}
             />
-          ))}
-        </Section>
+            <BirthdayReminderRows
+              onChange={(reminders) => birthdays.save({ reminders })}
+              reminders={birthdays.settings.reminders}
+              testIDPrefix="birthday-reminder"
+            />
+          </Section>
+        ) : (
+          <Section
+            footer="A notification for every birthday in your contacts, and reminders of their own for the people you pick."
+            header="Birthdays"
+            testID="birthday-reminders-row"
+          >
+            <NavRow
+              href="/settings/birthdays"
+              testID="settings-row-birthdays"
+              title="Birthday Reminders"
+              value={birthdaySummary(birthdays.settings.enabled, overrides.length)}
+              valueTestID="birthday-reminders-summary"
+            />
+          </Section>
+        )
       ) : null}
 
       <Footer testID="notifications-device-only">{DEVICE_ONLY_SETTING_COPY}</Footer>

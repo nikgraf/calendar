@@ -4,6 +4,7 @@ import type {
   MirrorView,
   BackendPayload,
   BirthdayOccurrence,
+  BirthdayPeople,
   BirthdayRecord,
   BirthdayReminder,
   BirthdayReminderOverrides,
@@ -536,6 +537,12 @@ export const useBirthdaysInRangeStable = (
 /** The device-local reminder preferences; null until the first read resolves. */
 export const useBirthdayReminderSettings = (): BirthdayReminderSettings | null => {
   const result = useAtomValue(useBackendAtoms().birthdayReminderSettings);
+  return Option.getOrNull(AsyncResult.value(result));
+};
+
+/** Everyone with a birthday and the contacts without one; null until the first read resolves. */
+export const useBirthdayPeople = (): BirthdayPeople | null => {
+  const result = useAtomValue(useBackendAtoms().birthdayPeople);
   return Option.getOrNull(AsyncResult.value(result));
 };
 

@@ -1,37 +1,300 @@
 import {
   errorMessage,
   useBackendMutations,
+  useBirthdayOverrideEditor,
+  useBirthdayPeople,
   useBirthdayReminderOverrides,
   useBirthdayReminderSettings,
   useLessonTried,
   useSettingsEditor,
 } from '@calendar/app-state';
 import {
-  birthdayRemindersSummary,
+  birthdayMergeKey,
+  birthdayMonthDay,
+  birthdayPeopleRows,
+  type BirthdayPersonRow,
+  type BirthdayRecord,
+  type BirthdaylessContact,
+  type BirthdayReminder,
+  type BirthdayReminderOverrides,
   type BirthdayReminderSettings,
   DEVICE_ONLY_SETTING_COPY,
+  whereToAddBirthday,
 } from '@calendar/core';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { BirthdayReminderList } from './BirthdayReminderList.tsx';
 import { Button } from './ui/Button.tsx';
+import { CONTROL_CLASS } from './ui/buttonStyles.ts';
+
+/** A person with a birthday, as far as their reminders need to know them. */
+type PersonRef = Pick<BirthdayRecord, 'day' | 'displayName' | 'month' | 'year'>;
+
+/** What the detail beside the list shows. */
+type Selection =
+  | { readonly kind: 'everyone' }
+  | { readonly kind: 'person'; readonly person: PersonRef }
+  | { readonly id: string; readonly kind: 'without' };
+
+const ROW_CLASS =
+  'flex w-full items-center justify-between gap-2 rounded-control px-2 py-1 text-left text-sm';
+
+/** One row of the list: a name, and what to know about it on the right. */
+function ListRow({
+  detail,
+  name,
+  onSelect,
+  selected,
+  testId,
+}: {
+  detail: string;
+  name: string;
+  onSelect: () => void;
+  selected: boolean;
+  testId?: string;
+}) {
+  return (
+    <button
+      aria-current={selected || undefined}
+      className={`${ROW_CLASS} ${selected ? 'bg-selection font-semibold text-on-selection' : 'text-ink hover:bg-fill'}`}
+      data-testid={testId}
+      onClick={onSelect}
+      type="button"
+    >
+      <span className="min-w-0 truncate">{name}</span>
+      <span className="shrink-0 text-xs font-normal text-ink-secondary">{detail}</span>
+    </button>
+  );
+}
+
+const stateWord = (row: Extract<BirthdayPersonRow, { kind: 'birthday' }>): string =>
+  row.state === 'custom' ? ' · own' : row.state === 'off' ? ' · off' : '';
+
+const isPerson = (selection: Selection, person: PersonRef): boolean =>
+  selection.kind === 'person' && birthdayMergeKey(selection.person) === birthdayMergeKey(person);
 
 /**
- * Birthday notifications: the lead times, each at its own time of day.
- * Device-local by design (the first setting that does not sync), and the
- * copy says so. Every change saves through the backend mutation; the
- * atom refetch keeps the controls in step. Turning the reminders on asks
- * macOS for notification permission, and a denial stays visible as a
- * notice.
+ * The list beside the editor: "Everyone" (the defaults) and the people
+ * with reminders of their own. Typing in the field searches every
+ * contact instead, with or without a birthday, so a person can get their
+ * own reminders without being found in the calendar first.
+ */
+function PeopleList({
+  onQuery,
+  onSelect,
+  overrides,
+  query,
+  rows,
+  selection,
+}: {
+  onQuery: (query: string) => void;
+  onSelect: (selection: Selection) => void;
+  overrides: BirthdayReminderOverrides;
+  query: string;
+  /** The search's matches; null while the contacts are still being read. */
+  rows: ReadonlyArray<BirthdayPersonRow> | null;
+  selection: Selection;
+}) {
+  const searching = query.trim() !== '';
+  return (
+    <div className="flex w-48 shrink-0 flex-col gap-0.5 border-r border-hairline p-2">
+      <input
+        aria-label="Search contacts"
+        className="mb-1 w-full rounded-control border-0 bg-fill px-2 py-1 text-sm text-ink placeholder:text-ink-secondary"
+        data-testid="birthday-people-search"
+        onChange={(change) => onQuery(change.target.value)}
+        placeholder="Search contacts"
+        type="search"
+        value={query}
+      />
+      <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto" data-testid="birthday-people">
+        {searching ? (
+          <>
+            {(rows ?? []).map((row) =>
+              row.kind === 'birthday' ? (
+                <ListRow
+                  detail={`${birthdayMonthDay(row.record, 'short')}${stateWord(row)}`}
+                  key={`b:${row.record.id}`}
+                  name={row.record.displayName}
+                  onSelect={() => onSelect({ kind: 'person', person: row.record })}
+                  selected={isPerson(selection, row.record)}
+                  testId="birthday-person"
+                />
+              ) : (
+                <ListRow
+                  detail="No birthday"
+                  key={`w:${row.contact.id}`}
+                  name={row.contact.displayName}
+                  onSelect={() => onSelect({ id: row.contact.id, kind: 'without' })}
+                  selected={selection.kind === 'without' && selection.id === row.contact.id}
+                  testId="birthday-person"
+                />
+              ),
+            )}
+            {rows?.length === 0 ? (
+              <p className="px-2 py-1 text-xs text-ink-secondary">No contact matches.</p>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <ListRow
+              detail="defaults"
+              name="Everyone"
+              onSelect={() => onSelect({ kind: 'everyone' })}
+              selected={selection.kind === 'everyone'}
+              testId="birthday-everyone"
+            />
+            <p className="mt-2 px-2 text-[11px] font-semibold text-ink-secondary uppercase">
+              Exceptions
+            </p>
+            <div className="flex flex-col gap-0.5" data-testid="birthday-overrides">
+              {overrides.map((override) => (
+                <ListRow
+                  detail={birthdayMonthDay(override, 'short')}
+                  key={birthdayMergeKey(override)}
+                  name={override.displayName}
+                  onSelect={() => onSelect({ kind: 'person', person: override })}
+                  selected={isPerson(selection, override)}
+                  testId="birthday-override"
+                />
+              ))}
+            </div>
+            {overrides.length === 0 ? (
+              <p className="px-2 py-1 text-xs text-ink-secondary">
+                Search for a person to give them reminders of their own.
+              </p>
+            ) : null}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The detail's heading: who, a line about them, and an action on the right. */
+function DetailHead({ action, line, title }: { action?: ReactNode; line: string; title: string }) {
+  return (
+    <div className="mb-2 flex items-start justify-between gap-2">
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium" data-testid="birthday-detail-title">
+          {title}
+        </p>
+        <p className="text-xs text-ink-secondary">{line}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/**
+ * One person's reminders: the general ones until a row is changed, then
+ * their own (saved at once). "Use defaults" hands them back, and takes
+ * the person off the list of exceptions.
+ */
+function PersonDetail({
+  onError,
+  person,
+}: {
+  onError: (error: unknown) => void;
+  person: PersonRef;
+}) {
+  const editor = useBirthdayOverrideEditor(person);
+  if (!editor.loaded) {
+    return null;
+  }
+  const run = (save: Promise<void>): Promise<void> => save.catch(onError);
+  return (
+    <>
+      <DetailHead
+        action={
+          editor.overridden ? (
+            <Button
+              data-testid="birthday-person-reset"
+              onClick={() => void run(editor.reset())}
+              size="xs"
+            >
+              Use defaults
+            </Button>
+          ) : undefined
+        }
+        line={`🎂 ${birthdayMonthDay(person)}${person.year === undefined ? '' : ` · born ${String(person.year)}`}`}
+        title={person.displayName}
+      />
+      <BirthdayReminderList
+        onChange={(reminders) => run(editor.save(reminders))}
+        reminders={editor.reminders}
+      />
+      {editor.overridden ? null : (
+        <p className="mt-2 text-xs text-ink-secondary">
+          The same as everyone. A change here makes them {person.displayName}’s own.
+        </p>
+      )}
+    </>
+  );
+}
+
+const sourceLine = (source: BirthdaylessContact['sources'][number]): string =>
+  source.source === 'google'
+    ? `Google contact${source.accountEmail ? ` · ${source.accountEmail}` : ''}`
+    : 'Contact on this Mac';
+
+/** A contact with no birthday: why nothing can be set yet, and where the date goes. */
+function WithoutDetail({ contact }: { contact: BirthdaylessContact }) {
+  return (
+    <div data-testid="birthday-without">
+      <DetailHead line="No birthday yet" title={contact.displayName} />
+      <ul className="flex flex-col gap-0.5 text-sm">
+        {contact.sources.map((source) => (
+          <li key={`${source.source}:${source.accountEmail ?? ''}:${source.url ?? ''}`}>
+            {sourceLine(source)}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-ink-secondary">
+        Maytide reads your contacts but does not change them. Add the birthday in{' '}
+        {whereToAddBirthday(contact)}, and {contact.displayName} gets reminders like everyone else.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {contact.sources.map((source) =>
+          source.url === undefined ? null : (
+            <a
+              className={`inline-flex h-6 items-center rounded-md px-2 text-xs font-medium text-ink ${CONTROL_CLASS}`}
+              data-testid="birthday-open-google"
+              href={source.url}
+              key={source.url}
+              rel="noreferrer"
+              target="_blank"
+            >
+              Open in Google Contacts
+            </a>
+          ),
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Birthday notifications: a list of people beside one editor. "Everyone"
+ * holds the reminders every birthday gets, each at its own time of day;
+ * a person picked from the list, or found by the search, shows theirs in
+ * the same editor. Device-local by design (the first setting that does
+ * not sync), and the copy says so. Every change saves through the
+ * backend mutation; the atom refetch keeps the controls in step. Turning
+ * the reminders on asks macOS for notification permission, and a denial
+ * stays visible as a notice.
  */
 export function BirthdayRemindersSection() {
-  const { setBirthdayReminderOverride, setBirthdayReminderSettings } = useBackendMutations();
+  const { setBirthdayReminderSettings } = useBackendMutations();
   const overrides = useBirthdayReminderOverrides() ?? [];
+  const people = useBirthdayPeople();
   const [settings, persist] = useSettingsEditor(
     'birthdayReminderSettings',
     useBirthdayReminderSettings(),
     setBirthdayReminderSettings,
   );
   const [notice, setNotice] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [selection, setSelection] = useState<Selection>({ kind: 'everyone' });
   const tried = useLessonTried();
 
   if (!settings) {
@@ -49,6 +312,13 @@ export function BirthdayRemindersSection() {
       },
       (error: unknown) => setNotice(errorMessage(error)),
     );
+  const fail = (error: unknown) => setNotice(errorMessage(error));
+  // A contact that gained a birthday (or left the address book) is no
+  // longer among those without one: back to everyone.
+  const without =
+    selection.kind === 'without'
+      ? people?.without.find((contact) => contact.id === selection.id)
+      : undefined;
   return (
     <section className="rounded-popover bg-surface-subtle p-4">
       <h2 className="font-medium">Birthday reminders</h2>
@@ -64,48 +334,42 @@ export function BirthdayRemindersSection() {
         />
         Remind me about birthdays
       </label>
-      <div className="mt-2">
-        <BirthdayReminderList
-          disabled={!settings.enabled}
-          onChange={(reminders) => save({ reminders })}
-          reminders={settings.reminders}
+      <div
+        className="mt-3 flex overflow-hidden rounded-lg border border-hairline bg-surface"
+        data-testid="birthday-reminders-pane"
+      >
+        <PeopleList
+          onQuery={setQuery}
+          onSelect={setSelection}
+          overrides={overrides}
+          query={query}
+          rows={people ? birthdayPeopleRows(people, overrides, query) : null}
+          selection={selection}
         />
-      </div>
-      {overrides.length > 0 ? (
-        <div className="mt-3" data-testid="birthday-overrides">
-          <p className="text-xs font-medium text-ink-secondary uppercase">Custom per person</p>
-          <ul className="mt-1 flex flex-col gap-1">
-            {overrides.map((override) => (
-              <li
-                className="flex items-center justify-between gap-2 text-sm"
-                key={`${override.displayName}:${String(override.month)}-${String(override.day)}`}
-              >
-                {/* The list on a line of its own: with times it outgrows the row. */}
-                <span className="min-w-0">
-                  <span className="block truncate">{override.displayName}</span>
-                  <span className="block text-xs text-ink-secondary">
-                    {birthdayRemindersSummary(override.reminders)}
-                  </span>
-                </span>
-                <Button
-                  aria-label={`Reset reminders for ${override.displayName}`}
-                  onClick={() =>
-                    void setBirthdayReminderOverride({ ...override, reminders: null }).catch(
-                      (error: unknown) => setNotice(errorMessage(error)),
-                    )
-                  }
-                  size="xs"
-                >
-                  Reset
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1 text-xs text-ink-secondary">
-            Change a person&apos;s reminders from their birthday in the calendar.
-          </p>
+        <div className="min-h-56 min-w-0 flex-1 p-3" data-testid="birthday-detail-pane">
+          {selection.kind === 'person' ? (
+            <PersonDetail
+              key={birthdayMergeKey(selection.person)}
+              onError={fail}
+              person={selection.person}
+            />
+          ) : without ? (
+            <WithoutDetail contact={without} />
+          ) : (
+            <>
+              <DetailHead
+                line="Every birthday in your contacts, unless a person has reminders of their own."
+                title="Everyone"
+              />
+              <BirthdayReminderList
+                disabled={!settings.enabled}
+                onChange={(reminders: ReadonlyArray<BirthdayReminder>) => save({ reminders })}
+                reminders={settings.reminders}
+              />
+            </>
+          )}
         </div>
-      ) : null}
+      </div>
       {notice ? (
         <p className="mt-3 text-sm text-warning" data-testid="birthday-notice" role="status">
           {notice}

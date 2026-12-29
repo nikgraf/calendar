@@ -91,6 +91,7 @@ const contactsSetup = (client: ContactsClientShape) => {
     Layer.succeed(DeviceContacts, {
       birthdays: Effect.succeed([]),
       list: Effect.succeed([]),
+      people: Effect.succeed([]),
       refresh: Effect.sync(refresh),
     }),
   );

@@ -168,10 +168,12 @@ export const googleFixture: GoogleFixture = {
     },
     // The quick-add flow's guests: "Anna Lee" is one contact, "Tom" two.
     // No address starts with "b", so flow 03's typed "bob@…" gets no row.
+    // Anna has the id of a saved Google contact (`people/c…`), which is
+    // what the birthday flow's "Open in Google Contacts" needs.
     {
       emailAddresses: [{ value: 'anna@example.com' }],
       names: [{ displayName: 'Anna Lee' }],
-      resourceName: 'people/fixture-anna-lee',
+      resourceName: 'people/c1001',
     },
     {
       emailAddresses: [{ value: 'tlee@example.com' }],

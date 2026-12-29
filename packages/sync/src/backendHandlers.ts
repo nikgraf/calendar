@@ -39,7 +39,7 @@ import { RemindersClient } from '@calendar/reminders';
 import { Clock, Effect, Queue, Stream } from 'effect';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { askCalendar } from './ask.ts';
-import { loadMergedBirthdays } from './birthdays.ts';
+import { loadBirthdayPeople, loadMergedBirthdays } from './birthdays.ts';
 import { DeviceContacts } from './deviceContacts.ts';
 import { loadDictationVocabulary } from './dictationVocabulary.ts';
 import { loadRecentEvents } from './recentEvents.ts';
@@ -309,6 +309,8 @@ export const commonBackendHandlers = {
     }),
 
   exportSettings: () => buildSettingsDocument,
+
+  getBirthdayPeople: () => loadBirthdayPeople,
 
   getBirthdayReminderOverrides: () => readBirthdayReminderOverrides,
 

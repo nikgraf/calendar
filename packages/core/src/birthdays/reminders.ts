@@ -6,10 +6,25 @@ import { Temporal } from '../time/temporal.ts';
 import type { BirthdayRecord } from '../types.ts';
 import { birthdayMergeKey, birthdaysInRange } from './model.ts';
 
-/** The lead times a user can pick, in days before the birthday. */
-export const BIRTHDAY_LEAD_DAYS = [0, 1, 3, 7, 14] as const;
-export const BirthdayLeadDays = Schema.Literals([0, 1, 3, 7, 14]);
+/** The lead times offered by name, in days before the birthday. Any other is a custom one. */
+export const BIRTHDAY_LEAD_DAYS: ReadonlyArray<number> = [0, 1, 3, 7, 14];
+/** The longest lead a reminder can have: eight weeks. */
+export const MAX_BIRTHDAY_LEAD_DAYS = 56;
+/** Days before the birthday: a named lead or a custom one, a whole number up to the cap. */
+export const BirthdayLeadDays = Schema.Finite.pipe(
+  Schema.check(Schema.isInt(), Schema.isBetween({ maximum: MAX_BIRTHDAY_LEAD_DAYS, minimum: 0 })),
+);
 export type BirthdayLeadDays = typeof BirthdayLeadDays.Type;
+
+/** Whether a lead is one a person typed or stepped to rather than one of the named ones. */
+export const isCustomBirthdayLead = (leadDays: BirthdayLeadDays): boolean =>
+  !BIRTHDAY_LEAD_DAYS.includes(leadDays);
+
+/** A lead as a number field holds it: any number becomes a whole one within the cap. */
+export const clampBirthdayLead = (leadDays: number): BirthdayLeadDays =>
+  Number.isFinite(leadDays)
+    ? Math.min(MAX_BIRTHDAY_LEAD_DAYS, Math.max(0, Math.round(leadDays)))
+    : 0;
 
 /** One birthday notification: how many days ahead, at what time of day. */
 export const BirthdayReminder = Schema.Struct({
@@ -101,6 +116,64 @@ export const addBirthdayReminder = (
         { leadDays, time: newBirthdayReminderTime(reminders, leadDays) },
       ]);
 
+/**
+ * The nearest lead no reminder has yet, walking from `leadDays` in
+ * `direction` (a stepper's next stop); `undefined` once the walk leaves
+ * the range. One reminder per lead, so a stepper skips the taken ones
+ * instead of swallowing the reminder already there.
+ */
+export const nextFreeBirthdayLead = (
+  reminders: ReadonlyArray<BirthdayReminder>,
+  leadDays: BirthdayLeadDays,
+  direction: -1 | 1,
+): BirthdayLeadDays | undefined => {
+  const taken = new Set(reminders.map((reminder) => reminder.leadDays));
+  for (
+    let lead = leadDays + direction;
+    lead >= 0 && lead <= MAX_BIRTHDAY_LEAD_DAYS;
+    lead += direction
+  ) {
+    if (!taken.has(lead)) {
+      return lead;
+    }
+  }
+  return undefined;
+};
+
+/**
+ * The lead a new reminder starts at: the first named one not taken, else
+ * the first free day. `undefined` when every lead up to the cap has one.
+ */
+export const firstFreeBirthdayLead = (
+  reminders: ReadonlyArray<BirthdayReminder>,
+): BirthdayLeadDays | undefined => {
+  const taken = new Set(reminders.map((reminder) => reminder.leadDays));
+  return (
+    BIRTHDAY_LEAD_DAYS.find((lead) => !taken.has(lead)) ?? nextFreeBirthdayLead(reminders, -1, 1)
+  );
+};
+
+/**
+ * The list with the reminder at `from` moved to the lead `to`, keeping
+ * its time. Unchanged when `from` has no reminder or `to` already has
+ * one: a lead holds one reminder, and the other one is not this row's
+ * to replace.
+ */
+export const moveBirthdayReminder = (
+  reminders: ReadonlyArray<BirthdayReminder>,
+  from: BirthdayLeadDays,
+  to: BirthdayLeadDays,
+): ReadonlyArray<BirthdayReminder> => {
+  const moved = reminders.find((reminder) => reminder.leadDays === from);
+  if (!moved || from === to || reminders.some((reminder) => reminder.leadDays === to)) {
+    return canonicalBirthdayReminders(reminders);
+  }
+  return canonicalBirthdayReminders([
+    ...reminders.filter((reminder) => reminder.leadDays !== from),
+    { leadDays: to, time: moved.time },
+  ]);
+};
+
 /** The list without the reminder at `leadDays`. */
 export const removeBirthdayReminder = (
   reminders: ReadonlyArray<BirthdayReminder>,
@@ -176,21 +249,27 @@ export const birthdayReminderTimeLabel = (time: string): string => {
   return formatPlainTime(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
 };
 
-/** "On the day" / "1 day before" / "1 week before" — the same words on both platforms. */
-export const leadDaysLabel = (leadDays: BirthdayLeadDays): string => {
-  switch (leadDays) {
-    case 0:
-      return 'On the day';
-    case 1:
-      return '1 day before';
-    case 3:
-      return '3 days before';
-    case 7:
-      return '1 week before';
-    case 14:
-      return '2 weeks before';
-  }
+/** A lead as a count and its unit: whole weeks read as weeks ("3 weeks"), the rest as days. */
+export const birthdayLeadParts = (
+  leadDays: BirthdayLeadDays,
+): { readonly count: number; readonly unit: 'days' | 'weeks' } =>
+  leadDays > 0 && leadDays % 7 === 0
+    ? { count: leadDays / 7, unit: 'weeks' }
+    : { count: leadDays, unit: 'days' };
+
+/** The lead a count and a unit make ("3 weeks" is 21 days), held within the cap. */
+export const birthdayLeadOf = (count: number, unit: 'days' | 'weeks'): BirthdayLeadDays =>
+  clampBirthdayLead(count * (unit === 'weeks' ? 7 : 1));
+
+/** "4 days" / "1 week" — a lead without "before", for a chip or a pop-up. */
+export const leadDaysShortLabel = (leadDays: BirthdayLeadDays): string => {
+  const { count, unit } = birthdayLeadParts(leadDays);
+  return `${String(count)} ${count === 1 ? unit.slice(0, -1) : unit}`;
 };
+
+/** "On the day" / "4 days before" / "1 week before" — the same words on both platforms. */
+export const leadDaysLabel = (leadDays: BirthdayLeadDays): string =>
+  leadDays === 0 ? 'On the day' : `${leadDaysShortLabel(leadDays)} before`;
 
 /** A missed birthday reminder is still worth showing for the rest of the day. */
 const BIRTHDAY_CATCH_UP_MS = 24 * 60 * 60 * 1000;
@@ -205,8 +284,10 @@ const leadPhrase = (leadDays: number): string => {
       return 'in a week';
     case 14:
       return 'in two weeks';
-    default:
-      return `in ${String(leadDays)} days`;
+    default: {
+      const { count, unit } = birthdayLeadParts(leadDays);
+      return `in ${String(count)} ${unit}`;
+    }
   }
 };
 

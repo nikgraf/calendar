@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { BirthdayRecord, BirthdaySourceRef } from '../types.ts';
+import { Schema } from 'effect';
 import {
   addBirthdayReminder,
-  type BirthdayLeadDays,
+  BirthdayLeadDays,
+  birthdayLeadOf,
+  birthdayLeadParts,
   birthdayRemindersSummary,
   canonicalBirthdayReminders,
+  clampBirthdayLead,
   findBirthdayOverride,
+  firstFreeBirthdayLead,
+  isCustomBirthdayLead,
+  leadDaysLabel,
+  leadDaysShortLabel,
+  MAX_BIRTHDAY_LEAD_DAYS,
+  moveBirthdayReminder,
   newBirthdayReminderTime,
+  nextFreeBirthdayLead,
   planBirthdayReminders,
   removeBirthdayReminder,
   setBirthdayReminderTime,
@@ -244,5 +255,95 @@ describe('each reminder at its own time', () => {
     expect(addBirthdayReminder(added, 1)).toEqual(added);
     expect(setBirthdayReminderTime(added, 1, '06:45')).toEqual([at(1, '06:45'), at(7, '18:00')]);
     expect(removeBirthdayReminder(added, 7)).toEqual([at(1, '18:00')]);
+  });
+});
+
+const accepts = (value: unknown) => Schema.decodeUnknownOption(BirthdayLeadDays)(value)._tag;
+
+describe('custom leads', () => {
+  it('accepts any whole number of days up to eight weeks, and nothing else', () => {
+    expect([0, 4, 21, MAX_BIRTHDAY_LEAD_DAYS].map(accepts)).toEqual([
+      'Some',
+      'Some',
+      'Some',
+      'Some',
+    ]);
+    expect([-1, 2.5, MAX_BIRTHDAY_LEAD_DAYS + 1, '4'].map(accepts)).toEqual([
+      'None',
+      'None',
+      'None',
+      'None',
+    ]);
+  });
+
+  it('names a lead in days, and in weeks when it is whole weeks', () => {
+    expect([0, 1, 4, 7, 10, 21, 56].map(leadDaysLabel)).toEqual([
+      'On the day',
+      '1 day before',
+      '4 days before',
+      '1 week before',
+      '10 days before',
+      '3 weeks before',
+      '8 weeks before',
+    ]);
+    expect([1, 4, 14].map(leadDaysShortLabel)).toEqual(['1 day', '4 days', '2 weeks']);
+    expect(birthdayLeadParts(21)).toEqual({ count: 3, unit: 'weeks' });
+    expect(birthdayLeadParts(0)).toEqual({ count: 0, unit: 'days' });
+    expect([0, 3, 4, 21].map(isCustomBirthdayLead)).toEqual([false, false, true, true]);
+  });
+
+  it('plans a custom lead and says how far off the birthday is', () => {
+    const plans = planBirthdayReminders(
+      [record()],
+      { enabled: true, reminders: [at(4, '18:00'), at(21)] },
+      { fromDate: '2026-02-01', horizonDays: 40, timeZone: 'UTC' },
+    );
+    expect(plans.map((plan) => [plan.key, plan.fireAt, plan.body])).toEqual([
+      [
+        'birthday:device:a:2026-03-04:21',
+        utc('2026-02-11T09:00:00Z'),
+        'Birthday in 3 weeks — turns 32 (Wed, Mar 4)',
+      ],
+      [
+        'birthday:device:a:2026-03-04:4',
+        utc('2026-02-28T18:00:00Z'),
+        'Birthday in 4 days — turns 32 (Wed, Mar 4)',
+      ],
+    ]);
+  });
+
+  it('holds a typed number to a whole lead within the cap', () => {
+    expect([4.4, -3, 400, Number.NaN].map(clampBirthdayLead)).toEqual([
+      4,
+      0,
+      MAX_BIRTHDAY_LEAD_DAYS,
+      0,
+    ]);
+    expect(birthdayLeadOf(3, 'weeks')).toBe(21);
+    expect(birthdayLeadOf(4, 'days')).toBe(4);
+    expect(birthdayLeadOf(9, 'weeks')).toBe(MAX_BIRTHDAY_LEAD_DAYS);
+  });
+
+  it('steps to the next lead no reminder has, and stops at the ends', () => {
+    const list = [at(0), at(4), at(5), at(MAX_BIRTHDAY_LEAD_DAYS)];
+    expect(nextFreeBirthdayLead(list, 4, 1)).toBe(6);
+    expect(nextFreeBirthdayLead(list, 6, -1)).toBe(3);
+    expect(nextFreeBirthdayLead(list, 1, -1)).toBeUndefined();
+    expect(nextFreeBirthdayLead(list, MAX_BIRTHDAY_LEAD_DAYS - 1, 1)).toBeUndefined();
+  });
+
+  it('starts a new reminder at the first named lead not taken, then the first free day', () => {
+    expect(firstFreeBirthdayLead([])).toBe(0);
+    expect(firstFreeBirthdayLead([at(0), at(1)])).toBe(3);
+    expect(firstFreeBirthdayLead([at(0), at(1), at(3), at(7), at(14)])).toBe(2);
+    const full = Array.from({ length: MAX_BIRTHDAY_LEAD_DAYS + 1 }, (_, lead) => at(lead));
+    expect(firstFreeBirthdayLead(full)).toBeUndefined();
+  });
+
+  it('moves a reminder to another lead with its time, never onto a taken one', () => {
+    const list = [at(0, '08:00'), at(7, '18:00')];
+    expect(moveBirthdayReminder(list, 7, 4)).toEqual([at(0, '08:00'), at(4, '18:00')]);
+    expect(moveBirthdayReminder(list, 7, 0)).toEqual(list);
+    expect(moveBirthdayReminder(list, 3, 4)).toEqual(list);
   });
 });

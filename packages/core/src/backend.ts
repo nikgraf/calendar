@@ -1,6 +1,7 @@
 import { Cause, Context, Effect, Schema } from 'effect';
 import { Rpc, RpcGroup } from 'effect/rpc';
 import type { RpcClientError } from 'effect/rpc/RpcClientError';
+import { BirthdayPeople } from './birthdays/people.ts';
 import {
   BirthdayReminder,
   BirthdayReminderOverrides,
@@ -578,6 +579,11 @@ export class AppBackendRpcs extends RpcGroup.make(
     error: BackendError,
     payload: { accountId: Schema.String, listId: Schema.String, taskId: Schema.String },
     success: Schema.NullOr(TaskRecord),
+  }),
+  /** Everyone with a birthday, and the contacts without one (for Settings' list of people). */
+  Rpc.make('getBirthdayPeople', {
+    error: BackendError,
+    success: BirthdayPeople,
   }),
   /** Contact birthdays (Google People + device) falling on days in the window, inclusive bounds. */
   Rpc.make('getBirthdaysInRange', {

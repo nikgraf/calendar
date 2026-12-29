@@ -72,6 +72,14 @@ export const ContactRow = Schema.Struct({
 });
 export type ContactRow = typeof ContactRow.Type;
 
+/** One saved contact that has a name, whatever number of addresses it holds. */
+export const SavedPersonRow = Schema.Struct({
+  account_id: Schema.String,
+  display_name: Schema.String,
+  resource_name: Schema.String,
+});
+export type SavedPersonRow = typeof SavedPersonRow.Type;
+
 export const contactFromRow = (row: ContactRow): Contact =>
   Contact.make({
     accountId: row.account_id,
