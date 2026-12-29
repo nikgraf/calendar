@@ -5,7 +5,8 @@ import { useBackendMutations } from './hooks.ts';
 /**
  * How long the answers stay off once one is stored. The next invitation
  * comes up where the answered one was, and the second tap of a double tap
- * would answer it unread.
+ * would answer it unread. The Mac also asks the click itself
+ * (`firstClick`), as a double click there can be set slower than this.
  */
 export const NEXT_ANSWER_MS = 500;
 

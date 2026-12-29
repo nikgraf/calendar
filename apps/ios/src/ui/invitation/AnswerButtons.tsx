@@ -63,10 +63,12 @@ export function AnswerButtons({
  * EventKit cannot write it.
  */
 export function RespondButton({
+  disabled = false,
   onPress,
   size = 'large',
   testID,
 }: {
+  disabled?: boolean;
   onPress: () => void;
   /** Large: 44 pt, the sheet's; compact: 34 pt, a card's. */
   size?: 'compact' | 'large';
@@ -77,12 +79,14 @@ export function RespondButton({
     <Pressable
       accessibilityHint="Opens the invitation to accept, decline or answer maybe"
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         size === 'compact' && styles.compact,
         styles.primary,
-        pressed && styles.dimmed,
+        (pressed || disabled) && styles.dimmed,
       ]}
       testID={testID}
     >

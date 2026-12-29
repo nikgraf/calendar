@@ -245,6 +245,7 @@ function Answers({
   }
   return canShowAppleEvent ? (
     <RespondButton
+      disabled={busy}
       onPress={() =>
         void showAppleEvent(invitation.event).then((outcome) => {
           if (outcome === 'responded') {
