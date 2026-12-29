@@ -679,6 +679,11 @@ These choices still shape Maytide. For how they work, see the
   stay off for half a second once one is stored, as a tap on the iPhone does
   not say that it is a second one; the Mac also ignores the second click, as
   for conflicts (#576). Open: a slower double tap on the iPhone is two taps.
+- **Nor does it press what follows the answers in the open event** (2026-12-29,
+  #598). The answered card goes and the details move up, so a second tap could
+  decline, join the meeting or pick "All events". The iPhone's details take no
+  tap for half a second, the Mac's no second click. Rejected: keeping the
+  answered card for a moment, which looks as if the answer was not taken.
 - **Calendar mirrors** (2026-10-02, #103). Copy events one way. Read the
   destination to see which copies need changes instead of keeping a local
   mapping table. Another device can finish an interrupted run.
