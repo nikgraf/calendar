@@ -526,6 +526,7 @@ describe('Save moves an event to another calendar', () => {
     await editor.save();
     expect(editor.asked).toMatchObject([{ kind: 'move', subject: 'event' }]);
     expect(editor.calls.map(([name]) => name)).toEqual(['previewMove']);
+    expect(editor.ended).toEqual([]);
     expect(editor.read()).toMatchObject({ error: null, title: 'Review 2' });
   });
 
@@ -564,6 +565,9 @@ describe('Save moves an event to another calendar', () => {
     await editor.save();
     expect(editor.read().error).toBe('Google said no.');
     expect(editor.ended).toEqual([]);
+    // Another try that changes no time: the series stays where the first put it.
+    editor.edit(title('Review 3'));
+    await editor.save();
 
     // Set back to the opening title: a change from what landed.
     fails = false;

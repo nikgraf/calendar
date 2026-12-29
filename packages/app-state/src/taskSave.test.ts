@@ -115,6 +115,14 @@ describe('Save refuses', () => {
     expect(await refusal(editor)).not.toBe('The due time must be HH:MM.');
   });
 
+  it('no time that is switched off', async () => {
+    const editor = taskEditor({ kind: 'reminder', title: 'Tea' });
+    editor.edit({ kind: 'timed', timed: true }, { kind: 'due-time', time: '9' });
+    editor.edit({ kind: 'timed', timed: false });
+    await editor.save();
+    expect(editor.calls.map(([name]) => name)).toEqual(['createTask']);
+  });
+
   it('no repeat that goes with the day taken away', async () => {
     const editor = taskEditor({ kind: 'reminder', title: 'Tea' });
     editor.edit(everyX, { kind: 'timed', timed: true }, { kind: 'due-time', time: '' }, undated);
@@ -362,6 +370,14 @@ describe('Save moves a task to another list', () => {
     expect(editor.read().error).toBeNull();
   });
 
+  it('after a yes to losing a time typed just now', async () => {
+    const editor = taskEditor({ existing: reminder({ dueTime: undefined }) });
+    editor.edit({ kind: 'timed', timed: true }, { kind: 'due-time', time: '18:30' });
+    editor.edit(toList('ada:inbox'));
+    await editor.save();
+    expect(editor.asked).toMatchObject([{ kind: 'move', summary: expect.stringMatching(/time/i) }]);
+  });
+
   it('with a link named as lost, not written into its notes', async () => {
     const editor = taskEditor({ existing: reminder({ dueTime: undefined }) });
     editor.edit(link, toList('ada:inbox'));
@@ -461,6 +477,7 @@ describe('Save converts an event', () => {
       },
     ]);
     expect(editor.calls.map(([name]) => name)).toEqual(['previewEventToTask']);
+    expect(editor.ended).toEqual([]);
 
     const typed = taskEditor({ convertFromEvent: event, kind: 'reminder', title: 'Review' });
     typed.edit(scope('instance'), {

@@ -605,7 +605,7 @@ describe('what the form hands on', () => {
   it('is a stored event’s own zone, lines, link and notifications', () => {
     const stored = event({
       hangoutLink: 'https://meet.example.com/abc',
-      recurrence: ['RRULE:FREQ=DAILY'],
+      recurrence: ['RRULE:FREQ=DAILY', 'EXDATE:20270312T090000Z'],
       reminders: reminders(popup(5)),
       startTimeZone: 'Pacific/Auckland',
     });
@@ -614,7 +614,7 @@ describe('what the form hands on', () => {
       joinUrl: 'https://meet.example.com/abc',
       values: {
         hangoutLink: 'https://meet.example.com/abc',
-        recurrence: ['RRULE:FREQ=DAILY'],
+        recurrence: ['RRULE:FREQ=DAILY', 'EXDATE:20270312T090000Z'],
         startTimeZone: 'Pacific/Auckland',
       },
     });
@@ -891,6 +891,16 @@ describe('a series’ occurrence', () => {
       otherDayInOwnZone: false,
       switchesByOccurrence: false,
     });
+  });
+
+  it('goes by its series’ kind, also when made all-day on its own', () => {
+    const existing = occurrence({
+      endDate: '2027-03-11',
+      isAllDay: true,
+      startDate: '2027-03-10',
+    });
+    const world = { facts: { master: weekly({ isAllDay: false }) } };
+    expect(eventEditor({ event: existing }, world).read().openedOccurrence?.isAllDay).toBe(false);
   });
 
   it('goes by its own kind and lines until the series is read', () => {
