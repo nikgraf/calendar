@@ -168,7 +168,9 @@ void app.whenReady().then(() => {
       ...registerParakeetModel(
         profile,
         () => host.run(commonBackendHandlers.dictationVocabulary()),
-        () => app.getLocale(),
+        // The Mac's own first language. `getLocale` is the app's, which falls
+        // back to English for a language Chromium has no strings in (Maltese).
+        () => app.getPreferredSystemLanguages()[0] ?? app.getLocale(),
       ),
       ...registerRemindersIpc(),
       ...registerContactsIpc(),
