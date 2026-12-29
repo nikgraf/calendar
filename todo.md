@@ -19,12 +19,12 @@ The first three items wait on others, so they start first.
       sign-in shows Google's warning and admits 100 accounts in all. The
       calendar, tasks and contacts scopes
       (`packages/google/src/oauth/scopes.ts`) go through Google's
-      verification. The domain and the branding are verified. Left, in
-      order: publish the branding by 2027-01-04, when its verification
-      lapses; record both apps on builds that ask for the scopes as they
-      are now; submit the scope review with the reason from the doc and
-      the recording's link. Remove the Mac beta download section's
-      warning and account limit once Google verifies the scopes.
+      verification. The domain and the branding are verified, and the
+      branding is published. The scope review's form has the reason
+      from the doc. Left, in order: record both apps on builds that ask
+      for the scopes as they are now; submit the scope review with the
+      recording's link. Remove the Mac beta download section's warning
+      and account limit once Google verifies the scopes.
 - [ ] Google's request limits for one shared project — every install
       signs in through the same Google Cloud project. Quiet calendars,
       lists and contacts are asked less often, and each app counts the
