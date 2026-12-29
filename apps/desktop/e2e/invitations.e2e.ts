@@ -321,6 +321,10 @@ describe('A double click on an invitation’s answer', () => {
         events: [
           event('evt-first', 'Design sync', localDayAt(1, 14), 60, true),
           event('evt-second', 'Quarterly planning', localDayAt(3, 10), 90, true),
+          EventRecord.make({
+            ...event('evt-weekly', 'Weekly sync', localDayAt(5, 11), 60, true),
+            recurrence: ['RRULE:FREQ=WEEKLY'],
+          }),
         ],
       },
       { window: { height: 900, width: 1400 } },
@@ -343,7 +347,7 @@ describe('A double click on an invitation’s answer', () => {
 
   it('answers that one, not the next one that takes its place', { retry: 0 }, async () => {
     const { cdp } = app;
-    await cdp.waitUntil(($, selector) => $.count(`${selector} li`) === 2, RAIL);
+    await cdp.waitUntil(($, selector) => $.count(`${selector} li`) === 3, RAIL);
     const at = await cdp.locate(`${row('evt-first')} [data-testid="invitation-accepted"]`);
     await cdp.click(at.x, at.y);
     await cdp.waitUntil(($, selector) => !$.has(selector), row('evt-first'));
@@ -358,5 +362,27 @@ describe('A double click on an invitation’s answer', () => {
     // A click of its own answers it.
     await cdp.click(at.x, at.y);
     await expect.poll(() => answerTo('evt-second')).toBe('accepted');
+  });
+
+  it('leaves what comes up under it in the open event alone', { retry: 0 }, async () => {
+    const { cdp } = app;
+    // The answered ones are off the list, so this one has stopped moving.
+    await cdp.waitUntil(($, selector) => $.count(`${selector} li`) === 1, RAIL);
+    const show = await cdp.locate(`${row('evt-weekly')} [data-testid="invitation-show"]`);
+    await cdp.click(show.x, show.y);
+    const at = await cdp.locate('[data-testid="inspector-rsvp-declined"]');
+    await cdp.click(at.x, at.y);
+    await cdp.waitUntil(($) => !$.has('[data-testid="inspector-invitation"]'));
+    const picked = () =>
+      cdp.evaluate(($) => $.text('[aria-label="Apply to"] [aria-checked="true"]').trim());
+    expect(await picked()).toBe('This event');
+    await cdp.mouse('mousePressed', at.x, at.y, 2);
+    await cdp.mouse('mouseReleased', at.x, at.y, 2);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await picked()).toBe('This event');
+    expect(await answerTo('evt-weekly')).toBe('declined');
+    // The scope's last choice is where Decline was: a click of its own picks it.
+    await cdp.click(at.x, at.y);
+    await expect.poll(picked).toBe('All events');
   });
 });
