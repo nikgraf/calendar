@@ -498,6 +498,11 @@ These choices still shape Maytide. For how they work, see the
   as one, and any change to the field drops it. Before, every new answer
   cleared it, which lost an arrow pressed right after typing. Rejected: only
   dropping it on each keystroke, which leaves that and a sync that moves it.
+- **Only a mouse that moves highlights a suggestion** (2026-12-29, #605). On
+  the Mac a row that slid under a resting pointer took the highlight, so Enter
+  invited another guest and the arrows never left the time zones in view.
+  Turning the wheel leaves the highlight where it was, too. Rejected: letting
+  the wheel move it, which takes telling the scroll of a wheel from the arrows'.
 - **A place filter is kept as typed, and compared on one line** (2026-12-27,
   #562). Whoever searches trims it; a line break in a saved place reads as a
   space, in the search and where it decides whether a place is already a
@@ -711,6 +716,12 @@ These choices still shape Maytide. For how they work, see the
   60 days. EventKit makes replies read-only, so use Apple's own interface
   instead of private APIs. Leave alerts to the system to avoid duplicates.
   The Mac link can open the first occurrence instead of the selected one.
+- **A refusal by macOS stays on show** (2026-12-29, #605). A window
+  hears it only as one of its notification switches turns on. The answer holds
+  for all three sections there: each with something on says so until macOS says
+  yes to any of them. Other changes used to take the line away. Open: a window
+  opened anew says nothing until a switch is turned on again, and an answer to
+  a settings import, the first start or the other window is not heard.
 - **A double tap answers one invitation** (2026-12-28, #592). The next one
   comes up in its place, and the second tap answered it unread. The answers
   stay off for half a second once one is stored, as a tap on the iPhone does
