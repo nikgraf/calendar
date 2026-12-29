@@ -1,6 +1,6 @@
 # Hook checks
 
-**139 of 189 files with React state are checked at their current version.** Updated 2026-12-29 18:51 UTC.
+**140 of 189 files with React state are checked at their current version.** Updated 2026-12-29 19:03 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -106,7 +106,7 @@ None.
 - `SettingsCodeCard.tsx`: If the app cannot read its own settings when Show Code is pressed, the card says "Reading these settings…" with no error and no way to try again, until a setting changes or the read is made anew. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts, shared with the iPhone) and show it with Try again. ([report](reports/061.md))
 - `EventInspector.tsx`: A reply or a delete that could not be stored shows a message, and it stays after the next try worked, until the panel is closed. Nothing is lost. The fix is to clear the message when a new try starts, in editorModel.ts, two lines. ([report](reports/063.md))
 
-## Checked (139)
+## Checked (140)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -120,6 +120,7 @@ None.
 | `apps/ios/src/ui/MonthGrid.tsx` | [rare bug](reports/007.md) | 2026-12-26 | `54c78875` |  |
 | `packages/app-state/src/taskEditorModel.ts` | [fixed](reports/008.md) | 2026-12-26 | `87964f5c` | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
+| `packages/app-state/src/hooks.ts` | [correct](reports/064.md) | 2026-12-29 | `3d869da8` |  |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | checked by its PR | | | [#587](https://github.com/nikgraf/calendar/pull/587) |
 | `apps/ios/src/ui/AskScreen.tsx` | checked by its PR | | | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
@@ -250,11 +251,10 @@ None.
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (50), riskiest first
+## Still to check (49), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `packages/app-state/src/hooks.ts` | 64 | changed since 2026-12-28 |
 | `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | 32 | changed since 2026-12-27 |
 | `apps/desktop/renderer/SettingsWindow.tsx` | 10 |  |
 | `apps/ios/src/ui/lesson/LessonFrame.tsx` | 10 |  |
