@@ -1,13 +1,12 @@
 import {
-  errorMessage,
   remindersStatusCopy,
   useAccounts,
+  useAction,
   useBackendMutations,
   useLoaded,
   useTaskLists,
 } from '@calendar/app-state';
 import { isAppleRemindersAccount } from '@calendar/core';
-import { useState } from 'react';
 import { Button } from './ui/Button.tsx';
 import { LoadFailed } from './ui/LoadFailed.tsx';
 
@@ -21,8 +20,7 @@ const SETTINGS_PATH = 'System Settings › Privacy & Security';
  * the same atoms the sidebar uses.
  */
 export function RemindersSection() {
-  const [note, setNote] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const ask = useAction();
   const { connectReminders } = useBackendMutations();
   const accounts = useAccounts();
   const taskLists = useTaskLists();
@@ -35,23 +33,16 @@ export function RemindersSection() {
     value: status,
   } = useLoaded(() => window.calendarBridge.remindersStatus(), { again: apple?.status });
 
-  const connect = async () => {
-    setBusy(true);
-    setNote(null);
-    try {
-      const result = await connectReminders(undefined);
+  const connect = () =>
+    ask.run(async () => {
+      const { granted } = await connectReminders(undefined);
       await reload();
-      if (!result.granted) {
-        setNote(
+      if (!granted) {
+        throw new Error(
           'Reminders access was not granted. Allow it under System Settings › Privacy & Security › Reminders, then try again.',
         );
       }
-    } catch (error) {
-      setNote(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
   if (status === null && error === null) {
     return null;
@@ -72,12 +63,20 @@ export function RemindersSection() {
           {lists.length > 0 ? `: ${lists.map((list) => list.title).join(', ')}` : ''}
         </p>
       ) : null}
-      {note ? <p className="mt-2 text-sm text-danger">{note}</p> : null}
+      {/* Once System Settings allows it, a sync connects it without another ask. */}
+      {connected || ask.error === null ? null : (
+        <p className="mt-2 text-sm text-danger">{ask.error}</p>
+      )}
       {error === null ? null : (
         <LoadFailed error={error} onRetry={reload} testId="reminders-status-failed" />
       )}
       {!connected && status !== null && status !== 'unavailable' && status !== 'restricted' ? (
-        <Button className="mt-3" disabled={busy} onClick={() => void connect()} variant="primary">
+        <Button
+          className="mt-3"
+          disabled={ask.busy}
+          onClick={() => void connect()}
+          variant="primary"
+        >
           {status === 'fullAccess' ? 'Connect Apple Reminders' : 'Allow access to Reminders'}
         </Button>
       ) : null}

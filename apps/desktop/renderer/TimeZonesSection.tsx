@@ -18,6 +18,7 @@ import {
 } from '@calendar/core';
 import { useState } from 'react';
 import { TimeZonePicker } from './TimeZonePicker.tsx';
+import { firstClick } from './ui/firstClick.ts';
 import { LocationIcon } from './ui/icons.tsx';
 import { Button } from './ui/Button.tsx';
 
@@ -27,7 +28,8 @@ import { Button } from './ui/Button.tsx';
  * blocks and the editor. The first row is the Mac's own zone, resolved
  * against the OS so it moves when the Mac travels; it is never removed.
  * Every change sends the whole struct through the core editors so
- * `primary` and `zones` never drift apart.
+ * `primary` and `zones` never drift apart. A removed zone's row gives its
+ * place to the next one: a double click on Remove takes one zone.
  */
 export function TimeZonesSection() {
   const { setTimeZoneSettings } = useBackendMutations();
@@ -103,7 +105,7 @@ export function TimeZonesSection() {
               {device ? null : (
                 <Button
                   aria-label={`Remove ${city}`}
-                  onClick={() => save(withZoneRemoved(settings, zone))}
+                  onClick={firstClick(() => save(withZoneRemoved(settings, zone)))}
                   size="xs"
                   variant="danger"
                 >

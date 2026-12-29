@@ -33,8 +33,6 @@ const STATE = /const \[(\w+),[^\]]*\] = useState\b/;
  */
 const KNOWN: ReadonlyArray<string> = [
   'apps/desktop/renderer/AccountsView.tsx › AccountsView',
-  'apps/desktop/renderer/AppleCalendarSection.tsx › AppleCalendarSection',
-  'apps/desktop/renderer/RemindersSection.tsx › RemindersSection',
   'apps/desktop/renderer/agents/AgentsSection.tsx › AgentsSection',
   'apps/desktop/renderer/calendar/panel/LessonPanel.tsx › ExportCard',
   'apps/desktop/renderer/onboarding/SetupDialog.tsx › GoogleStep',
