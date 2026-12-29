@@ -707,6 +707,7 @@ export function WeekView({
                           color={colorOf(event)}
                           columnWidth={columnWidth}
                           drag={drag}
+                          endsHere={event.endUtc <= range.endUtc}
                           event={event}
                           hourHeight={HOUR_HEIGHT}
                           key={box.id}

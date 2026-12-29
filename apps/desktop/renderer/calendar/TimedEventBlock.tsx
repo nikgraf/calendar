@@ -365,6 +365,7 @@ export function TimedEventBlock({
   color,
   columnWidth,
   drag,
+  endsHere,
   event,
   hourHeight,
   onEventClick,
@@ -379,6 +380,8 @@ export function TimedEventBlock({
   /** The day column's width in points, as the layout was given it. */
   columnWidth: number;
   drag: ReturnType<typeof useEventDrag>;
+  /** Whether the event ends on this column's day: an overnight one is resized there only. */
+  endsHere: boolean;
   event: EventRecord;
   hourHeight: number;
   onEventClick: (event: EventRecord) => void;
@@ -410,7 +413,8 @@ export function TimedEventBlock({
   const deltaDays = dragging?.mode === 'move' ? dragging.deltaDays : 0;
   const dayMinutes = 24 * 60;
   const topMinutes = box.top * dayMinutes + moveMinutes;
-  const heightMinutes = Math.max(box.height * dayMinutes + resizeMinutes, 15);
+  // Each day of an overnight event is a block of its own; only the last one's edge moves.
+  const heightMinutes = Math.max(box.height * dayMinutes + (endsHere ? resizeMinutes : 0), 15);
   // What a release would store, so the label reads where the block lands.
   const { endUtc: previewEnd, startUtc: previewStart } = !dragging
     ? event
@@ -526,7 +530,7 @@ export function TimedEventBlock({
           title={event.title}
         />
       ) : null}
-      {draggable ? (
+      {draggable && endsHere ? (
         <div
           // A selected rail's resize edge comes up by itself, the line
           // staying where it is: another rail's head may lie on its end.
