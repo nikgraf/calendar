@@ -1488,14 +1488,7 @@
     597,
     598
   ],
-  "running": {
-    "063": {
-      "files": [
-        "apps/desktop/renderer/calendar/panel/EventInspector.tsx"
-      ],
-      "since": "2026-12-29T12:51:26.286Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
