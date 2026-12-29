@@ -1428,15 +1428,17 @@
     },
     "apps/desktop/renderer/calendar/panel/EventInspector.tsx": {
       "commits": [
-        "e575119ee20c7f83a30464581e13120f8663d529"
+        "e575119ee20c7f83a30464581e13120f8663d529",
+        "81b6256d5ef9c0e89f1244b5e3e821bd1232b9f9"
       ],
       "date": "2026-12-29",
       "job": "063",
       "notes": [
         "A reply or a delete that could not be stored shows a message, and it stays after the next try worked, until the panel is closed. Nothing is lost. The fix is to clear the message when a new try starts, in editorModel.ts, two lines."
       ],
+      "pr": 598,
       "report": "reports/063.md",
-      "verdict": "rare bug"
+      "verdict": "fixed"
     }
   },
   "last": 63,
@@ -1483,7 +1485,8 @@
     593,
     595,
     596,
-    597
+    597,
+    598
   ],
   "running": {
     "063": {

@@ -1,6 +1,6 @@
 # Hook checks
 
-**137 of 187 files with React state are checked at their current version.** Updated 2026-12-29 12:59 UTC.
+**137 of 187 files with React state are checked at their current version.** Updated 2026-12-29 13:18 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#598](https://github.com/nikgraf/calendar/pull/598) A double tap on an invitation's answer leaves the rest of the open event alone (draft)
 - [#597](https://github.com/nikgraf/calendar/pull/597) An event over midnight is resized only where it ends (draft)
 - [#596](https://github.com/nikgraf/calendar/pull/596) An agent's request on the Mac is no longer put aside unread by typing or a double click (draft)
 - [#595](https://github.com/nikgraf/calendar/pull/595) A double click on Remove takes one time zone, and Settings no longer calls a connected Apple account refused (draft)
@@ -209,7 +210,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/locationField.ts` | [fixed](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/desktop/renderer/ai/parakeetModel.ts` | [correct](reports/062.md) | 2026-12-29 | `1d41f4aa` |  |
 | `apps/desktop/renderer/calendar/DeleteConfirm.tsx` | [correct](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
-| `apps/desktop/renderer/calendar/panel/EventInspector.tsx` | [rare bug](reports/063.md) | 2026-12-29 | `e575119e` |  |
+| `apps/desktop/renderer/calendar/panel/EventInspector.tsx` | [fixed](reports/063.md) | 2026-12-29 | `81b6256d` | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | [correct](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/ios/src/ui/settings/CalendarPage.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
