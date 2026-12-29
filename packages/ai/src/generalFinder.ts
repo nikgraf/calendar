@@ -75,9 +75,8 @@ export const GENERAL_FINDER_SCHEMA = {
 } as const;
 
 /**
- * Find a time on a general model: the prompt above under its schema, the
- * model let think first where it can (its sentences read far better so,
- * `docs/decisions.md` → AI), the answer read as the Assistant's is.
+ * Find a time lets the server use its default reasoning settings.
+ * The answer goes through the same reader as the Assistant's own model.
  */
 export const generalFinder = (model: LanguageModel): FinderReader =>
   finderOn(model, ({ phrase, referenceDate, timeZone }) => ({

@@ -40,9 +40,8 @@ import { describe } from 'vite-plus/test';
 import { EventMutations } from './mutations.ts';
 import { drawsFrom } from './splitSeries.ts';
 
-// Deletes fail transiently so queued ops stay observable: enqueueAndKick
-// kicks the drain, and a delete that succeeds could be removed before the
-// test lists the queue.
+// The drain runs after the transaction commits. Make deletes fail
+// transiently so they stay in the queue until the test can inspect them.
 const stubClient: GoogleCalendarClientShape = {
   deleteCalendar: () => Effect.die('not used'),
   deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),

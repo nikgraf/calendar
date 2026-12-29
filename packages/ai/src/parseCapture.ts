@@ -27,7 +27,7 @@ export type CaptureResult =
   | {
       readonly drafts: ReadonlyArray<QuickAddPrefill>;
       readonly kind: 'parsed';
-      /** Why some events may be missing; undefined when the whole text was read. */
+      /** Set when a piece was unreadable, the text was cut short or the event count hit a cap. */
       readonly missing: CaptureMissing | undefined;
       /**
        * The text the drafts were read from, pasted or recognised, as their

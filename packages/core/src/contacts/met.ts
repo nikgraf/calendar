@@ -42,9 +42,9 @@ export const peopleMet = (events: ReadonlyArray<EventRecord>, user: TheUser): Pe
   const met = new Map<string, MetPerson>();
   const counted = new Set<string>();
   for (const event of theirs) {
-    // Event ids are Google-global: two accounts' copies share one. An
-    // occurrence is named by its slot, which an exception one account
-    // holds and the occurrence another draws share.
+    // Two accounts can see the same meeting. Count a recurring meeting
+    // by its original slot so an exception in one account and the
+    // occurrence drawn in the other count only once.
     const meeting = `${event.recurringEventId ?? event.id} ${String(event.originalStartUtc ?? event.startUtc)}`;
     if (counted.has(meeting)) {
       continue;

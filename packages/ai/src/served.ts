@@ -19,12 +19,10 @@ import { strictSchema, withoutNulls } from './strictSchema.ts';
  * calendar, capture: their prompts spell the answer out) asks for any
  * JSON object.
  *
- * Both ask with thinking off: the answer is a few short fields, and a
- * model that reasons first takes seconds where it otherwise takes under
- * one. Find a time is the exception (`think` on `generateJson`): asked
- * without the switch, as the model defaults, it reads nearly twice as
- * many sentences right. The measurement: `docs/decisions.md` → AI, "A
- * served model thinks only to find a time".
+ * Both routes ask the server to skip reasoning where supported, to keep
+ * short answers fast. Find a time tries the model's default first for
+ * better accuracy, then falls back to the usual request on timeout
+ * (`askWithThinkingSwitch`).
  */
 
 export type ServedKind = 'ollama' | 'openai';

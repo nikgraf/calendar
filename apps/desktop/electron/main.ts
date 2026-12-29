@@ -165,8 +165,12 @@ void app.whenReady().then(() => {
       ...registerModelHelper(),
       ...registerAssistantModel(profile),
       ...registerAssistantSessions(profile),
-      ...registerParakeetModel(profile, () =>
-        host.run(commonBackendHandlers.dictationVocabulary()),
+      ...registerParakeetModel(
+        profile,
+        () => host.run(commonBackendHandlers.dictationVocabulary()),
+        // The language the app runs in, as a window's `navigator.language`
+        // is: what dictation's Automatic listens in on the Mac.
+        () => app.getLocale(),
       ),
       ...registerRemindersIpc(),
       ...registerContactsIpc(),

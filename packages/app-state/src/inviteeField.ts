@@ -116,7 +116,7 @@ export const useInviteeField = ({
     setPointed(movedHighlight(highlight, delta, suggestions.length));
   };
 
-  /** The mouse over a row. Rows can appear under a resting mouse, so it never outranks a whole address. */
+  /** The mouse moved on a row. A whole address keeps Enter: a mouse in passing does not outrank it. */
   const setHighlight = (index: number) => {
     if (!stale && !typedGuest(text)) {
       setPointed(index);

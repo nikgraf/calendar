@@ -73,6 +73,7 @@ const makeStubClient = () => {
         calls.exports += 1;
         return { version: 1 as const };
       }),
+    getBirthdayPeople: () => Effect.succeed({ birthdays: [], without: [] }),
     getBirthdayReminderOverrides: () => Effect.succeed([]),
     getBirthdayReminderSettings: () =>
       Effect.succeed({ enabled: false, reminders: [{ leadDays: 0, time: '09:00' }] }),

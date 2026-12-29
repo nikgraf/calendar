@@ -41,7 +41,14 @@ const VERSIONS: ReadonlyArray<{
 }> = [
   { name: 'Parakeet Ultra', size: '613 MB', version: 'ultra' },
   { name: 'Parakeet TDT 0.6B v3', size: '470 MB', version: 'v3' },
+  { name: 'Cohere Transcribe 2.0 Nano', size: '510 MB', version: 'cohere' },
 ];
+
+/** The models this binary can load: Cohere only where it was built with it. */
+const versions = () =>
+  loadParakeet()?.parakeetRecogniser === undefined
+    ? VERSIONS.filter((each) => each.version !== 'cohere')
+    : VERSIONS;
 
 /** Native modules lazily and inside a try, as on the Model Spike page. */
 const loadNative = () => {
@@ -131,10 +138,10 @@ const makeStore = (): SpeechSpikeStore => {
     assistant: {
       load: loadAssistantModel,
       release: async () => {
-        // A model Model Spike left loaded stays across pages, and its memory would read as Parakeet's.
+        // A model Model Spike left loaded stays across pages, and its memory would read as the speech model's.
         if (llamaHolder() === 'spike') {
           throw new Error(
-            'Model Spike holds a model: unload it there first, so this run measures Parakeet.',
+            'Model Spike holds a model: unload it there first, so this run measures the speech model.',
           );
         }
         await releaseAssistantModel();
@@ -230,7 +237,7 @@ export function SpeechSpikePage() {
       : step.kind === 'assistant'
         ? 'Loading the Assistant’s model…'
         : step.kind === 'loading'
-          ? `Loading Parakeet… ${String(Math.round(step.fraction * 100))}%`
+          ? `Loading the speech model… ${String(Math.round(step.fraction * 100))}%`
           : step.kind === 'running'
             ? `Transcribing… ${String(step.done)} of ${String(step.total)}`
             : `Run ${String(SPIKE_CLIPS.length)} Recordings`;
@@ -241,10 +248,10 @@ export function SpeechSpikePage() {
         footer={
           <>
             <Footer>
-              Measures Parakeet inside this app on Nik’s recordings, fetched once from the
-              repository. The first load fetches the model from Hugging Face and prepares it for
-              this iPhone, which takes minutes. For internal testing: a run takes over dictation’s
-              Parakeet until it ends.
+              Measures the speech model chosen below inside this app on Nik’s recordings, fetched
+              once from the repository. The first load fetches the model from Hugging Face and
+              prepares it for this iPhone, which takes minutes. For internal testing: a run takes
+              over dictation’s speech model until it ends.
             </Footer>
             {notice ? (
               <Footer selectable testID="speech-spike-notice" tone="danger">
@@ -255,7 +262,7 @@ export function SpeechSpikePage() {
         }
         header="Model"
       >
-        {VERSIONS.map((each) => (
+        {versions().map((each) => (
           <CheckRow
             checked={options.version === each.version}
             disabled={!idle}
@@ -323,7 +330,11 @@ export function SpeechSpikePage() {
               ) : null}
               <Footer>
                 Error rate over the sheet’s words; places and full names written right with case and
-                accents folded. Parakeet by NVIDIA (CC BY 4.0), through FluidAudio (Apache 2.0).
+                accents folded.{' '}
+                {report.options.version === 'cohere'
+                  ? 'Cohere Transcribe 2.0 Nano (Apache 2.0)'
+                  : 'Parakeet by NVIDIA (CC BY 4.0)'}
+                , through FluidAudio (Apache 2.0).
               </Footer>
             </>
           }
@@ -353,7 +364,7 @@ export function SpeechSpikePage() {
             value={megabytes(report.memory.peak)}
           />
           <Row
-            title="Before · Assistant · Parakeet"
+            title="Before · Assistant · Speech Model"
             value={`${megabytes(report.memory.before)} · ${megabytes(report.memory.afterAssistant)} · ${megabytes(report.memory.afterLoad)}`}
           />
           <Row

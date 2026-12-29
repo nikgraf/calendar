@@ -180,12 +180,10 @@ export const callHelper = (method: string, params?: Record<string, unknown>): Pr
 };
 
 /**
- * The helper as a bridge transport for the Reminders, Contacts and geo
- * clients, or the reason there is none. CALENDAR_REMINDERS=off /
- * CALENDAR_CONTACTS=off / CALENDAR_GEO=off make a bridge unreachable on
- * purpose: the e2e suite seeds Apple rows straight into SQLite and must
- * never let a real sync (or a TCC prompt, or a MapKit network call)
- * touch a developer's data or make a run depend on the network.
+ * The Apple Calendar, Reminders, Contacts and geo clients each have a
+ * switch to disable their bridge. The e2e harness turns off real access
+ * by default so tests cannot read personal data, trigger a permission
+ * prompt or depend on a MapKit request.
  */
 export const helperTransport = (
   killSwitch: string,

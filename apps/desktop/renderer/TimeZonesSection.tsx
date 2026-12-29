@@ -29,7 +29,8 @@ import { Button } from './ui/Button.tsx';
  * against the OS so it moves when the Mac travels; it is never removed.
  * Every change sends the whole struct through the core editors so
  * `primary` and `zones` never drift apart. A removed zone's row gives its
- * place to the next one: a double click on Remove takes one zone.
+ * place to the next one: a double click on Remove takes one zone. A picked
+ * zone's gives way to the Add button, which a double click must not press.
  */
 export function TimeZonesSection() {
   const { setTimeZoneSettings } = useBackendMutations();
@@ -130,7 +131,7 @@ export function TimeZonesSection() {
           aria-label="Add time zone"
           className="mt-3"
           disabled={full}
-          onClick={() => setPicking(true)}
+          onClick={firstClick(() => setPicking(true))}
           title={full ? `Up to ${MAX_TIME_ZONES} time zones.` : undefined}
         >
           Add time zone…

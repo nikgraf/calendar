@@ -40,7 +40,7 @@ export class Account extends Schema.Class<Account, { readonly brand: unique symb
   createdAt: Schema.Finite,
   displayName: Schema.optional(Schema.String),
   email: Schema.String,
-  /** Stable local UUID — never the Google account id. */
+  /** Local account id. The two Apple accounts use fixed ids. */
   id: Schema.String,
   /**
    * 'google' accounts sign in via OAuth. Two synthetic 'apple' accounts can
@@ -367,9 +367,13 @@ export class EventRecord extends Schema.Class<EventRecord, { readonly brand: uni
   etag: Schema.NullOr(Schema.String),
   /** Coordinates for `location`, only while they still match it (see GeoLocation). */
   geo: Schema.optional(GeoLocation),
-  /** Video-call link from Google's conferenceData/hangoutLink. */
+  /** Meeting link from Google's conferenceData or hangoutLink, or from an EventKit URL. */
   hangoutLink: Schema.optional(Schema.String),
-  /** Google event id (base32hex; client-generated for local creates). */
+  /**
+   * Occurrences drawn from a Google rule and all Apple occurrences,
+   * including those edited separately, use `<series id>__<originalStartUtc>`.
+   * Other records use the Google event id or EventKit identifier.
+   */
   id: Schema.String,
   isAllDay: Schema.Boolean,
   location: Schema.optional(Schema.String),
@@ -380,11 +384,11 @@ export class EventRecord extends Schema.Class<EventRecord, { readonly brand: uni
    */
   mirror: Schema.optional(Schema.String),
   organizerEmail: Schema.optional(Schema.String),
-  /** Identifies an override's slot in its series (from originalStartTime). */
+  /** The occurrence's slot in its series, even after a move. */
   originalStartUtc: Schema.optional(Schema.Finite),
   /** Raw RFC 5545 lines (RRULE/EXRULE/RDATE/EXDATE) — set only on masters. */
   recurrence: Schema.optional(Schema.Array(Schema.String)),
-  /** Set only on override instances: id of the recurring master. */
+  /** Series id for any occurrence, including one edited separately. */
   recurringEventId: Schema.optional(Schema.String),
   /** Absent where Google sends none (read as calendar default). */
   reminders: Schema.optional(EventReminders),

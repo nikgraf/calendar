@@ -334,9 +334,8 @@ describe('repos', () => {
     Effect.gen(function* () {
       const calendars = yield* CalendarRepo;
       const events = yield* EventRepo;
-      // Event ids are Google-global: two accounts subscribed to one
-      // shared calendar hold masters with identical ids, and a hidden
-      // calendar can carry the same series too.
+      // Both accounts see the same series on the shared calendar.
+      // The hidden calendar has another copy with the same id.
       yield* calendars.upsertMany([
         calendar({ id: 'shared', summary: 'Team' }),
         calendar({ accountId: 'acc-2', id: 'shared', summary: 'Team' }),
@@ -346,7 +345,7 @@ describe('repos', () => {
         series({ calendarId: 'shared' }),
         series({ accountId: 'acc-2', calendarId: 'shared' }),
         series({ calendarId: 'cal-hidden' }),
-        // Only the second account moved its occurrence.
+        // On the shared calendar only the second account moved its occurrence.
         exception({ accountId: 'acc-2', calendarId: 'shared' }),
         exception({ calendarId: 'cal-hidden' }),
       ]);

@@ -113,7 +113,7 @@ export interface SeedData {
   /** Google People birthday rows (the device half comes from a contacts fixture). */
   readonly birthdays?: ReadonlyArray<GoogleBirthday>;
   readonly calendars: ReadonlyArray<CalendarInfo>;
-  /** Google People cache rows — the typeahead's only source with CALENDAR_CONTACTS=off. */
+  /** Google People cache rows. With CALENDAR_CONTACTS=off, recent guests still appear alongside them. */
   readonly contacts?: ReadonlyArray<GoogleContact>;
   /** device_settings rows (JSON values by key), as the app would have stored them. */
   readonly deviceSettings?: Readonly<Record<string, unknown>>;
@@ -155,6 +155,32 @@ export const seedDatabase = async (userDataDir: string, seed: SeedData): Promise
     }).pipe(Effect.provide(dbLayer)),
   );
 };
+
+/**
+ * Whether every control under `controls` lies inside `container`, side
+ * to side, in the window as wide as the app makes it. A spec that clicks
+ * through the DOM passes with a button the container cuts off, which
+ * nobody can press.
+ */
+export const controlsFit = (cdp: Cdp, container: string, controls: string): Promise<boolean> =>
+  cdp.evaluate(
+    (_, [outer, inner]: readonly [string, string]) => {
+      const box = document.querySelector(outer);
+      if (!box) {
+        return false;
+      }
+      const { left, right } = box.getBoundingClientRect();
+      const found = [...box.querySelectorAll(`${inner} :is(button, input, select)`)];
+      return (
+        found.length > 0 &&
+        found.every((control) => {
+          const rect = control.getBoundingClientRect();
+          return rect.width > 0 && rect.left >= left && rect.right <= right;
+        })
+      );
+    },
+    [container, controls] as const,
+  );
 
 /** One device_settings row as the app stored it (JSON), or null. */
 export const readDeviceSetting = async (userDataDir: string, key: string): Promise<unknown> => {

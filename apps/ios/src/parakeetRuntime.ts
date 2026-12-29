@@ -1,10 +1,13 @@
 import {
+  AUTOMATIC,
   createParakeetStore,
+  fixtureParakeetPort,
   type ParakeetChoice,
   ParakeetNeedsWifi,
   type ParakeetPort,
   type ParakeetState,
   type ParakeetStore,
+  type PhraseRecogniser,
   readParakeetChoice,
 } from '@calendar/ai';
 import { isRecord } from '@calendar/core';
@@ -12,14 +15,15 @@ import { Effect } from 'effect';
 import { useSyncExternalStore } from 'react';
 import { loadModelDownloadModule } from '../modules/maytide-model-download/index.ts';
 import { loadParakeet } from '../modules/maytide-speech/index.ts';
+import { dictationLanguage, dictationLocale } from './dictationLanguages.ts';
 import { backendClient } from './backend.ts';
 import { modelFixture } from './model.ts';
 
 /**
- * Parakeet on this iPhone (`createParakeetStore`, shared with the Mac):
- * its files in the app's caches (maytide-speech), the switch and the
- * download asked for in `Documents/parakeet.json`, the network from
- * maytide-model-download. Dictation reads each phrase with it once it is
+ * The speech model on this iPhone (`createParakeetStore`, shared with the
+ * Mac): its files in the app's caches (maytide-speech), the switch, the
+ * recogniser chosen and the download asked for in
+ * `Documents/parakeet.json`, the network from maytide-model-download. Dictation reads each phrase with it once it is
  * here and the switch is on; `beforeListening` hands it the names to
  * listen for as a phrase starts. `EXPO_PUBLIC_CALENDAR_PARAKEET`: `off`
  * (nothing is fetched or loaded), `fixture` (a download that finishes at
@@ -46,6 +50,12 @@ const loadAppState = (): typeof import('react-native').AppState | undefined => {
 };
 /* eslint-enable typescript/no-require-imports */
 
+/** The language picked, for the fixture: its offer never follows the simulator's own. */
+const picked = (): string | undefined => {
+  const chosen = dictationLanguage.get();
+  return chosen === AUTOMATIC ? undefined : chosen;
+};
+
 /** The switch and the download asked for, kept beside the app's other notes. */
 const choiceFile = (fs: typeof import('expo-file-system')) => {
   const file = new fs.File(fs.Paths.document, 'parakeet.json');
@@ -66,28 +76,6 @@ const choiceFile = (fs: typeof import('expo-file-system')) => {
   };
 };
 
-/** The e2e flows' Parakeet: kept in memory, a download that is done at once, nothing loaded. */
-const fixturePort = (): ParakeetPort => {
-  let here = false;
-  let choice: ParakeetChoice | undefined;
-  return {
-    cancel: () => undefined,
-    download: async (onProgress) => {
-      onProgress(1);
-      here = true;
-    },
-    files: async () => ({ bytes: here ? 712_000_000 : 0, here }),
-    readChoice: async () => choice,
-    remove: async () => {
-      here = false;
-    },
-    use: async () => undefined,
-    writeChoice: async (next) => {
-      choice = next;
-    },
-  };
-};
-
 const devicePort = (): ParakeetPort | undefined => {
   const native = loadParakeet();
   const fs = loadFiles();
@@ -97,6 +85,7 @@ const devicePort = (): ParakeetPort | undefined => {
   const choice = choiceFile(fs);
   const network = loadModelDownloadModule();
   const appState = loadAppState();
+  const { parakeetRecogniser } = native;
   return {
     active: () => appState === undefined || appState.currentState === 'active',
     cancel: () => native.parakeetCancel(),
@@ -115,6 +104,8 @@ const devicePort = (): ParakeetPort | undefined => {
       }
     },
     files: () => native.parakeetState(),
+    // The language dictation listens in, as the recogniser is told it.
+    language: dictationLocale,
     prepare: () => native.parakeetPrepare(),
     ...(network === undefined
       ? {}
@@ -128,6 +119,10 @@ const devicePort = (): ParakeetPort | undefined => {
           },
         }),
     readChoice: choice.read,
+    // A binary built before Cohere reads with Parakeet alone.
+    ...(parakeetRecogniser === undefined
+      ? {}
+      : { recogniser: (name: PhraseRecogniser) => parakeetRecogniser(name) }),
     remove: () => native.parakeetRemove(),
     use: (on, vocabulary, people) => native.parakeetUse(on, [...vocabulary], [...people]),
     writeChoice: choice.write,
@@ -138,7 +133,7 @@ const makeStore = (): ParakeetStore => {
   if (SWITCH === 'off') {
     return createParakeetStore({ reason: 'off', supported: false });
   }
-  const port = SWITCH === 'fixture' ? fixturePort() : devicePort();
+  const port = SWITCH === 'fixture' ? fixtureParakeetPort(picked) : devicePort();
   return port === undefined
     ? createParakeetStore({ reason: 'module', supported: false })
     : createParakeetStore({ port, supported: true });
@@ -198,6 +193,10 @@ export const startParakeet = (): void => {
   if (begun) {
     void current.store.boot();
   }
+  // Settings › Dictation › Language: the model offered follows it until one was chosen.
+  dictationLanguage.subscribe(() => {
+    void current.store.offerAgain();
+  });
   // iOS warned of memory: the models go, as the Assistant's context does.
   appState?.addEventListener('memoryWarning', () => {
     // A Speech Spike run counts the warnings it measures; its model stays.
