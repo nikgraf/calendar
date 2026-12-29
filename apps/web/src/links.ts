@@ -1,10 +1,7 @@
-/**
- * Public download links, empty while both apps are in private testing
- * (TestFlight and CI artifacts, see docs/distribution.md). Until one is
- * set, its calls to action lead to the download section, which says the
- * apps are in private testing instead of offering a button.
- */
-export const releases: { readonly iphone?: string; readonly mac?: string } = {};
+// Keep the rolling release reachable without JavaScript. Versioned ZIPs expire.
+export const releases: { readonly iphone?: string; readonly mac?: string } = {
+  mac: 'https://github.com/nikgraf/calendar/releases/tag/beta',
+};
 
 export const links = {
   download: '/#download',

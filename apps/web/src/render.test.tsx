@@ -34,14 +34,12 @@ describe('built website', () => {
     }
   });
 
-  it('renders every route as a complete document with only the inline theme script', () => {
+  it('inlines the theme script everywhere and the demos and beta download only on the homepage', () => {
     for (const html of [home, imprint, notFound, privacy]) {
       expect(html).toMatch(/^<!doctype html><html lang="en">/i);
       expect(html).toMatch(/<link rel="stylesheet" href="\/assets\/[^"]+\.css">/);
       expect(html).toContain('name="viewport"');
-      // One inline script, in the head so the first paint has the scheme;
-      // no script loads from a URL.
-      expect(html.match(/<script/g)).toHaveLength(1);
+      expect(html.match(/<script/g)).toHaveLength(html === home ? 4 : 1);
       expect(html).not.toMatch(/<script[^>]*\ssrc=/);
       const script = html.indexOf('maytide-theme');
       expect(script).toBeGreaterThan(-1);
@@ -69,7 +67,7 @@ describe('built website', () => {
     for (const id of ['ai', 'features', 'privacy', 'roadmap', 'download']) {
       expect(home).toContain(`id="${id}"`);
     }
-    expect(home).toContain('Download for macOS');
+    expect(home).toContain('Download Mac beta');
     expect(home).toContain('href="/privacy"');
     expect(home).toContain('<link rel="canonical" href="https://maytide.app/">');
   });
@@ -80,8 +78,7 @@ describe('built website', () => {
     }
     // Platforms the apps are not on yet point at the roadmap.
     expect(home).toContain('Linux is <a');
-    expect(home.match(/ is <a [^>]*href="\/#roadmap"/g)).toHaveLength(3);
-    expect(home).toContain('Try it on iPhone');
+    expect(home.match(/ is <a [^>]*href="\/#roadmap"/g)).toHaveLength(6);
   });
 
   it('explains on-device processing and the optional model server in the privacy section', () => {
@@ -102,8 +99,23 @@ describe('built website', () => {
     expect(home).toContain('invitations stay in Apple Calendar');
     expect(home).toContain('href="#roadmap"');
     // Six feature cards: the three account sources, then three more.
-    const features = home.slice(home.indexOf('id="features"'), home.indexOf('id="privacy"'));
+    const features = home.slice(home.indexOf('id="features"'), home.indexOf('id="birthdays"'));
     expect(features.match(/<li /g)).toHaveLength(6);
+  });
+
+  it('shows both birthday schedules without JavaScript and adds the early reminder only for Mom', () => {
+    const start = home.indexOf('id="birthdays"');
+    expect(home.slice(home.indexOf('id="features"'), start)).toContain('href="#birthdays"');
+    const demo = home.slice(start, home.indexOf('id="privacy"'));
+    const [everyone, mom] = demo.slice(demo.indexOf('Everyone</h3>')).split('Mom’s birthday</h3>');
+    expect(everyone).toContain('Everyone');
+    for (const schedule of [everyone, mom]) {
+      expect(schedule).toContain('On the day');
+      expect(schedule).toContain('3 days before');
+    }
+    expect(everyone).not.toContain('2 weeks before');
+    expect(mom).toContain('2 weeks before');
+    expect(mom).toContain('Use defaults');
   });
 
   it('lists the roadmap: native Outlook and JMAP, then Android, Windows and Linux', () => {
@@ -122,14 +134,32 @@ describe('built website', () => {
 
   it('swaps the screenshots and lockups by color scheme', () => {
     const sources = home.match(/<source [^>]*data-theme-source="dark"[^>]*>/g) ?? [];
-    // The nav lockup, the two hero screenshots and the download band's lockup.
-    expect(sources).toHaveLength(4);
+    // Both lockups, the two stills and the saved dinner on the Mac.
+    expect(sources).toHaveLength(5);
     for (const source of sources) {
       expect(source).toContain('media="(prefers-color-scheme: dark)"');
       // React writes the attribute as `srcSet`; HTML attribute names are case-insensitive.
       expect(source).toMatch(/srcset="[^"]+"/i);
     }
     expect(home).toMatch(/fetchpriority="high"/i);
+  });
+
+  it('keeps both movies out of the initial download and ships the matching media and controls', async () => {
+    const video = home.match(/<video [^>]+>/)?.[0] ?? '';
+    expect(video).toMatch(/muted/i);
+    expect(video).toMatch(/playsinline/i);
+    expect(video).toContain('preload="none"');
+    expect(video).not.toMatch(/\ssrc=/);
+    for (const theme of ['dark', 'light']) {
+      const path = video.match(new RegExp(`data-${theme}="([^"]+)"`))?.[1] ?? '';
+      expect(path).toContain(`/assets/add-event-${theme}.`);
+      expect((await stat(join(dist, path))).size).toBeGreaterThan(0);
+    }
+    expect(home).toContain('aria-label="Replay animation"');
+    expect(home).toContain('class="hero-controls" hidden');
+    // Both glyphs reach (20, 21). A smaller viewBox crops the second pause bar.
+    expect(home).toMatch(/<button [^>]*data-play[^>]*><svg [^>]*viewBox="0 0 24 24"/);
+    expect(home).toContain('Dinner with Jamie');
   });
 
   it('has a scheme switch in the footer on every page', () => {
@@ -141,10 +171,24 @@ describe('built website', () => {
     }
   });
 
-  it('says the apps are in private testing instead of linking the download section to itself', () => {
+  it('links the hero and download section to the rolling Mac beta on every platform', () => {
+    const hero = home.slice(home.indexOf('<main'), home.indexOf('id="ai"'));
     const band = home.slice(home.indexOf('id="download"'));
     const section = band.slice(0, band.indexOf('</section>'));
-    expect(section).toContain('private testing');
+    for (const area of [hero, section]) {
+      const groups = area.split('data-for="').slice(1);
+      expect(groups).toHaveLength(5);
+      for (const group of groups) {
+        expect(group).toContain('href="https://github.com/nikgraf/calendar/releases/tag/beta"');
+        expect(group).toContain('Download Mac beta');
+      }
+    }
+    expect(hero).toContain('href="/#download">iPhone details</a>');
+    expect(section).toContain('Apple silicon');
+    expect(section).toContain('macOS 27');
+    expect(section).toMatch(/Google sign-in[^.]*100 accounts/i);
+    expect(section).toContain('unverified app');
+    expect(section).toContain('iPhone app is in private testing');
     expect(section).not.toContain('href="/#download"');
   });
 
@@ -157,7 +201,7 @@ describe('built website', () => {
     // Android's group falls back to the Mac as its one button, under the note.
     const android = band.slice(band.indexOf('data-for="android"'));
     expect(android).toContain('Android is <a');
-    expect(android).toContain('Download for macOS');
+    expect(android).toContain('Download Mac beta');
     expect(band).toContain('text-on-primary/70');
     // The roadmap link in the band's note stays light on the ink.
     expect(android).toMatch(/<a class="text-on-primary underline[^"]*" href="\/#roadmap"/);
@@ -166,7 +210,7 @@ describe('built website', () => {
     // Above the band, the iPhone button still leads down to it.
     const hero = renderToStaticMarkup(<DownloadActions releases={{ mac }} />);
     expect(hero).toContain('href="/#download"');
-    expect(hero).toContain('Get it for iPhone');
+    expect(hero).toContain('iPhone details');
   });
 
   it('leads from a page that does not exist back to the front page', () => {
@@ -195,6 +239,11 @@ describe('built website', () => {
     ]) {
       expect(article).toContain(detail);
     }
+  });
+
+  it('explains who receives a request for the Mac beta in the website privacy notice', () => {
+    const website = privacy.split('id="the-website"')[1]?.split('<h2')[0];
+    expect(website).toMatch(/Mac beta[^.]*GitHub[^.]*IP address/i);
   });
 
   it('renders the privacy policy from its Markdown', async () => {
