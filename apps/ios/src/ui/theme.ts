@@ -3,6 +3,7 @@ import {
   type EventRecord,
   eventTint,
   type EventTint,
+  isDeclinedBySelf,
   mixHex,
   THEMES,
   type ThemeColors,
@@ -83,22 +84,40 @@ export const actionText = (colors: ThemeColors): { color: string; fontWeight: '6
  */
 export const BOX_FONT_SCALE = 1.35;
 
+/** What an event is drawn with: its calendar's tint, as its reply changes it. */
+export interface EventColors extends EventTint {
+  readonly awaiting: boolean;
+  readonly declined: boolean;
+  /** The style a declined event's title takes on top of its color; nothing otherwise. */
+  readonly struck: typeof STRUCK | null;
+}
+
+const STRUCK = { textDecorationLine: 'line-through' } as const;
+
 /**
- * `useEventTint` for one event: an invitation awaiting the user's reply
+ * `useEventTint` for one event. An invitation awaiting the user's reply
  * (`useAwaitingReply`) is its calendar's fill made paler toward the
- * canvas, its text at full strength (it asks for attention, unlike a
- * declined one).
+ * canvas, its text at full strength: it asks for attention. One the user
+ * declined has the same pale fill and its words in secondary text, the
+ * title struck through: it is still there, and no longer theirs to go to.
+ * Colors of their own, not an opacity, so nothing under the block shows
+ * through.
  */
 export const useEventColors = (
   event: Pick<EventRecord, 'accountId' | 'attendees' | 'calendarId' | 'organizerEmail' | 'status'>,
   hex: string,
-): EventTint & { readonly awaiting: boolean } => {
+): EventColors => {
   const { colors, scheme } = useTheme();
   const tint = eventTint(hex, scheme);
   const awaiting = useAwaitingReply()(event);
-  return awaiting
-    ? { ...tint, awaiting, fill: mixHex(tint.fill, colors.canvas, 0.45) }
-    : { ...tint, awaiting };
+  const declined = isDeclinedBySelf(event, undefined);
+  if (!awaiting && !declined) {
+    return { ...tint, awaiting, declined, struck: null };
+  }
+  const fill = mixHex(tint.fill, colors.canvas, 0.45);
+  return declined
+    ? { ...tint, awaiting: false, declined, fill, struck: STRUCK, text: colors['text-secondary'] }
+    : { ...tint, awaiting, declined, fill, struck: null };
 };
 
 /** An event's title as a block shows it: with an envelope before it while it awaits a reply. */

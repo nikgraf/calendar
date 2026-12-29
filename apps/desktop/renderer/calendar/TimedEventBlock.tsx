@@ -25,7 +25,7 @@ import {
   isCompact,
   layerZ,
 } from './blockText.ts';
-import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
+import { eventLook, lookColors, stripes, useTint } from './tint.ts';
 import type { useEventDrag } from './useEventDrag.ts';
 
 /** The title's line height (`leading-4`). */
@@ -62,9 +62,6 @@ const stacking = (state: {
   }
   return state.layered ? LAYER_GAP : '';
 };
-
-/** A declined event's fill on its column: what `opacity-60` shows, as a color of its own. */
-const fadedFill = (fill: string): string => `color-mix(in srgb, ${fill} 60%, var(--day-surface))`;
 
 /** A selected block's z-index (`z-10`), for the head of a selected rail. */
 const SELECTED_Z = 10;
@@ -237,7 +234,7 @@ function EventHead({
         />
         {/* The padding is outside the wrapping column: a line wrapped into
           its second column would show in the column's own padding. */}
-        <div className={`px-1 pt-px ${look.declined ? 'opacity-60' : ''}`}>
+        <div className="px-1 pt-px">
           <div
             className="flex flex-col flex-wrap content-start overflow-hidden"
             style={{ height: room }}
@@ -468,14 +465,8 @@ export function TimedEventBlock({
   const rail = box.kind !== 'block';
   // A block a few letters wide spends its width on them, not on padding.
   const narrow = box.width * columnWidth < NARROW_BLOCK;
-  // A declined event is faded. A rail with a head fades its fill, not
-  // itself: an opacity on the rail would make it the stacking context
-  // its head's z-index counts in, and the head would go under every
-  // block drawn after the rail.
-  const headed = box.head !== undefined;
   const [headGrab, setHeadGrab] = useState(0);
-  const fill = look.awaiting ? awaitingFill(tint.fill) : tint.fill;
-  const railFill = look.declined ? fadedFill(fill) : fill;
+  const { fill, text } = lookColors(tint, look);
   return (
     <div
       aria-label={`${event.title}, ${formatClockTime(event.startUtc, timeZone)} to ${formatClockTime(event.endUtc, timeZone)}`}
@@ -484,7 +475,7 @@ export function TimedEventBlock({
         box.kind === 'stripe' ? 'rounded-xs' : rail ? 'rounded-sm' : 'overflow-hidden rounded-event'
       } ${rail ? '' : narrow ? 'px-[3px] py-0.5' : 'px-1.5 py-0.5'} ${draggable ? 'cursor-grab' : 'cursor-pointer'} ${
         selected ? 'ring-2 ring-primary' : ''
-      } ${look.declined && !headed ? 'opacity-60' : ''} ${stacking({
+      } ${stacking({
         dragging: dragging !== null,
         layered: box.layer > 0,
         rail,
@@ -518,9 +509,9 @@ export function TimedEventBlock({
       onPointerUp={drag.onPointerUp}
       role="button"
       style={{
-        backgroundColor: headed ? railFill : fill,
+        backgroundColor: fill,
         backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
-        color: tint.text,
+        color: text,
         height: `max(${(heightMinutes / dayMinutes) * 100}%, 14px)`,
         left: blockLeft(box.left, deltaDays),
         // Out of sight, not unmounted: it holds the pointer.
@@ -544,7 +535,7 @@ export function TimedEventBlock({
           dragging={dragging !== null}
           endUtc={previewEnd}
           eventId={event.id}
-          fill={railFill}
+          fill={fill}
           // Only a move takes the head along. A resize leaves the rail's
           // start where it is, and the held head goes on saying the new end.
           grabbedAt={dragging?.mode === 'move' ? headGrab : null}

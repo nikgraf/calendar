@@ -494,7 +494,7 @@ function ChipBody({ chip, data }: { chip: WeekChip; data: MonthData }) {
           },
         ]}
       />
-      <ChipText style={[overdue && styles.overdueText, done && styles.doneText]}>
+      <ChipText style={[overdue && styles.overdueText, done && styles.struckText]}>
         {taskChipLabel(task, { overdue, repeats: taskRepeats(task) })}
       </ChipText>
     </View>
@@ -522,7 +522,7 @@ function EventChip({
     return (
       <View style={styles.chip}>
         <View style={[styles.eventDot, { backgroundColor: tint.edge }]} />
-        <ChipText>{title}</ChipText>
+        <ChipText style={tint.declined && styles.struckText}>{title}</ChipText>
       </View>
     );
   }
@@ -535,7 +535,7 @@ function EventChip({
         intoNext && styles.chipIntoNext,
       ]}
     >
-      <ChipText style={[styles.filledText, { color: tint.text }]}>{title}</ChipText>
+      <ChipText style={[styles.filledText, { color: tint.text }, tint.struck]}>{title}</ChipText>
     </View>
   );
 }
@@ -616,10 +616,6 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       width: 24,
     },
-    doneText: {
-      color: colors['text-secondary'],
-      textDecorationLine: 'line-through',
-    },
     eventDot: {
       borderRadius: 2.5,
       height: 5,
@@ -637,6 +633,11 @@ const makeStyles = (colors: ThemeColors) =>
     },
     overdueText: {
       color: colors.danger,
+    },
+    // A finished task's label, and a declined event's beside its dot.
+    struckText: {
+      color: colors['text-secondary'],
+      textDecorationLine: 'line-through',
     },
     taskRing: {
       borderRadius: 3.5,

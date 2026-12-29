@@ -27,7 +27,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
-import { blockTitle, BOX_FONT_SCALE, useEventColors } from './theme.ts';
+import { blockTitle, BOX_FONT_SCALE, type EventColors, useEventColors } from './theme.ts';
 import {
   headTravel,
   heldHeadWidth,
@@ -521,6 +521,7 @@ export function DraggableEventBlock({
                     styles.eventTitle,
                     compact && styles.eventTitleCompact,
                     { color: tint.text },
+                    tint.struck,
                   ]}
                 >
                   {blockTitle(event.title, tint.awaiting)}
@@ -597,6 +598,7 @@ export function DraggableEventBlock({
               label={label}
               narrow={!headHeld && head.width < NARROW_HEAD}
               onPress={onPress}
+              struck={tint.struck}
               time={`${formatClockTime(event.startUtc, timeZone)} – ${formatClockTime(event.endUtc, timeZone)}`}
               title={blockTitle(event.title, tint.awaiting)}
             />
@@ -633,6 +635,7 @@ function HeadWords({
   label,
   narrow,
   onPress,
+  struck,
   time,
   title,
 }: {
@@ -643,6 +646,8 @@ function HeadWords({
   label: string;
   narrow: boolean;
   onPress: () => void;
+  /** A declined event's title style. */
+  struck: EventColors['struck'];
   time: string;
   title: string;
 }) {
@@ -660,7 +665,7 @@ function HeadWords({
         <Text
           maxFontSizeMultiplier={BOX_FONT_SCALE}
           numberOfLines={Math.max(1, Math.min(narrow ? 3 : 2, lines))}
-          style={[styles.headTitle, { color }]}
+          style={[styles.headTitle, { color }, struck]}
         >
           {title}
         </Text>

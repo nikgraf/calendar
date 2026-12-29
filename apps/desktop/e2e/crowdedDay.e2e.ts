@@ -422,7 +422,7 @@ describe('a crowded day', () => {
     const early = await cdp.evaluate(boxOf, '[data-testid="timed-event-next-early"]');
     const words = await cdp.evaluate(boxOf, head('next-declined'));
     expect(overlap(early, words)).toBe(true);
-    // Faded like any declined event, and still on top of the earlier block.
+    // Paler like any declined event, and still on top of the earlier block.
     expect(await cdp.evaluate(blockAtRightOf, head('next-declined'))).toBe(
       'timed-event-next-declined',
     );
