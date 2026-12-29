@@ -399,6 +399,13 @@ These choices still shape Maytide. For how they work, see the
   button is up. Rejected: carrying the block over to the new days, which would
   need another way to drop it. Open: a sync that moves an event during its drag
   is overwritten by the drop, counted from the old time.
+- **An event over midnight is resized where it ends** (2026-12-29, #597). Every
+  day's block had an edge, so pulling the first day's from midnight cut hours
+  off the next day. On both apps that edge now moves the event, as for a draft.
+  Rejected: letting it set the end on the first day, which drops hours out of
+  view. On Mac a to-do held over the day headers lies on its own day, where a
+  drop leaves it. Open: an end pulled back past midnight shows its result only
+  on release, for a draft on Mac and for any event on iOS.
 - **A new event given up on Mac, and double clicks** (2026-12-27, #576, #578,
   #581, #595). A slot being drawn ends when a turned page takes its day away or
   the pointer capture is lost. Escape ends the drawing, not the panel. The second

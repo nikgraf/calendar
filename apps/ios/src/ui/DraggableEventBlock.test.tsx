@@ -93,6 +93,7 @@ const COLUMN = { columnDate: '2026-12-15', columnIndex: 2 };
 const block = (
   edge: ReturnType<typeof edgeScroll> = edgeScroll(),
   columns: ReturnType<typeof dayColumns> = dayColumns(),
+  endsHere = true,
 ) => {
   pans.length = 0;
   reactions.length = 0;
@@ -106,6 +107,7 @@ const block = (
     columns,
     compact: true,
     edgeScroll: edge as never,
+    endsHere,
     event: { recurrence: null } as unknown as EventRecord,
     head: null,
     height: 56,
@@ -195,6 +197,7 @@ const covered = () =>
     columns: dayColumns(),
     compact: true,
     edgeScroll: edgeScroll() as never,
+    endsHere: true,
     event: { recurrence: null, title: 'Planning' } as unknown as EventRecord,
     head: null,
     height: 84,
@@ -257,6 +260,7 @@ const rail = (
     columns: dayColumns(),
     compact: false,
     edgeScroll: edge as never,
+    endsHere: true,
     event: { endUtc: 0, recurrence: null, startUtc: 0, title: 'Offsite' } as unknown as EventRecord,
     head: {
       clearHeight: 42,
@@ -447,6 +451,17 @@ describe('DraggableEventBlock', () => {
     drag(pan!, 50);
     expect(onCommitResize).toHaveBeenCalledWith(30);
     expect(onCommitMove).not.toHaveBeenCalled();
+  });
+
+  it('moves an event over midnight from the bottom edge of a day it does not end on', () => {
+    const {
+      onCommitMove,
+      onCommitResize,
+      pans: [pan],
+    } = block(edgeScroll(), dayColumns(), false);
+    drag(pan!, 50);
+    expect(onCommitMove).toHaveBeenCalledWith(30, 0);
+    expect(onCommitResize).not.toHaveBeenCalled();
   });
 
   it('moves from a hold above the bottom edge', () => {

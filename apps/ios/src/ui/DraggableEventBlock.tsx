@@ -105,7 +105,7 @@ const snapPx = (px: number): number => {
 /**
  * A timed event in a timeline column: long-press-drag moves it (15-minute
  * snap, and to the visible day under the finger), a long press on the
- * bottom edge resizes it, a tap opens it. Held
+ * bottom edge resizes it (on the day it ends), a tap opens it. Held
  * near the grid's top or bottom edge, either drag scrolls the grid, and the
  * block moves by the finger's travel plus the scroll since the press.
  *
@@ -125,6 +125,7 @@ export function DraggableEventBlock({
   columns,
   compact,
   edgeScroll,
+  endsHere,
   event,
   head,
   height,
@@ -151,6 +152,8 @@ export function DraggableEventBlock({
   /** Seven columns on a phone: smaller type, no time line. */
   compact: boolean;
   edgeScroll: EdgeScroll;
+  /** Whether the event ends on this column's day: one over midnight is resized there only. */
+  endsHere: boolean;
   event: EventRecord;
   /** A rail's head; none for a block or a stripe. */
   head: HeadPlace | null;
@@ -411,7 +414,7 @@ export function DraggableEventBlock({
     onActivate,
     onBegin: (down) => {
       pressX.value = down.absoluteX;
-      onEdge.value = down.y >= drawnHeight - RESIZE_EDGE;
+      onEdge.value = endsHere && down.y >= drawnHeight - RESIZE_EDGE;
     },
     onDeactivate,
     onFinalize,

@@ -711,6 +711,7 @@ export function WeekView({
                           hourHeight={HOUR_HEIGHT}
                           key={box.id}
                           onEventClick={onEventClick}
+                          range={range}
                           readOnly={isEventReadOnly(event)}
                           scrollerRef={scrollRef}
                           secondaryZones={secondaryZones}

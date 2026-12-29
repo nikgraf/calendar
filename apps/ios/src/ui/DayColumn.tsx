@@ -263,6 +263,7 @@ export function DayColumn({
             columns={columns}
             compact={compact}
             edgeScroll={edgeScroll}
+            endsHere={event.endUtc <= range.endUtc}
             event={event}
             head={headPlace(box, width, ground)}
             height={heights.height}

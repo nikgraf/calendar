@@ -137,13 +137,9 @@ function AllDayTaskChip({
   const label = taskChipLabel(task, { overdue, repeats });
   const facts = [...(overdue ? [overdueLabel(task, today)] : []), ...(repeats ? ['repeats'] : [])];
   // Follow the column the drop would land in, so the preview never lands a
-  // day away from the commit; outside any target, fall back to the delta.
-  const shift =
-    dragging === null
-      ? 0
-      : dragging.target === null
-        ? dragging.deltaDays
-        : dragging.target.dayIndex - span.startDayIndex;
+  // day away from the commit. Outside any target (over the day headers) a
+  // release changes nothing, and the chip lies on its own day.
+  const shift = dragging?.target ? dragging.target.dayIndex - span.startDayIndex : 0;
   return (
     <div
       aria-label={facts.length > 0 ? `${task.title}, ${facts.join(', ')}` : undefined}
