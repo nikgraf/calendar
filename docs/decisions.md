@@ -218,6 +218,15 @@ These choices still shape Maytide. For how they work, see the
   way: holding the iPhone's microphone right after a thumb slipped off it no
   longer turns it off. Rejected: `useReducer`, which needs an effect again to
   carry out each step, and shows a second press in one frame the old state.
+- **The editors' forms in reducers** (2026-12-29, #609). An editor's form is
+  one value. Pure functions say what an edit makes of it, what it shows and
+  what Save writes, and the hooks only join them to the data and the backend.
+  Before, the rules sat in the two hooks, and seven of their conditions could
+  be broken with every test green. Rejected: edits that carry finished values,
+  which leave the rules in the hooks, and one reducer for events and to-dos,
+  which share little but the repeat. Open:
+  `threadEditor.ts` still tracks applies and previews with flags that effects
+  watch, and should follow in a PR of its own.
 - **When a settings editor lets go** (2026-12-23, #517). It shows what it
   sent until its saves are back and the setting has been read again, then
   whatever is stored. Waiting for the stored value to equal the sent one hid
