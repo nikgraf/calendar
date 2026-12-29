@@ -1464,15 +1464,7 @@
     596,
     597
   ],
-  "running": {
-    "060": {
-      "files": [
-        "apps/desktop/renderer/onboarding/enabled.ts",
-        "apps/desktop/renderer/onboarding/LessonBanner.tsx"
-      ],
-      "since": "2026-12-29T11:51:04.309Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
