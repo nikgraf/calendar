@@ -63,9 +63,9 @@ const drawnOccurrenceId = (masterId: string, originalStartUtc: number): string =
   `${masterId}__${originalStartUtc}`;
 
 /**
- * An occurrence the window drew from its master's rule, as opposed to a
- * stored exception (an occurrence edited on its own, under the
- * provider's own id), which keeps its own times through a series edit.
+ * Checks for the id the window gives a generated occurrence. For Google
+ * this distinguishes it from a stored exception with its own id. Apple
+ * uses the same slot-based id even for an occurrence edited on its own.
  */
 export const isDrawnOccurrence = (
   event: Pick<EventRecord, 'id' | 'originalStartUtc' | 'recurringEventId'>,

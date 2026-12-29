@@ -370,8 +370,9 @@ export class EventRecord extends Schema.Class<EventRecord, { readonly brand: uni
   /** Meeting link from Google's conferenceData or hangoutLink, or from an EventKit URL. */
   hangoutLink: Schema.optional(Schema.String),
   /**
-   * Google event id (generated locally for new events) or EventKit
-   * identifier. Drawn occurrences use `<series id>__<originalStartUtc>`.
+   * Occurrences drawn from a Google rule and all Apple occurrences,
+   * including those edited separately, use `<series id>__<originalStartUtc>`.
+   * Other records use the Google event id or EventKit identifier.
    */
   id: Schema.String,
   isAllDay: Schema.Boolean,
@@ -387,7 +388,7 @@ export class EventRecord extends Schema.Class<EventRecord, { readonly brand: uni
   originalStartUtc: Schema.optional(Schema.Finite),
   /** Raw RFC 5545 lines (RRULE/EXRULE/RDATE/EXDATE) — set only on masters. */
   recurrence: Schema.optional(Schema.Array(Schema.String)),
-  /** Series id for a drawn occurrence or a stored exception. */
+  /** Series id for any occurrence, including one edited separately. */
   recurringEventId: Schema.optional(Schema.String),
   /** Absent where Google sends none (read as calendar default). */
   reminders: Schema.optional(EventReminders),

@@ -415,8 +415,8 @@ function CalendarBody({
   useOnDraftReveal(goToDay);
 
   // Captured events open as one thread on the first draft's day. Each
-  // draft takes its notes from the pasted text. Even a single draft can
-  // carry a warning that other events may be missing.
+  // draft takes its notes from the pasted text or the text recognised
+  // in an image. Even a single draft can warn of missing events.
   const openThread = (
     items: ReadonlyArray<QuickAddItem>,
     utterance: string,
