@@ -1441,7 +1441,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 64,
+  "last": 65,
   "prs": [
     522,
     531,
@@ -1494,6 +1494,12 @@
         "packages/app-state/src/hooks.ts"
       ],
       "since": "2026-12-29T18:51:06.877Z"
+    },
+    "065": {
+      "files": [
+        "apps/ios/src/ui/settings/DiagnosticsPage.tsx"
+      ],
+      "since": "2026-12-29T18:51:21.403Z"
     }
   },
   "stalled": [],

@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **064**: `hooks.ts` (since 2026-12-29 18:51 UTC)
+- **065**: `DiagnosticsPage.tsx` (since 2026-12-29 18:51 UTC)
 
 ## Pull requests waiting for you
 
