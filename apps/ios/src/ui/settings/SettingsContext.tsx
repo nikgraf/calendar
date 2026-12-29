@@ -29,7 +29,10 @@ const GRANTED = ['authorized', 'fullAccess', 'limited'];
 export type Connection = 'calendar' | 'contacts' | 'google' | 'reminders';
 export type DeviceConnection = Exclude<Connection, 'google'>;
 
-/** A failed action, and what it was for: a page shows only failures of what it offers. */
+/**
+ * A failed action, and what it was for: a page shows only failures of
+ * what it offers, Settings' first page all of them.
+ */
 interface ConnectionFailure {
   /** The Google account that was to sign in; none for a new one. */
   readonly email?: string | undefined;
