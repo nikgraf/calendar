@@ -838,6 +838,10 @@ These choices still shape Maytide. For how they work, see the
   drawn editor drifted from the app and the original recording stalled.
   Compare birthday schedules side by side so changing one person leaves
   the defaults in view. Both demos start still for reduced motion.
+- **Birthday demo** (2026-12-29, #607). A fixed two-week reminder hid the
+  choice of days added in #599. Let visitors pick any unused day up to
+  eight weeks ahead for Mom. A native menu keeps the example usable without
+  JavaScript and leaves contact search to the apps.
 - **maytide.app on Cloudflare** (2026-12-24, #533, #534). GitHub Actions
   builds the website and uploads static files,
   free at any traffic; Cloudflare gets no access to the repo, so PRs have no

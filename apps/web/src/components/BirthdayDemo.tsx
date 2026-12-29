@@ -1,5 +1,15 @@
 import { CakeIcon, PeopleIcon } from './icons.tsx';
 
+// One reminder per day. Both schedules already cover the birthday and the day before.
+const extraDays = Array.from({ length: 8 * 7 - 1 }, (_, index) => index + 2);
+
+function reminderLabel(days: number) {
+  if (days % 7 === 0) {
+    return days === 7 ? '1 week before' : `${days / 7} weeks before`;
+  }
+  return `${days} days before`;
+}
+
 function SharedReminders() {
   return (
     <>
@@ -8,7 +18,7 @@ function SharedReminders() {
         <time dateTime="09:00">9:00 AM</time>
       </li>
       <li>
-        <span>3 days before</span>
+        <span>1 day before</span>
         <time dateTime="18:00">6:00 PM</time>
       </li>
     </>
@@ -39,7 +49,13 @@ export function BirthdayDemo() {
         <ul>
           <SharedReminders />
           <li id="mom-extra">
-            <span>2 weeks before</span>
+            <select aria-label="Extra reminder for Mom’s birthday" defaultValue={10}>
+              {extraDays.map((days) => (
+                <option key={days} value={days}>
+                  {reminderLabel(days)}
+                </option>
+              ))}
+            </select>
             <time dateTime="18:00">6:00 PM</time>
           </li>
         </ul>
