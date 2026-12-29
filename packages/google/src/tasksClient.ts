@@ -82,7 +82,7 @@ const tasksUrl = (taskListId: string, suffix = ''): string =>
 
 const make: Effect.Effect<GoogleTasksClientShape, never, HttpClient.HttpClient | TokenManager> =
   Effect.gen(function* () {
-    const { executeAuthed, failForStatus, requestJson } = yield* makeRequestCore;
+    const { executeAuthed, failForStatus, requestJson } = yield* makeRequestCore('tasks');
 
     return {
       deleteTask: ({ accountId, taskId, taskListId }) =>

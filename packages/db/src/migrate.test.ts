@@ -46,6 +46,7 @@ describe('runMigrations', () => {
         'device_settings',
         'event_copies',
         'events',
+        'google_request_counts',
         'location_geo',
         'pending_ops',
         'sync_state',

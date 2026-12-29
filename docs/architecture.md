@@ -183,6 +183,19 @@ While the app stays open and untouched, a change made elsewhere to a quiet
 calendar can take up to its latest time to show. Reads through the agent
 gateway see the same data.
 
+What an install takes of those limits is counted
+([googleRequestCounts.ts](../packages/sync/src/googleRequestCounts.ts)): the
+request core tells `GoogleRequestCounter` of every answer Google gives the
+Calendar, Tasks or People client, and the apps' layer adds one to that API's
+row for the day in `google_request_counts`. A day is Google's, from midnight
+Pacific Time, when its daily limits start over; a week of days is kept.
+Settings › Advanced on the Mac and Settings › Advanced › Diagnostics on the
+iPhone show them, read when opened.
+
+- **Counted:** an answer of any status, a refusal for a limit included, and both answers when a stale token made the client ask twice. Calendar's quota page says error answers count against its per-minute limits; for Tasks' daily limit Google does not say.
+- **Not counted:** a request that got no answer, and a token refresh, which asks Google's sign-in endpoint and none of the three APIs.
+- **Reading it:** Tasks allows the project 50,000 requests a day, so that number over an install's Tasks count for a full day is how many installs it carries. Calendar allows 10,000 a minute for the project and 600 for one user; a day's count over 1,440 is an install's average minute, and a launch, which reads everything once, is its busiest.
+
 - **Events:** fetch full history first, then use one sync token per calendar. Commit one page at a time and yield between pages. Save the new token and prune stale synced rows only after the full list succeeds. Never remove pending work. If a token expires, fetch full history again.
 - **Calendar removal:** a single `404` is inconclusive. Refresh the calendar list in full. When a calendar disappears, remove its rows and sync state together so a returning calendar starts fresh.
 - **Create, rename, delete, unsubscribe:** [direct provider calls](../packages/sync/src/calendarManagement.ts), never queued, so a refusal shows where the person asked. `CalendarInfo.removal` says what a calendar allows. After a removal the engine leaves the calendar out of Google’s list for 15 minutes, also across a restart, since Google goes on naming it. An item still being moved in or out blocks the removal.

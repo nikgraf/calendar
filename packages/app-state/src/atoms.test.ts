@@ -85,6 +85,7 @@ const makeStubClient = () => {
         calls.events += 1;
         return [] as ReadonlyArray<EventRecord>;
       }),
+    getGoogleRequestCounts: () => Effect.succeed([]),
     getInvitations: () => Effect.succeed([]),
     getNewEventSettings: () => Effect.succeed({ calendar: 'lastUsed' as const }),
     getOnboarding: () => Effect.succeed({ card: 'expanded' as const, lessons: {} }),

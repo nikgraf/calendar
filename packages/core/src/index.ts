@@ -19,6 +19,7 @@ export * from './contacts/met.ts';
 export * from './contacts/search.ts';
 export * from './contacts/vocabulary.ts';
 export * from './format.ts';
+export * from './googleRequests.ts';
 export * from './guards.ts';
 export * from './editor/attendees.ts';
 export * from './editor/conflict.ts';

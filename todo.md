@@ -27,12 +27,14 @@ The first three items wait on others, so they start first.
       warning and account limit once Google verifies the scopes.
 - [ ] Google's request limits for one shared project — every install
       signs in through the same Google Cloud project. Quiet calendars,
-      lists and contacts are now asked less often (`docs/architecture.md`
-      → Sync engine), which is not yet measured. Left:
-  - [ ] Count the requests an install makes in a day with real accounts
-        (a counter in the Google clients, shown in the diagnostics), and
+      lists and contacts are asked less often, and each app counts the
+      requests Google answered (`docs/architecture.md` → Sync engine).
+      Nobody has read a day's counts yet. Left:
+  - [ ] Read a full day's counts off an install with real accounts
+        (Settings › Advanced on the Mac, Diagnostics on the iPhone) and
         work out how many installs the limits carry: Calendar allows
-        10,000 requests a minute for the project, Tasks 50,000 a day.
+        10,000 requests a minute for the project, Tasks 50,000 a day
+        (`docs/architecture.md` → Sync engine says how to read them).
   - [ ] Ask Google for a higher Tasks limit before expanding the beta
         beyond the Google sign-in cap (Nik, in the Cloud console).
         It is the first limit a few hundred installs reach.

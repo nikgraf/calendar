@@ -27,6 +27,7 @@ import {
   ContactRepo,
   DeviceSettingsRepo,
   EventRepo,
+  GoogleRequestCountRepo,
   LocationGeoRepo,
   PendingOpRepo,
   RejectedChangeRepo,
@@ -71,6 +72,7 @@ import {
   applyTimeZoneSettings,
 } from './notificationSettings.ts';
 import { SyncEngine } from './engine.ts';
+import { loadGoogleRequestCounts } from './googleRequestCounts.ts';
 import { clearPendingVisibility } from './importedVisibility.ts';
 import { locationHandlers } from './locationHandlers.ts';
 import { ownVersion } from './heldEvents.ts';
@@ -119,6 +121,7 @@ export type CommonBackendServices =
   | GeoClient
   // The calendar list's client, for a calendar an agent asks for (createCalendar), or one that is renamed or removed.
   | GoogleCalendarClient
+  | GoogleRequestCountRepo
   | LocationGeoRepo
   | NotificationSink
   | PendingOpRepo
@@ -329,6 +332,8 @@ export const commonBackendHandlers = {
     strictApple === true
       ? loadEventsInRangeOrFail(rangeStartUtc, rangeEndUtc)
       : loadEventsInRange(rangeStartUtc, rangeEndUtc),
+
+  getGoogleRequestCounts: () => loadGoogleRequestCounts,
 
   getInvitations: ({ timeZone }) =>
     Effect.gen(function* () {
