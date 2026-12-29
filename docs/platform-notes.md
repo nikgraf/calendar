@@ -69,6 +69,15 @@ iPhone is set to: the app has no translations, so a Swedish iPhone reports
 by one function, `dictationLocale` in `apps/ios/src/dictationLanguages.ts`:
 change what Automatic comes to there, never in one of the two.
 
+Dictation can only listen in a language Apple's `SpeechTranscriber` has. On
+macOS 27.2 it lists 45 locales in 25 languages (`supportedLocales`): Cohere
+reads nine of them (de, en, es, fr, it, ja, ko, pt, zh), Parakeet six, and
+none is one of the 16 languages only Parakeet reads. So the offer comes to
+Cohere for every language that can be picked there; the rule for Parakeet
+waits for Apple to add one. The iPhone's list was not read: the simulator's
+recogniser lists none. `DictationTranscriber` has more (33 languages, Swedish,
+Czech and Ukrainian among them), but the Language page lists the first's.
+
 ## MapKit
 
 - A region biases results but does not restrict them. Check both name and distance. Offer uncertain matches instead of silently selecting a distant namesake. Ignore stale completions and limit requests.
