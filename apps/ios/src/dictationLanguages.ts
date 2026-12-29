@@ -5,8 +5,9 @@ import { File, Paths } from 'expo-file-system';
 /**
  * Settings › Dictation › Language and Second Language: this iPhone's
  * choices alone, kept beside the app's other notes (`voice-processing.json`
- * is the other). Automatic until picked: the iPhone's language, and the
- * native side's rule for the second (`SpeechAssets.other`).
+ * is the other). Automatic until picked: the first of the iPhone's
+ * languages the recogniser has (`automaticLanguage`), and the native
+ * side's rule for the second (`SpeechAssets.other`).
  */
 interface Note {
   readonly language: string;
@@ -64,7 +65,7 @@ const subscribe = (listener: () => void) => {
   };
 };
 
-/** The language dictation listens in: `AUTOMATIC` (the iPhone's) or one picked. */
+/** The language dictation listens in: `AUTOMATIC` (`automaticLanguage`) or one picked. */
 export const dictationLanguage = {
   get: (): string => note().language,
   set: (language: string) => write({ ...note(), language: readLanguage(language) }),
