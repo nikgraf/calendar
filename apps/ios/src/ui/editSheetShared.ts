@@ -101,6 +101,18 @@ const makeSheetStyles = (colors: ThemeColors) =>
       paddingBottom: 48,
       paddingTop: 4,
     },
+    dateLabel: {
+      color: colors.text,
+      fontSize: 17,
+    },
+    // Let the two pickers move below the label before they squeeze it out.
+    dateRow: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      justifyContent: 'space-between',
+    },
     /** The editor's header row: Cancel · title · Save, the capsules a little apart from the title. */
     editorHeader: {
       alignItems: 'center',
@@ -165,7 +177,9 @@ const makeSheetStyles = (colors: ThemeColors) =>
     pickerPair: {
       alignItems: 'center',
       flexDirection: 'row',
+      flexWrap: 'wrap',
       gap: 4,
+      maxWidth: '100%',
     },
     readOnly: {
       opacity: 0.6,

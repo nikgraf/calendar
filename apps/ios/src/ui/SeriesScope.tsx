@@ -77,6 +77,8 @@ export function ScopePicker({
   const insets = useSafeAreaInsets();
   const converting = action === 'reminder' || action === 'task';
   const event = model.existing;
+  const blockedSeries =
+    action === 'reminder' && (unavailable || (model.repeatLoaded && !model.repeatSummary));
   return (
     <View accessibilityViewIsModal onAccessibilityEscape={onCancel} style={styles.overlay}>
       <Pressable accessible={false} onPress={onCancel} style={StyleSheet.absoluteFill} />
@@ -88,7 +90,7 @@ export function ScopePicker({
           {converting && model.scope === 'following' ? (
             <Text style={styles.hint}>You can only convert one event or the entire series.</Text>
           ) : null}
-          <Section tight>
+          <Section footer={blockedSeries ? unsupported : undefined} tight>
             {scopes.map((scope) => {
               if (
                 !event ||
@@ -97,10 +99,7 @@ export function ScopePicker({
               ) {
                 return null;
               }
-              const blocked =
-                action === 'reminder' &&
-                scope === 'series' &&
-                (unavailable || (model.repeatLoaded && !model.repeatSummary));
+              const blocked = scope === 'series' && blockedSeries;
               return (
                 <CheckRow
                   checked={scope === selected}
@@ -119,7 +118,7 @@ export function ScopePicker({
                     />
                   }
                   onPress={() => onChoose(scope)}
-                  subtitle={blocked ? unsupported : outcome(action, scope, model)}
+                  subtitle={blocked ? '' : outcome(action, scope, model)}
                   testID={`scope-${scope}`}
                   title={labels[scope]}
                 />

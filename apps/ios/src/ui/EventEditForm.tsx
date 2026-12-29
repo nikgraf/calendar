@@ -113,31 +113,39 @@ export function EventEditForm({
      changed day or time marks the whole row, as every other field's
      mark does; an all-day event's changed times mark the All-day row. */
   const timeMarks = isAllDay ? 'date' : (['date', 'time'] as const);
-  const datePickers = (
+  const dateRow = (
     which: 'end' | 'start',
     day: string,
     time: string,
     setDay: (next: string) => void,
     setTime: (next: string) => void,
   ) => (
-    <View style={styles.pickerPair} testID={which === 'start' ? 'event-date' : 'event-end-date'}>
-      <DateTimePicker
-        display="compact"
-        mode="date"
-        onValueChange={(_, picked) => setDay(dateStringFromPicker(picked, timeZone))}
-        timeZoneName={timeZone}
-        value={dateForPicker(day, undefined, timeZone)}
-      />
-      {isAllDay ? null : (
-        <DateTimePicker
-          display="compact"
-          mode="time"
-          onValueChange={(_, picked) => setTime(timeStringFromPicker(picked, timeZone))}
-          timeZoneName={timeZone}
-          value={dateForPicker(day, time, timeZone)}
-        />
-      )}
-    </View>
+    <RowSlot testID={which === 'start' ? 'event-start' : 'event-end'}>
+      <View style={styles.dateRow}>
+        <Text style={styles.dateLabel}>{which === 'start' ? 'Starts' : 'Ends'}</Text>
+        <View
+          style={styles.pickerPair}
+          testID={which === 'start' ? 'event-date' : 'event-end-date'}
+        >
+          <DateTimePicker
+            display="compact"
+            mode="date"
+            onValueChange={(_, picked) => setDay(dateStringFromPicker(picked, timeZone))}
+            timeZoneName={timeZone}
+            value={dateForPicker(day, undefined, timeZone)}
+          />
+          {isAllDay ? null : (
+            <DateTimePicker
+              display="compact"
+              mode="time"
+              onValueChange={(_, picked) => setTime(timeStringFromPicker(picked, timeZone))}
+              timeZoneName={timeZone}
+              value={dateForPicker(day, time, timeZone)}
+            />
+          )}
+        </View>
+      </View>
+    </RowSlot>
   );
 
   return (
@@ -194,18 +202,10 @@ export function EventEditForm({
           />
         </FieldFlash>
         <FieldFlash bleedX={0} bleedY={0} field={timeMarks} radius={0}>
-          <Row
-            accessory={datePickers('start', date, startTime, setDate, setStartTime)}
-            testID="event-start"
-            title="Starts"
-          />
+          {dateRow('start', date, startTime, setDate, setStartTime)}
         </FieldFlash>
         <FieldFlash bleedX={0} bleedY={0} field={timeMarks} radius={0}>
-          <Row
-            accessory={datePickers('end', endDate, endTime, setEndDate, setEndTime)}
-            testID="event-end"
-            title="Ends"
-          />
+          {dateRow('end', endDate, endTime, setEndDate, setEndTime)}
         </FieldFlash>
         {zoneLines ? (
           <RowSlot>
