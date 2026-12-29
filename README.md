@@ -7,14 +7,14 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **062**: `parakeetModel.ts` (since 2026-12-29 12:51 UTC)
+- **063**: `EventInspector.tsx` (since 2026-12-29 12:51 UTC)
 
 ## Pull requests waiting for you
 
 - [#597](https://github.com/nikgraf/calendar/pull/597) An event over midnight is resized only where it ends (draft)
 - [#596](https://github.com/nikgraf/calendar/pull/596) An agent's request on the Mac is no longer put aside unread by typing or a double click (draft)
 - [#595](https://github.com/nikgraf/calendar/pull/595) A double click on Remove takes one time zone, and Settings no longer calls a connected Apple account refused (draft)
-- [#593](https://github.com/nikgraf/calendar/pull/593) Ticking a task with a quick tap always plays the box's pop (iOS) (draft)
-- [#592](https://github.com/nikgraf/calendar/pull/592) A double tap on an invitation's answer leaves the next one alone (draft)
+- [#593](https://github.com/nikgraf/calendar/pull/593) Ticking a task with a quick tap always plays the box's pop (iOS)
 
 ## Rare bugs and open questions, your call
 
