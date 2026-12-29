@@ -1010,10 +1010,10 @@ export const useThreadEditor = ({
   // form between two kinds until it is answered: counted as an apply like
   // a phrase's own switch, so the focus, the steps and dictation wait.
   // Uncounted, the answer landed on whichever draft was focused by then.
-  const switchKind: typeof kinds.switchTo = async (next) => {
+  const switchKind: typeof kinds.switchTo = async (next, scope) => {
     setOpenApplies((open) => open + 1);
     try {
-      return await kinds.switchTo(next);
+      return await kinds.switchTo(next, scope);
     } finally {
       setOpenApplies((open) => open - 1);
     }

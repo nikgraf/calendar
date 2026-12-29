@@ -1,0 +1,78 @@
+appId: app.maytide.dev
+name: Convert a finite series from details and Edit, cancelling before the write
+---
+# Called by 17 with both providers connected. The preview must carry the
+# weekly rule and its limit, even if a Google task was the last save.
+- tapOn: 'Search'
+- extendedWaitUntil:
+    visible:
+      id: 'search-hint'
+    timeout: 10000
+- runFlow:
+    file: search-for.yaml
+    env:
+      QUERY: 'mountain'
+      RESULT: 'Mountain club trip planning.*'
+- tapOn: 'Mountain club trip planning.*'
+- tapOn:
+    id: 'event-convert-reminder'
+- assertNotVisible:
+    id: 'scope-following'
+- tapOn:
+    id: 'scope-series'
+- assertVisible: 'Weekly.*6 times.*Replaces the entire series.*'
+- assertVisible:
+    id: 'reminder-time'
+- tapOn:
+    id: 'conversion-scope'
+- tapOn:
+    id: 'scope-instance'
+- assertVisible: 'One reminder.*Other events stay on your calendar.*'
+- tapOn:
+    id: 'conversion-scope'
+- tapOn:
+    id: 'scope-series'
+- assertVisible: 'Weekly.*6 times.*Replaces the entire series.*'
+- tapOn:
+    id: 'editor-cancel'
+- runFlow:
+    when:
+      visible: 'Discard Changes'
+    commands:
+      - tapOn: 'Discard Changes'
+- runFlow: open-event-editor.yaml
+# A default is not a choice. Backing out must keep the event draft.
+- tapOn:
+    id: 'mode-reminder'
+- tapOn:
+    id: 'scope-cancel'
+- tapOn:
+    id: 'event-scope'
+- tapOn:
+    id: 'scope-following'
+- tapOn:
+    id: 'mode-reminder'
+- assertNotVisible:
+    id: 'scope-following'
+- tapOn:
+    id: 'scope-cancel'
+- assertVisible: 'Apply to.*This and following events.*'
+# A deliberate choice of All goes straight through to a repeating reminder.
+- tapOn:
+    id: 'event-scope'
+- tapOn:
+    id: 'scope-series'
+- tapOn:
+    id: 'mode-reminder'
+- assertVisible: 'Weekly.*6 times.*Replaces the entire series.*'
+- tapOn:
+    id: 'editor-cancel'
+- tapOn: 'Discard Changes'
+- tapOn:
+    id: 'event-detail-close'
+- tapOn: 'Close'
+- tapOn: 'Calendar'
+- extendedWaitUntil:
+    visible:
+      id: 'view-menu'
+    timeout: 10000

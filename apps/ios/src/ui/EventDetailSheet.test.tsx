@@ -1,9 +1,11 @@
 import { isValidElement, type ReactNode } from 'react';
-import { EventRecord } from '@calendar/core';
+import { EventRecord, TaskListInfo } from '@calendar/core';
 import { beforeEach, expect, it, vi } from 'vite-plus/test';
 
 const state = vi.hoisted(() => ({
   busy: false,
+  convert: vi.fn(),
+  readOnly: false,
   respond: vi.fn(() => Promise.resolve()),
   run: vi.fn(() => Promise.resolve()),
   secondTapOver: () => Promise.resolve(),
@@ -26,7 +28,15 @@ vi.mock('./theme.ts', () => ({
   BOX_FONT_SCALE: 1.35,
   useEventTint: () => ({ edge: '#000000' }),
   useStyles: () => ({}),
+  useTheme: () => ({ colors: {} }),
 }));
+vi.mock('./GroupedList.tsx', () => ({
+  Chevron: 'Chevron',
+  LeadingSymbol: 'LeadingSymbol',
+  Row: 'Row',
+  Rows: 'Rows',
+}));
+vi.mock('./SeriesScope.tsx', () => ({ ScopePicker: 'ScopePicker' }));
 vi.mock('../appleCalendarClient.ts', () => ({ canShowAppleEvent: true, showAppleEvent: vi.fn() }));
 vi.mock('./EventEditSheet.tsx', () => ({ confirmEditorRequest: vi.fn() }));
 vi.mock('./LocationMap.tsx', () => ({ LocationMap: 'LocationMap' }));
@@ -44,7 +54,6 @@ vi.mock('@calendar/app-state', () => ({
     title: 'Planning',
   }),
   RSVP_OPTIONS: [],
-  SCOPE_OPTIONS: [],
   secondTapOver: state.secondTapOver,
   useAction: () => ({ busy: state.busy, error: null, run: state.run }),
   useAwaitingReply: () => () => true,
@@ -54,7 +63,7 @@ vi.mock('@calendar/app-state', () => ({
     error: null,
     isRecurring: false,
     joinUrl: 'https://meet.example.com/planning',
-    readOnly: false,
+    readOnly: state.readOnly,
     respond: state.respond,
     rsvp: 'needsAction',
     scope: 'instance',
@@ -67,7 +76,9 @@ const { EventDetailSheet } = await import('./EventDetailSheet.tsx');
 
 interface Props {
   readonly children?: ReactNode;
+  readonly disabled?: boolean;
   readonly onAnswer?: (response: string) => void;
+  readonly onPress?: () => void;
   readonly pointerEvents?: string;
   readonly testID?: string;
   readonly testIDPrefix?: string;
@@ -90,7 +101,7 @@ const pathTo = (node: ReactNode, is: (props: Props) => boolean): ReadonlyArray<P
   return [];
 };
 
-const sheet = (): ReactNode =>
+const sheet = (taskLists: ReadonlyArray<TaskListInfo> = []): ReactNode =>
   EventDetailSheet({
     calendars: [],
     event: EventRecord.make({
@@ -108,9 +119,10 @@ const sheet = (): ReactNode =>
       updatedAt: 0,
     }),
     onClose: vi.fn(),
-    onConvert: vi.fn(),
+    onConvert: state.convert,
     onDeleted: vi.fn(),
     onEdit: vi.fn(),
+    taskLists,
     timeZone: 'UTC',
   });
 
@@ -122,6 +134,8 @@ const takesTaps = (testID: string): boolean => {
 
 beforeEach(() => {
   state.busy = false;
+  state.readOnly = false;
+  state.convert.mockClear();
 });
 
 it('waits out a double tap once an invitation is answered', () => {
@@ -138,4 +152,40 @@ it('takes no tap below the header meanwhile', () => {
   expect(takesTaps('event-join')).toBe(false);
   expect(takesTaps('event-delete')).toBe(false);
   expect(takesTaps('event-detail-close')).toBe(true);
+});
+
+const lists = [
+  TaskListInfo.make({
+    accountId: 'apple-reminders',
+    id: 'reminders',
+    isVisible: true,
+    provider: 'apple',
+    title: 'Reminders',
+  }),
+  TaskListInfo.make({
+    accountId: 'google',
+    id: 'tasks',
+    isVisible: true,
+    provider: 'google',
+    title: 'Tasks',
+  }),
+];
+it.each(['reminder', 'task'])('opens %s by name even with both kinds available', (kind) => {
+  const button = pathTo(sheet(lists), (p) => p.testID === `event-convert-${kind}`).at(-1);
+  expect(button?.disabled).toBe(false);
+  button?.onPress?.();
+  expect(state.convert).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id: 'planning' }),
+    'instance',
+    kind,
+  );
+});
+it('shows unavailable destinations without falling back and hides writes on read-only calendars', () => {
+  const button = pathTo(sheet(lists.slice(1)), (p) => p.testID === 'event-convert-reminder').at(-1);
+  expect(button?.disabled).toBe(true);
+  button?.onPress?.();
+  expect(state.convert).not.toHaveBeenCalled();
+  state.readOnly = true;
+  expect(pathTo(sheet(lists), (p) => p.testID?.startsWith('event-convert') === true)).toEqual([]);
+  expect(takesTaps('event-delete')).toBe(false);
 });

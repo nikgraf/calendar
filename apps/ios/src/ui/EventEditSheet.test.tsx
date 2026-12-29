@@ -38,6 +38,7 @@ vi.mock('react-native', () => ({
   ScrollView: 'ScrollView',
   StyleSheet: { absoluteFill: {}, create: <T,>(styles: T) => styles },
   Text: 'Text',
+  useWindowDimensions: () => ({ fontScale: 1, width: 390 }),
   View: 'View',
 }));
 vi.mock('react-native-reanimated', () => ({ default: { View: 'Animated.View' } }));

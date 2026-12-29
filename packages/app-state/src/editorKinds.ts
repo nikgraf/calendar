@@ -6,6 +6,7 @@ import {
   ITEM_KINDS,
   type ItemKind,
   type PreviewEventToTaskParams,
+  type RecurringScope,
   seriesConvertsAt,
   type TaskListInfo,
   type TaskProvider,
@@ -110,27 +111,56 @@ export const useEditorKinds = ({
   const latest = useLatest({ eventModel, taskModel });
   const carry = useRef<LastCarry>(null);
   const [switches] = useState(newestSwitch);
+  const [preview, setPreview] = useState<
+    { kind: 'idle' | 'checking' } | { kind: 'failed'; next: TodoKind; scope: RecurringScope }
+  >({ kind: 'idle' });
   const switchTo = useCallback(
-    (next: ItemKind): Promise<boolean> =>
-      switches.ask({ next, scope: eventModel.scope, shown: kind }, async (stands) => {
-        const switched = await switchEditorMode({
-          carry,
-          confirm,
-          eventModel,
-          from: mode,
-          latest: () => latest.current,
-          next,
-          previewEventToTask,
-          sourceKind,
-          stands,
-          taskModel,
-          timeZone,
-        });
-        if (switched) {
-          setMode(next === 'event' ? 'event' : 'todo');
-        }
-        return switched;
-      }),
+    (next: ItemKind, requested?: RecurringScope): Promise<boolean> => {
+      const scope = requested ?? eventModel.scope;
+      const replace =
+        mode === 'todo' && requested !== undefined && requested !== taskModel.convertScope;
+      const checkingEvent =
+        sourceKind === 'event' && next !== 'event' && (mode === 'event' || replace);
+      setPreview({ kind: checkingEvent ? 'checking' : 'idle' });
+      return switches.ask(
+        { next, scope, shown: kind, shownScope: replace ? taskModel.convertScope : undefined },
+        async (stands) => {
+          const switched = await switchEditorMode({
+            carry,
+            confirm,
+            eventModel:
+              requested === undefined
+                ? eventModel
+                : {
+                    ...eventModel,
+                    scope,
+                    showError: replace ? taskModel.showError : eventModel.showError,
+                  },
+            from: replace ? 'event' : mode,
+            latest: () => latest.current,
+            next,
+            previewEventToTask,
+            sourceKind,
+            stands,
+            taskModel,
+            timeZone,
+          });
+          if (!stands()) {
+            return false;
+          }
+          setPreview(
+            !switched && checkingEvent ? { kind: 'failed', next, scope } : { kind: 'idle' },
+          );
+          if (switched) {
+            if (requested !== undefined) {
+              eventModel.setScope(requested);
+            }
+            setMode(next === 'event' ? 'event' : 'todo');
+          }
+          return switched;
+        },
+      );
+    },
     [
       confirm,
       eventModel,
@@ -217,6 +247,7 @@ export const useEditorKinds = ({
     const read = convertQuickAddItem(item, asEvent ? 'event' : 'task');
     carry.current = null;
     switches.drop();
+    setPreview({ kind: 'idle' });
     setMode(read.kind === 'event' ? 'event' : 'todo');
     if (read.kind === 'event') {
       eventModel.applyPrefill(read.prefill);
@@ -230,6 +261,9 @@ export const useEditorKinds = ({
     apply,
     /** The kinds the control offers, in its order; one entry means no control. */
     available,
+    checking: preview.kind === 'checking',
+    retryPreview:
+      preview.kind === 'failed' ? () => switchTo(preview.next, preview.scope) : undefined,
     /** Both to-do kinds are disabled: a series does not convert at "This and following". */
     convertBlocked,
     kind,

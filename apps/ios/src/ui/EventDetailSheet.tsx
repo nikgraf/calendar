@@ -1,8 +1,6 @@
 import {
-  CONVERT_SCOPE_HINT,
   eventReadout,
   RSVP_OPTIONS,
-  SCOPE_OPTIONS,
   secondTapOver,
   useAction,
   useAwaitingReply,
@@ -13,6 +11,9 @@ import {
 } from '@calendar/app-state';
 import {
   answersInApp,
+  availableItemKinds,
+  type TaskListInfo,
+  type TodoKind,
   type CalendarInfo,
   draftZoneRanges,
   type EventRecord,
@@ -20,7 +21,6 @@ import {
   invitationOrganizer,
   nameAndAddress,
   type RecurringScope,
-  seriesConvertsAt,
   Temporal,
   utcMsToPlainDate,
 } from '@calendar/core';
@@ -30,8 +30,10 @@ import { canShowAppleEvent, showAppleEvent } from '../appleCalendarClient.ts';
 import { confirmEditorRequest } from './EventEditSheet.tsx';
 import { AnswerButtons, RespondButton } from './invitation/AnswerButtons.tsx';
 import { LocationMap } from './LocationMap.tsx';
+import { Chevron, LeadingSymbol, Row, Rows } from './GroupedList.tsx';
+import { ScopePicker } from './SeriesScope.tsx';
 import { SheetButton } from './SheetButton.tsx';
-import { BOX_FONT_SCALE, type ThemeColors, useEventTint, useStyles } from './theme.ts';
+import { BOX_FONT_SCALE, type ThemeColors, useEventTint, useStyles, useTheme } from './theme.ts';
 import { ZoneLines } from './ZoneLines.tsx';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -47,7 +49,7 @@ const STATUS_LABEL: Record<string, string> = {
  * route's content (`EditorHost`), and the editor's Cancel turns it back.
  * It answers the quick questions without a form — when,
  * where, who, the meeting link, the notes — and carries the actions that
- * need no form: RSVP, Convert to task and Delete (with the series scope
+ * need no form: RSVP, conversion and deletion (with the series scope
  * when the event repeats).
  *
  * It follows its event, as the desktop inspector does: `event` is the
@@ -66,21 +68,18 @@ export function EventDetailSheet({
   onConvert,
   onDeleted,
   onEdit,
+  taskLists,
   timeZone,
 }: {
   calendars: ReadonlyArray<CalendarInfo>;
   event: EventRecord;
   onClose: () => void;
-  /**
-   * Convert to a task: opens the editor in task mode on the event as it
-   * is now, at the scope the sheet holds — a series converts whole, or
-   * this occurrence.
-   */
-  onConvert: (event: EventRecord, scope: RecurringScope) => void;
+  onConvert: (event: EventRecord, scope: RecurringScope, kind: TodoKind) => void;
   /** Delete went through, with this scope: the event is gone, and with a series' scope its siblings. */
   onDeleted: (scope: RecurringScope) => void;
   /** Opens the editor on the event as it is now. */
   onEdit: (event: EventRecord) => void;
+  taskLists: ReadonlyArray<TaskListInfo>;
   timeZone: string;
 }) {
   const styles = useStyles(makeStyles);
@@ -102,18 +101,27 @@ export function EventDetailSheet({
   const model = useEventEditorModel({
     calendars,
     confirm: confirmEditorRequest,
-    // Called only after Delete, from the render it was pressed in: that
-    // render's scope is the one the delete ran with.
-    onClose: () => onDeleted(model.scope),
+    onClose: (scope) => onDeleted(scope ?? 'instance'),
     seed: { event, initialDate: Temporal.PlainDate.from(utcMsToPlainDate(event.startUtc)) },
     timeZone,
   });
   const { secondary: secondaryZones } = useTimeZones();
   const place = useEventPlace(event);
   const awaitingReply = useAwaitingReply();
-  const { canRsvp, error, isRecurring, joinUrl, readOnly, remove, respond, rsvp, scope, setScope } =
-    model;
-  const convertBlocked = isRecurring && !seriesConvertsAt(event, scope);
+  const { canRsvp, error, isRecurring, joinUrl, readOnly, respond, rsvp } = model;
+  const { colors } = useTheme();
+  const [action, setAction] = useState<TodoKind | 'delete' | null>(null);
+  const available = availableItemKinds({ calendars, taskLists });
+  const choose = (next: TodoKind | 'delete', scope: RecurringScope) => {
+    setAction(null);
+    if (next === 'delete') {
+      void model.removeAt(scope);
+    } else if (available.includes(next)) {
+      onConvert(event, scope, next);
+    }
+  };
+  const ask = (next: TodoKind | 'delete') =>
+    isRecurring ? setAction(next) : choose(next, 'instance');
   // An invitation not answered yet, on the user's own calendar (a
   // coworker's lists the coworker as `self`): its answer moves up, under
   // the time.
@@ -175,7 +183,9 @@ export function EventDetailSheet({
               {isAllDay ? 'All day' : `${formatPlainTime(startTime)} – ${formatPlainTime(endTime)}`}
             </Text>
             {zoneLines ? <ZoneLines lines={zoneLines} textStyle={styles.secondaryLine} /> : null}
-            {isRecurring ? <Text style={styles.secondaryLine}>Repeating event</Text> : null}
+            {isRecurring ? (
+              <Text style={styles.secondaryLine}>{model.repeatSummary || 'Repeating event'}</Text>
+            ) : null}
           </View>
           {awaiting ? (
             // While unanswered, the answer is the first thing after the time.
@@ -288,54 +298,73 @@ export function EventDetailSheet({
           ) : null}
           {readOnly ? null : (
             <View style={styles.actions}>
-              {isRecurring ? (
-                <View style={styles.chipRow}>
-                  {SCOPE_OPTIONS.map((option) => {
-                    const active = scope === option.value;
-                    return (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                        key={option.value}
-                        onPress={() => setScope(option.value)}
-                        style={[styles.chip, active && styles.chipActive]}
-                      >
-                        <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>
-                          {option.short}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : null}
-              {/* A series converts whole or one occurrence at a time, never "this and following". */}
-              <Pressable
-                accessibilityHint={convertBlocked ? CONVERT_SCOPE_HINT : undefined}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: convertBlocked }}
-                disabled={convertBlocked}
-                onPress={() => onConvert(event, scope)}
-                style={[styles.secondaryButton, convertBlocked && styles.disabled]}
-                testID="event-convert"
-              >
-                <Text style={styles.secondaryLabel}>
-                  {convertBlocked ? 'Convert to task (This or All events)' : 'Convert to task'}
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void remove()}
-                style={styles.secondaryButton}
-                testID="event-delete"
-              >
-                <Text style={styles.deleteLabel}>Delete</Text>
-              </Pressable>
+              <View style={styles.group}>
+                <Rows first>
+                  <Row
+                    accessory={available.includes('reminder') ? <Chevron /> : null}
+                    disabled={!available.includes('reminder')}
+                    leading={<LeadingSymbol color={colors.text} name="bell" />}
+                    onPress={() => ask('reminder')}
+                    subtitle={
+                      !available.includes('reminder')
+                        ? 'Connect a writable list in Settings → On This iPhone → Reminders.'
+                        : reminderHint(model.repeatSummary, isRecurring, isAllDay, startTime)
+                    }
+                    testID="event-convert-reminder"
+                    title="Convert to reminder"
+                  />
+                  <Row
+                    accessory={available.includes('task') ? <Chevron /> : null}
+                    disabled={!available.includes('task')}
+                    leading={<LeadingSymbol color={colors.text} name="checkmark.square" />}
+                    onPress={() => ask('task')}
+                    subtitle={
+                      !available.includes('task')
+                        ? 'Connect a Google account with Tasks in Settings.'
+                        : isRecurring
+                          ? 'Due date only, no repeats'
+                          : 'Due date only'
+                    }
+                    testID="event-convert-task"
+                    title="Convert to task"
+                  />
+                </Rows>
+              </View>
+              <View style={styles.group}>
+                <Rows first>
+                  <Row
+                    leading={<LeadingSymbol color={colors.danger} name="trash" />}
+                    onPress={() => ask('delete')}
+                    testID="event-delete"
+                    title="Delete event"
+                    tone="destructive"
+                  />
+                </Rows>
+              </View>
             </View>
           )}
         </View>
       </ScrollView>
+      {action && !readOnly ? (
+        <ScopePicker
+          action={action}
+          model={model}
+          onCancel={() => setAction(null)}
+          onChoose={(scope) => choose(action, scope)}
+        />
+      ) : null}
     </View>
   );
+}
+
+function reminderHint(summary: string, repeating: boolean, allDay: boolean, start: string) {
+  const time = allDay ? '' : ` at ${formatPlainTime(start)}`;
+  if (!repeating) {
+    return allDay ? 'Due on the event date' : `Due${time}`;
+  }
+  return summary
+    ? `Once or ${summary.charAt(0).toLowerCase()}${summary.slice(1)}${time}`
+    : 'Choose which events to replace';
 }
 
 const makeStyles = (colors: ThemeColors) =>
@@ -396,14 +425,6 @@ const makeStyles = (colors: ThemeColors) =>
       padding: 16,
       paddingBottom: 48,
     },
-    deleteLabel: {
-      color: colors.danger,
-      fontSize: 15,
-      fontWeight: '600',
-    },
-    disabled: {
-      opacity: 0.4,
-    },
     dot: {
       borderRadius: 5,
       height: 10,
@@ -413,6 +434,7 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.danger,
       fontSize: 13,
     },
+    group: { backgroundColor: colors.fill, borderRadius: 18, overflow: 'hidden' },
     header: {
       alignItems: 'center',
       flexDirection: 'row',
@@ -448,18 +470,6 @@ const makeStyles = (colors: ThemeColors) =>
     primaryLine: {
       color: colors.text,
       fontSize: 16,
-    },
-    secondaryButton: {
-      alignSelf: 'flex-start',
-      backgroundColor: colors.fill,
-      borderRadius: 8,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-    },
-    secondaryLabel: {
-      color: colors.text,
-      fontSize: 15,
-      fontWeight: '600',
     },
     secondaryLine: {
       color: colors['text-secondary'],

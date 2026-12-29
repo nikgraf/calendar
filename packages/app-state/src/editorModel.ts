@@ -660,7 +660,7 @@ export const useEventEditorModel = ({
    * and nothing counts as unsaved, while the editor waits to go (the Mac's
    * waits for the grid to hold the write).
    */
-  onClose: () => void | Promise<void>;
+  onClose: (deletedScope?: RecurringScope) => void | Promise<void>;
   /**
    * Called when Save went through, right before `onClose` — the only way a
    * caller can tell a saved editor from a dismissed one (capture marks its
@@ -806,7 +806,8 @@ export const useEventEditorModel = ({
         useDefault: calendarOf(originalCalendarKey ?? calendarKey)?.provider !== 'apple',
       }),
   );
-  const [scope, setScopeState] = useState<RecurringScope>(seed.initialScope ?? 'instance');
+  const [chosenScope, setScopeState] = useState(seed.initialScope);
+  const scope = chosenScope ?? 'instance';
   const capabilities = editorCapabilities({
     hasOwnAttendee: ownAttendee !== undefined,
     isExisting: existing !== undefined,
@@ -1511,20 +1512,21 @@ export const useEventEditorModel = ({
     }
   };
 
-  const remove = async () => {
+  const remove = async (at = scope) => {
     if (!existing) {
       return;
     }
     const series = isRecurring && existing.recurringEventId !== undefined;
     const answer = await confirm({
       kind: 'delete',
-      series: series ? { question: deleteQuestion(existing.title), scope } : undefined,
+      series: series ? { question: deleteQuestion(existing.title), scope: at } : undefined,
       subject: 'event',
-      summary: deleteQuestion(existing.title, series ? scope : undefined),
+      summary: deleteQuestion(existing.title, series ? at : undefined),
     });
     if (!answer) {
       return;
     }
+    const removing = deleteScope(answer, at);
     try {
       if (isRecurring && existing.recurringEventId) {
         await mutations.deleteRecurring({
@@ -1532,7 +1534,7 @@ export const useEventEditorModel = ({
           calendarId: existing.calendarId,
           masterId: existing.recurringEventId,
           originalStartUtc: slotOf(existing),
-          scope: deleteScope(answer, scope),
+          scope: removing,
         });
       } else {
         await mutations.deleteEvent({
@@ -1541,7 +1543,7 @@ export const useEventEditorModel = ({
           eventId: existing.id,
         });
       }
-      await onClose();
+      await onClose(removing);
     } catch (error) {
       setError(errorMessage(error));
     }
@@ -1607,6 +1609,7 @@ export const useEventEditorModel = ({
     pickPlace,
     reminders: resolvedReminders,
     remove: () => write.run(remove),
+    removeAt: (at: RecurringScope) => write.run(() => remove(at)),
     removeAttendee,
     removeReminder,
     ...repeatState,
@@ -1630,6 +1633,7 @@ export const useEventEditorModel = ({
     ruleKey: repeatSeed.key,
     save: () => write.run(() => runAskedSave({ confirm, latest: () => saved.current })),
     scope,
+    scopeChosen: chosenScope !== undefined,
     setCalendarKey,
     setDate: moveDate,
     setDescription,

@@ -11,6 +11,7 @@ import {
 import { describe, expect, it } from 'vite-plus/test';
 import type { useEventEditorModel } from './editorModel.ts';
 import { type LastCarry, newestSwitch, switchEditorMode } from './editorSwitch.ts';
+import { type RepeatFields, type RepeatSeed, seedRepeatFields } from './repeatState.ts';
 import type { useTaskEditorModel } from './taskEditorModel.ts';
 
 const list = (accountId: string, id: string) =>
@@ -508,7 +509,7 @@ describe('switchEditorMode on an occurrence of a series', () => {
         adopt: (next: TaskConvertValues) => adopted.push(next),
         setConvertScope: (next: RecurringScope) => scopes.push(next),
         setEventForm: () => undefined,
-      } as typeof model,
+      },
       timeZone: 'UTC',
     });
     return { adopted, asked, scopes, shown, switched };
@@ -529,6 +530,61 @@ describe('switchEditorMode on an occurrence of a series', () => {
     expect(adopted).toHaveLength(1);
     expect(adopted[0]).toMatchObject({ dueDate: '2026-10-10', title: 'x' });
     expect(scopes).toEqual(['instance']);
+  });
+
+  it('changes which events a reminder replaces without adopting the title and notes again', async () => {
+    const carry: { current: LastCarry } = { current: null };
+    const { model } = taskModel('apple-reminders:reminders');
+    const adopted: Array<TaskConvertValues> = [];
+    const rules: Array<RepeatSeed | undefined> = [];
+    const scopes: Array<RecurringScope> = [];
+    const sources: Array<PreviewEventToTaskParams> = [];
+    const edited = seedRepeatFields({ count: 5, freq: 'monthly', interval: 2 });
+    const restored: Array<RepeatFields> = [];
+    for (const scope of ['instance', 'series', 'instance', 'series'] as const) {
+      const form = { ...eventModel, existing: occurrence, scope } as Form;
+      const current = {
+        ...model,
+        repeatFields: carry.current?.scope === 'series' ? edited : seedRepeatFields(undefined),
+      };
+      const switched = await switchEditorMode({
+        carry,
+        confirm: () => Promise.resolve(false),
+        eventModel: form,
+        from: 'event',
+        latest: () => ({ eventModel: form, taskModel: current }),
+        next: 'reminder',
+        previewEventToTask: (params) => {
+          sources.push(params);
+          return Promise.resolve({
+            ...(params.occurrence ? {} : { carriedRecurrence: rule }),
+            loss: eventToTaskLoss({ isAllDay: false }, 'apple', 0),
+          });
+        },
+        sourceKind: 'event',
+        stands: () => true,
+        taskModel: {
+          ...model,
+          adopt: (values) => adopted.push(values),
+          resetRepeat: (next) => rules.push(next),
+          restoreRepeatFields: (next) => restored.push(next),
+          setConvertScope: (next) => scopes.push(next),
+          setEventForm: () => undefined,
+        },
+        timeZone: 'UTC',
+      });
+      expect(switched).toBe(true);
+    }
+    expect(sources.map((source) => source.occurrence?.originalStartUtc)).toEqual([
+      occurrence.originalStartUtc,
+      undefined,
+      occurrence.originalStartUtc,
+      undefined,
+    ]);
+    expect(scopes).toEqual(['instance', 'series', 'instance', 'series']);
+    expect(adopted).toHaveLength(1);
+    expect(rules).toEqual([rule]);
+    expect(restored).toEqual([seedRepeatFields(undefined), edited]);
   });
 
   it('"All events" asks about the series and carries the rule the preview holds', async () => {
@@ -815,6 +871,17 @@ const waiting = () => {
 };
 
 describe('newestSwitch', () => {
+  it('previews a new scope for the same kind and ignores it once the original scope is picked again', async () => {
+    const { answer, run, started } = waiting();
+    const switches = newestSwitch();
+    const reminder = { next: 'reminder', shown: 'reminder', shownScope: 'instance' } as const;
+    const pending = switches.ask({ ...reminder, scope: 'series' }, run);
+    expect(started()).toBe(1);
+    expect(await switches.ask({ ...reminder, scope: 'instance' }, run)).toBe(true);
+    answer(0);
+    expect(await pending).toBe(false);
+  });
+
   it('joins a switch already on its way to the same kind', async () => {
     const { answer, run, started } = waiting();
     const switches = newestSwitch();

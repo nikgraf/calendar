@@ -136,6 +136,15 @@ export const googleFixture: GoogleFixture = {
     // Maestro picks first. In the mirror flow's destination, so nothing
     // mirrors it.
     'mock-shared': [
+      // Unlike the zone series below, a finite rule Reminders can keep.
+      {
+        end: { dateTime: weeksOut(2, 12), timeZone: 'UTC' },
+        id: 'fixture-check-in',
+        recurrence: ['RRULE:FREQ=WEEKLY;COUNT=6'],
+        start: { dateTime: weeksOut(2, 11), timeZone: 'UTC' },
+        status: 'confirmed',
+        summary: 'Mountain club trip planning',
+      },
       {
         end: {
           dateTime: `${kolkataWallTime(KOLKATA_SERIES_START + 30 * 60 * 1000)}+05:30`,

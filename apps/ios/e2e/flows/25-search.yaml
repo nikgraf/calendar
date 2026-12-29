@@ -41,36 +41,39 @@ tags:
       id: 'event-detail-title'
       text: 'Kolkata series'
     timeout: 10000
-# A series converts one occurrence at a time ("This event", where the
-# sheet opens) or whole, never from an occurrence on: the button says so.
-- assertVisible: 'Convert to task'
-- tapOn: 'This \+ following'
-- assertVisible: 'Convert to task \(This or All events\)'
-- tapOn: 'This event'
-- assertVisible: 'Convert to task'
+# The edit and delete scopes are full-width options. "Following" has no
+# equivalent for a conversion. Cancelling leaves the detail in place.
+- assertVisible:
+    id: 'event-convert-reminder'
+- assertVisible:
+    id: 'event-convert-task'
+- tapOn:
+    id: 'event-delete'
+- assertVisible:
+    id: 'scope-following'
+- tapOn:
+    id: 'scope-cancel'
 - tapOn:
     id: 'event-detail-close'
 - extendedWaitUntil:
     notVisible:
       id: 'event-detail'
     timeout: 10000
-# Convert is live at "This event" (it was off there) and turns the detail
-# into the to-do form, in the same sheet; Cancel turns it back and leaves
-# the series as it is. What the form carries for one occurrence is the
-# desktop convert spec's and the unit tests' to check: a Google task's
-# form looks the same for one occurrence and a series. The form goes by
-# its id: its title "Convert to Task" matches the detail's own "Convert
-# to task" button too.
+# The task action always opens the Google form, even with Reminders connected.
 - tapOn: 'Kolkata series.*'
 - extendedWaitUntil:
     visible:
-      id: 'event-convert'
+      id: 'event-convert-task'
     timeout: 10000
 - tapOn:
-    id: 'event-convert'
+    id: 'event-convert-task'
+- assertNotVisible:
+    id: 'scope-following'
+- tapOn:
+    id: 'scope-instance'
 - extendedWaitUntil:
     visible:
-      id: 'editor-form'
+      id: 'conversion-scope'
     timeout: 10000
 - waitForAnimationToEnd:
     timeout: 5000
@@ -244,8 +247,7 @@ tags:
     timeout: 10000
 - tapOn:
     id: 'event-delete'
-# The confirmation alert (deleteQuestion). Its button is "Delete" like the
-# sheet's own behind it, which Maestro would pick first: take the alert's.
+# The confirmation alert (deleteQuestion).
 - extendedWaitUntil:
     visible: 'Delete .Maytide search e2e.\?'
     timeout: 10000

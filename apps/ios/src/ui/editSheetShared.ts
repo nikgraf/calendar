@@ -184,7 +184,9 @@ const makeSheetStyles = (colors: ThemeColors) =>
       fontWeight: '600',
       textAlign: 'center',
     },
-    /** A control over the cards (the kind control, "Apply to"), in the cards' inset. */
+    /** A title grows with its lines, without the space reserved for longer notes. */
+    titleField: { minHeight: 52 },
+    /** The kind control, in the cards' inset. */
     topControl: {
       flexDirection: 'row',
       marginHorizontal: 16,

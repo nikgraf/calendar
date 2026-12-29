@@ -26,6 +26,7 @@ import {
 } from '@calendar/core';
 import { errorMessage } from './action.ts';
 import type { EditorConfirm, EditorConfirmRequest, useEventEditorModel } from './editorModel.ts';
+import type { RepeatFields } from './repeatState.ts';
 import { getLastUsedTaskListKey, type useTaskEditorModel } from './taskEditorModel.ts';
 
 /** What the editor was opened with: a chip's item, or nothing (create mode). */
@@ -39,7 +40,12 @@ export type EditorMode = 'event' | 'todo';
  * made from. Null before the first, and once another draft took the forms
  * (`useEditorKinds` `show`): what the hidden form holds is not this item's.
  */
-export type LastCarry = { readonly source: string } | null;
+export type LastCarry = {
+  /** The other scope's repeat controls, including edits made before leaving it. */
+  readonly otherRepeat?: RepeatFields | undefined;
+  readonly scope?: RecurringScope;
+  readonly source: string;
+} | null;
 
 /**
  * Holds the editor to the newest switch asked for, while a question or a
@@ -58,18 +64,20 @@ export const newestSwitch = () => {
         next,
         scope,
         shown,
+        shownScope,
       }: {
         readonly next: ItemKind;
         /** What a series converts at: another one is another switch. */
         readonly scope: RecurringScope;
         readonly shown: ItemKind;
+        readonly shownScope?: RecurringScope | undefined;
       },
       run: (stands: () => boolean) => Promise<boolean>,
     ): Promise<boolean> => {
       if (asked?.next === next && asked.scope === scope && asked.result) {
         return asked.result;
       }
-      if (next === shown) {
+      if (next === shown && (shownScope === undefined || scope === shownScope)) {
         asked = undefined;
         return Promise.resolve(true);
       }
@@ -225,7 +233,8 @@ export const switchEditorMode = async ({
   /** Both forms as they are once a question or a preview was answered: a turn may have landed meanwhile. */
   readonly latest: () => {
     readonly eventModel: Pick<ReturnType<typeof useEventEditorModel>, 'changedRule' | 'values'>;
-    readonly taskModel: Pick<ReturnType<typeof useTaskEditorModel>, 'values'>;
+    readonly taskModel: Pick<ReturnType<typeof useTaskEditorModel>, 'values'> &
+      Partial<Pick<ReturnType<typeof useTaskEditorModel>, 'repeatFields'>>;
   };
   readonly next: ItemKind;
   /** The backend preview: it carries a series' rule and an Apple event's URL, which the record lacks. */
@@ -374,6 +383,29 @@ export const switchEditorMode = async ({
     taskModel.setListKey(targetKey);
     return true;
   }
+  return carryEvent(
+    { carry, eventModel, latest, previewEventToTask, stands, taskModel, timeZone },
+    targetKey,
+    event,
+  );
+};
+
+async function carryEvent(
+  {
+    carry,
+    eventModel,
+    latest,
+    previewEventToTask,
+    stands,
+    taskModel,
+    timeZone,
+  }: Pick<
+    Parameters<typeof switchEditorMode>[0],
+    'carry' | 'eventModel' | 'latest' | 'previewEventToTask' | 'stands' | 'taskModel' | 'timeZone'
+  >,
+  targetKey: string,
+  event: NonNullable<typeof eventModel.existing>,
+) {
   // The scope as this switch began: the preview, the carry and Save all
   // stand for it. A series does not convert at "This and following".
   const scope = eventModel.scope;
@@ -381,10 +413,10 @@ export const switchEditorMode = async ({
   if (named === undefined) {
     return false;
   }
-  // A rule changed for all events goes over the stored one. Wrapped, so one
-  // taken off reads as another form than an untouched one.
-  const changedRule = () => (scope === 'series' ? latest().eventModel.changedRule : undefined);
-  const reading = () => JSON.stringify([latest().eventModel.values(), changedRule(), scope]);
+  // Keep the scope apart from the source fields. Changing only the events
+  // being replaced must leave what was typed on the reminder alone.
+  const reading = () =>
+    JSON.stringify([latest().eventModel.values(), latest().eventModel.changedRule]);
   // One occurrence cannot take the rule along: it stays an event. Save's own
   // reason would not do, "This and following" cannot be converted.
   const ruleStays = () => {
@@ -402,7 +434,7 @@ export const switchEditorMode = async ({
   if (ruleStays()) {
     return false;
   }
-  if (carry.current?.source === reading()) {
+  if (carry.current?.scope === scope && carry.current?.source === reading()) {
     // Carried before and not edited since: the to-do form is as it was left,
     // and a refusal of what the event form held in between is answered.
     eventModel.showError(null);
@@ -429,14 +461,28 @@ export const switchEditorMode = async ({
   }
   eventModel.showError(null);
   const values = latest().eventModel.values();
-  const changed = changedRule();
+  const changed = scope === 'series' ? latest().eventModel.changedRule : undefined;
   const carried = eventValuesToTaskValues(values, timeZone);
+  const recurrence = changed ? changed.rule : preview.carriedRecurrence;
+  const source = reading();
+  if (carry.current?.source === source && carry.current.scope !== scope) {
+    const otherRepeat = latest().taskModel.repeatFields;
+    if (carry.current.otherRepeat) {
+      taskModel.restoreRepeatFields(carry.current.otherRepeat);
+    } else {
+      taskModel.resetRepeat(recurrence);
+    }
+    taskModel.setConvertScope(scope, recurrence);
+    taskModel.setListKey(targetKey);
+    carry.current = { otherRepeat, scope, source };
+    return true;
+  }
   taskModel.adopt({
     ...carried,
-    recurrence: changed ? changed.rule : preview.carriedRecurrence,
+    recurrence,
     url: carried.url ?? preview.carriedUrl,
   });
-  taskModel.setConvertScope(scope);
+  taskModel.setConvertScope(scope, recurrence);
   // The preview counts the stored guests, without the organizer and the
   // person's own entry, which the form's list no longer tells apart.
   const known = new Set((event.attendees ?? []).map((attendee) => emailKey(attendee.email)));
@@ -444,7 +490,7 @@ export const switchEditorMode = async ({
     ...values,
     attendees: values.attendees.filter((attendee) => !known.has(emailKey(attendee.email))),
   });
-  carry.current = { source: reading() };
+  carry.current = { scope, source };
   taskModel.setListKey(targetKey);
   return true;
-};
+}

@@ -659,6 +659,7 @@ export const useTaskEditorModel = ({
       seed.convertFromEvent === undefined && !readOnly && !recurrenceUnsupported
         ? () => setDated(false)
         : undefined,
+    convertScope,
     /** False for a task without a due day, until one is added. */
     dated,
     dueDate,
@@ -682,9 +683,13 @@ export const useTaskEditorModel = ({
     save: () => begin(() => runAskedSave({ confirm, latest: () => saved.current })),
     setAlarm,
     /** The scope the fields a conversion carried in stand for (`switchEditorMode`). */
-    setConvertScope,
+    setConvertScope: (next: RecurringScope, recurrence: ReminderOnlyValues['recurrence']) => {
+      setConvertScope(next);
+      setCarried((values) => values && { ...values, recurrence });
+    },
     setDueDate,
     setDueTime,
+    unsupportedSeries: convertScope === 'series' && !carried?.recurrence,
     /** The event form a conversion left, for Save to name what was typed there. */
     setEventForm,
     setListKey,
@@ -693,6 +698,7 @@ export const useTaskEditorModel = ({
     setTimed,
     setTitle,
     setUrl,
+    showError: (message: string | null) => setError(message),
     /** The picker's lists: the selected provider's, so a pick never changes the kind. */
     taskLists: offeredLists.filter((list) => list.provider === provider),
     timed,

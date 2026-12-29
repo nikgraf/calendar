@@ -1,4 +1,4 @@
-import { use } from 'react';
+import { type ReactNode, use } from 'react';
 import type { useTaskEditorModel } from '@calendar/app-state';
 import type { TaskRecord } from '@calendar/core';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -18,6 +18,7 @@ import { SwitchAnchorContext } from './assistant/useViewSwitch.ts';
 export function TaskEditForm({
   autoFocusTitle = true,
   bare,
+  scopeRow,
   task,
   taskModel,
 }: {
@@ -25,6 +26,7 @@ export function TaskEditForm({
   autoFocusTitle?: boolean;
   /** The content only: the sheet around it owns the scroll view (`FormScroll`). */
   bare?: boolean | undefined;
+  scopeRow?: ReactNode;
   task: TaskRecord | undefined;
   taskModel: ReturnType<typeof useTaskEditorModel>;
 }) {
@@ -42,9 +44,11 @@ export function TaskEditForm({
         <FieldFlash bleedX={0} bleedY={0} field="title" radius={0}>
           <FieldRow
             autoFocus={autoFocusTitle && !task}
+            multiline={!!scopeRow}
             onChangeText={taskModel.setTitle}
             placeholder="Title"
             ref={anchors?.form}
+            style={styles.titleField}
             testID="task-title"
             value={taskModel.title}
           />
@@ -58,6 +62,7 @@ export function TaskEditForm({
           />
         </FieldFlash>
       </Section>
+      {scopeRow}
 
       <Section tight>
         {taskModel.dated ? (
