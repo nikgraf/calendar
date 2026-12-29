@@ -6,7 +6,7 @@ import {
   type OnboardingState,
 } from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { type App, launchApp, readAccounts, readDeviceSetting } from './harness.ts';
+import { type App, launchApp, readAccounts, readDeviceSetting, readMainLog } from './harness.ts';
 
 const onboarding = (app: App) =>
   readDeviceSetting(app.userDataDir, 'onboarding') as Promise<OnboardingState | null>;
@@ -90,6 +90,11 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
     expect(await cdp.evaluate(($) => $.el('[data-testid="setup-google-error"]')!.textContent)).toBe(
       "Maytide couldn't reach Google. Check your internet connection, then try again.",
     );
+    // The backend's warning about it is in the log file: what the Mac has
+    // to show for a failure once the window is closed.
+    await expect
+      .poll(() => readMainLog(app.userDataDir))
+      .toMatch(/\[warn\] google sign-in failed /);
     await cdp.clickTestId('setup-add-google');
     await cdp.waitUntil(($) =>
       $.all('[data-testid^="setup-account-"]').some((row) =>
