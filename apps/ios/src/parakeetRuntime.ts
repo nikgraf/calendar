@@ -178,6 +178,20 @@ export const holdParakeetForSpike = (on: boolean): void => {
 };
 
 /**
+ * The model offered follows the language dictation listens in until one
+ * was chosen: a pick in Settings › Dictation › Language, and what Automatic
+ * comes to, known a moment after the recogniser was first asked for its
+ * languages (subscribing asks).
+ */
+export const followDictationLanguage = (store: Pick<ParakeetStore, 'offerAgain'>): void => {
+  const offerAgain = () => {
+    void store.offerAgain();
+  };
+  dictationLanguage.subscribe(offerAgain);
+  automaticLanguage.subscribe(offerAgain);
+};
+
+/**
  * At launch (from CalendarScreen): the choice kept and the files found,
  * once the app is in front; a download the background cut goes on when it
  * is back. Nothing is asked here: the Create lesson, Settings › Dictation
@@ -194,14 +208,7 @@ export const startParakeet = (): void => {
   if (begun) {
     void current.store.boot();
   }
-  // Settings › Dictation › Language: the model offered follows it until one
-  // was chosen. So it does what Automatic comes to, known a moment after the
-  // recogniser was first asked for its languages (this asks).
-  const offerAgain = () => {
-    void current.store.offerAgain();
-  };
-  dictationLanguage.subscribe(offerAgain);
-  automaticLanguage.subscribe(offerAgain);
+  followDictationLanguage(current.store);
   // iOS warned of memory: the models go, as the Assistant's context does.
   appState?.addEventListener('memoryWarning', () => {
     // A Speech Spike run counts the warnings it measures; its model stays.
