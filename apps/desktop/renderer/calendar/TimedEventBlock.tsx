@@ -160,7 +160,7 @@ function EventHead({
   dragging: boolean;
   endUtc: number;
   eventId: string;
-  /** The head's fill: its rail's, faded with it. */
+  /** The head's fill: its rail's. */
   fill: string;
   /** While its event is dragged: how far below the rail's top the head was when the drag began. */
   grabbedAt: number | null;

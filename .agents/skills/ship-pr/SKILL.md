@@ -29,7 +29,11 @@ file is lost with the machine.
     prints two different paths): work there, not in the original checkout.
     In Claude or Codex, `git switch -c todo/<slug> origin/main`. In T3 Code
     (`T3CODE_THREAD_ID` is set) keep the branch the thread came with,
-    whatever its name, and link the PR to the thread. The merge then
+    whatever its name, and link the PR to the thread. That branch can
+    start hundreds of commits behind: before reading any code,
+    `git fetch origin && git merge --ff-only origin/main`, then
+    `pnpm install --frozen-lockfile` (a design drawn from the stale tree
+    had to be withdrawn, 2026-12). The merge then
     settles the thread, and T3 deletes the worktree a day later, but only
     while it is on that branch. After a second PR from the same thread,
     switch back to it.
