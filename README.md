@@ -7,7 +7,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **058**: `AllDayLane.tsx`, `TimedEventBlock.tsx`, `DeleteConfirm.tsx`, `gridAnchor.ts` (since 2026-12-29 08:51 UTC)
-- **059**: `DictationPage.tsx`, `NotificationsPage.tsx` (since 2026-12-29 08:51 UTC)
 
 ## Pull requests waiting for you
 
