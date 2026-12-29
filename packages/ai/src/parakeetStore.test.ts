@@ -428,16 +428,43 @@ describe('createParakeetStore', () => {
     // Parakeet's are here, so they stay asked for. Mobile data was allowed
     // for one download, not for the ones after a flip.
     expect(fake.choice()).toEqual({ download: 'wifi', on: true });
-    await store.setOn(false);
-    expect(fake.choice()).toEqual({ download: 'wifi', on: false });
-    await store.setOn(true);
-    expect(fake.choice()).toEqual({ download: 'wifi', on: true });
 
     fake.purge();
     const next = createParakeetStore({ port: fake.port, supported: true });
     await next.boot();
     expect(next.getState().files.kind).toBe('downloading');
     expect(fake.downloads()).toBe(1);
+  });
+
+  it('starts no download on its own at a launch after Off, a purge and On', async () => {
+    const fake = choosingPort({ choice: { download: 'any', on: true }, here: ['parakeet'] });
+    const store = createParakeetStore({ port: fake.port, supported: true });
+    await store.boot();
+    await store.setOn(false);
+    expect(fake.choice()).toEqual({ on: false });
+    // The other recogniser's files are here too: off, they are not asked for either.
+    await store.setRecogniser('cohere');
+    await store.setRecogniser('parakeet');
+    expect(fake.choice()).toEqual({ on: false });
+
+    fake.purge();
+    const second = createParakeetStore({ port: fake.port, supported: true });
+    await second.boot();
+    await second.setOn(true);
+    // Download is offered, and was not pressed.
+    expect(second.getState()).toEqual({ files: { kind: 'absent' }, on: true });
+    const third = createParakeetStore({ port: fake.port, supported: true });
+    await third.boot();
+    expect(third.getState()).toEqual({ files: { kind: 'absent' }, on: true });
+    expect(fake.downloads()).toBe(0);
+  });
+
+  it('does not fetch Parakeet for a download asked of Cohere, on a build that cannot choose', async () => {
+    const fake = fakePort({ choice: { download: 'any', on: true, recogniser: 'cohere' } });
+    const store = createParakeetStore({ port: fake.port, supported: true });
+    await store.boot();
+    expect(store.getState()).toEqual({ files: { kind: 'absent' }, on: true });
+    expect(fake.downloads()).toBe(0);
   });
 
   it('forgets the download with the switch off while the files are not here', async () => {
@@ -473,6 +500,8 @@ describe('createParakeetStore', () => {
     await settle();
     expect(store.getState()).toEqual({ files: { bytes: 609_000_000, kind: 'ready' }, on: false });
     expect(fake.uses.at(-1)).toBe('false []');
+    // Off forgot the download asked for, as it does when the files were here before.
+    expect(fake.choice()).toEqual({ on: false });
   });
 
   it('reads with Cohere again after a launch, through the switch and a delete', async () => {

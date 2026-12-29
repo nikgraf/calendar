@@ -78,6 +78,7 @@ export interface ParakeetState {
  * What a device keeps about Parakeet between launches: the switch, that
  * the download was asked for and how (so a launch picks it up, and a
  * purged cache fetches it again), and Cohere when it reads in its place.
+ * The download stays asked for only while the switch is on: Off forgets it.
  */
 export interface ParakeetChoice {
   readonly download?: 'any' | 'wifi';

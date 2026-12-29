@@ -138,10 +138,10 @@ const makeStore = (): SpeechSpikeStore => {
     assistant: {
       load: loadAssistantModel,
       release: async () => {
-        // A model Model Spike left loaded stays across pages, and its memory would read as Parakeet's.
+        // A model Model Spike left loaded stays across pages, and its memory would read as the speech model's.
         if (llamaHolder() === 'spike') {
           throw new Error(
-            'Model Spike holds a model: unload it there first, so this run measures Parakeet.',
+            'Model Spike holds a model: unload it there first, so this run measures the speech model.',
           );
         }
         await releaseAssistantModel();
@@ -237,7 +237,7 @@ export function SpeechSpikePage() {
       : step.kind === 'assistant'
         ? 'Loading the Assistant’s model…'
         : step.kind === 'loading'
-          ? `Loading Parakeet… ${String(Math.round(step.fraction * 100))}%`
+          ? `Loading the speech model… ${String(Math.round(step.fraction * 100))}%`
           : step.kind === 'running'
             ? `Transcribing… ${String(step.done)} of ${String(step.total)}`
             : `Run ${String(SPIKE_CLIPS.length)} Recordings`;
@@ -248,10 +248,10 @@ export function SpeechSpikePage() {
         footer={
           <>
             <Footer>
-              Measures Parakeet inside this app on Nik’s recordings, fetched once from the
-              repository. The first load fetches the model from Hugging Face and prepares it for
-              this iPhone, which takes minutes. For internal testing: a run takes over dictation’s
-              Parakeet until it ends.
+              Measures the speech model chosen below inside this app on Nik’s recordings, fetched
+              once from the repository. The first load fetches the model from Hugging Face and
+              prepares it for this iPhone, which takes minutes. For internal testing: a run takes
+              over dictation’s speech model until it ends.
             </Footer>
             {notice ? (
               <Footer selectable testID="speech-spike-notice" tone="danger">
@@ -364,7 +364,7 @@ export function SpeechSpikePage() {
             value={megabytes(report.memory.peak)}
           />
           <Row
-            title="Before · Assistant · Parakeet"
+            title="Before · Assistant · Speech Model"
             value={`${megabytes(report.memory.before)} · ${megabytes(report.memory.afterAssistant)} · ${megabytes(report.memory.afterLoad)}`}
           />
           <Row
