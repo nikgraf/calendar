@@ -29,16 +29,17 @@
     },
     "packages/app-state/src/editorModel.ts": {
       "commits": [
-        "54c788755eac0e7d5ed532d053a402d0939becfa"
+        "6f29d97a1f001b7bb2dd43bcffa64b1938c6dfe8"
       ],
-      "date": "2026-12-25",
-      "job": "004",
+      "date": "2026-12-29",
+      "job": "068",
       "notes": [
+        "The time zone changes while an event is open for editing (after a flight, or in Settings): the form keeps its hours and reads them in the new zone. Change only the end time and Save, and the start moves too; for all events the whole series moves. The fix is to keep the zone the form opened in until it closes, or to convert its hours when the zone changes.",
         "Pick a place from the suggestions and press Save, or page to another draft and back, before Apple Maps has answered: the event keeps the right location text but not the exact map pin, so the map later goes by the text. A fix would make Save wait briefly for the answer, with a limit for a slow or missing connection, and hand a late answer to the draft it was picked for.",
         "Answer an invitation when the app cannot store the answer: an error shows, but the reply you pressed stays marked as if it were given. Pressing it again retries. The fix is to go back to the stored reply when the last answer fails.",
         "Make a repeating event all-day, give it another last day and move it to another calendar, all in one Save for all events. If only the move fails, the rest is already saved, and pressing Save again is refused with “An all-day repeating event moves one occurrence at a time”. Nothing is lost: close the editor and move the event from there. The fix is to compare with what the first Save wrote."
       ],
-      "report": "reports/004.md",
+      "report": "reports/068.md",
       "verdict": "rare bug"
     },
     "packages/app-state/src/taskEditorModel.ts": {

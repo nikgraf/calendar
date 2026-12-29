@@ -1,6 +1,6 @@
 # Hook checks
 
-**144 of 191 files with React state are checked at their current version.** Updated 2026-12-29 21:51 UTC.
+**145 of 191 files with React state are checked at their current version.** Updated 2026-12-29 22:00 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -19,9 +19,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `draftThread.ts`: With several drafts open, tell the Assistant to change one and press Save before it has answered: the draft is saved as it was, and the words are gone without a message. The fix is to answer in the field that the draft was already saved, so the words can be sent again. ([report](reports/003.md))
 - `draftThread.ts`: Have free slots offered in the Assistant view, then change the primary time zone: the slots keep their old clock times, and picking one can put the event over something else. The time is on show before Save. The fix is to let the slots go on a new zone, with a message of its own. ([report](reports/003.md))
 - `draftThread.ts`: Set a repeat or a place by hand in a new event, then say a first phrase with "just once" or "no location": what was set stays. The form shows it before Save. The fix is an answer from the Assistant that tells "none" from "not mentioned". ([report](reports/003.md))
-- `editorModel.ts`: Pick a place from the suggestions and press Save, or page to another draft and back, before Apple Maps has answered: the event keeps the right location text but not the exact map pin, so the map later goes by the text. A fix would make Save wait briefly for the answer, with a limit for a slow or missing connection, and hand a late answer to the draft it was picked for. ([report](reports/004.md))
-- `editorModel.ts`: Answer an invitation when the app cannot store the answer: an error shows, but the reply you pressed stays marked as if it were given. Pressing it again retries. The fix is to go back to the stored reply when the last answer fails. ([report](reports/004.md))
-- `editorModel.ts`: Make a repeating event all-day, give it another last day and move it to another calendar, all in one Save for all events. If only the move fails, the rest is already saved, and pressing Save again is refused with “An all-day repeating event moves one occurrence at a time”. Nothing is lost: close the editor and move the event from there. The fix is to compare with what the first Save wrote. ([report](reports/004.md))
+- `editorModel.ts`: The time zone changes while an event is open for editing (after a flight, or in Settings): the form keeps its hours and reads them in the new zone. Change only the end time and Save, and the start moves too; for all events the whole series moves. The fix is to keep the zone the form opened in until it closes, or to convert its hours when the zone changes. ([report](reports/068.md))
+- `editorModel.ts`: Pick a place from the suggestions and press Save, or page to another draft and back, before Apple Maps has answered: the event keeps the right location text but not the exact map pin, so the map later goes by the text. A fix would make Save wait briefly for the answer, with a limit for a slow or missing connection, and hand a late answer to the draft it was picked for. ([report](reports/068.md))
+- `editorModel.ts`: Answer an invitation when the app cannot store the answer: an error shows, but the reply you pressed stays marked as if it were given. Pressing it again retries. The fix is to go back to the stored reply when the last answer fails. ([report](reports/068.md))
+- `editorModel.ts`: Make a repeating event all-day, give it another last day and move it to another calendar, all in one Save for all events. If only the move fails, the rest is already saved, and pressing Save again is refused with “An all-day repeating event moves one occurrence at a time”. Nothing is lost: close the editor and move the event from there. The fix is to compare with what the first Save wrote. ([report](reports/068.md))
 - `taskEditorModel.ts`: Switching an event whose repeat end day was emptied to a reminder shows "Never" there, so Save would write a repeat without an end. The form shows it. The fix is to carry the typed repeat fields over with the kind. ([report](reports/008.md))
 - `EditorHost.tsx`: Scan a settings code while a sheet is open and tap something on the calendar in the half second the sheet slides away: the code is dropped, or its reader opens on top of what was tapped. Scanning again helps. The fix is one slot for what waits behind a closing sheet, which a later tap clears. ([report](reports/027.md))
 - `EditorHost.tsx`: Share something over an edited editor, press Keep Editing, then tap an invitation and discard: the shared events open over the invitation's card. Nothing is lost, the card is there once they are closed. The fix is new state that tells the host how long an invitation is being looked at. ([report](reports/027.md))
@@ -111,13 +112,14 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `LocationsSection.tsx`: Clear location cache says nothing when it fails: the button just comes back. That takes a local database that cannot be written, and pressing it again retries. The fix is to show the error under the button, a few lines. ([report](reports/066.md))
 - `LessonBanner.tsx`: In the Create lesson, after the phrases model's download failed and with the speech model never asked for, a double tap on Try Again can also press Download Speech Model, which comes up partly in the same place: 712 MB are then fetched, over Wi-Fi only. Turning the speech model off in Settings › Dictation stops it. The fix is to ignore a tap in that button's first half second, as #604 does for mobile data. ([report](reports/067.md))
 
-## Checked (144)
+## Checked (145)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
 | `packages/app-state/src/threadEditor.ts` | checked by its PR | | | [#572](https://github.com/nikgraf/calendar/pull/572) |
 | `apps/ios/src/ui/EditorHost.tsx` | [fixed](reports/027.md) | 2026-12-27 | `b71df0a1` | [#568](https://github.com/nikgraf/calendar/pull/568) |
 | `apps/desktop/renderer/calendar/useEventDrag.ts` | fixed | 2026-12-24 | `65709618` | [#527](https://github.com/nikgraf/calendar/pull/527) |
+| `packages/app-state/src/editorModel.ts` | [rare bug](reports/068.md) | 2026-12-29 | `6f29d97a` |  |
 | `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `2a8373f6` | [#547](https://github.com/nikgraf/calendar/pull/547) |
 | `apps/ios/src/ui/MonthGrid.tsx` | [rare bug](reports/007.md) | 2026-12-26 | `54c78875` |  |
@@ -260,11 +262,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (47), riskiest first
+## Still to check (46), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `packages/app-state/src/editorModel.ts` | 115 | changed since 2026-12-25 |
 | `apps/desktop/renderer/calendar/CalendarApp.tsx` | 96 | changed since 2026-12-25 |
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | 50 | changed since 2026-12-24 |
 | `apps/ios/src/ui/EventEditSheet.tsx` | 49 | changed since 2026-12-27 |
