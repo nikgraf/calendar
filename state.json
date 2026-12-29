@@ -1445,7 +1445,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 65,
+  "last": 66,
   "prs": [
     522,
     531,
@@ -1499,6 +1499,19 @@
         "apps/ios/src/ui/settings/DiagnosticsPage.tsx"
       ],
       "since": "2026-12-29T18:51:21.403Z"
+    },
+    "066": {
+      "files": [
+        "apps/desktop/renderer/SettingsWindow.tsx",
+        "apps/desktop/renderer/BirthdayRemindersSection.tsx",
+        "apps/desktop/renderer/EventNotificationsSection.tsx",
+        "apps/desktop/renderer/LocationsSection.tsx",
+        "apps/desktop/renderer/TaskNotificationsSection.tsx",
+        "apps/desktop/renderer/theme.ts",
+        "apps/desktop/renderer/update.ts",
+        "apps/desktop/renderer/TimeZonePicker.tsx"
+      ],
+      "since": "2026-12-29T19:51:08.280Z"
     }
   },
   "stalled": [],
