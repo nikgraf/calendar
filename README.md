@@ -1,6 +1,6 @@
 # Hook checks
 
-**135 of 187 files with React state are checked at their current version.** Updated 2026-12-29 12:51 UTC.
+**136 of 187 files with React state are checked at their current version.** Updated 2026-12-29 12:54 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -107,7 +107,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `ReadCodePanel.tsx`: Paste a settings code that cannot be read, then a text that is no code, then the first code again: the message stays "That isn’t a Maytide code" instead of saying the code is damaged. In the same way, a good code whose preview failed for a passing reason is not tried again when pasted again, only after closing and opening the reader. Nothing is lost. The fix is to let a paste always read, and keep only the camera from trying the same code twice. ([report](reports/061.md))
 - `SettingsCodeCard.tsx`: If the app cannot read its own settings when Show Code is pressed, the card says "Reading these settings…" with no error and no way to try again, until a setting changes or the read is made anew. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts, shared with the iPhone) and show it with Try again. ([report](reports/061.md))
 
-## Checked (135)
+## Checked (136)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -169,6 +169,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/TaskFoldPopover.tsx` | [rare bug](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
 | `apps/ios/src/ui/assistant/AssistantView.tsx` | [fixed](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
+| `apps/ios/src/ui/TaskCheck.tsx` | [fixed](reports/054.md) | 2026-12-29 | `2b9d37c3` | [#593](https://github.com/nikgraf/calendar/pull/593) |
 | `apps/desktop/renderer/calendar/useLaneDrag.ts` | [correct](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/desktop/renderer/ContactsSection.tsx` | checked by its PR | | | [#587](https://github.com/nikgraf/calendar/pull/587) |
 | `apps/ios/src/ui/RouteFade.tsx` | [correct](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
@@ -192,7 +193,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/AssistantSessionsSection.tsx` | [rare bug](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
 | `apps/desktop/renderer/calendar/AllDayLane.tsx` | [fixed](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
 | `apps/ios/src/ui/settings/DictationPage.tsx` | [rare bug](reports/059.md) | 2026-12-29 | `8fee748d` |  |
-| `apps/ios/src/ui/TaskCheck.tsx` | [fixed](reports/054.md) | 2026-12-29 | `2b9d37c3` | [#593](https://github.com/nikgraf/calendar/pull/593) |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | [fixed](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
 | `apps/desktop/renderer/settingsCode/CodeImportDialog.tsx` | [rare bug](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
@@ -207,6 +207,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/TaskDetailSheet.tsx` | [rare bug](reports/054.md) | 2026-12-29 | `2b9d37c3` | [#593](https://github.com/nikgraf/calendar/pull/593) |
 | `packages/app-state/src/latest.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/locationField.ts` | [fixed](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
+| `apps/desktop/renderer/ai/parakeetModel.ts` | [correct](reports/062.md) | 2026-12-29 | `1d41f4aa` |  |
 | `apps/desktop/renderer/calendar/DeleteConfirm.tsx` | [correct](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
 | `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | [correct](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -247,11 +248,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (52), riskiest first
+## Still to check (51), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/ai/parakeetModel.ts` | 10 |  |
 | `apps/desktop/renderer/calendar/panel/EventInspector.tsx` | 10 |  |
 | `apps/desktop/renderer/SettingsWindow.tsx` | 10 |  |
 | `apps/ios/src/ui/lesson/LessonFrame.tsx` | 10 |  |
