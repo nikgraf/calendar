@@ -149,6 +149,16 @@ describe('Settings › Dictation › Model', () => {
     // English is listened in, and both know it.
     expect(await settings.evaluate(($) => $.has('[data-testid="speech-model-gap"]'))).toBe(false);
 
+    // Swedish is listened in: Cohere does not know it, and the page says who does.
+    await app.cdp.evaluate(() => localStorage.setItem('dictation.language', 'sv-SE'));
+    await settings.waitUntil(
+      ($) =>
+        $.text('[data-testid="speech-model-gap"]') ===
+        'Cohere does not know Swedish: Apple’s words go as they are. Parakeet knows it.',
+    );
+    await app.cdp.evaluate(() => localStorage.removeItem('dictation.language'));
+    await settings.waitUntil(($) => !$.has('[data-testid="speech-model-gap"]'));
+
     await settings.clickTestId('parakeet-action');
     await settings.waitUntil(
       ($) => $.text('[data-testid="parakeet-status"]') === 'On this Mac · 609 MB',

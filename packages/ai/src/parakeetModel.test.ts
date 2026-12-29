@@ -180,7 +180,7 @@ describe('the recognisers’ languages', () => {
   };
   const name = (language: string) => names[language] ?? language;
 
-  it('lists 14 for Cohere and 25 for Parakeet, eight of them shared', () => {
+  it('lists 14 for Cohere and 25 for Parakeet, nine of them shared', () => {
     expect(SPEECH_MODEL_LANGUAGES.cohere).toHaveLength(14);
     expect(SPEECH_MODEL_LANGUAGES.parakeet).toHaveLength(25);
     const shared = SPEECH_MODEL_LANGUAGES.cohere.filter((language) =>

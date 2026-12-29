@@ -135,8 +135,8 @@ const choosingPort = (start: {
   return {
     ...fake,
     has: (name: PhraseRecogniser) => here.has(name),
-    /** The device's language is another at the next launch. */
     port,
+    /** The device's language is another at the next launch. */
     speaks: (next: string) => {
       language = next;
     },
@@ -189,7 +189,6 @@ const holding = (port: ParakeetPort) => {
   };
 };
 
-/** What a person can do to the speech model, in any order: the steps of the test below. */
 /** Parakeet reads, with its files here, on a build that has both. */
 const PARAKEET_HERE = {
   files: { bytes: 609_000_000, kind: 'ready' },
@@ -197,6 +196,7 @@ const PARAKEET_HERE = {
   recogniser: 'parakeet',
 };
 
+/** What a person can do to the speech model, in any order: the steps of the test below. */
 const STEPS = ['cohere', 'parakeet', 'download', 'arrive', 'off', 'on', 'delete'] as const;
 type Step = (typeof STEPS)[number];
 
