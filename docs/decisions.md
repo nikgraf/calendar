@@ -400,11 +400,12 @@ These choices still shape Maytide. For how they work, see the
   need another way to drop it. Open: a sync that moves an event during its drag
   is overwritten by the drop, counted from the old time.
 - **A new event given up on Mac, and double clicks** (2026-12-27, #576, #578,
-  #581). A slot being drawn ends when a turned page takes its day away or the
+  #581, #595). A slot being drawn ends when a turned page takes its day away or the
   pointer capture is lost. Escape ends the drawing and leaves the panel open.
   The second click of a double click does nothing on a button whose place
   another can take (a conflict's answers, the unsynced list, the speech model's
-  download, the screen-sharing pause), since it acted unread. Rejected: ending
+  download, the screen-sharing pause, a time zone's Remove), since it acted
+  unread. Rejected: ending
   a drawing at every page change, as a week can move on and still show its day;
   turning the buttons off meanwhile, as the next still comes up under the
   click. Open: a double click on the only conflict, the screenshot hint or a
