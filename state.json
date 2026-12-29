@@ -1608,12 +1608,6 @@
     605
   ],
   "running": {
-    "069": {
-      "files": [
-        "apps/desktop/renderer/calendar/CalendarApp.tsx"
-      ],
-      "since": "2026-12-29T22:51:05.901Z"
-    },
     "070": {
       "files": [
         "apps/ios/src/ui/settings/SettingsContext.tsx"
