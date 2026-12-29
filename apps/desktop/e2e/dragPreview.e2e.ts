@@ -105,14 +105,16 @@ describe('What a drag shows', () => {
     }
   });
 
-  /** The event's two blocks, Tuesday's first: the day and the height of each. */
+  /** The event's blocks in sight, Tuesday's first: the day and the height of each. */
   const blocks = () =>
     app.cdp.evaluate(
       ($, night: string) =>
-        $.all(night).map((block) => ({
-          day: block.closest<HTMLElement>('[data-day]')!.dataset.day,
-          height: Math.round(block.getBoundingClientRect().height),
-        })),
+        $.all(night)
+          .filter((block) => getComputedStyle(block).opacity !== '0')
+          .map((block) => ({
+            day: block.closest<HTMLElement>('[data-day]')!.dataset.day,
+            height: Math.round(block.getBoundingClientRect().height),
+          })),
       NIGHT,
     );
   /** When the stored event starts and ends, in hours from Tuesday's midnight. */
@@ -164,6 +166,23 @@ describe('What a drag shows', () => {
     const edge = await bottomOf(0);
     await cdp.drag(edge, { x: edge.x, y: edge.y - HOUR_HEIGHT });
     await expect.poll(hours, { timeout: 5000 }).toEqual([start! - 1, end! - 1]);
+  });
+
+  it('takes the event off the next day while its end is held before midnight', async () => {
+    const { cdp } = app;
+    const [start, end] = await hours();
+    const edge = await bottomOf(1);
+    const before = await blocks();
+    // An hour before midnight: from Wednesday's column, above the grid.
+    const y = edge.y - (end! - 23) * HOUR_HEIGHT;
+    await cdp.mouse('mousePressed', edge.x, edge.y);
+    await cdp.mouse('mouseMoved', edge.x, edge.y - 20);
+    await cdp.mouse('mouseMoved', edge.x, y);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const held = await blocks();
+    await cdp.mouse('mouseReleased', edge.x, y);
+    expect(held).toEqual([{ day: before[0]!.day, height: before[0]!.height - HOUR_HEIGHT }]);
+    await expect.poll(hours, { timeout: 5000 }).toEqual([start, 23]);
   });
 
   it('shows a to-do on its own day while it is held over the day headers, where it cannot land', async () => {

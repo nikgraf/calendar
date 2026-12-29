@@ -1,5 +1,6 @@
 import {
   type EventRecord,
+  type EventTimes,
   type EventTint,
   formatClockTime,
   formatZoneRange,
@@ -8,6 +9,8 @@ import {
   type PositionedBox,
   type RailHead,
   resizeEventEnd,
+  timedEventBox,
+  type UtcRange,
 } from '@calendar/core';
 import { useAwaitingReply } from '@calendar/app-state';
 import { type RefObject, useCallback, useState, useSyncExternalStore } from 'react';
@@ -347,6 +350,39 @@ function BlockText({
   );
 }
 
+/** An event as its drag has it: what a release would store. */
+const previewTimes = (
+  event: EventRecord,
+  drag: { deltaDays: number; deltaMinutes: number; mode: 'move' | 'resize' } | null,
+  timeZone: string,
+): EventTimes => {
+  if (!drag) {
+    return event;
+  }
+  return drag.mode === 'resize'
+    ? { ...event, ...resizeEventEnd(event, timeZone, drag.deltaMinutes) }
+    : moveEventTimes(event, timeZone, drag.deltaMinutes, drag.deltaDays);
+};
+
+/**
+ * What a pulled end changes on the day `range` spans, one of several for an
+ * event over midnight: how many minutes its block there gains, and whether
+ * the event leaves the day altogether.
+ */
+const resizedOnDay = (
+  event: EventRecord,
+  pulledEnd: number | null,
+  range: UtcRange,
+  timeZone: string,
+): { readonly gone: boolean; readonly minutes: number } => {
+  if (pulledEnd === null) {
+    return { gone: false, minutes: 0 };
+  }
+  const endsAt = (endUtc: number) =>
+    timedEventBox({ endUtc, startUtc: event.startUtc }, event.id, range, timeZone).endMinute;
+  return { gone: pulledEnd <= range.startUtc, minutes: endsAt(pulledEnd) - endsAt(event.endUtc) };
+};
+
 /**
  * A timed event in a day column, with its live drag/resize preview. Only
  * the block being dragged subscribes to the pointer offsets (the snapshot
@@ -365,10 +401,10 @@ export function TimedEventBlock({
   color,
   columnWidth,
   drag,
-  endsHere,
   event,
   hourHeight,
   onEventClick,
+  range,
   readOnly,
   scrollerRef,
   secondaryZones,
@@ -380,11 +416,11 @@ export function TimedEventBlock({
   /** The day column's width in points, as the layout was given it. */
   columnWidth: number;
   drag: ReturnType<typeof useEventDrag>;
-  /** Whether the event ends on this column's day: an overnight one is resized there only. */
-  endsHere: boolean;
   event: EventRecord;
   hourHeight: number;
   onEventClick: (event: EventRecord) => void;
+  /** The column's day, start to end. */
+  range: UtcRange;
   /** In a calendar we cannot write: opens on click, offers no move or resize. */
   readOnly: boolean;
   /** The grid's scroller: a rail's head stays in its view. */
@@ -409,18 +445,21 @@ export function TimedEventBlock({
   const deltas = useSyncExternalStore(subscribe, snapshot);
   const dragging = preview && mine && deltas ? { ...preview, ...deltas } : null;
   const moveMinutes = dragging?.mode === 'move' ? dragging.deltaMinutes : 0;
-  const resizeMinutes = dragging?.mode === 'resize' ? dragging.deltaMinutes : 0;
   const deltaDays = dragging?.mode === 'move' ? dragging.deltaDays : 0;
   const dayMinutes = 24 * 60;
   const topMinutes = box.top * dayMinutes + moveMinutes;
-  // Each day of an overnight event is a block of its own; only the last one's edge moves.
-  const heightMinutes = Math.max(box.height * dayMinutes + (endsHere ? resizeMinutes : 0), 15);
   // What a release would store, so the label reads where the block lands.
-  const { endUtc: previewEnd, startUtc: previewStart } = !dragging
-    ? event
-    : dragging.mode === 'resize'
-      ? { ...event, ...resizeEventEnd(event, timeZone, resizeMinutes) }
-      : moveEventTimes(event, timeZone, moveMinutes, deltaDays);
+  const { endUtc: previewEnd, startUtc: previewStart } = previewTimes(event, dragging, timeZone);
+  // An event over midnight is resized where it ends, and each of its blocks
+  // shows what the new end leaves of its own day.
+  const endsHere = event.endUtc <= range.endUtc;
+  const resized = resizedOnDay(
+    event,
+    dragging?.mode === 'resize' ? previewEnd : null,
+    range,
+    timeZone,
+  );
+  const heightMinutes = Math.max(box.height * dayMinutes + resized.minutes, 15);
   const pixelHeight = (heightMinutes / 60) * hourHeight;
   // What shows of the block: all of it while it is dragged (it is on top
   // then), otherwise what no later block lies over.
@@ -484,6 +523,8 @@ export function TimedEventBlock({
         color: tint.text,
         height: `max(${(heightMinutes / dayMinutes) * 100}%, 14px)`,
         left: blockLeft(box.left, deltaDays),
+        // Out of sight, not unmounted: it holds the pointer.
+        opacity: resized.gone ? 0 : undefined,
         top: `${(topMinutes / dayMinutes) * 100}%`,
         // A rail keeps a narrower gap to its neighbour than a block does.
         width: `calc(${box.width * 100}% - ${rail ? 2 : 3}px)`,
