@@ -206,9 +206,9 @@ public class MaytideSpeechModule: Module {
       await Self.engine().use(on: on, vocabulary: vocabulary, people: people)
     }
 
-    // Which recogniser reads a phrase: "parakeet", or "cohere" in its
-    // place (Settings › Advanced). Its files are the ones `parakeetState`
-    // and `parakeetDownload` mean from then on.
+    // Which recogniser reads a phrase: "cohere" or "parakeet" (Settings ›
+    // Dictation › Model). Its files are the ones `parakeetState` and
+    // `parakeetDownload` mean from then on.
     AsyncFunction("parakeetRecogniser") { (name: String) async throws in
       guard let recogniser = PhraseRecogniser(rawValue: name) else {
         throw SpeechBridgeError.failed("unknown recogniser \(name)")

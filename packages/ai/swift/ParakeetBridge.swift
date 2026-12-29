@@ -16,11 +16,12 @@
 // 99 MB), both CC BY 4.0, fetched from Hugging Face at the commits pinned
 // below so a moved branch cannot change what the app runs.
 //
-// A second recogniser can read in Parakeet's place (`choose`, an
-// experiment the iPhone offers in Settings › Advanced): Cohere Transcribe
-// 2.0 Nano, `FluidInference/cohere-transcribe-2.0-nano-coreml` (about
-// 510 MB, Apache 2.0), with the same vocabulary model. Each keeps its own
-// files in the folder, so going back to the other is no new download.
+// A second recogniser reads in Parakeet's place where it is the one chosen
+// (`choose`; Settings › Dictation on both apps, and the one offered unless
+// only Parakeet knows the language): Cohere Transcribe 2.0 Nano,
+// `FluidInference/cohere-transcribe-2.0-nano-coreml` (about 510 MB,
+// Apache 2.0), with the same vocabulary model. Each keeps its own files in
+// the folder, so going back to the other is no new download.
 import AVFoundation
 import FluidAudio
 import Foundation
@@ -213,19 +214,56 @@ actor ParakeetEngine {
     )
   }
 
-  /// Written beside Cohere's files once a download ended with all of them.
+  /// Written beside Cohere's files once a download ended with all of them:
+  /// each file that arrived, by its path under the folder, with its size.
   private static let cohereComplete = "maytide-download-complete"
 
-  /// Whether every file Cohere loads is in `directory`, whole: a download
-  /// cut short leaves model folders that are there and not loadable (Core
-  /// ML can crash on one), so the names alone are not enough. FluidAudio
-  /// checks Parakeet's the same way inside `modelsExist`; it has no such
-  /// check for Cohere that an app can call.
-  private static func cohereExists(at directory: URL) -> Bool {
-    ([cohereComplete] + ModelNames.CohereTranscribe.requiredModelsNanoWithWordTimestamps)
-      .allSatisfy {
-        FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path)
+  /// The files of what Cohere loads that are in `directory` now, by path
+  /// under it, with their sizes: a model is a folder of several.
+  private static func cohereFiles(in directory: URL) -> [String: Int] {
+    var sizes: [String: Int] = [:]
+    for name in ModelNames.CohereTranscribe.requiredModelsNanoWithWordTimestamps {
+      let root = directory.appendingPathComponent(name).path
+      if let size = fileSize(atPath: root) {
+        sizes[name] = size
+        continue
       }
+      let inside = FileManager.default.enumerator(atPath: root)?.compactMap { $0 as? String } ?? []
+      for path in inside {
+        if let size = fileSize(atPath: root + "/" + path) { sizes[name + "/" + path] = size }
+      }
+    }
+    return sizes
+  }
+
+  /// A file's size; nil for a folder and for nothing.
+  private static func fileSize(atPath path: String) -> Int? {
+    guard let found = try? FileManager.default.attributesOfItem(atPath: path),
+      found[.type] as? FileAttributeType == .typeRegular
+    else { return nil }
+    return (found[.size] as? NSNumber)?.intValue
+  }
+
+  /// Whether every file Cohere loads is in `directory`, whole: each file
+  /// the finished download listed is there at its size, in every model. A
+  /// download cut short leaves model folders that are there and not
+  /// loadable, and iOS may clear files out of them when the iPhone is
+  /// short of room (Core ML can crash on such a folder), so the folders'
+  /// names are not enough. FluidAudio checks Parakeet's files inside
+  /// `modelsExist`; it has no such check for Cohere that an app can call.
+  /// A list from before it named the files (empty) says nothing: the
+  /// download is offered again, and keeps every file that is here.
+  private static func cohereExists(at directory: URL) -> Bool {
+    guard
+      let list = try? Data(contentsOf: directory.appendingPathComponent(cohereComplete)),
+      let listed = try? JSONDecoder().decode([String: Int].self, from: list),
+      ModelNames.CohereTranscribe.requiredModelsNanoWithWordTimestamps.allSatisfy({ name in
+        listed.keys.contains { $0 == name || $0.hasPrefix(name + "/") }
+      })
+    else { return false }
+    return listed.allSatisfy {
+      fileSize(atPath: directory.appendingPathComponent($0.key).path) == $0.value
+    }
   }
 
   /// Whether the recogniser's model and the vocabulary's are here in full,
@@ -295,7 +333,8 @@ actor ParakeetEngine {
     try await ModelHub.download(Self.cohereRepo, to: folder) { step in
       progress(min(1, step.fractionCompleted * 2))
     }
-    try Data().write(to: directory.appendingPathComponent(Self.cohereComplete))
+    try JSONEncoder().encode(Self.cohereFiles(in: directory))
+      .write(to: directory.appendingPathComponent(Self.cohereComplete), options: .atomic)
   }
 
   /// Lets go of the models and deletes their files, once a load still
@@ -498,7 +537,7 @@ actor ParakeetEngine {
       guard let models = try? await prepareCohere(),
         let samples = try? Self.samples(of: buffers), !samples.isEmpty
       else { return nil }
-      return try? await read(samples, cohere: models)
+      return try? await read(samples, cohere: models, locale: locale)
     case .parakeet:
       guard let model = try? await prepare(.ultra),
         let samples = try? Self.samples(of: buffers), !samples.isEmpty
@@ -521,11 +560,20 @@ actor ParakeetEngine {
   /// Cohere finds the language itself (`language: nil`), as measured: a
   /// phrase can carry a place said another language's way. Its token
   /// timings come in Parakeet's form, so the same spotter rescores them.
-  private func read(_ samples: [Float], cohere models: CoherePipeline.LoadedModels) async throws
-    -> ParakeetReading
-  {
+  /// A phrase longer than Cohere's 35 s window is read in pieces. Where
+  /// dictation listens in a language written without spaces (Japanese,
+  /// Chinese) the pieces end at pauses: the overlapping windows FluidAudio
+  /// cuts a language it was not told into lose whole sentences there (its
+  /// #1140), and it cuts at pauses by itself only for a language it is told.
+  private func read(
+    _ samples: [Float], cohere models: CoherePipeline.LoadedModels, locale: Locale
+  ) async throws -> ParakeetReading {
+    let spaceless =
+      locale.language.languageCode
+      .flatMap { CohereAsrConfig.Language(rawValue: $0.identifier) }?.writesWithoutSpaces ?? false
     let result = try await pipeline.transcribeLong(
-      audio: samples, models: models, language: nil, transcriptMode: .verbatim)
+      audio: samples, models: models, language: nil, transcriptMode: .verbatim,
+      chunking: spaceless ? .pauseAligned() : .automatic)
     return await named(result.text, timings: result.tokenTimings ?? [], samples: samples)
   }
 
