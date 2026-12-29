@@ -456,14 +456,18 @@
     },
     "apps/ios/src/ui/settings/DiagnosticsPage.tsx": {
       "commits": [
-        "c12b7e902a7e4639fcc437095e17270f63673e0b",
-        "c8d66241ef68fba2a1229b85726a95aff9cf100f"
+        "3d869da8ccf5a351a3bfe9e1ed96282fb9808e96",
+        "602f4494cb75ebfcf8ddbfd498cbd92553361055"
       ],
-      "date": "2026-12-27",
-      "job": "024",
-      "pr": 563,
-      "report": "reports/024.md",
-      "verdict": "correct"
+      "date": "2026-12-29",
+      "job": "065",
+      "notes": [
+        "Add a list in Reminders while Diagnostics is open and come back: the count of lists stays the old one until the page is opened again. The fix is to ask again when the app comes back, a few lines.",
+        "From reading the code: with both a dictation and a render error kept, a double tap on Clear under the first also clears the second, unread, as it moves up into its place. The fix is to ignore a second tap just after the page moved."
+      ],
+      "pr": 604,
+      "report": "reports/065.md",
+      "verdict": "fixed"
     },
     "apps/ios/src/ui/settings/MirrorPage.tsx": {
       "commits": [
@@ -1486,7 +1490,8 @@
     595,
     596,
     597,
-    598
+    598,
+    604
   ],
   "running": {
     "065": {

@@ -1,6 +1,6 @@
 # Hook checks
 
-**140 of 189 files with React state are checked at their current version.** Updated 2026-12-29 19:04 UTC.
+**141 of 189 files with React state are checked at their current version.** Updated 2026-12-29 19:04 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -48,6 +48,8 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `TaskInbox.tsx`: Turning the mouse wheel in the middle of a task drag, or a sync that moves the rows just then, leaves the drop line where it was. The task then lands under the pointer, not at the line, until the pointer moves again. The fix is to draw the line again when the list scrolls or changes. ([report](reports/022.md))
 - `TaskInbox.tsx`: A double click on a task's checkbox can also complete the next task, which moves up under the pointer. Read from the code, not tried. The fix is to ignore a second click just after the rows moved. ([report](reports/022.md))
 - `assistantModel.ts`: A model server wakes up in the few seconds while the app is still checking it, and you ask it something in that time. It answers, but then the older check gives up, and the app says for up to 30 seconds that the server cannot be reached. Nothing you wrote is lost, and the next check puts it right. The fix is to drop a check's result when a newer one has already come in (createServerWatch, shared with the iPhone). ([report](reports/023.md))
+- `DiagnosticsPage.tsx`: Add a list in Reminders while Diagnostics is open and come back: the count of lists stays the old one until the page is opened again. The fix is to ask again when the app comes back, a few lines. ([report](reports/065.md))
+- `DiagnosticsPage.tsx`: From reading the code: with both a dictation and a render error kept, a double tap on Clear under the first also clears the second, unread, as it moves up into its place. The fix is to ignore a second tap just after the page moved. ([report](reports/065.md))
 - `MirrorPage.tsx`: Move a mirror to another calendar, which can take minutes, press Cancel while the save runs and open its editor again: when the move is through, that editor closes with what was typed in it. After leaving the mirror's page in between, it stays open on the old calendar instead, and saving it moves the mirror back. The fix is to turn Cancel off while a save runs, as on the Mac, in MirrorEditSheet.tsx, which is still to be checked. ([report](reports/024.md))
 - `MirrorPage.tsx`: Delete a mirror, leave its page, and the deletion fails: nothing says so, and the mirror is still in the list. The fix is to keep running deletions above the page, which is new shared state. ([report](reports/024.md))
 - `AskPanel.tsx`: Ask a follow-up and open the Ask lesson before the answer is in: once the lesson is answered, the old question shows as "Looking…" until its own answer comes. Nothing is lost. The fix is to tell the field that its question was let go of. ([report](reports/025.md))
@@ -105,7 +107,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `SettingsCodeCard.tsx`: If the app cannot read its own settings when Show Code is pressed, the card says "Reading these settings…" with no error and no way to try again, until a setting changes or the read is made anew. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts, shared with the iPhone) and show it with Try again. ([report](reports/061.md))
 - `EventInspector.tsx`: A reply or a delete that could not be stored shows a message, and it stays after the next try worked, until the panel is closed. Nothing is lost. The fix is to clear the message when a new try starts, in editorModel.ts, two lines. ([report](reports/063.md))
 
-## Checked (140)
+## Checked (141)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -140,6 +142,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/MirrorsSection.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantModel.ts` | [rare bug](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
+| `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | [fixed](reports/065.md) | 2026-12-29 | `602f4494` | [#604](https://github.com/nikgraf/calendar/pull/604) |
 | `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | [fixed](reports/025.md) | 2026-12-27 | `ad612e8a` | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/desktop/renderer/calendar/useSlotDrag.ts` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
 | `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
@@ -250,11 +253,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (49), riskiest first
+## Still to check (48), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | 32 | changed since 2026-12-27 |
 | `apps/desktop/renderer/SettingsWindow.tsx` | 10 |  |
 | `apps/ios/src/ui/lesson/LessonFrame.tsx` | 10 |  |
 | `packages/app-state/src/action.ts` | 10 |  |
