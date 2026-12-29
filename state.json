@@ -1296,7 +1296,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 57,
+  "last": 58,
   "prs": [
     522,
     531,
@@ -1341,7 +1341,17 @@
     595,
     596
   ],
-  "running": {},
+  "running": {
+    "058": {
+      "files": [
+        "apps/desktop/renderer/calendar/AllDayLane.tsx",
+        "apps/desktop/renderer/calendar/TimedEventBlock.tsx",
+        "apps/desktop/renderer/calendar/DeleteConfirm.tsx",
+        "apps/desktop/renderer/calendar/gridAnchor.ts"
+      ],
+      "since": "2026-12-29T08:51:00.800Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
