@@ -309,3 +309,54 @@ describe('invitations awaiting a reply', () => {
     await cdp.waitUntil(($) => $.has('[aria-label="Awaiting your reply"]'));
   });
 });
+
+describe('A double click on an invitation’s answer', () => {
+  let app: App;
+  beforeAll(async () => {
+    app = await launchApp(
+      {
+        accounts: seed.accounts.filter((account) => account.provider === 'google'),
+        calendars: seed.calendars.filter((calendar) => calendar.provider === 'google'),
+        // Nothing overlaps, so both rows are as tall.
+        events: [
+          event('evt-first', 'Design sync', localDayAt(1, 14), 60, true),
+          event('evt-second', 'Quarterly planning', localDayAt(3, 10), 90, true),
+        ],
+      },
+      { window: { height: 900, width: 1400 } },
+    );
+    await app.cdp.send('Emulation.setDeviceMetricsOverride', {
+      deviceScaleFactor: 1,
+      height: 900,
+      mobile: false,
+      width: 1400,
+    });
+  }, 60_000);
+  afterAll(async () => {
+    await app.stop();
+  });
+
+  const answerTo = async (id: string) =>
+    (await readEvents(app.userDataDir))
+      .find((candidate) => candidate.id === id)
+      ?.attendees?.find((attendee) => attendee.isSelf)?.responseStatus;
+
+  it('answers that one, not the next one that takes its place', { retry: 0 }, async () => {
+    const { cdp } = app;
+    await cdp.waitUntil(($, selector) => $.count(`${selector} li`) === 2, RAIL);
+    const at = await cdp.locate(`${row('evt-first')} [data-testid="invitation-accepted"]`);
+    await cdp.click(at.x, at.y);
+    await cdp.waitUntil(($, selector) => !$.has(selector), row('evt-first'));
+    await cdp.mouse('mousePressed', at.x, at.y, 2);
+    await cdp.mouse('mouseReleased', at.x, at.y, 2);
+    // The next one's Accept is where the first one's was.
+    const next = await cdp.locate(`${row('evt-second')} [data-testid="invitation-accepted"]`);
+    expect(Math.abs(next.y - at.y)).toBeLessThan(5);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(await answerTo('evt-first')).toBe('accepted');
+    expect(await answerTo('evt-second')).toBe('needsAction');
+    // A click of its own answers it.
+    await cdp.click(at.x, at.y);
+    await expect.poll(() => answerTo('evt-second')).toBe('accepted');
+  });
+});
