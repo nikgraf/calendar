@@ -1296,7 +1296,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 58,
+  "last": 59,
   "prs": [
     522,
     531,
@@ -1350,6 +1350,13 @@
         "apps/desktop/renderer/calendar/gridAnchor.ts"
       ],
       "since": "2026-12-29T08:51:00.800Z"
+    },
+    "059": {
+      "files": [
+        "apps/ios/src/ui/settings/DictationPage.tsx",
+        "apps/ios/src/ui/settings/NotificationsPage.tsx"
+      ],
+      "since": "2026-12-29T08:51:12.457Z"
     }
   },
   "stalled": [],
