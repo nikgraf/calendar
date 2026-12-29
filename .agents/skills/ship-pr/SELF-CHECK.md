@@ -53,6 +53,9 @@ The class found in the most PRs (54), almost all by Opus.
 - Does the test rely on a fake behaving like the real thing (a released
   recorder that throws, EventKit's DST hours, a clock frozen through
   sleep)? Does the fake?
+- For website media, can the browser seek on the deployment preview
+  when the server returns the whole file? During a loop seek, do linked
+  animations hold the last frame until the next one is ready (#589)?
 - A test, a walkthrough or a screenshot that shows a value being chosen
   (a calendar, a list, a day): is it another one than the default the
   item opens with? "Put it in my Family calendar" proved nothing on a

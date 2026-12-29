@@ -1,4 +1,4 @@
-// The stills work on their own. Load only the chosen clip and only on screen.
+// The stills work on their own. Start the first download on screen.
 (() => {
   const root = document.documentElement;
   const demo = document.querySelector('.hero-demo');
@@ -12,6 +12,7 @@
   let visible = false;
   let position = 0;
   let failed = false;
+  let clip;
   video.muted = true;
 
   // Let the browser interpolate at display refresh rate. Re-align the Mac
@@ -20,19 +21,68 @@
     if (failed) {
       return;
     }
-    const running = !video.paused && !video.seeking && video.readyState >= 3;
-    if (video.readyState >= 2 && !video.seeking) {
+    const hasFrame = video.readyState >= 2 && !video.seeking;
+    if (hasFrame) {
       position = video.currentTime;
       video.dataset.frame = '';
     }
     for (const animation of animations) {
-      animation.currentTime = position * 1000;
-      if (running) {
+      // During a loop seek, position can still name a much earlier pause.
+      if (hasFrame) {
+        animation.currentTime = position * 1000;
+      }
+      if (hasFrame && !video.paused && video.readyState >= 3) {
         animation.play();
       } else {
         animation.pause();
       }
     }
+  }
+
+  function release() {
+    clip?.controller.abort();
+    if (clip?.url) {
+      video.removeAttribute('src');
+      video.load();
+      URL.revokeObjectURL(clip.url);
+    }
+  }
+
+  function fallback() {
+    failed = true;
+    video.pause();
+    release();
+    delete video.dataset.frame;
+    controls.hidden = true;
+    for (const animation of animations) {
+      animation.pause();
+      animation.currentTime = 0;
+    }
+  }
+
+  // The static host can return the whole MP4 for a byte-range request.
+  // A local URL keeps the clip seekable when changing themes or replaying.
+  async function load(next) {
+    const { signal } = next.controller;
+    try {
+      const response = await fetch(next.src, { signal });
+      if (!response.ok) {
+        throw new Error('Video unavailable');
+      }
+      const file = await response.blob();
+      if (signal.aborted) {
+        return;
+      }
+      next.url = URL.createObjectURL(file);
+      video.preload = 'auto';
+      video.src = next.url;
+    } catch {
+      if (!signal.aborted) {
+        fallback();
+      }
+      return;
+    }
+    update();
   }
 
   function update() {
@@ -42,25 +92,26 @@
     controls.dataset.paused = String(paused);
     label.textContent = paused ? 'Play' : 'Pause';
     const src = root.dataset.theme === 'dark' ? video.dataset.dark : video.dataset.light;
-    if (video.hasAttribute('src') && video.getAttribute('src') !== src) {
+    const play = visible && !document.hidden && !paused;
+    if (!play || clip?.src !== src) {
       video.pause();
-      sync();
-      delete video.dataset.frame;
-      // A paused demo still needs the corresponding frame in the new theme.
-      video.preload = 'auto';
-      video.src = src;
     }
-    if (!visible || document.hidden || paused) {
-      video.pause();
+    // Once started, even a paused demo needs the frame in the chosen theme.
+    if (clip?.src !== src && (clip || play)) {
+      if (clip) {
+        sync();
+        release();
+        delete video.dataset.frame;
+      }
+      clip = { controller: new AbortController(), src };
+      void load(clip);
       return;
     }
-    if (!video.hasAttribute('src')) {
-      video.src = src;
-    }
-    if (video.paused) {
+    if (play && clip?.url && video.paused) {
+      const playing = clip;
       video.play().catch((error) => {
         // A pause or a new source can interrupt a pending play request.
-        if (error.name !== 'AbortError' && video.getAttribute('src') === src) {
+        if (error.name !== 'AbortError' && playing === clip) {
           paused = true;
           update();
         }
@@ -73,19 +124,10 @@
       video.currentTime = position;
     }
   });
-  for (const event of ['playing', 'waiting', 'pause', 'seeked']) {
+  for (const event of ['loadeddata', 'playing', 'waiting', 'pause', 'seeked']) {
     video.addEventListener(event, sync);
   }
-  video.addEventListener('error', () => {
-    failed = true;
-    video.pause();
-    delete video.dataset.frame;
-    controls.hidden = true;
-    for (const animation of animations) {
-      animation.pause();
-      animation.currentTime = 0;
-    }
-  });
+  video.addEventListener('error', fallback);
   toggle.addEventListener('click', () => {
     paused = !paused;
     update();
