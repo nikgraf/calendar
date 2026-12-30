@@ -62,7 +62,6 @@ import {
   type EditorConfirm,
   type EditorConfirmAnswer,
   type EditorConfirmRequest,
-  blankPrefill,
   type EventEditorSeed,
   useEventEditorModel,
 } from './editorModel.ts';
@@ -71,6 +70,7 @@ import type { EditorSourceKind } from './editorSwitch.ts';
 import { livePlaceChoice } from './draftPlaces.ts';
 import { editorQuestions } from './draftQuestions.ts';
 import { editorDiscard, formReading, useFormChanged } from './editorUnsaved.ts';
+import { blankPrefill } from './eventForm.ts';
 import { rescheduledEventExclusion } from './findTimeModel.ts';
 import { useBackendMutations } from './hooks.ts';
 import { useLatest } from './latest.ts';

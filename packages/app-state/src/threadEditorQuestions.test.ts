@@ -20,6 +20,19 @@ vi.mock('react', async (original) => ({
   useEffectEvent: <T>(callback: T) => callback,
   useLayoutEffect: () => {},
   useMemo: <T>(make: () => T) => make(),
+  useReducer: <State, Action>(
+    reduce: (state: State, action: Action) => State,
+    argument: unknown,
+    open: (argument: unknown) => State,
+  ) => {
+    const at = cell(() => open(argument));
+    return [
+      react.cells[at],
+      (action: Action) => {
+        react.cells[at] = reduce(react.cells[at] as State, action);
+      },
+    ];
+  },
   useRef: (current: unknown) => react.cells[cell(() => ({ current }))],
   useState: (initial: unknown) => {
     const at = cell(() => (typeof initial === 'function' ? initial() : initial));

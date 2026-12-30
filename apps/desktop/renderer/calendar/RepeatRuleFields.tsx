@@ -3,7 +3,7 @@ import {
   ORDINAL_OPTIONS,
   REPEAT_ENDS_OPTIONS,
   REPEAT_OPTIONS,
-  type useRepeatState,
+  type RepeatControls,
   WEEKDAY_OPTIONS,
 } from '@calendar/app-state';
 import { Temporal } from '@calendar/core';
@@ -11,9 +11,6 @@ import { FIELD_CLASS, LABEL_CLASS } from '../ui/fieldStyles.ts';
 import { WeekdayToggles } from '../ui/WeekdayToggles.tsx';
 import { FormSection } from './FormSection.tsx';
 import { useFieldFlash } from '../ui/useFlash.ts';
-
-/** The repeat form state both editors expose (everything but the spec exit). */
-export type RepeatRuleState = Omit<ReturnType<typeof useRepeatState>, 'toSpec'>;
 
 /** "Day 14" for the anchor date, or a neutral label while the date field is mid-edit. */
 const dayOfMonthLabel = (anchorDate: string): string => {
@@ -43,7 +40,7 @@ export function RepeatRuleFields({
 }: {
   /** The due/start date: seeds "until" and names the monthly day. */
   anchorDate: string;
-  state: RepeatRuleState;
+  state: RepeatControls;
 }) {
   const flash = useFieldFlash<HTMLSelectElement>('repeat');
   return (
