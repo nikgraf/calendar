@@ -1966,7 +1966,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 90,
+  "last": 91,
   "prs": [
     522,
     531,
@@ -2031,6 +2031,14 @@
         "apps/ios/src/ui/DayColumn.tsx"
       ],
       "since": "2026-12-30T13:51:05.959Z"
+    },
+    "091": {
+      "files": [
+        "apps/desktop/renderer/calendar/AllDayLane.tsx",
+        "apps/desktop/renderer/calendar/TimedEventBlock.tsx",
+        "apps/desktop/renderer/calendar/MonthView.tsx"
+      ],
+      "since": "2026-12-30T13:51:26.694Z"
     }
   },
   "stalled": [],
