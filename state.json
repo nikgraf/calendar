@@ -1888,6 +1888,17 @@
       "pr": 616,
       "report": "reports/083.md",
       "verdict": "nothing to model"
+    },
+    "apps/ios/app/(tabs)/tasks.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "965286545531f35f8b4a247f2333f86de81967fc"
+      ],
+      "date": "2026-12-30",
+      "job": "085",
+      "pr": 617,
+      "report": "reports/085.md",
+      "verdict": "fixed"
     }
   },
   "last": 85,
@@ -1943,7 +1954,8 @@
     613,
     614,
     615,
-    616
+    616,
+    617
   ],
   "running": {
     "085": {

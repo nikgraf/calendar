@@ -1,6 +1,6 @@
 # Hook checks
 
-**186 of 192 files with React state are checked at their current version.** Updated 2026-12-30 08:57 UTC.
+**187 of 192 files with React state are checked at their current version.** Updated 2026-12-30 09:09 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#617](https://github.com/nikgraf/calendar/pull/617) A double tap in the iPhone's Tasks tab no longer ticks off another task (draft)
 - [#616](https://github.com/nikgraf/calendar/pull/616) The Mac's small month comes back with Today (draft)
 - [#615](https://github.com/nikgraf/calendar/pull/615) An invitation tapped while the iPhone app opens is shown (draft)
 - [#614](https://github.com/nikgraf/calendar/pull/614) A second settings code pasted on the iPhone is the one that is read (draft)
@@ -130,7 +131,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `SettingsCodePanel.tsx`: If the iPhone cannot read its own settings, the page says "Reading these settings…" with no error and no way to try again. From reading the code; the Mac's card does the same. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts) and show it with Try again. ([report](reports/081.md))
 - `GettingStartedCard.tsx`: Leave the Getting started card's menu open, take the card away in the Settings window (or tick its last lesson) and bring it back there: the menu is open again by itself. A click beside it closes it. The fix is to keep the menu's state in the open card, so that it goes with it. ([report](reports/083.md))
 
-## Checked (186)
+## Checked (187)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -313,6 +314,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/onboarding/LessonBanner.tsx` | [correct](reports/060.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/desktop/renderer/settingsCode/SettingsCodeCard.tsx` | [rare bug](reports/061.md) | 2026-12-29 | `8fee748d` |  |
 | `apps/desktop/renderer/settingsCode/SettingsCodeSection.tsx` | [correct](reports/061.md) | 2026-12-29 | `8fee748d` |  |
+| `apps/ios/app/(tabs)/tasks.tsx` | [fixed](reports/085.md) | 2026-12-30 | `96528654` | [#617](https://github.com/nikgraf/calendar/pull/617) |
 | `apps/ios/src/ui/assistant/PlaceMap.tsx` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/BirthdayReminderRows.tsx` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
 | `apps/ios/src/ui/lesson/LessonBanner.tsx` | [rare bug](reports/067.md) | 2026-12-29 | `3d869da8` |  |
@@ -321,11 +323,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (6), riskiest first
+## Still to check (5), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/app/(tabs)/tasks.tsx` | 1 |  |
 | `apps/ios/src/ui/DayColumn.tsx` | 1 |  |
 | `apps/ios/src/ui/LocationField.tsx` | 1 |  |
 | `apps/ios/src/ui/SearchFiltersSheet.tsx` | 1 |  |
