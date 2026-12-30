@@ -1191,16 +1191,15 @@
     },
     "apps/ios/src/ui/DraggableEventBlock.tsx": {
       "commits": [
-        "b19db7ddf87fab7c89820d1ac2e9a867c4a28895",
-        "2b9d37c3e27d761595424db1d3ef31aa8483a03a"
+        "cea56346ffeeea5d6973aa2cfd09bdb423092d7f"
       ],
-      "date": "2026-12-29",
-      "job": "054",
+      "date": "2026-12-30",
+      "job": "090",
       "notes": [
-        "Drag an event while a sync changes that same event's time: the block jumps to its new time, and if the finger lifts without moving again, the event is saved at a time (and day) other than the one shown. Nothing else is lost; it can be dragged back. A fix would hold the block's old time until the drag ends."
+        "Drag an event while a sync changes that same event's time: the block jumps to its new time, and if the finger lifts without moving again, the event is saved at a time (and day) other than the one shown. Nothing else is lost; it can be dragged back. A fix would hold the block's old time until the drag ends.",
+        "On a crowded day, hold a long event by its title and touch its line with a second finger: the drag ends there, nothing is saved, and the event stays drawn where it was dragged until it is dragged again or redrawn. Replayed on the code, not tried on a phone. The fix is for each of the two pans to end only its own drag."
       ],
-      "pr": 593,
-      "report": "reports/054.md",
+      "report": "reports/090.md",
       "verdict": "rare bug"
     },
     "apps/ios/src/ui/TaskCheck.tsx": {
@@ -1909,13 +1908,11 @@
     },
     "apps/ios/src/ui/DayColumn.tsx": {
       "commits": [
-        "3ce99d14f3cf60eef6d1aef104d53f8dd16266b7",
-        "73812782e370e10ea53f572ab07930192986ce64"
+        "cea56346ffeeea5d6973aa2cfd09bdb423092d7f"
       ],
       "date": "2026-12-30",
-      "job": "087",
-      "pr": 619,
-      "report": "reports/087.md",
+      "job": "090",
+      "report": "reports/090.md",
       "verdict": "correct"
     },
     "apps/ios/src/ui/LocationField.tsx": {

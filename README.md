@@ -1,6 +1,6 @@
 # Hook checks
 
-**186 of 191 files with React state are checked at their current version.** Updated 2026-12-30 13:51 UTC.
+**188 of 191 files with React state are checked at their current version.** Updated 2026-12-30 13:58 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -101,7 +101,8 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `LessonPanel.tsx`: Try something in a lesson, leave its panel open, press Start Over in Settings and try something there again: the lesson stays unticked, also after Done. Opening it anew and trying it ticks it. The fix is to give each opening of a lesson its own key, as the editors have, or to let the panel tick again after a reset. ([report](reports/053.md))
 - `AssistantView.tsx`: In the Create lesson's demo, with the smallest text on the largest iPhone: undo the first step, open "How it works", put the step back. Its card is not scrolled into view; scrolling helps. The fix is to drop the hold when the conversation changes. ([report](reports/052.md))
 - `TuckAway.tsx`: Scroll the form so the pills go away, tap the title, close the keyboard: the pills fade out once more, almost all of it behind the keyboard. Nothing is lost. The fix is one line: start hidden when tucked. ([report](reports/052.md))
-- `DraggableEventBlock.tsx`: Drag an event while a sync changes that same event's time: the block jumps to its new time, and if the finger lifts without moving again, the event is saved at a time (and day) other than the one shown. Nothing else is lost; it can be dragged back. A fix would hold the block's old time until the drag ends. ([report](reports/054.md))
+- `DraggableEventBlock.tsx`: Drag an event while a sync changes that same event's time: the block jumps to its new time, and if the finger lifts without moving again, the event is saved at a time (and day) other than the one shown. Nothing else is lost; it can be dragged back. A fix would hold the block's old time until the drag ends. ([report](reports/090.md))
+- `DraggableEventBlock.tsx`: On a crowded day, hold a long event by its title and touch its line with a second finger: the drag ends there, nothing is saved, and the event stays drawn where it was dragged until it is dragged again or redrawn. Replayed on the code, not tried on a phone. The fix is for each of the two pans to end only its own drag. ([report](reports/090.md))
 - `TaskCheck.tsx`: Tick a task with a quick tap: its release arrives after the task is done and stopped the box's pop. The release now leaves the pop alone. ([report](reports/054.md))
 - `TaskDetailSheet.tsx`: Press Mark as Done or Delete, close the sheet at once, and the write fails: nothing says so. The task stays as it was. A fix would show the failure outside the sheet. ([report](reports/054.md))
 - `AgentApprovalDialog.tsx`: An approved change that then cannot be written (the event changed meanwhile, say) closes the dialog like one that worked. Only Settings › Agents, and the agent, say that it failed. A fix would show a notice for a failed answer. ([report](reports/056.md))
@@ -129,7 +130,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `tasks.tsx`: Left open, elsewhere: in the all-day lane and the month view, a day's only late or undated task moves below the others when ticked, so a double tap can tick a second one. Read in the code, not tried. Unticking helps. The fix is the same guard on those checkboxes and titles. ([report](reports/085.md))
 - `useTaskDrag.ts`: A second finger that taps another task during a drag hides the drag's ghost and stops the scrolling at the edge; the first drag still lands. The fix is for each pan to track whether the drag is its own, as useLaneDraft does. ([report](reports/087.md))
 
-## Checked (186)
+## Checked (188)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -200,6 +201,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/assistant/AssistantBar.tsx` | [correct](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
 | `apps/ios/src/ui/settings/ModelSpikePage.tsx` | [rare bug](reports/042.md) | 2026-12-28 | `cd82b06e` | [#579](https://github.com/nikgraf/calendar/pull/579) |
 | `apps/desktop/renderer/calendar/panel/useStepKeys.ts` | [rare bug](reports/053.md) | 2026-12-28 | `40cecb30` |  |
+| `apps/ios/src/ui/DraggableEventBlock.tsx` | [rare bug](reports/090.md) | 2026-12-30 | `cea56346` |  |
 | `apps/ios/src/ui/setup/SetupCopied.tsx` | checked by its PR | | | [#610](https://github.com/nikgraf/calendar/pull/610) |
 | `packages/app-state/src/captureModel.ts` | [correct](reports/055.md) | 2026-12-29 | `36b1428a` | [#592](https://github.com/nikgraf/calendar/pull/592) |
 | `packages/app-state/src/editorModel.ts` | checked by its PR | | | [#606](https://github.com/nikgraf/calendar/pull/606) |
@@ -310,6 +312,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/AgendaView.tsx` | checked by its PR | | | [#617](https://github.com/nikgraf/calendar/pull/617) |
 | `apps/ios/src/ui/assistant/PlaceMap.tsx` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/BirthdayReminderRows.tsx` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
+| `apps/ios/src/ui/DayColumn.tsx` | [correct](reports/090.md) | 2026-12-30 | `cea56346` |  |
 | `apps/ios/src/ui/lesson/LessonBanner.tsx` | [rare bug](reports/067.md) | 2026-12-29 | `3d869da8` |  |
 | `apps/ios/src/ui/LocationField.tsx` | [nothing to model](reports/087.md) | 2026-12-30 | `73812782` | [#619](https://github.com/nikgraf/calendar/pull/619) |
 | `apps/ios/src/ui/SearchFiltersSheet.tsx` | [correct](reports/087.md) | 2026-12-30 | `73812782` | [#619](https://github.com/nikgraf/calendar/pull/619) |
@@ -320,12 +323,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (5), riskiest first
+## Still to check (3), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/DraggableEventBlock.tsx` | 16 | changed since 2026-12-29 |
 | `apps/desktop/renderer/calendar/AllDayLane.tsx` | 13 | changed since 2026-12-29 |
 | `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | 12 | changed since 2026-12-29 |
 | `apps/desktop/renderer/calendar/MonthView.tsx` | 5 |  |
-| `apps/ios/src/ui/DayColumn.tsx` | 1 | changed since 2026-12-30 |
