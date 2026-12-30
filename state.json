@@ -1832,7 +1832,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 82,
+  "last": 83,
   "prs": [
     522,
     531,
@@ -1885,7 +1885,17 @@
     613,
     614
   ],
-  "running": {},
+  "running": {
+    "083": {
+      "files": [
+        "apps/desktop/renderer/calendar/sidebar/CalendarList.tsx",
+        "apps/desktop/renderer/calendar/sidebar/UpdateCard.tsx",
+        "apps/desktop/renderer/calendar/sidebar/GettingStartedCard.tsx",
+        "apps/desktop/renderer/calendar/sidebar/MiniMonth.tsx"
+      ],
+      "since": "2026-12-30T07:51:06.724Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }

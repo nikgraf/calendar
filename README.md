@@ -1,12 +1,12 @@
 # Hook checks
 
-**181 of 192 files with React state are checked at their current version.** Updated 2026-12-30 07:11 UTC.
+**181 of 192 files with React state are checked at their current version.** Updated 2026-12-30 07:51 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-Nothing.
+- **083**: `CalendarList.tsx`, `UpdateCard.tsx`, `GettingStartedCard.tsx`, `MiniMonth.tsx` (since 2026-12-30 07:51 UTC)
 
 ## Pull requests waiting for you
 
