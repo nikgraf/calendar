@@ -175,6 +175,47 @@ describe('a task held in the timeline', () => {
     expect(dropped()).toEqual([['2026-12-14', { dayIndex: 1, kind: 'allDay' }]]);
   });
 
+  it('lands across the edge of lane and grid from where it was held once the grid has scrolled', () => {
+    const fromGrid = hold();
+    fromGrid.lift(200, 32);
+    fromGrid.move(200, 120);
+    fromGrid.scroll(56);
+    fromGrid.move(200, 24);
+    expect(fromGrid.indicators()).toEqual({ grid: 0, lane: 1 });
+    fromGrid.drop(200, 24);
+    const fromLane = hold();
+    fromLane.lift(200, 24);
+    fromLane.move(200, 120);
+    fromLane.scroll(56);
+    fromLane.move(200, 32);
+    expect(fromLane.indicators()).toEqual({ grid: 1, lane: 0 });
+    fromLane.drop(200, 32);
+    expect(dropped()).toEqual([
+      ['2026-12-14', { dayIndex: 1, kind: 'allDay' }],
+      ['2026-12-14', { dayIndex: 1, kind: 'timed', minute: 8 * 60 }],
+    ]);
+  });
+
+  it('lands in the grid as far from its chip in the lane as the grid has scrolled', () => {
+    const { drop, lift, move, scroll } = hold();
+    lift(200, 14);
+    move(200, 90);
+    scroll(-56);
+    drop(200, 70);
+    expect(dropped()).toEqual([
+      ['2026-12-14', { dayIndex: 1, kind: 'timed', minute: 6 * 60 + 45 }],
+    ]);
+  });
+
+  it('stays as it is just across the edge of lane and grid when nothing scrolled', () => {
+    const { drop, lift } = hold();
+    lift(200, 32);
+    drop(200, 24);
+    lift(200, 24);
+    drop(200, 32);
+    expect(dropped()).toEqual([]);
+  });
+
   it('stays on a day on screen when let go over the hour gutter or the right edge', () => {
     // 338 / 7 is no round number of points: the first column's own edge is not either.
     for (const layout of [{}, { buffer: 7, days: 7, width: 338 }]) {

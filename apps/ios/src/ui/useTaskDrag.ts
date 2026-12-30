@@ -120,14 +120,19 @@ export const useTaskDrag = (layout: TaskDragLayout) => {
   };
   /**
    * Whether the finger is by the place it was held. A place in the grid
-   * goes with it as it scrolls; one in the lane stays.
+   * goes with it as it scrolls; one in the lane stays. Once the grid has
+   * scrolled, what lies across their edge is another place.
    */
   const byHeldPlace = (windowX: number, windowY: number): boolean => {
     'worklet';
     const { midnight, top } = gridPlace();
-    const scrolled =
-      heldInGrid.value && windowY - containerY.value >= top ? midnight - heldMidnight.value : 0;
-    return Math.hypot(windowX - heldX.value, windowY - heldY.value - scrolled) < HOLD_DRIFT_PX;
+    const inGrid = windowY - containerY.value >= top;
+    const scrolled = midnight - heldMidnight.value;
+    if (scrolled !== 0 && inGrid !== heldInGrid.value) {
+      return false;
+    }
+    const moved = inGrid ? scrolled : 0;
+    return Math.hypot(windowX - heldX.value, windowY - heldY.value - moved) < HOLD_DRIFT_PX;
   };
 
   /**
