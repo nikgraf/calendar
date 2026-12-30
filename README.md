@@ -1,6 +1,6 @@
 # Hook checks
 
-**160 of 192 files with React state are checked at their current version.** Updated 2026-12-30 03:51 UTC.
+**162 of 192 files with React state are checked at their current version.** Updated 2026-12-30 03:59 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -120,8 +120,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `LocationsSection.tsx`: Clear location cache says nothing when it fails: the button just comes back. That takes a local database that cannot be written, and pressing it again retries. The fix is to show the error under the button, a few lines. ([report](reports/066.md))
 - `LessonBanner.tsx`: In the Create lesson, after the phrases model's download failed and with the speech model never asked for, a double tap on Try Again can also press Download Speech Model, which comes up partly in the same place: 712 MB are then fetched, over Wi-Fi only. Turning the speech model off in Settings › Dictation stops it. The fix is to ignore a tap in that button's first half second, as #604 does for mobile data. ([report](reports/067.md))
 - `calendarNavigation.ts`: iPhone, week view, on another week than today's: swipe and press Today within about 0.2 s, while the swipe still settles. The calendar can go back to the week swiped to, and "+" then starts on a day that is not on screen. Pressing Today again helps. The fix is to keep the focused day and the week's first day in one state, and to drop a swipe's late page change, as noted for DayTimeline.tsx. ([report](reports/075.md))
+- `Copyable.tsx`: Press Copy again while it says Copied, and the word goes away two seconds after the first press; if the text changes meanwhile, Copied stands over a text that was not copied. Nothing is lost. The fix is one timer that starts over, and a Copied that remembers its text. ([report](reports/077.md))
 
-## Checked (160)
+## Checked (162)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -234,6 +235,8 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/DictationPage.tsx` | checked by its PR | | | [#601](https://github.com/nikgraf/calendar/pull/601) |
 | `apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx` | [nothing to model](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | [fixed](reports/076.md) | 2026-12-30 | `c90f315e` | [#612](https://github.com/nikgraf/calendar/pull/612) |
+| `apps/desktop/renderer/ui/Copyable.tsx` | [rare bug](reports/077.md) | 2026-12-30 | `fe32306b` |  |
+| `apps/desktop/renderer/ui/useFlash.ts` | [fixed](reports/077.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/EventDetailSheet.tsx` | checked by its PR | | | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
@@ -286,12 +289,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (32), riskiest first
+## Still to check (30), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/ui/Copyable.tsx` | 8 |  |
-| `apps/desktop/renderer/ui/useFlash.ts` | 8 |  |
 | `apps/ios/app/_layout.tsx` | 8 |  |
 | `apps/ios/src/ui/assistant/MicHalo.tsx` | 8 |  |
 | `apps/ios/src/ui/CaptureBanner.tsx` | 8 |  |
