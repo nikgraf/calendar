@@ -112,6 +112,14 @@ export const blockLeft = (left: number, days = 0): string =>
   `calc(${(left + days) * 100}% + ${1 + days}px)`;
 
 /**
+ * A box's width less the gap to its neighbor. A line (a rail, a stripe, a
+ * sliver) keeps a narrower gap than a block, and a pixel however many
+ * share the room: ten slivers in a narrow column have less than the gap each.
+ */
+export const blockWidth = (width: number, line: boolean): string =>
+  line ? `max(1px, calc(${width * 100}% - 2px))` : `calc(${width * 100}% - 3px)`;
+
+/**
  * Over every block, however deep its layer, and under a selected one:
  * where a draft's trace is drawn, which no stored block may hide.
  */

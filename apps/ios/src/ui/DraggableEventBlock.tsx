@@ -27,7 +27,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
-import { blockTitle, BOX_FONT_SCALE, useEventColors } from './theme.ts';
+import { blockTitle, BOX_FONT_SCALE, type EventColors, useEventColors } from './theme.ts';
 import {
   headTravel,
   heldHeadWidth,
@@ -97,6 +97,10 @@ export interface HeadPlace {
 export const titleLines = (room: number, compact: boolean, fontScale: number): number =>
   Math.max(1, Math.floor((room - 4) / ((compact ? TITLE_LINE_COMPACT : TITLE_LINE) * fontScale)));
 
+/** What the event's own view is filled with: a stripe is a line without words, a sliver a thin block. */
+const groundOf = (tint: EventColors, kind: PositionedBox['kind']): string =>
+  kind === 'stripe' ? tint.line : tint.fill;
+
 const snapPx = (px: number): number => {
   'worklet';
   return Math.round(px / SNAP_PX) * SNAP_PX;
@@ -116,6 +120,9 @@ const snapPx = (px: number): number => {
  * start, or none where the rail is a stripe. The head is a view of its
  * own beside the line, so it can lie between the blocks' layers; scrolled
  * past the start it stays at the top of the view until the rail ends.
+ * A sliver at the column's right edge is a declined event beside one the
+ * user attends, where there is no room for its title: a block too thin
+ * for words, with the same gestures.
  */
 export function DraggableEventBlock({
   clearHeight,
@@ -149,7 +156,7 @@ export function DraggableEventBlock({
   columnDate: string;
   columnIndex: number;
   columns: DayColumns;
-  /** Seven columns on a phone: smaller type, no time line. */
+  /** Seven columns on a phone, or a block in the slim column: smaller type, no time line. */
   compact: boolean;
   edgeScroll: EdgeScroll;
   /** Whether the event ends on this column's day: one over midnight is resized there only. */
@@ -497,7 +504,7 @@ export function DraggableEventBlock({
           style={[
             styles.eventBlock,
             kind === 'stripe' && styles.stripe,
-            { backgroundColor: tint.fill, left, top, width },
+            { backgroundColor: groundOf(tint, kind), left, top, width },
             layerGap !== null && { borderColor: layerGap, borderWidth: 1 },
             styles.eventShadow,
             animatedStyle,
@@ -521,6 +528,7 @@ export function DraggableEventBlock({
                     styles.eventTitle,
                     compact && styles.eventTitleCompact,
                     { color: tint.text },
+                    tint.struck,
                   ]}
                 >
                   {blockTitle(event.title, tint.awaiting)}
@@ -552,7 +560,7 @@ export function DraggableEventBlock({
               accessibilityElementsHidden={head !== null}
               accessibilityLabel={label}
               accessibilityRole="button"
-              hitSlop={kind === 'stripe' ? 6 : 2}
+              hitSlop={kind === 'rail' ? 2 : 6}
               importantForAccessibility={head === null ? 'auto' : 'no-hide-descendants'}
               onPress={onPress}
               style={styles.railPressable}
@@ -597,6 +605,7 @@ export function DraggableEventBlock({
               label={label}
               narrow={!headHeld && head.width < NARROW_HEAD}
               onPress={onPress}
+              struck={tint.struck}
               time={`${formatClockTime(event.startUtc, timeZone)} – ${formatClockTime(event.endUtc, timeZone)}`}
               title={blockTitle(event.title, tint.awaiting)}
             />
@@ -633,6 +642,7 @@ function HeadWords({
   label,
   narrow,
   onPress,
+  struck,
   time,
   title,
 }: {
@@ -643,6 +653,8 @@ function HeadWords({
   label: string;
   narrow: boolean;
   onPress: () => void;
+  /** A declined event's title style. */
+  struck: EventColors['struck'];
   time: string;
   title: string;
 }) {
@@ -660,7 +672,7 @@ function HeadWords({
         <Text
           maxFontSizeMultiplier={BOX_FONT_SCALE}
           numberOfLines={Math.max(1, Math.min(narrow ? 3 : 2, lines))}
-          style={[styles.headTitle, { color }]}
+          style={[styles.headTitle, { color }, struck]}
         >
           {title}
         </Text>

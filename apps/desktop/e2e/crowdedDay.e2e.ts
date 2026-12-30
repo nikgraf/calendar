@@ -74,8 +74,8 @@ const events = [
 ];
 
 // A neighbouring day in the same week (yesterday on a Sunday): a long
-// event the user declined, which starts while an earlier one runs, so its
-// head lies over that one.
+// event the user declined, which runs while two others do, so it gives
+// them the width.
 const beside = new Date().getDay() === 0 ? -1 : 1;
 const besideAt = (hour: number, minute: number): number => {
   const now = new Date();
@@ -96,11 +96,13 @@ const besideEvent = (
 ) =>
   EventRecord.make({
     accountId: 'acc-e2e',
+    // The declined one has a call, which draws an icon in a block.
     ...(declined
       ? {
           attendees: [
             Attendee.make({ email: 'e2e@example.com', isSelf: true, responseStatus: 'declined' }),
           ],
+          hangoutLink: 'https://meet.example.com/vendor-fair',
         }
       : {}),
     calendarId: 'cal-work',
@@ -137,6 +139,10 @@ const besideEvents = [
   besideEvent('next-offsite', 'Afternoon offsite', [14, 0], [18, 0]),
   besideEvent('next-workshop', 'Hands-on workshop', [14, 15], [17, 0]),
   besideEvent('next-meeting', 'Wrap-up', [15, 0], [16, 0]),
+  // A declined event with half an hour to itself before the one the user
+  // attends starts: it keeps the width, and that one lies over it.
+  besideEvent('next-skipped', 'Skipped retro', [18, 0], [19, 0], true),
+  besideEvent('next-notes', 'Notes', [18, 30], [19, 0]),
 ];
 
 const seed = {
@@ -416,15 +422,58 @@ describe('a crowded day', () => {
     }
   });
 
-  it('keeps the head of a declined long event over the block it starts inside', async () => {
+  it('draws a declined event as a sliver at the right edge beside an event that would cover its title', async () => {
     const { cdp } = app;
-    await cdp.locate(head('next-declined'));
-    const early = await cdp.evaluate(boxOf, '[data-testid="timed-event-next-early"]');
-    const words = await cdp.evaluate(boxOf, head('next-declined'));
-    expect(overlap(early, words)).toBe(true);
-    // Faded like any declined event, and still on top of the earlier block.
-    expect(await cdp.evaluate(blockAtRightOf, head('next-declined'))).toBe(
-      'timed-event-next-declined',
+    await cdp.locate(block('next-early'));
+    const declined = await cdp.evaluate(boxOf, block('next-declined'));
+    const early = await cdp.evaluate(boxOf, block('next-early'));
+    const inside = await cdp.evaluate(boxOf, block('next-inside'));
+    const day = await cdp.evaluate(boxOf, `[data-day]:has(${block('next-declined')})`);
+    // A week's column has no room for a second title, and the briefing
+    // runs where the fair starts: a thin block without words, no head.
+    expect(declined.kind).toBe('sliver');
+    expect(await cdp.evaluate(($, selector) => $.has(selector), head('next-declined'))).toBe(false);
+    expect(await cdp.evaluate(($, selector) => $.text(selector), block('next-declined'))).toBe('');
+    expect(declined.right - declined.left).toBeGreaterThanOrEqual(8);
+    expect(declined.right - declined.left).toBeLessThanOrEqual(12);
+    expect(day.right - declined.right).toBeLessThanOrEqual(4);
+    // The two it runs beside are blocks with the rest of the width.
+    for (const attended of [early, inside]) {
+      expect(attended.kind).toBe('block');
+      expect(attended.left - day.left).toBeLessThanOrEqual(2);
+      expect(attended.right).toBeLessThanOrEqual(declined.left);
+      expect(declined.left - attended.right).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('lays a declined event that starts first under the event the user attends', async () => {
+    const { cdp } = app;
+    await cdp.locate(block('next-skipped'));
+    const declined = await cdp.evaluate(boxOf, block('next-skipped'));
+    const attended = await cdp.evaluate(boxOf, block('next-notes'));
+    const day = await cdp.evaluate(boxOf, `[data-day]:has(${block('next-skipped')})`);
+    // It keeps the day's width and writes its title in its first half hour.
+    expect(declined.kind).toBe('block');
+    expect(declined.left - day.left).toBeLessThanOrEqual(2);
+    expect(day.right - declined.right).toBeLessThanOrEqual(4);
+    expect(await cdp.evaluate(($, selector) => $.text(selector), block('next-skipped'))).toContain(
+      'Skipped retro',
+    );
+    // The other starts below the title and stops short of the right edge.
+    expect(attended.kind).toBe('block');
+    expect(attended.top).toBeGreaterThan(declined.top + 20);
+    expect(declined.right - attended.right).toBeGreaterThanOrEqual(8);
+    expect(declined.right - attended.right).toBeLessThanOrEqual(14);
+    const eventAt = ($: PageKit, x: number, y: number) =>
+      document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-testid^="timed-event-"]')
+        ?.dataset.testid ?? '';
+    const middle = (attended.top + attended.bottom) / 2;
+    // Where they meet the attended one is on top; the declined one shows beside it.
+    expect(await cdp.evaluate(eventAt, (attended.left + attended.right) / 2, middle)).toBe(
+      'timed-event-next-notes',
+    );
+    expect(await cdp.evaluate(eventAt, declined.right - 4, middle)).toBe(
+      'timed-event-next-skipped',
     );
   });
 
@@ -561,6 +610,40 @@ describe('a crowded day', () => {
       block('evt-workshops'),
     );
     expect(await cdp.evaluate(overlappingPairs, BLOCKS)).toBeGreaterThan(0);
+  });
+
+  it('gives a declined event a slim column at the right edge where the day view has the room', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('view-day');
+    await cdp.clickTestId(beside > 0 ? 'nav-next' : 'nav-prev');
+    try {
+      await cdp.locate(block('next-declined'));
+      const declined = await cdp.evaluate(boxOf, block('next-declined'));
+      const early = await cdp.evaluate(boxOf, block('next-early'));
+      const day = await cdp.evaluate(boxOf, `[data-day]:has(${block('next-declined')})`);
+      const width = day.right - day.left;
+      expect(declined.kind).toBe('block');
+      // Three tenths of the day, less the gap a block keeps to its right.
+      expect((declined.left - day.left) / width).toBeCloseTo(0.7, 2);
+      expect(day.right - declined.right).toBeLessThanOrEqual(4);
+      expect(early.left - day.left).toBeLessThanOrEqual(2);
+      expect(early.right).toBeLessThanOrEqual(declined.left);
+      // Its title alone, without the icon of an event with a call; the
+      // event beside it says its time too.
+      const words = ($: PageKit, selector: string) => $.el(selector)?.textContent ?? '';
+      const icons = ($: PageKit, selector: string) =>
+        $.el(selector)?.querySelectorAll('svg').length ?? -1;
+      expect(await cdp.evaluate(words, block('next-declined'))).toBe('Vendor fair');
+      expect(await cdp.evaluate(icons, block('next-declined'))).toBe(0);
+      expect(await cdp.evaluate(words, block('next-early'))).toMatch(/^Breakfast briefing.+–/);
+    } finally {
+      await cdp.clickTestId('today');
+      await cdp.clickTestId('view-week');
+      await cdp.waitUntil(
+        ($, selector) => $.el(selector)?.dataset.kind === 'rail',
+        block('evt-workshops'),
+      );
+    }
   });
 
   // The last three change an event each.

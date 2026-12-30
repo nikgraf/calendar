@@ -92,6 +92,9 @@ The repacked e2e build with this branch's JS, the same way CI runs it
    (grants Reminders, Contacts and Calendars, quiets the keyboard).
 5. Drive to the state with the PR's Maestro flow or the simulator tool,
    then `xcrun simctl io booted screenshot <scratch>/ios-after.png`. A
+   throwaway flow in the scratch folder can run the repo's shared steps
+   by absolute path (`- runFlow: { file: <repo>/apps/ios/e2e/common/switch-view.yaml, env: { VIEW: 'Week' } }`).
+   A
    flow's own `takeScreenshot` takes a bare name written in the flow
    (`takeScreenshot: ios-after`): it expands no `-e` variable in the path
    and refuses a path outside its run's folder. Run it with
@@ -131,6 +134,14 @@ A temporary edit, never committed:
   where it is widest; the fixture's voice lasts about 2 s per phrase.
 - Layout: a temporary absolute overlay with red borders shows where boxes
   sit; measure the PNG with `sharp` (a root dev dependency).
+- An event the user replied to (declined, not yet answered): on the
+  desktop a seeded event with
+  `Attendee.make({ email, isSelf: true, responseStatus: 'declined' })`
+  (`apps/desktop/e2e/crowdedDay.e2e.ts` has one); on iOS a temporary
+  event in `apps/ios/e2e/fixtures/google.ts` with
+  `attendees: [{ email: 'fixture@maytide.test', responseStatus: 'declined', self: true }]`,
+  dated from today, then repack. Keep the edit as a patch for the
+  "before" worktree.
 
 Website pages are about 14k px tall at 2×: stack crops of the changed
 regions instead of whole pages.

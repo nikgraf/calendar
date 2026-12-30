@@ -179,7 +179,7 @@ function AgendaRow({
   );
 }
 
-/** An event's row: its calendar's tint, an invitation awaiting a reply paler and marked. */
+/** An event's row: its calendar's tint, an invitation awaiting a reply paler and marked, a declined one paler and struck. */
 function AgendaEventRow({
   color,
   event,
@@ -203,7 +203,7 @@ function AgendaEventRow({
       <Text style={[styles.time, { color: tint.text }]}>
         {event.isAllDay ? 'all day' : formatClockTime(event.startUtc, timeZone)}
       </Text>
-      <Text numberOfLines={1} style={[styles.title, { color: tint.text }]}>
+      <Text numberOfLines={1} style={[styles.title, { color: tint.text }, tint.struck]}>
         {blockTitle(event.title, tint.awaiting)}
       </Text>
     </Pressable>

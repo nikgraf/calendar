@@ -34,7 +34,7 @@ import { EnvelopeIcon } from '../ui/icons.tsx';
 import { isElement } from '../ui/domTargets.ts';
 import { DraftMonthChip } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
-import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
+import { eventLook, lookColors, stripes, useTint } from './tint.ts';
 import { useMonthScroll } from './useMonthScroll.ts';
 
 // A cell's height around its chips: the padding (4 + 4), the bottom
@@ -246,9 +246,10 @@ export function MonthView({
     const tint = tintOf(color);
     const look = eventLook(event, awaitingReply(event));
     const selected = selectedKey === eventIdentity(event);
+    const { fill, text } = lookColors(tint, look);
     return (
       <button
-        className={`${CHIP} ${selected ? 'ring-2 ring-primary' : ''} ${look.declined ? 'opacity-60' : ''}`}
+        className={`${CHIP} ${selected ? 'ring-2 ring-primary' : ''}`}
         data-color={color}
         data-selected={selected ? '' : undefined}
         key={eventIdentity(event)}
@@ -259,11 +260,11 @@ export function MonthView({
         style={
           event.isAllDay
             ? {
-                backgroundColor: look.awaiting ? awaitingFill(tint.fill) : tint.fill,
+                backgroundColor: fill,
                 backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
-                color: tint.text,
+                color: text,
               }
-            : { color: 'var(--text)' }
+            : { color: look.declined ? text : 'var(--text)' }
         }
         title={event.title}
         type="button"

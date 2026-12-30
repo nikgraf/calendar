@@ -2,6 +2,7 @@ import { heldHeadPin } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   blockLeft,
+  blockWidth,
   clearPixels,
   headHold,
   headIsHeld,
@@ -203,6 +204,13 @@ describe('layerZ', () => {
     // A line has no z-index of its own: a head in layer 0 that reaches
     // across another rail's lane has to be over the line that starts there.
     expect(layerZ(0)).toBeGreaterThan(0);
+  });
+});
+
+describe('blockWidth', () => {
+  it('leaves a gap to the neighbor, a narrower one beside a line', () => {
+    expect(blockWidth(0.5, false)).toBe('calc(50% - 3px)');
+    expect(blockWidth(0.25, true)).toBe('max(1px, calc(25% - 2px))');
   });
 });
 

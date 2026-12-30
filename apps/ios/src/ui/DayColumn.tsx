@@ -3,6 +3,7 @@ import {
   eventIdentity,
   type EventRecord,
   formatPlainTime,
+  isDeclinedBySelf,
   layoutDayColumn,
   minuteOfDay,
   moveEventTimes,
@@ -13,6 +14,7 @@ import {
   slotTimes,
   type TaskRecord,
   Temporal,
+  type TimedBox,
   timedEventBox,
   timedTaskSlot,
   type UtcRange,
@@ -141,7 +143,10 @@ export function DayColumn({
   const ground = shaded ? colors.weekend : colors.canvas;
   const boxes = layoutDayColumn(
     events
-      .map((event) => timedEventBox(event, eventIdentity(event), range, timeZone))
+      .map((event): TimedBox => ({
+        ...timedEventBox(event, eventIdentity(event), range, timeZone),
+        yields: isDeclinedBySelf(event, undefined),
+      }))
       .concat(
         timedTasks.flatMap((task) => {
           const slot = timedTaskSlot(task);
@@ -261,7 +266,8 @@ export function DayColumn({
             columnDate={iso}
             columnIndex={columnIndex}
             columns={columns}
-            compact={compact}
+            // A slim column writes like a week's: small, and the title alone.
+            compact={compact || box.slim === true}
             edgeScroll={edgeScroll}
             endsHere={event.endUtc <= range.endUtc}
             event={event}
@@ -283,7 +289,12 @@ export function DayColumn({
             secondaryZones={secondaryZones}
             timeZone={timeZone}
             top={box.top * 24 * HOUR_HEIGHT}
-            width={rail ? box.width * width - RAIL_GAP : (`${box.width * 100}%` as DimensionValue)}
+            // A point at least: many slivers can share a narrow column's room.
+            width={
+              rail
+                ? Math.max(box.width * width - RAIL_GAP, 1)
+                : (`${box.width * 100}%` as DimensionValue)
+            }
           />
         );
       })}

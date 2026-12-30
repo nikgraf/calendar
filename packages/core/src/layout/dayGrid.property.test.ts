@@ -5,7 +5,12 @@ import { layoutDayColumn } from './dayGrid.ts';
 const Start = Schema.Int.check(Schema.isBetween({ maximum: 1380, minimum: 0 }));
 const Duration = Schema.Int.check(Schema.isBetween({ maximum: 600, minimum: 5 }));
 const Boxes = Schema.Array(
-  Schema.Struct({ duration: Duration, keepsColumn: Schema.Boolean, start: Start }),
+  Schema.Struct({
+    duration: Duration,
+    keepsColumn: Schema.Boolean,
+    start: Start,
+    yields: Schema.Boolean,
+  }),
 ).check(Schema.isMaxLength(24));
 // From an iPhone week's column to a wide day.
 const ColumnWidth = Schema.Int.check(Schema.isBetween({ maximum: 900, minimum: 40 }));
@@ -24,7 +29,10 @@ it.prop(
       id: String(index),
       keepsColumn: box.keepsColumn,
       startMinute: box.start,
+      yields: box.yields,
     }));
+    const meets = (a: (typeof input)[number], b: (typeof input)[number]) =>
+      a.startMinute < b.endMinute && b.startMinute < a.endMinute;
     const placed = layoutDayColumn(input, columnWidth, headMinutes);
 
     expect(placed.map((entry) => entry.id).toSorted()).toEqual(
@@ -77,7 +85,32 @@ it.prop(
       expect(entry.left + entry.width).toBeLessThanOrEqual(1 + EPSILON);
       expect(entry.clearHeight).toBeGreaterThan(0);
       expect(entry.clearHeight).toBeLessThanOrEqual(entry.height + EPSILON);
-      if (entry.kind !== 'block') {
+      // An event that yields leaves the columns exactly while one that does
+      // not runs beside it: for a slim column with room for a word, for a
+      // sliver at the right edge, or to lie under the others at full width.
+      const aside = source.yields && input.some((other) => !other.yields && meets(other, source));
+      if (!aside) {
+        expect(entry.slim).toBeUndefined();
+        expect(entry.kind).not.toBe('sliver');
+      } else if (entry.slim) {
+        expect(entry.kind).toBe('block');
+        expect(entry.layer).toBe(0);
+        expect(entry.width * columnWidth).toBeGreaterThanOrEqual(48 - 1e-6);
+        expect(entry.left * columnWidth).toBeGreaterThanOrEqual(68 - 1e-6);
+      } else if (entry.kind === 'sliver') {
+        // 12 points each, more where it spans the room of one that has ended.
+        expect(entry.left).toBeGreaterThanOrEqual(0.6 - EPSILON);
+      } else {
+        // Under the others: to the right edge, with the time for a title
+        // before the first of them. The pairs above hold them over it.
+        expect(entry.kind).toBe('block');
+        expect(entry.layer).toBe(0);
+        expect(entry.left + entry.width).toBeCloseTo(1);
+        expect(entry.clearHeight).toBeGreaterThanOrEqual(
+          Math.min(30, source.endMinute - source.startMinute) / 1440 - EPSILON,
+        );
+      }
+      if (entry.kind !== 'block' && !aside) {
         // A rail is a long event that was never asked to keep its column.
         expect(source.keepsColumn).toBe(false);
         expect(source.endMinute - source.startMinute).toBeGreaterThanOrEqual(120);

@@ -17,6 +17,7 @@ import { type RefObject, useCallback, useState, useSyncExternalStore } from 'rea
 import { EnvelopeIcon, RepeatIcon, VideoIcon } from '../ui/icons.tsx';
 import {
   blockLeft,
+  blockWidth,
   clearPixels,
   headHold,
   headIsHeld,
@@ -25,11 +26,12 @@ import {
   isCompact,
   layerZ,
 } from './blockText.ts';
-import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
+import { eventLook, lookColors, stripes, useTint } from './tint.ts';
 import type { useEventDrag } from './useEventDrag.ts';
 
-/** The title's line height (`leading-4`). */
+/** The title's line height (`leading-4`), and in a slim column (`leading-3`). */
 const TITLE_LINE = 16;
+const SLIM_TITLE_LINE = 12;
 /** Below this width, in points, a block trades its side padding for letters. */
 const NARROW_BLOCK = 48;
 
@@ -62,9 +64,6 @@ const stacking = (state: {
   }
   return state.layered ? LAYER_GAP : '';
 };
-
-/** A declined event's fill on its column: what `opacity-60` shows, as a color of its own. */
-const fadedFill = (fill: string): string => `color-mix(in srgb, ${fill} 60%, var(--day-surface))`;
 
 /** A selected block's z-index (`z-10`), for the head of a selected rail. */
 const SELECTED_Z = 10;
@@ -162,7 +161,7 @@ function EventHead({
   dragging: boolean;
   endUtc: number;
   eventId: string;
-  /** The head's fill: its rail's, faded with it. */
+  /** The head's fill: its rail's. */
   fill: string;
   /** While its event is dragged: how far below the rail's top the head was when the drag began. */
   grabbedAt: number | null;
@@ -237,7 +236,7 @@ function EventHead({
         />
         {/* The padding is outside the wrapping column: a line wrapped into
           its second column would show in the column's own padding. */}
-        <div className={`px-1 pt-px ${look.declined ? 'opacity-60' : ''}`}>
+        <div className="px-1 pt-px">
           <div
             className="flex flex-col flex-wrap content-start overflow-hidden"
             style={{ height: room }}
@@ -290,6 +289,7 @@ function BlockText({
   endUtc,
   look,
   secondaryZones,
+  slim,
   startUtc,
   timeZone,
   title,
@@ -302,25 +302,29 @@ function BlockText({
   endUtc: number;
   look: ReturnType<typeof eventLook>;
   secondaryZones: ReadonlyArray<string>;
+  /** In the slim column: the title alone, without the time, the zones or the icons. */
+  slim: boolean;
   startUtc: number;
   timeZone: string;
   title: string;
 }) {
+  // A slim column is a few letters wide: smaller type, as in a rail's head.
+  const line = slim ? SLIM_TITLE_LINE : TITLE_LINE;
   // Inside the padding, and above the gap a covering block draws around itself.
-  const room = Math.max(clearPx - 4 - (covered ? 2 : 0), TITLE_LINE);
+  const room = Math.max(clearPx - 4 - (covered ? 2 : 0), line);
   // Three lines need ~46px; the primary line alone hides below 28.
-  const compact = isCompact(clearPx);
-  const showZones = secondaryZones.length > 0 && clearPx >= 46;
+  const compact = slim || isCompact(clearPx);
+  const showZones = !slim && secondaryZones.length > 0 && clearPx >= 46;
   return (
     <div className="flex flex-col flex-wrap content-start overflow-hidden" style={{ height: room }}>
       <p
-        className={`flex w-full items-start gap-1 text-xs leading-4 font-medium ${look.declined ? 'line-through' : ''}`}
+        className={`flex w-full items-start gap-1 font-medium ${slim ? 'text-[11px] leading-3' : 'text-xs leading-4'} ${look.declined ? 'line-through' : ''}`}
       >
         <span
           className="min-w-0 flex-1 overflow-hidden [-webkit-box-orient:vertical] [overflow-wrap:anywhere]"
           style={{
             display: '-webkit-box',
-            WebkitLineClamp: Math.floor(room / TITLE_LINE),
+            WebkitLineClamp: Math.floor(room / line),
           }}
         >
           {look.awaiting ? (
@@ -333,8 +337,12 @@ function BlockText({
           ) : null}
           {title}
         </span>
-        {look.repeats ? <RepeatIcon className="mt-[3px] shrink-0 opacity-70" size={10} /> : null}
-        {look.hasMeeting ? <VideoIcon className="mt-[3px] shrink-0 opacity-70" size={10} /> : null}
+        {look.repeats && !slim ? (
+          <RepeatIcon className="mt-[3px] shrink-0 opacity-70" size={10} />
+        ) : null}
+        {look.hasMeeting && !slim ? (
+          <VideoIcon className="mt-[3px] shrink-0 opacity-70" size={10} />
+        ) : null}
       </p>
       {compact ? null : (
         <p className="w-full truncate text-[10px] opacity-80">
@@ -394,7 +402,9 @@ const resizedOnDay = (
  * follows only where it still fits. On a crowded day the layout hands a
  * long event a rail instead (`box.kind`): the same item, a line as tall
  * as its hours with its words in a head at its start (`EventHead`), or
- * none where the rail is a stripe.
+ * none where the rail is a stripe. A sliver at the column's right edge is
+ * a declined event beside one the user attends, where there is no room for
+ * its title: a block too thin for words.
  */
 export function TimedEventBlock({
   box,
@@ -467,15 +477,11 @@ export function TimedEventBlock({
   const draggable = !event.recurrence && !readOnly;
   const rail = box.kind !== 'block';
   // A block a few letters wide spends its width on them, not on padding.
-  const narrow = box.width * columnWidth < NARROW_BLOCK;
-  // A declined event is faded. A rail with a head fades its fill, not
-  // itself: an opacity on the rail would make it the stacking context
-  // its head's z-index counts in, and the head would go under every
-  // block drawn after the rail.
-  const headed = box.head !== undefined;
+  const narrow = box.slim === true || box.width * columnWidth < NARROW_BLOCK;
   const [headGrab, setHeadGrab] = useState(0);
-  const fill = look.awaiting ? awaitingFill(tint.fill) : tint.fill;
-  const railFill = look.declined ? fadedFill(fill) : fill;
+  const colors = lookColors(tint, look);
+  const { text } = colors;
+  const fill = box.kind === 'stripe' ? colors.line : colors.fill;
   return (
     <div
       aria-label={`${event.title}, ${formatClockTime(event.startUtc, timeZone)} to ${formatClockTime(event.endUtc, timeZone)}`}
@@ -484,7 +490,7 @@ export function TimedEventBlock({
         box.kind === 'stripe' ? 'rounded-xs' : rail ? 'rounded-sm' : 'overflow-hidden rounded-event'
       } ${rail ? '' : narrow ? 'px-[3px] py-0.5' : 'px-1.5 py-0.5'} ${draggable ? 'cursor-grab' : 'cursor-pointer'} ${
         selected ? 'ring-2 ring-primary' : ''
-      } ${look.declined && !headed ? 'opacity-60' : ''} ${stacking({
+      } ${stacking({
         dragging: dragging !== null,
         layered: box.layer > 0,
         rail,
@@ -518,16 +524,15 @@ export function TimedEventBlock({
       onPointerUp={drag.onPointerUp}
       role="button"
       style={{
-        backgroundColor: headed ? railFill : fill,
+        backgroundColor: fill,
         backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
-        color: tint.text,
+        color: text,
         height: `max(${(heightMinutes / dayMinutes) * 100}%, 14px)`,
         left: blockLeft(box.left, deltaDays),
         // Out of sight, not unmounted: it holds the pointer.
         opacity: resized.gone ? 0 : undefined,
         top: `${(topMinutes / dayMinutes) * 100}%`,
-        // A rail keeps a narrower gap to its neighbour than a block does.
-        width: `calc(${box.width * 100}% - ${rail ? 2 : 3}px)`,
+        width: blockWidth(box.width, rail),
         // A block lies in its layer, so a rail's head can lie between two
         // of them. A rail's line has no place of its own: its head's
         // counts in the column, not inside the line, and every head and
@@ -544,7 +549,7 @@ export function TimedEventBlock({
           dragging={dragging !== null}
           endUtc={previewEnd}
           eventId={event.id}
-          fill={railFill}
+          fill={fill}
           // Only a move takes the head along. A resize leaves the rail's
           // start where it is, and the held head goes on saying the new end.
           grabbedAt={dragging?.mode === 'move' ? headGrab : null}
@@ -566,6 +571,7 @@ export function TimedEventBlock({
           endUtc={previewEnd}
           look={look}
           secondaryZones={secondaryZones}
+          slim={box.slim === true}
           startUtc={previewStart}
           timeZone={timeZone}
           title={event.title}

@@ -353,7 +353,12 @@ function AllDayEventChip({
         <Text
           maxFontSizeMultiplier={BOX_FONT_SCALE}
           numberOfLines={1}
-          style={[styles.allDayText, compact && styles.allDayTextCompact, { color: tint.text }]}
+          style={[
+            styles.allDayText,
+            compact && styles.allDayTextCompact,
+            { color: tint.text },
+            tint.struck,
+          ]}
         >
           {blockTitle(event.title, tint.awaiting)}
         </Text>

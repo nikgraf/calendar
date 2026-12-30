@@ -54,6 +54,22 @@ const byId = (placed: ReadonlyArray<{ readonly id: string }>) =>
     ReturnType<typeof layoutDayColumn>[number]
   >;
 
+/** An event the user declined. */
+const declined = (id: string, start: string, end: string) => ({
+  ...at(id, start, end),
+  yields: true,
+});
+
+/** Where an event is drawn in a column: its left edge and its width, in points. */
+const points = (
+  placed: ReturnType<typeof layoutDayColumn>,
+  id: string,
+  columnWidth: number,
+): ReadonlyArray<number> => {
+  const entry = byId(placed)[id]!;
+  return [Math.round(entry.left * columnWidth), Math.round(entry.width * columnWidth)];
+};
+
 describe('layoutDayColumn', () => {
   it('gives a lone event the full width', () => {
     const [placed] = layoutDayColumn([box('a', 9, 10)], ROOMY);
@@ -579,6 +595,340 @@ describe('layoutDayColumn', () => {
       }
     },
   );
+
+  describe('the slim column', () => {
+    /** An iPhone's day, the Mac's week in a wide window, its default window, an iPhone's week. */
+    const PHONE_DAY = 340;
+    const MAC_WEEK = 140;
+    const MAC_WEEK_NARROW = 89;
+    const PHONE_WEEK = 48;
+    it('leaves a declined event with the time to itself a full block', () => {
+      const [placed] = layoutDayColumn([declined('talk', '09:30', '10:50')], PHONE_DAY);
+      expect(placed).toMatchObject({ kind: 'block', left: 0, width: 1 });
+      expect(placed?.slim).toBeUndefined();
+    });
+
+    it('lays declined events that only meet each other out like any others', () => {
+      const placed = byId(
+        layoutDayColumn(
+          [declined('a', '09:00', '10:00'), declined('b', '09:30', '10:30')],
+          PHONE_DAY,
+        ),
+      );
+      expect(placed.a).toMatchObject({ kind: 'block', left: 0, width: 0.5 });
+      expect(placed.b).toMatchObject({ kind: 'block', left: 0.5, width: 0.5 });
+      expect(placed.a?.slim).toBeUndefined();
+    });
+
+    it('gives a declined event three tenths at the right edge, whichever of the two starts first', () => {
+      for (const day of [
+        [declined('budget', '12:00', '13:00'), at('lunch', '12:30', '13:30')],
+        [at('lunch', '12:00', '13:00'), declined('budget', '12:30', '13:30')],
+        [at('lunch', '12:00', '13:00'), declined('budget', '12:00', '13:00')],
+      ]) {
+        const placed = layoutDayColumn(day, PHONE_DAY);
+        expect(points(placed, 'lunch', PHONE_DAY)).toEqual([0, 238]);
+        expect(points(placed, 'budget', PHONE_DAY)).toEqual([238, 102]);
+        expect(byId(placed).budget).toMatchObject({ kind: 'block', layer: 0, slim: true });
+        expect(byId(placed).lunch?.slim).toBeUndefined();
+      }
+    });
+
+    it('never makes the slim column narrower than a short word', () => {
+      const placed = layoutDayColumn(
+        [declined('budget', '12:00', '13:00'), at('lunch', '12:30', '13:30')],
+        MAC_WEEK,
+      );
+      expect(points(placed, 'lunch', MAC_WEEK)).toEqual([0, 92]);
+      expect(points(placed, 'budget', MAC_WEEK)).toEqual([92, 48]);
+    });
+
+    it('lays a declined event that starts first under the other, where a slim column would leave no title', () => {
+      for (const columnWidth of [115, MAC_WEEK_NARROW, PHONE_WEEK]) {
+        const placed = layoutDayColumn(
+          [declined('budget', '12:00', '13:00'), at('lunch', '12:30', '13:30')],
+          columnWidth,
+          45,
+        );
+        // The whole width, and its title in the half hour it has to itself.
+        expect(byId(placed).budget).toMatchObject({ kind: 'block', layer: 0, left: 0, width: 1 });
+        expect(byId(placed).budget?.clearHeight).toBeCloseTo(minutes(30));
+        expect(byId(placed).budget?.slim).toBeUndefined();
+        // The other lies over it and leaves 12 points of it at the right edge.
+        expect(byId(placed).lunch).toMatchObject({ kind: 'block', layer: 1 });
+        expect(points(placed, 'lunch', columnWidth)).toEqual([0, columnWidth - 12]);
+      }
+      const fits = layoutDayColumn(
+        [declined('budget', '12:00', '13:00'), at('lunch', '12:30', '13:30')],
+        116,
+      );
+      expect(byId(fits).budget).toMatchObject({ kind: 'block', slim: true });
+    });
+
+    it('draws it as a sliver at the right edge where the other would cover its title', () => {
+      for (const day of [
+        // The other starts with it, before it, or within the half hour a title needs.
+        [at('lunch', '12:00', '13:00'), declined('budget', '12:00', '13:00')],
+        [at('lunch', '12:00', '13:00'), declined('budget', '12:30', '13:30')],
+        [declined('budget', '12:00', '13:00'), at('lunch', '12:15', '13:15')],
+      ]) {
+        for (const columnWidth of [MAC_WEEK_NARROW, PHONE_WEEK]) {
+          const placed = layoutDayColumn(day, columnWidth, 45);
+          expect(byId(placed).budget).toMatchObject({ kind: 'sliver', layer: 0 });
+          expect(byId(placed).budget?.head).toBeUndefined();
+          expect(byId(placed).budget?.slim).toBeUndefined();
+          expect(points(placed, 'budget', columnWidth)).toEqual([columnWidth - 12, 12]);
+          expect(byId(placed).lunch).toMatchObject({ kind: 'block', layer: 0 });
+          expect(points(placed, 'lunch', columnWidth)).toEqual([0, columnWidth - 12]);
+        }
+      }
+    });
+
+    it('lets a declined event that lies under show again once the other is over', () => {
+      const placed = layoutDayColumn(
+        [
+          declined('fair', '09:00', '13:00'),
+          at('review', '10:00', '11:00'),
+          at('one-on-one', '11:30', '12:00'),
+          at('later', '14:00', '15:00'),
+        ],
+        PHONE_WEEK,
+      );
+      expect(byId(placed).fair).toMatchObject({ kind: 'block', layer: 0, left: 0, width: 1 });
+      expect(byId(placed).fair?.clearHeight).toBeCloseTo(minutes(60));
+      for (const id of ['review', 'one-on-one']) {
+        expect(byId(placed)[id]).toMatchObject({ kind: 'block', layer: 1 });
+        expect(points(placed, id, PHONE_WEEK)).toEqual([0, 36]);
+      }
+      // Nothing declined runs beside it: it lies on the column.
+      expect(byId(placed).later).toMatchObject({ layer: 0, left: 0, width: 1 });
+    });
+
+    it('starts a declined event that lies under at the rails', () => {
+      const placed = layoutDayColumn(
+        [
+          at('conference', '09:00', '17:00'),
+          at('a', '10:00', '11:00'),
+          at('b', '10:00', '11:00'),
+          declined('fair', '08:00', '12:00'),
+        ],
+        MAC_WEEK_NARROW,
+        45,
+      );
+      expect(byId(placed).conference).toMatchObject({ kind: 'rail' });
+      // The conference's lane is 15 points; its head starts an hour into the fair.
+      expect(byId(placed).fair).toMatchObject({ kind: 'block', layer: 0 });
+      expect(points(placed, 'fair', MAC_WEEK_NARROW)).toEqual([15, 74]);
+      expect(byId(placed).fair?.clearHeight).toBeCloseTo(minutes(60));
+      expect(byId(placed).conference?.head?.layer).toBeGreaterThan(0);
+      for (const id of ['a', 'b']) {
+        expect(byId(placed)[id]?.layer).toBeGreaterThan(0);
+        const entry = byId(placed)[id]!;
+        expect((entry.left + entry.width) * MAC_WEEK_NARROW).toBeLessThanOrEqual(77 + 1e-6);
+      }
+    });
+
+    it('shares the slim column between declined events that run together, as slivers once a share holds no word', () => {
+      const day = [
+        at('workshop', '14:00', '15:00'),
+        declined('demo', '14:00', '15:00'),
+        declined('review', '14:00', '15:00'),
+      ];
+      const wide = layoutDayColumn(day, PHONE_DAY);
+      expect(points(wide, 'workshop', PHONE_DAY)).toEqual([0, 238]);
+      expect(points(wide, 'demo', PHONE_DAY)).toEqual([238, 51]);
+      expect(points(wide, 'review', PHONE_DAY)).toEqual([289, 51]);
+
+      const narrow = layoutDayColumn(day, MAC_WEEK);
+      expect(points(narrow, 'workshop', MAC_WEEK)).toEqual([0, 116]);
+      expect(byId(narrow).demo).toMatchObject({ kind: 'sliver' });
+      expect(points(narrow, 'demo', MAC_WEEK)).toEqual([116, 12]);
+      expect(points(narrow, 'review', MAC_WEEK)).toEqual([128, 12]);
+
+      // Together they take at most four tenths of the column.
+      const phone = byId(layoutDayColumn(day, PHONE_WEEK));
+      expect(phone.workshop?.width).toBeCloseTo(0.6);
+      expect(phone.demo?.left).toBeCloseTo(0.6);
+      expect(phone.demo?.width).toBeCloseTo(0.2);
+      expect(phone.review?.left).toBeCloseTo(0.8);
+    });
+
+    it('lets a sliver grow into the room a declined event beside it has left', () => {
+      const placed = layoutDayColumn(
+        [
+          at('workshop', '09:00', '12:00'),
+          declined('a', '09:00', '12:00'),
+          declined('b', '09:00', '10:00'),
+          declined('c', '09:00', '10:00'),
+          declined('d', '10:00', '12:00'),
+        ],
+        MAC_WEEK,
+      );
+      expect(points(placed, 'workshop', MAC_WEEK)).toEqual([0, 104]);
+      expect(points(placed, 'a', MAC_WEEK)).toEqual([104, 12]);
+      expect(points(placed, 'c', MAC_WEEK)).toEqual([128, 12]);
+      // Two of the three have ended: the fourth takes the room of both.
+      expect(byId(placed).d).toMatchObject({ kind: 'sliver' });
+      expect(points(placed, 'd', MAC_WEEK)).toEqual([116, 24]);
+    });
+
+    it('keeps two declined events that run together slivers, though one starts first', () => {
+      const placed = byId(
+        layoutDayColumn(
+          [
+            declined('demo', '13:00', '15:00'),
+            declined('review', '14:00', '15:00'),
+            at('workshop', '14:00', '15:00'),
+          ],
+          PHONE_WEEK,
+        ),
+      );
+      expect(placed.demo).toMatchObject({ kind: 'sliver' });
+      expect(placed.review).toMatchObject({ kind: 'sliver' });
+    });
+
+    it('moves the events beside it over, three abreast while each keeps a title', () => {
+      const day = [
+        declined('fair', '09:00', '12:00'),
+        at('a', '09:00', '10:00'),
+        at('b', '09:00', '10:00'),
+        at('c', '09:00', '10:00'),
+        at('later', '13:00', '14:00'),
+      ];
+      const placed = layoutDayColumn(day, PHONE_DAY);
+      expect(byId(placed).fair).toMatchObject({ kind: 'block', slim: true });
+      expect(points(placed, 'a', PHONE_DAY)).toEqual([0, 79]);
+      expect(points(placed, 'c', PHONE_DAY)).toEqual([159, 79]);
+      // Nothing declined runs beside it.
+      expect(byId(placed).later).toMatchObject({ left: 0, width: 1 });
+    });
+
+    it('is a sliver where the slim column would leave the events beside it no title', () => {
+      // Four abreast have 85 points each on an iPhone's day; less three tenths, under 68.
+      const four = layoutDayColumn(
+        [
+          declined('fair', '09:00', '12:00'),
+          at('a', '09:00', '10:00'),
+          at('b', '09:00', '10:00'),
+          at('c', '09:00', '10:00'),
+          at('d', '09:30', '10:30'),
+        ],
+        PHONE_DAY,
+      );
+      expect(byId(four).fair).toMatchObject({ kind: 'sliver' });
+      expect(points(four, 'fair', PHONE_DAY)).toEqual([328, 12]);
+      for (const id of ['a', 'b', 'c', 'd']) {
+        expect(byId(four)[id]).toMatchObject({ kind: 'block', layer: 0 });
+        expect(byId(four)[id]!.width * PHONE_DAY).toBeCloseTo(82);
+      }
+      // Two abreast in the Mac's week: 70 points each, and 49 beside a slim column.
+      const two = layoutDayColumn(
+        [
+          declined('demo', '14:00', '15:00'),
+          at('workshop', '14:00', '15:00'),
+          at('review', '14:00', '15:00'),
+        ],
+        MAC_WEEK,
+      );
+      expect(byId(two).demo).toMatchObject({ kind: 'sliver' });
+      expect(points(two, 'workshop', MAC_WEEK)).toEqual([0, 64]);
+      expect(points(two, 'review', MAC_WEEK)).toEqual([64, 64]);
+    });
+
+    it('leaves an event alone that already ends short of the slim column', () => {
+      // The standup halves the conference; the declined hour finds room beside it.
+      const day = [
+        at('conference', '09:00', '17:00'),
+        at('standup', '10:00', '11:00'),
+        declined('sync', '14:00', '15:00'),
+      ];
+      const phone = layoutDayColumn(day, PHONE_DAY);
+      expect(points(phone, 'conference', PHONE_DAY)).toEqual([0, 170]);
+      expect(points(phone, 'standup', PHONE_DAY)).toEqual([170, 170]);
+      expect(points(phone, 'sync', PHONE_DAY)).toEqual([238, 102]);
+      expect(byId(phone).sync).toMatchObject({ kind: 'block', slim: true });
+      // And no narrower column makes the conference a rail for it.
+      const mac = layoutDayColumn(day, MAC_WEEK, 45);
+      expect(byId(mac).conference).toMatchObject({ kind: 'block' });
+      expect(points(mac, 'conference', MAC_WEEK)).toEqual([0, 70]);
+    });
+
+    it('moves only the events beside it and those to their left, not the rest of their cluster', () => {
+      const placed = layoutDayColumn(
+        [
+          at('early', '09:00', '12:00'),
+          at('other', '09:00', '10:00'),
+          at('late', '11:00', '13:00'),
+          declined('sync', '12:30', '13:00'),
+        ],
+        PHONE_DAY,
+      );
+      // `late` stands in the slim column's way, and `early` to its left.
+      expect(points(placed, 'early', PHONE_DAY)).toEqual([0, 119]);
+      expect(points(placed, 'late', PHONE_DAY)).toEqual([119, 119]);
+      // `other` is to the right of `early` and over before the declined event starts.
+      expect(points(placed, 'other', PHONE_DAY)).toEqual([170, 170]);
+      expect(points(placed, 'sync', PHONE_DAY)).toEqual([238, 102]);
+    });
+
+    it('takes a declined event without a length as beside the event that starts with it', () => {
+      const placed = layoutDayColumn(
+        [declined('ping', '09:00', '09:00'), at('standup', '09:00', '10:00')],
+        PHONE_DAY,
+      );
+      expect(byId(placed).ping).toMatchObject({ kind: 'block', slim: true });
+      expect(points(placed, 'ping', PHONE_DAY)).toEqual([238, 102]);
+      expect(points(placed, 'standup', PHONE_DAY)).toEqual([0, 238]);
+      // Without room for a slim column the standup would cover its title: a sliver.
+      for (const columnWidth of [MAC_WEEK_NARROW, PHONE_WEEK]) {
+        const narrow = layoutDayColumn(
+          [declined('ping', '09:00', '09:00'), at('standup', '09:00', '10:00')],
+          columnWidth,
+        );
+        expect(byId(narrow).ping).toMatchObject({ kind: 'sliver' });
+        expect(byId(narrow).standup).toMatchObject({ kind: 'block', layer: 0 });
+      }
+    });
+
+    it('keeps a declined event out of the rails, and every block clear of it', () => {
+      const placed = layoutDayColumn(
+        [...CROWDED, declined('fair', '09:00', '18:00')],
+        PHONE_DAY,
+        45,
+      );
+      // The day is too crowded for a slim column, and starts with it: a sliver at the right edge.
+      expect(byId(placed).fair).toMatchObject({ kind: 'sliver' });
+      expect(byId(placed).fair?.head).toBeUndefined();
+      expect(points(placed, 'fair', PHONE_DAY)).toEqual([328, 12]);
+      const edge = 328 / PHONE_DAY + 1e-9;
+      for (const entry of placed.filter((other) => other.id !== 'fair')) {
+        expect(entry.left + entry.width).toBeLessThanOrEqual(edge);
+        if (entry.head) {
+          expect(entry.head.left + entry.head.width).toBeLessThanOrEqual(edge);
+        }
+      }
+      // The long events are rails as without it.
+      expect(byId(placed).workshops).toMatchObject({ kind: 'rail' });
+    });
+
+    it('lays a column not measured yet out with the slim column at three tenths', () => {
+      const placed = byId(
+        layoutDayColumn([declined('budget', '12:00', '13:00'), at('lunch', '12:30', '13:30')], 0),
+      );
+      expect(placed.lunch).toMatchObject({ left: 0, width: 0.7 });
+      expect(placed.budget).toMatchObject({ kind: 'block', slim: true, width: 0.3 });
+      expect(placed.budget?.left).toBeCloseTo(0.7);
+    });
+
+    it('gives a draft and a timed task the width too', () => {
+      const placed = layoutDayColumn(
+        [declined('budget', '12:00', '13:00'), at('draft', '12:00', '13:00', true)],
+        PHONE_DAY,
+      );
+      expect(points(placed, 'draft', PHONE_DAY)).toEqual([0, 238]);
+      expect(byId(placed).budget).toMatchObject({ slim: true });
+    });
+  });
 });
 
 describe('timedEventBox', () => {

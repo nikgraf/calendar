@@ -40,7 +40,7 @@ import { DraftChip, DraftLaneTrace } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
 import { FOLD_POPOVER_WIDTH, TaskFoldPopover } from './TaskFoldPopover.tsx';
 import { LANE_ROW_PX, laneSpanStyle } from './laneSpan.ts';
-import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
+import { eventLook, lookColors, stripes, useTint } from './tint.ts';
 import { useDropTarget, type useEventDrag } from './useEventDrag.ts';
 import type { LaneSelection, useLaneDrag } from './useLaneDrag.ts';
 
@@ -561,11 +561,12 @@ export function AllDayLane({
               const tint = tintOf(color);
               const look = eventLook(event, awaitingReply(event));
               const selected = selectedKey === eventIdentity(event);
+              const { fill, text } = lookColors(tint, look);
               return (
                 <div
                   className={`absolute flex cursor-pointer items-center gap-1 truncate rounded-event px-1.5 text-xs leading-5 ${
                     selected ? 'ring-2 ring-primary' : ''
-                  } ${look.declined ? 'opacity-60' : ''}`}
+                  }`}
                   data-color={color}
                   data-selected={selected ? '' : undefined}
                   key={span.id}
@@ -573,9 +574,9 @@ export function AllDayLane({
                   onKeyDown={pressOn(() => onEventClick(event))}
                   role="button"
                   style={{
-                    backgroundColor: look.awaiting ? awaitingFill(tint.fill) : tint.fill,
+                    backgroundColor: fill,
                     backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
-                    color: tint.text,
+                    color: text,
                     left: `calc(${(span.startDayIndex / stripLength) * 100}% + 2px)`,
                     top: span.row * LANE_ROW_PX + 4,
                     width: `calc(${((span.endDayIndex - span.startDayIndex) / stripLength) * 100}% - 4px)`,

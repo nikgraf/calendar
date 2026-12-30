@@ -21,6 +21,17 @@ import { Temporal } from '../time/temporal.ts';
  *   start within `NEAR_MINUTES` of each other share the width; one that
  *   starts later lies over the earlier ones, indented a step, so each
  *   keeps a head as wide as the column allows.
+ * - The slim column. An event that `yields` (a declined one) keeps its
+ *   place only while it has the time to itself. While an event that does
+ *   not yield runs beside it, it leaves the columns for a slim one at the
+ *   right edge, `SLIM_SHARE` of the width. The others are laid out as if
+ *   it were not there, and only those in its way move over. A slim column
+ *   writes a title alone. Where it would hold none, or leave a block that
+ *   moves over for it none, the event lies under the others instead, as in
+ *   the overlap: it keeps the width and its title, and a block that starts
+ *   `NEAR_MINUTES` or more after it lies over it, short of `SLIM_THIN` at
+ *   the right edge. One whose title a block would cover from the start is
+ *   a sliver there, `SLIM_THIN` wide and without words.
  *
  * `top` and `height` are fractions (0..1) of the day, `left` and `width`
  * of the column's width.
@@ -46,6 +57,12 @@ const RAIL_SHARE = 0.4;
  * hour heights.
  */
 const NEAR_MINUTES = 30;
+/** How much of the column's width the slim column takes. */
+const SLIM_SHARE = 0.3;
+/** A slim column narrower than this, in points, holds no word of a title. */
+const SLIM_MIN = 48;
+/** How much, in points, shows at the right edge of an event whose slim column has no room. */
+const SLIM_THIN = 12;
 
 export interface TimedBox {
   /** Wall-clock minutes from the column's midnight; clipped to 0..1440. */
@@ -54,6 +71,11 @@ export interface TimedBox {
   /** Never a rail: a draft, whose block says what it is. */
   readonly keepsColumn?: boolean;
   readonly startMinute: number;
+  /**
+   * A declined event: beside one that does not yield it takes the slim
+   * column at the right edge, and gives the others the rest.
+   */
+  readonly yields?: boolean;
 }
 
 /** A rail's title block: where its event starts, among the blocks. */
@@ -117,12 +139,17 @@ export interface PositionedBox {
   readonly id: string;
   /**
    * A `rail` is a lane at the column's left edge, a line whose `head`
-   * holds the title; a `stripe` is one in a column too narrow for words.
+   * holds the title. A `stripe` is a line without words: a rail in a
+   * column too narrow for them. A `sliver` is a block too thin for words,
+   * at the right edge: an event that yields, has no room for its slim
+   * column, and has no time to itself for a title before the others start.
    */
-  readonly kind: 'block' | 'rail' | 'stripe';
+  readonly kind: 'block' | 'rail' | 'sliver' | 'stripe';
   /** How many boxes deep it lies over earlier ones; 0 sits on the column. */
   readonly layer: number;
   readonly left: number;
+  /** A block in the slim column at the right edge: it writes its title alone. */
+  readonly slim?: true;
   readonly top: number;
   readonly width: number;
 }
@@ -173,6 +200,7 @@ interface Entry {
   readonly id: string;
   readonly keepsColumn: boolean;
   readonly start: number;
+  readonly yields: boolean;
 }
 
 interface Packed {
@@ -212,8 +240,11 @@ const tierOf = (columnWidth: number): Tier => {
 
 const overlaps = (a: Entry, b: Entry): boolean => a.start < b.end && b.start < a.end;
 
+/** A stretch of the day, in minutes. */
+type Span = Pick<Entry, 'end' | 'start'>;
+
 /** Two entries that cannot share a column: the one that starts first ends after the other starts. */
-const collide = (a: Entry, b: Entry): boolean => {
+const collide = (a: Span, b: Span): boolean => {
   const aFirst = a.start < b.start || (a.start === b.start && a.end >= b.end);
   return aFirst ? a.end > b.start : b.end > a.start;
 };
@@ -331,6 +362,21 @@ const railCandidate = (cluster: Cluster, passed: ReadonlySet<Entry>): Entry | un
     )
     .sort((a, b) => b.end - b.start - (a.end - a.start) || a.start - b.start)[0];
 
+const placed = (
+  entry: Entry,
+  shape: Pick<PositionedBox, 'kind' | 'layer' | 'left' | 'width'>,
+  clearMinutes: number,
+): PositionedBox => ({
+  clearHeight: clearMinutes / DAY_MINUTES,
+  height: (entry.end - entry.start) / DAY_MINUTES,
+  id: entry.id,
+  kind: shape.kind,
+  layer: shape.layer,
+  left: shape.left,
+  top: entry.start / DAY_MINUTES,
+  width: shape.width,
+});
+
 /**
  * Moves events to the rails, longest first, until every cluster's columns
  * are wide enough, nothing is left that may move, or the rails are full.
@@ -386,21 +432,6 @@ interface Laid {
   readonly column: number;
   readonly entry: Entry;
 }
-
-const placed = (
-  entry: Entry,
-  shape: Pick<PositionedBox, 'kind' | 'layer' | 'left' | 'width'>,
-  clearMinutes: number,
-): PositionedBox => ({
-  clearHeight: clearMinutes / DAY_MINUTES,
-  height: (entry.end - entry.start) / DAY_MINUTES,
-  id: entry.id,
-  kind: shape.kind,
-  layer: shape.layer,
-  left: shape.left,
-  top: entry.start / DAY_MINUTES,
-  width: shape.width,
-});
 
 /** A cluster's items in their columns, inside the `room` that starts at `left`. */
 const inColumns = (
@@ -530,6 +561,209 @@ const railsFor = (
     : { ...plan, rail: tier.rail };
 };
 
+/** A cluster as it is laid out: its blocks, in the room that starts at `from`. */
+interface Row {
+  readonly from: number;
+  readonly items: ReadonlyArray<Laid>;
+}
+
+/** Slack for comparing edges that the arithmetic left a hair apart. */
+const HAIR = 1e-9;
+
+const rightOf = (item: Laid): number => item.box.left + item.box.width;
+
+/**
+ * The entries that leave the columns for the slim one, grouped by those
+ * that run together, and the rest of the day: an entry that yields goes
+ * while one that does not runs beside it.
+ */
+const yielding = (
+  entries: ReadonlyArray<Entry>,
+): { readonly groups: ReadonlyArray<Cluster>; readonly rest: ReadonlyArray<Entry> } => {
+  const moved = new Set(
+    entries.filter(
+      (entry) => entry.yields && entries.some((other) => !other.yields && collide(other, entry)),
+    ),
+  );
+  return { groups: pack([...moved]), rest: entries.filter((entry) => !moved.has(entry)) };
+};
+
+/**
+ * Makes way in a row for a slim group that takes `taken` of the width at
+ * the right edge. A row whose blocks beside the group end short of that
+ * stays as it is. Otherwise those blocks move over, scaled into the room
+ * that is left, and with them whatever stands to their left while they
+ * run: a block that stayed there would end up under them. What stands to
+ * their right keeps its place.
+ */
+const makeWay = (row: Row, group: Span, taken: number): Row => {
+  const limit = 1 - taken;
+  const beside = row.items.filter((item) => collide(item.entry, group));
+  const reach = Math.max(0, ...beside.map(rightOf));
+  if (reach <= limit + HAIR) {
+    return row;
+  }
+  const moving = new Set(beside);
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const item of row.items) {
+      const inTheWay =
+        !moving.has(item) &&
+        [...moving].some(
+          (other) => collide(item.entry, other.entry) && rightOf(item) <= other.box.left + HAIR,
+        );
+      if (inTheWay) {
+        moving.add(item);
+        grown = true;
+      }
+    }
+  }
+  const scale = (limit - row.from) / (reach - row.from);
+  return {
+    from: row.from,
+    items: row.items.map((item) =>
+      moving.has(item)
+        ? {
+            ...item,
+            box: {
+              ...item.box,
+              left: row.from + (item.box.left - row.from) * scale,
+              width: item.box.width * scale,
+            },
+          }
+        : item,
+    ),
+  };
+};
+
+/** Whether every block that `after` moved is still wide enough for a title. */
+const keepsTitles = (
+  after: ReadonlyArray<Row>,
+  before: ReadonlyArray<Row>,
+  width: number,
+): boolean =>
+  after.every((row, index) =>
+    row.items.every(
+      (item, place) =>
+        item === before[index]?.items[place] || item.box.width * width >= MIN_COLUMN - 1e-6,
+    ),
+  );
+
+/** When the first block that runs beside `span` starts; none where only rails do. */
+const firstBeside = (rows: ReadonlyArray<Row>, span: Span): number | undefined => {
+  const starts = rows.flatMap((row) =>
+    row.items.filter((item) => collide(item.entry, span)).map((item) => item.entry.start),
+  );
+  return starts.length > 0 ? Math.min(...starts) : undefined;
+};
+
+/**
+ * A group without the room for a slim column. An event alone in its group
+ * that has `NEAR_MINUTES` to itself before a block starts beside it, or
+ * only rails beside it, lies under those blocks, from the rails on
+ * (`insetOf`), and writes its title in that time. Any other is a sliver in
+ * the room the blocks leave.
+ */
+const thin = (
+  group: Cluster,
+  rows: ReadonlyArray<Row>,
+  each: number,
+  insetOf: (span: Span) => number,
+): Array<PositionedBox> =>
+  group.items.map((item) => {
+    const { entry } = item;
+    const length = entry.end - entry.start;
+    const first = firstBeside(rows, entry);
+    if (group.columns === 1 && (first === undefined || first - entry.start >= NEAR_MINUTES)) {
+      const left = insetOf(entry);
+      const clear = Math.min(length, (first ?? entry.end) - entry.start);
+      return placed(entry, { kind: 'block', layer: 0, left, width: 1 - left }, clear);
+    }
+    const taken = each * group.columns;
+    return placed(
+      entry,
+      { kind: 'sliver', layer: 0, left: 1 - taken + item.column * each, width: each * item.span },
+      length,
+    );
+  });
+
+/** The rows with every block a layer up in those that have one lying over a box of `under`. */
+const liftedOver = (rows: ReadonlyArray<Row>, under: ReadonlyArray<Span>): ReadonlyArray<Row> =>
+  rows.map((row) =>
+    row.items.some((item) => under.some((span) => collide(item.entry, span)))
+      ? {
+          from: row.from,
+          items: row.items.map((item) => ({
+            ...item,
+            box: { ...item.box, layer: item.box.layer + 1 },
+          })),
+        }
+      : row,
+  );
+
+/**
+ * Places the slim groups in the order they start, and makes way for each
+ * (`makeWay`). A group is drawn in a slim column where the column has the
+ * room beside one title, each of its events gets `SLIM_MIN`, and no block
+ * that moves over for it is left without a title. Otherwise the blocks
+ * leave it `SLIM_THIN` an event, at most `RAIL_SHARE` of the width, and it
+ * is drawn under them or as slivers (`thin`).
+ */
+const settleSlim = (
+  groups: ReadonlyArray<Cluster>,
+  rows: ReadonlyArray<Row>,
+  width: number,
+  insetOf: (span: Span) => number,
+): { readonly boxes: Array<PositionedBox>; readonly rows: ReadonlyArray<Row> } => {
+  // In points to compare, as a share to place: a column not measured yet is endless.
+  const points = Math.max(width * SLIM_SHARE, SLIM_MIN);
+  const share = Math.max(SLIM_SHARE, SLIM_MIN / width);
+  const fits = points + MIN_COLUMN <= width;
+  const boxes: Array<PositionedBox> = [];
+  const under: Array<Span> = [];
+  let settled = rows;
+  for (const group of groups) {
+    const tried =
+      fits && points / group.columns >= SLIM_MIN
+        ? settled.map((row) => makeWay(row, group, share))
+        : undefined;
+    if (tried !== undefined && keepsTitles(tried, settled, width)) {
+      settled = tried;
+      const each = share / group.columns;
+      boxes.push(
+        ...group.items.map((item): PositionedBox => ({
+          ...placed(
+            item.entry,
+            {
+              kind: 'block',
+              layer: 0,
+              left: 1 - share + item.column * each,
+              width: each * item.span,
+            },
+            item.entry.end - item.entry.start,
+          ),
+          slim: true,
+        })),
+      );
+    } else {
+      const each = Math.min(SLIM_THIN / width, RAIL_SHARE / group.columns);
+      settled = settled.map((row) => makeWay(row, group, each * group.columns));
+      const drawn = thin(group, settled, each, insetOf);
+      boxes.push(...drawn);
+      under.push(
+        ...group.items
+          .map((item) => item.entry)
+          .filter((entry) => drawn.some((box) => box.id === entry.id && box.kind === 'block')),
+      );
+    }
+  }
+  return {
+    // Slivers before blocks, as the paint order has them.
+    boxes: boxes.sort((a, b) => Number(a.kind === 'block') - Number(b.kind === 'block')),
+    rows: liftedOver(settled, under),
+  };
+};
+
 /**
  * A rail's head, as the blocks' layout placed it. The first in its row
  * reaches back to its lane, over the line of any other rail in between;
@@ -589,8 +823,9 @@ const heldOrder = (
  * not measured yet (0) lays out as if it had all the room: plain columns.
  * `headMinutes` is how long a rail's head is: as many minutes as the lines
  * it is to hold are tall at the caller's hour height. The boxes come back
- * in paint order: rails by their start, then each layer over the last; a
- * rail's head belongs between the blocks, at its own `layer`.
+ * in paint order: rails by their start, the slim column, then each layer
+ * over the last; a rail's head belongs between the blocks, at its own
+ * `layer`.
  */
 export const layoutDayColumn = (
   boxes: ReadonlyArray<TimedBox>,
@@ -604,10 +839,12 @@ export const layoutDayColumn = (
       id: box.id,
       keepsColumn: box.keepsColumn === true,
       start: Math.max(box.startMinute, 0),
+      yields: box.yields === true,
     }))
     .filter((entry) => entry.end > 0 && entry.start < DAY_MINUTES);
   const tier = tierOf(width);
-  const { lanes, rail, rest } = railsFor(entries, width, tier);
+  const aside = yielding(entries);
+  const { lanes, rail, rest } = railsFor(aside.rest, width, tier);
   // Hermes has no toSorted: sort a copy.
   const railed = [...lanes].sort(([a, laneA], [b, laneB]) => a.start - b.start || laneA - laneB);
   const headed = tier.labelled && headMinutes > 0;
@@ -619,23 +856,35 @@ export const layoutDayColumn = (
         id: entry.id,
         keepsColumn: true,
         start: entry.start,
+        yields: false,
       },
       entry,
     ]),
   );
 
-  const laid = pack(headed ? [...rest, ...heads.keys()] : rest).flatMap((cluster) => {
+  const rows = pack(headed ? [...rest, ...heads.keys()] : rest).map((cluster): Row => {
     const inset = railInset(lanes, cluster, rail);
     const left = inset / width;
-    return cluster.columns < 2 || (width - inset) / cluster.columns >= MIN_COLUMN
-      ? inColumns(cluster, left, 1 - left, 0, (entry) => entry.end - entry.start)
-      : cascade(
-          cluster.items.map((item) => item.entry),
-          left,
-          1 - left,
-          tier.step / width,
-        );
+    return {
+      from: left,
+      items:
+        cluster.columns < 2 || (width - inset) / cluster.columns >= MIN_COLUMN
+          ? inColumns(cluster, left, 1 - left, 0, (entry) => entry.end - entry.start)
+          : cascade(
+              cluster.items.map((item) => item.entry),
+              left,
+              1 - left,
+              tier.step / width,
+            ),
+    };
   });
+  const slim = settleSlim(
+    aside.groups,
+    rows,
+    width,
+    (span) => railInset(lanes, span, rail) / width,
+  );
+  const laid = slim.rows.flatMap((row) => row.items);
   const held = heldOrder(
     railed.map(([entry]) => entry),
     headMinutes,
@@ -665,5 +914,5 @@ export const layoutDayColumn = (
     };
   });
   const blocks = laid.filter((item) => !heads.has(item.entry)).map((item) => item.box);
-  return [...rails, ...blocks.sort((a, b) => a.layer - b.layer)];
+  return [...rails, ...slim.boxes, ...blocks.sort((a, b) => a.layer - b.layer)];
 };

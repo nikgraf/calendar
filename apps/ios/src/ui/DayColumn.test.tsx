@@ -1,9 +1,11 @@
-import { dayRange, EventRecord, Temporal } from '@calendar/core';
+import { Attendee, dayRange, EventRecord, Temporal } from '@calendar/core';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 /** What a drawn event block is told. */
 interface BlockProps {
   readonly endsHere: boolean;
+  readonly kind: string;
+  readonly width: number | string;
 }
 
 vi.mock('react', async (importOriginal) => ({
@@ -41,6 +43,44 @@ const at = (day: Temporal.PlainDate, hour: number) =>
   day.toZonedDateTime({ plainTime: new Temporal.PlainTime(hour), timeZone: 'UTC' })
     .epochMilliseconds;
 
+/** The event blocks in `date`'s column, `width` points wide. */
+const blocksOf = (
+  date: Temporal.PlainDate,
+  events: ReadonlyArray<EventRecord>,
+  width: number,
+): Array<BlockProps> => {
+  const column = DayColumn({
+    colorOf: () => '#3366ff',
+    columnIndex: 0,
+    columns: { raised: { value: '' } } as never,
+    compact: false,
+    date,
+    divided: false,
+    draggingKey: null,
+    edgeScroll: {} as never,
+    events,
+    isEventReadOnly: () => false,
+    isTaskReadOnly: () => false,
+    isToday: false,
+    listColorOf: () => undefined,
+    onCommit: () => Promise.resolve(),
+    onCreateSlot: () => {},
+    onEventPress: () => {},
+    onTaskPress: () => {},
+    onToggleTask: () => {},
+    range: dayRange(date, 'UTC'),
+    secondaryZones: [],
+    shaded: false,
+    taskDrag: {} as never,
+    timedTasks: [],
+    timeZone: 'UTC',
+    width,
+  }) as unknown as { props: { children: Array<unknown> } };
+  return (column.props.children.flat() as Array<{ props: BlockProps; type: string }>)
+    .filter((child) => child?.type === 'DraggableEventBlock')
+    .map((child) => child.props);
+};
+
 /** The one event block in `date`'s column. */
 const blockOn = (date: Temporal.PlainDate, endUtc: number): BlockProps => {
   const event = EventRecord.make({
@@ -57,38 +97,49 @@ const blockOn = (date: Temporal.PlainDate, endUtc: number): BlockProps => {
     title: 'Night train',
     updatedAt: 1,
   });
-  const column = DayColumn({
-    colorOf: () => '#3366ff',
-    columnIndex: 0,
-    columns: { raised: { value: '' } } as never,
-    compact: false,
-    date,
-    divided: false,
-    draggingKey: null,
-    edgeScroll: {} as never,
-    events: [event],
-    isEventReadOnly: () => false,
-    isTaskReadOnly: () => false,
-    isToday: false,
-    listColorOf: () => undefined,
-    onCommit: () => Promise.resolve(),
-    onCreateSlot: () => {},
-    onEventPress: () => {},
-    onTaskPress: () => {},
-    onToggleTask: () => {},
-    range: dayRange(date, 'UTC'),
-    secondaryZones: [],
-    shaded: false,
-    taskDrag: {} as never,
-    timedTasks: [],
-    timeZone: 'UTC',
-    width: 300,
-  }) as unknown as { props: { children: Array<unknown> } };
-  const [block] = (
-    column.props.children.flat() as Array<{ props: BlockProps; type: string }>
-  ).filter((child) => child?.type === 'DraggableEventBlock');
-  return block!.props;
+  return blocksOf(date, [event], 300)[0]!;
 };
+
+describe('declined events that all run beside one the user attends', () => {
+  it('keeps each of them a point wide in a week column, however many share the room', () => {
+    const hour = { endUtc: at(tuesday, 10), startUtc: at(tuesday, 9) };
+    const record = (id: string, declined: boolean) =>
+      EventRecord.make({
+        accountId: 'acc',
+        ...(declined
+          ? {
+              attendees: [
+                Attendee.make({
+                  email: 'me@example.com',
+                  isSelf: true,
+                  responseStatus: 'declined',
+                }),
+              ],
+            }
+          : {}),
+        calendarId: 'cal',
+        ...hour,
+        etag: '"1"',
+        id,
+        isAllDay: false,
+        status: 'confirmed',
+        syncedAt: 1,
+        syncStatus: 'synced',
+        title: id,
+        updatedAt: 1,
+      });
+    const events = [
+      record('attended', false),
+      ...Array.from({ length: 10 }, (_, index) => record(`declined-${index}`, true)),
+    ];
+    const blocks = blocksOf(tuesday, events, 48);
+    expect(blocks).toHaveLength(11);
+    for (const block of blocks.filter((other) => other.kind === 'sliver')) {
+      expect(block.width).toBeGreaterThanOrEqual(1);
+    }
+    expect(blocks.filter((other) => other.kind === 'sliver')).toHaveLength(10);
+  });
+});
 
 describe('an event over midnight', () => {
   it('ends in the column of its last day only', () => {
