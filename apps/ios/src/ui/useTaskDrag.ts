@@ -19,7 +19,7 @@ import {
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { HOUR_HEIGHT } from './timelineLayout.ts';
+import { HOLD_DRIFT_PX, HOUR_HEIGHT } from './timelineLayout.ts';
 import type { EdgeScroll } from './useEdgeScroll.ts';
 
 /** Where a task drag started: its chip in the all-day lane, or its block in the grid. */
@@ -64,7 +64,8 @@ const TIMED_TARGET = 2;
  * finger, while indicators in the lane and the grid show where a release
  * would land. The drop is judged on the UI thread from shared geometry
  * (`dropTargetAt`), and committed on the JS thread through the same rules
- * as desktop (`dropTaskChanges`). Held near the grid's top or bottom edge,
+ * as desktop (`dropTaskChanges`): on a day on screen, and nowhere while the
+ * finger is where it was held. Held near the grid's top or bottom edge,
  * the drag scrolls the grid (`useEdgeScroll`) and re-judges its drop as the
  * grid moves under the finger.
  */
@@ -87,6 +88,10 @@ export const useTaskDrag = (layout: TaskDragLayout) => {
   const active = useSharedValue(false);
   const lastX = useSharedValue(0);
   const lastY = useSharedValue(0);
+  // Where the finger was as the hold completed, and the edge scroll's count then.
+  const heldX = useSharedValue(0);
+  const heldY = useSharedValue(0);
+  const heldTicks = useSharedValue(0);
   const {
     buffer,
     columnWidth,
@@ -103,10 +108,29 @@ export const useTaskDrag = (layout: TaskDragLayout) => {
   } = layout;
   const dayCount = strip.length;
 
+  const visibleWidth = (dayCount - 2 * buffer) * columnWidth;
+
+  /**
+   * Where a release would land. None by the place it was held, unless the
+   * grid scrolled under it: a hold let go there asked for nothing, and the
+   * finger is seldom on the task's own time. Over the hour gutter or the
+   * right edge it is the nearest day on screen, a point inside it: the next
+   * column is off screen, where the task would be out of sight.
+   */
   const targetAt = (windowX: number, windowY: number): DropTarget | null => {
     'worklet';
+    if (
+      edge.ticks.value === heldTicks.value &&
+      Math.hypot(windowX - heldX.value, windowY - heldY.value) < HOLD_DRIFT_PX
+    ) {
+      return null;
+    }
+    const x = Math.min(
+      Math.max(windowX - containerX.value, gutterWidth + 1),
+      gutterWidth + visibleWidth - 1,
+    );
     const laneBottom = laneTop.value + laneHeight;
-    return dropTargetAt(windowX - containerX.value, windowY - containerY.value, {
+    return dropTargetAt(x, windowY - containerY.value, {
       columnWidth,
       dayCount,
       grid: { bottom: containerHeight.value, top: laneBottom },
@@ -146,6 +170,9 @@ export const useTaskDrag = (layout: TaskDragLayout) => {
   const lift = (windowX: number, windowY: number) => {
     'worklet';
     active.value = true;
+    heldX.value = windowX;
+    heldY.value = windowY;
+    heldTicks.value = edge.ticks.value;
     ghostOpacity.value = withTiming(1, { duration: 120 });
     edge.begin();
     edge.follow(windowY);
