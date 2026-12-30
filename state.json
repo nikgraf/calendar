@@ -1885,16 +1885,7 @@
     613,
     614
   ],
-  "running": {
-    "081": {
-      "files": [
-        "apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx",
-        "apps/ios/src/ui/settingsCode/CodeScanner.tsx",
-        "apps/ios/src/ui/settingsCode/CodePasteField.tsx"
-      ],
-      "since": "2026-12-30T05:51:23.823Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
