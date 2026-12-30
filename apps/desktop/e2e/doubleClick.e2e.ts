@@ -296,3 +296,61 @@ describe('A double click in the calendar', () => {
     );
   });
 });
+
+describe('A double click on a list of to-dos', () => {
+  let app: App;
+  beforeAll(async () => {
+    app = await launchApp(
+      {
+        ...seed,
+        events: [],
+        tasks: [1, 2, 3].map((n) =>
+          task(`late-${String(n)}`, `Late ${String(n)}`, today.subtract({ days: n })),
+        ),
+      },
+      { env: { TZ }, window: { height: 900, width: 1440 } },
+    );
+    await app.cdp.reducedMotion('reduce');
+  }, 60_000);
+  afterAll(async () => {
+    await app?.stop();
+  });
+  afterEach(async (context) => {
+    if (context.task.result?.state === 'fail') {
+      await app?.dump(context.task.name);
+    }
+  });
+
+  const again = async (selector: string) => {
+    const { x, y } = await app.cdp.locate(selector);
+    await app.cdp.mouse('mousePressed', x, y, 2);
+    await app.cdp.mouse('mouseReleased', x, y, 2);
+  };
+
+  it('leaves the folded list open when the second click lands on a row', async () => {
+    const { cdp } = app;
+    const list = '[data-testid="all-day-fold-list-overdue"]';
+    await cdp.clickTestId('all-day-fold-overdue');
+    await cdp.waitUntil(($, open: string) => $.has(open), list);
+    const box = await cdp.locate(`${list} [aria-label="Mark done: Late 1"]`);
+    await cdp.click(box.x, box.y);
+    await cdp.waitUntil(($, done: string) => $.has(done), `${list} [aria-label="Reopen: Late 1"]`);
+    await again(`${list} [data-testid="fold-task-late-1"] [data-row-title]`);
+    await cdp.waitUntilRendered(() => true);
+    expect(
+      await cdp.evaluate(($, open: string) => [$.has(open), $.has('[data-testid="editor"]')], list),
+    ).toEqual([true, false]);
+    await cdp.pressEscape();
+    await cdp.waitUntil(($, open: string) => !$.has(open), list);
+  });
+
+  it('counts the second click in the task list when the first only brought the window forward', async () => {
+    const { cdp } = app;
+    await cdp.showRail();
+    const row = await cdp.locate('[data-testid="panel-task-late-2"] [data-row-title]');
+    await cdp.evaluate(() => void window.dispatchEvent(new Event('blur')));
+    await cdp.mouse('mousePressed', row.x, row.y, 2);
+    await cdp.mouse('mouseReleased', row.x, row.y, 2);
+    await cdp.waitUntil(($) => $.has('[data-testid="panel"]'));
+  });
+});

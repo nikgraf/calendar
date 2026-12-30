@@ -20,7 +20,7 @@ import {
   taskDropAt,
 } from '@calendar/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { firstClick } from '../../ui/firstClick.ts';
+import { isRepeatedClick } from '../../ui/firstClick.ts';
 import { TaskCheck } from '../TaskCheck.tsx';
 import type { useEventDrag } from '../useEventDrag.ts';
 
@@ -255,7 +255,7 @@ export function TaskInbox({
         // that came up there. A pointer event has no click count; this one,
         // sent right after the press, has.
         onMouseDown={(event) => {
-          if (event.detail > 1) {
+          if (isRepeatedClick(event)) {
             pressRef.current = null;
             drag.abandon();
           }
@@ -287,7 +287,11 @@ export function TaskInbox({
           disabled={readOnly}
           listColor={listColorOf(task)}
           // Ticked off, a row goes and the next one comes up under the pointer.
-          onClick={firstClick(() => toggle(task))}
+          onClick={(click) => {
+            if (!isRepeatedClick(click)) {
+              toggle(task);
+            }
+          }}
           onPointerDown={(event) => event.stopPropagation()}
           overdue={late}
           size="row"

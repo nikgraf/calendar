@@ -458,8 +458,7 @@ These choices still shape Maytide. For how they work, see the
   screen-sharing pause, a time zone's Remove), since it acted unread. Rejected:
   ending a drawing at every page change, as a week can move on and still show its
   day; turning the buttons off, as the next still comes up under the click. Open:
-  a double click on the only conflict, the screenshot hint or a color swatch acts
-  on what is behind.
+  a double click on a color swatch acts on what is behind.
 - **A double click in the Mac's calendar acts once** (2026-12-30, #622). The
   panel a click opens narrows the days, a ticked to-do moves down and a day of
   the month opens, so the second click opened, ticked or made whatever came up

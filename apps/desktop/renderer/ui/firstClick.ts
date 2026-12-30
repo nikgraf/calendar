@@ -28,8 +28,8 @@ export const isRepeatedClick = ({ detail }: Pick<MouseEvent, 'detail'>): boolean
  * A click handler that ignores the second click of a double click: for a
  * button whose first click can bring another one under the pointer, which
  * the second would press unread. A key press counts as a first click. The
- * second click on a window behind another app does not: these buttons
- * approve and discard, and take a click of their own.
+ * second click on a window behind another app does not: some of these
+ * buttons approve or discard, and take a click of their own.
  */
 export const firstClick =
   (run: () => void) =>
