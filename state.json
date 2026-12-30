@@ -2039,16 +2039,7 @@
     620,
     622
   ],
-  "running": {
-    "091": {
-      "files": [
-        "apps/desktop/renderer/calendar/AllDayLane.tsx",
-        "apps/desktop/renderer/calendar/TimedEventBlock.tsx",
-        "apps/desktop/renderer/calendar/MonthView.tsx"
-      ],
-      "since": "2026-12-30T13:51:26.694Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
