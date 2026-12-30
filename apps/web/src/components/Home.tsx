@@ -5,6 +5,7 @@ import { BirthdayDemo } from './BirthdayDemo.tsx';
 import { DownloadActions } from './DownloadActions.tsx';
 import { HeroShots } from './HeroShots.tsx';
 import { AppleIcon, CakeIcon, CloudOffIcon, GlobeIcon, GoogleIcon, LayersIcon } from './icons.tsx';
+import { LanguageList } from './LanguageList.tsx';
 import { Sources } from './Sources.tsx';
 import { ThemePicture } from './ThemePicture.tsx';
 import { releases } from '../links.ts';
@@ -197,6 +198,7 @@ export function HomePage() {
               <dd className="m-0 text-lg font-medium">„Morgen um 15 Uhr Kaffee mit Anna“</dd>
             </div>
           </dl>
+          <LanguageList />
         </div>
       </section>
 

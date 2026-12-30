@@ -82,6 +82,32 @@ describe('built website', () => {
     expect(languages).toMatch(/lang="de">.*?Kaffee mit Anna/s);
   });
 
+  it('lists the Assistant languages and identifies the subset covered by the speech models', () => {
+    const section = home.split('id="languages"')[1]?.split('</section>')[0] ?? '';
+    const list = section.split('<details')[1]?.split('</details>')[0] ?? '';
+    expect(list).toMatch(/<summary[^>]*>All 201 languages and dialects<\/summary>/);
+    expect(list).toContain('Settings › Dictation › Language');
+    const speech = list.match(/<p[^>]*>(Arabic, [^<]+)<\/p>/)?.[1]?.split(', ') ?? [];
+    expect(new Set(speech).size).toBe(30);
+    expect(speech).toEqual(
+      expect.arrayContaining(['Arabic', 'English', 'German', 'Maltese', 'Vietnamese']),
+    );
+
+    const groups = [...list.matchAll(/<dd[^>]*>([^<]+)<\/dd>/g)]
+      .map((match) => match[1])
+      .join(', ');
+    // Count each Arabic and Chinese variety, then compare the speech models by language.
+    expect(groups.split(', ')).toHaveLength(201);
+    const names = groups.replaceAll(/ \([^)]+\)/g, '').split(', ');
+    expect(names).toHaveLength(188);
+    expect(names).toEqual([...new Set(names)].toSorted((a, b) => a.localeCompare(b, 'en')));
+    expect(names).toEqual(
+      expect.arrayContaining([...speech, 'Afrikaans', 'Hindi', 'Norwegian Nynorsk', 'Zulu']),
+    );
+    expect(list).toContain('Cantonese');
+    expect(list).toContain('Ta’izzi-Adeni');
+  });
+
   it('offers every platform its own download group', () => {
     for (const platform of ['mac', 'ios', 'windows', 'linux', 'android']) {
       expect(home).toContain(`data-for="${platform}"`);
