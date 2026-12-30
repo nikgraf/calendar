@@ -1,6 +1,6 @@
 # Hook checks
 
-**184 of 191 files with React state are checked at their current version.** Updated 2026-12-30 12:52 UTC.
+**185 of 191 files with React state are checked at their current version.** Updated 2026-12-30 12:54 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -35,9 +35,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `CalendarApp.tsx`: Change a to-do, click its own row, press Save, then Discard Changes before the editor closes. It reopens with its old values, and moving it to another list from there writes them back. The fix is new state that hides the question once a save starts. ([report](reports/069.md))
 - `CalendarApp.tsx`: Click a reminder in Notification Center, then another reminder or an event on the grid before the first one is found: the first one can open over the second. Nothing is lost, an editor with changes asks first. The fix is to drop an answer once something else was opened. ([report](reports/069.md))
 - `CalendarApp.tsx`: Leave a birthday's dialog open and click a reminder: its event opens behind the dialog, and shows once that is closed. The fix is one line that closes the dialog, as a paste's dialog already does. ([report](reports/069.md))
-- `MonthGrid.tsx`: Start the app in the month view on one of a month's last days with an invitation waiting. The list is placed for today first and the invitation card arrives after it, so on most iPhones today's week can end up mostly below the edge until a small scroll or Today. The fix would place the list again when its height changes before anyone has scrolled. ([report](reports/007.md))
-- `MonthGrid.tsx`: Press the next arrow and the previous one (or Today) almost at once, before the list has begun to move. The second press is lost and the view ends on the next month; pressing again helps. The fix is to not take the list for being there already while a scroll is on its way, and it also has to cover iOS ignoring a scroll to where the list still is. ([report](reports/007.md))
-- `MonthGrid.tsx`: Flick the month and tap Show day on the invitation card while the list still coasts, for a day already on screen. The list coasts on, and if it reaches another month the shown day is lost; tapping again helps. The fix is to stop the list on its week when the day is on screen. ([report](reports/007.md))
+- `MonthGrid.tsx`: Start the app in the month view on one of a month's last days with an invitation waiting. The list is placed for today first and the invitation card arrives after it, so on most iPhones today's week can end up mostly below the edge until a small scroll or Today. The fix would place the list again when its height changes before anyone has scrolled. ([report](reports/088.md))
+- `MonthGrid.tsx`: Press the next arrow and the previous one (or Today) almost at once, before the list has begun to move. The second press is lost and the view ends on the next month; pressing again helps. The fix is to not take the list for being there already while a scroll is on its way, and it also has to cover iOS ignoring a scroll to where the list still is. ([report](reports/088.md))
+- `MonthGrid.tsx`: Flick the month and tap Show day on the invitation card while the list still coasts, for a day already on screen. The list coasts on, and if it reaches another month the shown day is lost; tapping again helps. The fix is to stop the list on its week when the day is on screen. ([report](reports/088.md))
 - `AskScreen.tsx`: In the Ask lesson, with a short screen or the keyboard up, Skip or opening the row takes the banner away and the answer's first line can end up under the header. A small scroll shows it. The fix is to follow the answer's new place when the layout moves it. ([report](reports/010.md))
 - `AskScreen.tsx`: Ask a follow-up, go to the Calendar tab and open the Ask lesson before the answer is in: once the lesson is answered, the old question shows as "Looking…" until its own answer comes. Nothing is lost. The fix is to tell the bar that its question was let go of. ([report](reports/010.md))
 - `EventEditSheet.tsx`: Someone makes a shared calendar read-only for you while its event is open on the Assistant: the form that replaces it is invisible, and a microphone that was on has no stop button. Cancel and opening the event again helps. A fix would move the switch to the form and end the dictation when the Assistant goes. ([report](reports/071.md))
@@ -128,7 +128,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `tasks.tsx`: Left open, elsewhere: in the all-day lane and the month view, a day's only late or undated task moves below the others when ticked, so a double tap can tick a second one. Read in the code, not tried. Unticking helps. The fix is the same guard on those checkboxes and titles. ([report](reports/085.md))
 - `useTaskDrag.ts`: A second finger that taps another task during a drag hides the drag's ghost and stops the scrolling at the edge; the first drag still lands. The fix is for each pan to track whether the drag is its own, as useLaneDraft does. ([report](reports/087.md))
 
-## Checked (184)
+## Checked (185)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -138,6 +138,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
 | `apps/desktop/renderer/calendar/CalendarApp.tsx` | checked by its PR | | | [#616](https://github.com/nikgraf/calendar/pull/616) |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `2a8373f6` | [#547](https://github.com/nikgraf/calendar/pull/547) |
+| `apps/ios/src/ui/MonthGrid.tsx` | [rare bug](reports/088.md) | 2026-12-30 | `8f3110d5` |  |
 | `apps/desktop/renderer/calendar/useWheelPan.ts` | fixed | 2026-12-24 | `2d97e5b9` | [#530](https://github.com/nikgraf/calendar/pull/530) |
 | `packages/app-state/src/hooks.ts` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
 | `apps/desktop/renderer/onboarding/SetupDialog.tsx` | checked by its PR | | | [#587](https://github.com/nikgraf/calendar/pull/587) |
@@ -317,11 +318,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (7), riskiest first
+## Still to check (6), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/MonthGrid.tsx` | 69 | changed since 2026-12-26 |
 | `apps/desktop/renderer/calendar/WeekView.tsx` | 36 | changed since 2026-12-27 |
 | `apps/ios/src/ui/DraggableEventBlock.tsx` | 16 | changed since 2026-12-29 |
 | `apps/desktop/renderer/calendar/AllDayLane.tsx` | 13 | changed since 2026-12-29 |
