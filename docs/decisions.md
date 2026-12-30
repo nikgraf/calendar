@@ -98,6 +98,12 @@ These choices still shape Maytide. For how they work, see the
   alone, as #514 and #518 fixed bugs in lines no pattern spots. Nik waives a
   mechanical edit with `skip-hook-check`. Open: after about five PRs, whether
   it finds what the reviews miss.
+- **Check the order of events outside React** (2026-12-30, #621).
+  Try TLA-ts before review on five applicable PRs. A clock correction
+  exposed a missed refresh when we replayed a short sequence against the
+  real function. Keep the existing hook check and use scratch models
+  to avoid stale copies in CI. Compare confirmed bugs, missed cases
+  and time spent before deciding whether to require the check.
 - **Guards as lint rules** (2026-12-20, #491, #493, #497). A guard a built-in
   Oxlint rule can state lives in `vite.config.ts` with its reason: the array
   methods Hermes lacks, Effect's migration runner, and failure text through

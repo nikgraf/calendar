@@ -73,10 +73,17 @@ prints the path.
    decides.
 5. Before the next round, run `SELF-CHECK.md` again on the fix commit
    alone: a fix brings in the next round's bug often enough, and the same
-   bug often sits in a sibling path.
+   bug often sits in a sibling path. If the fix introduces or changes
+   an order-dependent protocol outside React, run [verify-protocol](../verify-protocol/SKILL.md)
+   on the new commit, including any changed caller assumptions. Do this
+   for the last round's fixes too.
 6. Next round on the new `HEAD`. Stop that reviewer after a round that
    led to no fix (nothing found, nothing that holds, or nothing worth
    fixing: the code is the one it just read), or after its second.
+
+After both reviewers, compare their findings with any protocol check.
+Record what escaped the model and why under **Protocol review** in the
+PR body. Keep the reviewers' own numbered findings in their sections.
 
 ## Weighing a finding
 

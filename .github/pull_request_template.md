@@ -89,6 +89,19 @@ code that changes later is checked again. A PR without React code drops the
 section.
 -->
 
+<!--
+For the five-PR pilot, add the following section when event order matters
+outside React. See .agents/skills/verify-protocol/SKILL.md. Keep any
+applicable Hook check above it.
+
+## Protocol check
+
+- **Scope** — files, commit, guarantee and assumptions.
+- **Evidence** — version, bounds, states, broken controls, replay, gaps and verdict.
+- **Impact** — confirmed bugs, severity, fixes, tests, false alarms and minutes spent.
+- **Protocol review** — what Opus and Codex found in this code that the model missed.
+-->
+
 ## After review (Claude Opus 5.5, xhigh)
 
 **Round 1** found …
