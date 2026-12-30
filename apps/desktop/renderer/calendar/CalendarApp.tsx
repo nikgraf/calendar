@@ -972,6 +972,7 @@ function CalendarBody({
             accounts={accounts}
             calendars={calendars}
             focused={focused}
+            jump={jump.count}
             onManageAccounts={() => void window.calendarBridge.openSettings('accounts')}
             onOpenLesson={openLesson}
             onOpenSetup={requestSetup}

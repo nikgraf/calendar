@@ -8,22 +8,31 @@ const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 /**
  * The sidebar's month at a glance: the days the main view shows are
  * highlighted (a rolled week crosses two rows), today filled, and a day
- * click picks it. Keyed by the focused month in the sidebar, so it follows
- * navigation but can be browsed away in between.
+ * click picks it. It can be browsed away from the focused month until the
+ * calendar is sent somewhere (`jump`: Today, the arrows) or enters another
+ * month (the sidebar keys it by the focused one).
  */
 export function MiniMonth({
   focused,
+  jump,
   onPick,
   today,
   visible,
 }: {
   focused: Temporal.PlainDate;
+  /** How often the calendar was sent to a day (`MonthJump.count`). */
+  jump: number;
   onPick: (date: Temporal.PlainDate) => void;
   today: Temporal.PlainDate;
   /** The main view's first and last day; null highlights nothing (the month view). */
   visible: { readonly end: Temporal.PlainDate; readonly start: Temporal.PlainDate } | null;
 }) {
-  const [shown, setShown] = useState(() => Temporal.PlainYearMonth.from(focused));
+  // The month browsed to, until the next jump.
+  const [browsed, setBrowsed] = useState<{
+    readonly jump: number;
+    readonly month: Temporal.PlainYearMonth;
+  } | null>(null);
+  const shown = browsed?.jump === jump ? browsed.month : Temporal.PlainYearMonth.from(focused);
   const weeks = buildMonthGrid(shown, today);
   return (
     <div className="flex flex-col gap-1.5 px-3.5 pt-2 pb-3">
@@ -37,14 +46,14 @@ export function MiniMonth({
         <span className="flex">
           <IconButton
             label="Previous month"
-            onClick={() => setShown(shown.subtract({ months: 1 }))}
+            onClick={() => setBrowsed({ jump, month: shown.subtract({ months: 1 }) })}
             size="sm"
           >
             <ChevronLeftIcon size={14} />
           </IconButton>
           <IconButton
             label="Next month"
-            onClick={() => setShown(shown.add({ months: 1 }))}
+            onClick={() => setBrowsed({ jump, month: shown.add({ months: 1 }) })}
             size="sm"
           >
             <ChevronRightIcon size={14} />

@@ -1,5 +1,5 @@
 import {
-  errorMessage,
+  useAction,
   useBackendMutations,
   useGuardedMutations,
   useTaskLists,
@@ -22,7 +22,46 @@ import { CONTROL_CLASS } from '../../ui/buttonStyles.ts';
  * A connect action under the lists: a button at the row-action size whose
  * label may wrap, since the sidebar is narrower than the longest one.
  */
-const connectButton = `mx-2 mt-1 block rounded-md px-2 py-1 text-left text-xs font-medium text-ink ${CONTROL_CLASS}`;
+const connectButton = `mx-2 mt-1 block rounded-md px-2 py-1 text-left text-xs font-medium text-ink disabled:opacity-50 ${CONTROL_CLASS}`;
+
+/**
+ * Connect Apple Calendar or Apple Reminders, shown while it is not
+ * connected, with why the last try did not work under it. Each has its own
+ * message: trying one takes nothing away from the other, and connected,
+ * from here or from Settings, it goes with its button.
+ */
+function ConnectApple({ what }: { readonly what: 'calendar' | 'reminders' }) {
+  // Raw, not guarded: a refused grant resolves (granted: false) rather than
+  // rejecting, and the user needs to hear about it.
+  const { connectAppleCalendar, connectReminders } = useBackendMutations();
+  const ask = useAction();
+  const connect = () =>
+    ask.run(async () => {
+      const { granted } = await (what === 'calendar' ? connectAppleCalendar : connectReminders)(
+        undefined,
+      );
+      if (!granted) {
+        throw new Error(
+          what === 'calendar'
+            ? 'Calendar access was not granted — allow it in System Settings › Privacy & Security › Calendars.'
+            : 'Reminders access was not granted — allow it in System Settings › Privacy & Security › Reminders.',
+        );
+      }
+    });
+  return (
+    <>
+      <button
+        className={connectButton}
+        disabled={ask.busy}
+        onClick={() => void connect()}
+        type="button"
+      >
+        Connect Apple {what === 'calendar' ? 'Calendar' : 'Reminders'}
+      </button>
+      {ask.error === null ? null : <p className="px-2 py-1 text-xs text-warning">{ask.error}</p>}
+    </>
+  );
+}
 
 /**
  * The sidebar's calendars and task lists, per account (Apple calendars
@@ -40,31 +79,9 @@ export function CalendarList({
   calendars: ReadonlyArray<CalendarInfo>;
 }) {
   const { addAccount, setCalendarVisible, setTaskListVisible } = useGuardedMutations();
-  // Raw, not guarded: a refused grant resolves (granted: false) rather than
-  // rejecting, and the user needs to hear about it.
-  const { connectAppleCalendar, connectReminders } = useBackendMutations();
-  const [connectNote, setConnectNote] = useState<string | null>(null);
   const [menu, setMenu] = useState<CalendarMenuAt | null>(null);
   const [dialog, setDialog] = useState<CalendarDialogRequest | null>(null);
   const taskLists = useTaskLists();
-
-  const connect = async (what: 'calendar' | 'reminders') => {
-    setConnectNote(null);
-    try {
-      const result = await (what === 'calendar' ? connectAppleCalendar : connectReminders)(
-        undefined,
-      );
-      if (!result.granted) {
-        setConnectNote(
-          what === 'calendar'
-            ? 'Calendar access was not granted — allow it in System Settings › Privacy & Security › Calendars.'
-            : 'Reminders access was not granted — allow it in System Settings › Privacy & Security › Reminders.',
-        );
-      }
-    } catch (error) {
-      setConnectNote(errorMessage(error));
-    }
-  };
 
   const toggle = (calendar: CalendarInfo) =>
     void setCalendarVisible({
@@ -219,17 +236,8 @@ export function CalendarList({
       {accounts.length === 0 ? (
         <p className="px-2 py-4 text-sm text-ink-secondary">No accounts connected.</p>
       ) : null}
-      {accounts.some(isAppleCalendarAccount) ? null : (
-        <button className={connectButton} onClick={() => void connect('calendar')} type="button">
-          Connect Apple Calendar
-        </button>
-      )}
-      {accounts.some(isAppleRemindersAccount) ? null : (
-        <button className={connectButton} onClick={() => void connect('reminders')} type="button">
-          Connect Apple Reminders
-        </button>
-      )}
-      {connectNote ? <p className="px-2 py-1 text-xs text-warning">{connectNote}</p> : null}
+      {accounts.some(isAppleCalendarAccount) ? null : <ConnectApple what="calendar" />}
+      {accounts.some(isAppleRemindersAccount) ? null : <ConnectApple what="reminders" />}
       <CalendarMenu
         at={menu}
         offerNew={menu !== null && canMakeIn(menu.calendar.accountId)}
