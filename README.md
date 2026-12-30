@@ -1,6 +1,6 @@
 # Hook checks
 
-**191 of 191 files with React state are checked at their current version.** Updated 2026-12-30 18:51 UTC.
+**191 of 191 files with React state are checked at their current version.** Updated 2026-12-30 19:51 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,8 +10,7 @@ Nothing.
 
 ## Pull requests waiting for you
 
-- [#622](https://github.com/nikgraf/calendar/pull/622) A double click in the Mac's calendar acts once (draft)
-- [#620](https://github.com/nikgraf/calendar/pull/620) Tab leaves the Mac's all-day events on their days (draft)
+None.
 
 ## Rare bugs and open questions, your call
 
@@ -140,7 +139,7 @@ Nothing.
 | --- | --- | --- | --- | --- |
 | `packages/app-state/src/threadEditor.ts` | checked by its PR | | | [#606](https://github.com/nikgraf/calendar/pull/606) |
 | `apps/ios/src/ui/EditorHost.tsx` | checked by its PR | | | [#606](https://github.com/nikgraf/calendar/pull/606) |
-| `apps/desktop/renderer/calendar/useEventDrag.ts` | checked by its PR | | | [#612](https://github.com/nikgraf/calendar/pull/612) |
+| `apps/desktop/renderer/calendar/useEventDrag.ts` | checked by its PR | | | [#622](https://github.com/nikgraf/calendar/pull/622) |
 | `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#606](https://github.com/nikgraf/calendar/pull/606) |
 | `apps/desktop/renderer/calendar/CalendarApp.tsx` | checked by its PR | | | [#616](https://github.com/nikgraf/calendar/pull/616) |
 | `apps/desktop/renderer/calendar/useMonthScroll.ts` | [fixed](reports/006.md) | 2026-12-26 | `2a8373f6` | [#547](https://github.com/nikgraf/calendar/pull/547) |
@@ -161,8 +160,8 @@ Nothing.
 | `apps/desktop/renderer/BirthdayReminderList.tsx` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
 | `apps/ios/src/ui/DayTimeline.tsx` | [fixed](reports/016.md) | 2026-12-26 | `473e814d` | [#556](https://github.com/nikgraf/calendar/pull/556) |
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | checked by its PR | | | [#613](https://github.com/nikgraf/calendar/pull/613) |
-| `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | checked by its PR | | | [#617](https://github.com/nikgraf/calendar/pull/617) |
-| `apps/desktop/renderer/calendar/WeekView.tsx` | [fixed](reports/089.md) | 2026-12-30 | `29300dd4` | [#620](https://github.com/nikgraf/calendar/pull/620) |
+| `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | checked by its PR | | | [#622](https://github.com/nikgraf/calendar/pull/622) |
+| `apps/desktop/renderer/calendar/WeekView.tsx` | checked by its PR | | | [#622](https://github.com/nikgraf/calendar/pull/622) |
 | `apps/desktop/renderer/agents/AgentsSection.tsx` | checked by its PR | | | [#596](https://github.com/nikgraf/calendar/pull/596) |
 | `apps/desktop/renderer/MirrorsSection.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -180,8 +179,10 @@ Nothing.
 | `apps/ios/src/ui/settings/MirrorEditSheet.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/ios/src/ui/settings/ModelChoiceSection.tsx` | [fixed](reports/043.md) | 2026-12-28 | `62be3293` | [#580](https://github.com/nikgraf/calendar/pull/580) |
 | `packages/app-state/src/askThread.ts` | fixed | 2026-12-23 | `58aa0c63` | [#518](https://github.com/nikgraf/calendar/pull/518) |
+| `apps/desktop/renderer/calendar/useLaneDrag.ts` | checked by its PR | | | [#622](https://github.com/nikgraf/calendar/pull/622) |
 | `apps/ios/src/modelChoice.ts` | [rare bug](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
+| `apps/desktop/renderer/calendar/TaskFoldPopover.tsx` | checked by its PR | | | [#622](https://github.com/nikgraf/calendar/pull/622) |
 | `apps/desktop/renderer/DictationSection.tsx` | [rare bug](reports/074.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/CalendarScreen.tsx` | [fixed](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
 | `apps/desktop/renderer/calendars/CalendarDialogs.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
@@ -191,11 +192,9 @@ Nothing.
 | `apps/ios/src/ui/settingsCode/useCodeReader.ts` | fixed | 2026-12-24 | `1b2ce902` | [#523](https://github.com/nikgraf/calendar/pull/523) |
 | `packages/app-state/src/loaded.ts` | [correct](reports/047.md) | 2026-12-28 | `cceb4c09` |  |
 | `apps/desktop/renderer/calendar/assistant/MicButton.tsx` | [fixed](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
-| `apps/desktop/renderer/calendar/TaskFoldPopover.tsx` | [rare bug](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `packages/app-state/src/quickAddModel.ts` | checked by its PR | | | [#541](https://github.com/nikgraf/calendar/pull/541) |
 | `apps/ios/src/ui/assistant/AssistantView.tsx` | [fixed](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
 | `apps/ios/src/ui/TaskCheck.tsx` | [fixed](reports/054.md) | 2026-12-29 | `2b9d37c3` | [#593](https://github.com/nikgraf/calendar/pull/593) |
-| `apps/desktop/renderer/calendar/useLaneDrag.ts` | [correct](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/desktop/renderer/ContactsSection.tsx` | checked by its PR | | | [#587](https://github.com/nikgraf/calendar/pull/587) |
 | `apps/ios/src/ui/RouteFade.tsx` | [correct](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
 | `apps/ios/src/ui/SearchScreen.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
@@ -218,7 +217,7 @@ Nothing.
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/desktop/renderer/ai/parakeetModel.ts` | checked by its PR | | | [#594](https://github.com/nikgraf/calendar/pull/594) |
 | `apps/desktop/renderer/AssistantSessionsSection.tsx` | [rare bug](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
-| `apps/desktop/renderer/calendar/AllDayLane.tsx` | [fixed](reports/091.md) | 2026-12-30 | `4831fde1` | [#622](https://github.com/nikgraf/calendar/pull/622) |
+| `apps/desktop/renderer/calendar/AllDayLane.tsx` | checked by its PR | | | [#620](https://github.com/nikgraf/calendar/pull/620) |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/AppleCalendarSection.tsx` | [fixed](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
 | `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | [fixed](reports/091.md) | 2026-12-30 | `4831fde1` | [#622](https://github.com/nikgraf/calendar/pull/622) |
