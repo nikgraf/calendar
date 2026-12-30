@@ -1,6 +1,6 @@
 # Hook checks
 
-**169 of 192 files with React state are checked at their current version.** Updated 2026-12-30 05:51 UTC.
+**177 of 192 files with React state are checked at their current version.** Updated 2026-12-30 06:03 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -122,8 +122,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `LessonBanner.tsx`: In the Create lesson, after the phrases model's download failed and with the speech model never asked for, a double tap on Try Again can also press Download Speech Model, which comes up partly in the same place: 712 MB are then fetched, over Wi-Fi only. Turning the speech model off in Settings › Dictation stops it. The fix is to ignore a tap in that button's first half second, as #604 does for mobile data. ([report](reports/067.md))
 - `calendarNavigation.ts`: iPhone, week view, on another week than today's: swipe and press Today within about 0.2 s, while the swipe still settles. The calendar can go back to the week swiped to, and "+" then starts on a day that is not on screen. Pressing Today again helps. The fix is to keep the focused day and the week's first day in one state, and to drop a swipe's late page change, as noted for DayTimeline.tsx. ([report](reports/075.md))
 - `Copyable.tsx`: Press Copy again while it says Copied, and the word goes away two seconds after the first press; if the text changes meanwhile, Copied stands over a text that was not copied. Nothing is lost. The fix is one timer that starts over, and a Copied that remembers its text. ([report](reports/077.md))
+- `GroupedList.tsx`: Open the app offline with no kept copy of the account's photo: the account button shows the initial until the app is started again, also once online. Nothing else is affected. The fix is to try the photo again when the app comes back to the front. ([report](reports/080.md))
+- `BirthdayDetail.tsx`: Leave a birthday's sheet open past midnight: its countdown ("In 3 days") can stay at yesterday's number until it is opened again. The fix is one line, the app's current day (`useToday`), as on the Mac. ([report](reports/080.md))
 
-## Checked (169)
+## Checked (177)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -240,6 +242,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/ui/useFlash.ts` | [fixed](reports/077.md) | 2026-12-30 | `d89d443e` | [#613](https://github.com/nikgraf/calendar/pull/613) |
 | `apps/ios/app/_layout.tsx` | [correct](reports/078.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/assistant/MicHalo.tsx` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |
+| `apps/ios/src/ui/CaptureBanner.tsx` | [correct](reports/080.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/EventDetailSheet.tsx` | checked by its PR | | | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
@@ -250,6 +253,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/TimeZonesSection.tsx` | checked by its PR | | | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/ios/src/ui/assistant/SwitchCapsule.tsx` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/assistant/useKeyboardInset.ts` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |
+| `apps/ios/src/ui/GroupedList.tsx` | [rare bug](reports/080.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/settings/PrPreviewPage.tsx` | [correct](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/TimeZonePickerSheet.tsx` | [correct](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/TimeZonesPage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
@@ -269,6 +273,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `apps/ios/src/onboarding.ts` | [nothing to model](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/assistant/TuckAway.tsx` | [rare bug](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
+| `apps/ios/src/ui/BirthdayDetail.tsx` | [rare bug](reports/080.md) | 2026-12-30 | `fe32306b` |  |
+| `apps/ios/src/ui/FlashView.tsx` | [correct](reports/080.md) | 2026-12-30 | `fe32306b` |  |
+| `apps/ios/src/ui/InviteeField.tsx` | [correct](reports/080.md) | 2026-12-30 | `fe32306b` |  |
+| `apps/ios/src/ui/LoadingOrb.tsx` | [nothing to model](reports/080.md) | 2026-12-30 | `fe32306b` |  |
+| `apps/ios/src/ui/searchHandoff.ts` | [correct](reports/080.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/settings/AdvancedPage.tsx` | [rare bug](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/settings/BirthdayPersonPage.tsx` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
 | `apps/ios/src/ui/setup/SetupWelcome.tsx` | checked by its PR | | | [#566](https://github.com/nikgraf/calendar/pull/566) |
@@ -279,6 +288,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/GoogleRequestsSection.tsx` | checked by its PR | | | [#591](https://github.com/nikgraf/calendar/pull/591) |
 | `apps/desktop/renderer/ui/LoadFailed.tsx` | [nothing to model](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
 | `apps/ios/src/ui/settings/GoogleRequestsSection.tsx` | checked by its PR | | | [#591](https://github.com/nikgraf/calendar/pull/591) |
+| `apps/ios/src/ui/StartupFailure.tsx` | [correct](reports/080.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/desktop/renderer/calendar/sidebar/unsyncedList.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/TimeZonePicker.tsx` | [fixed](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/ios/src/ui/assistant/QuestionCard.tsx` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |
@@ -297,24 +307,16 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (23), riskiest first
+## Still to check (15), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/CaptureBanner.tsx` | 8 |  |
 | `apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx` | 8 |  |
 | `apps/ios/src/ui/setup/SetupContext.tsx` | 8 | changed since 2026-12-28 |
 | `apps/ios/src/ui/settingsCode/CodeScanner.tsx` | 7 |  |
 | `apps/desktop/renderer/calendar/sidebar/CalendarList.tsx` | 6 |  |
-| `apps/ios/src/ui/GroupedList.tsx` | 5 |  |
-| `apps/ios/src/ui/BirthdayDetail.tsx` | 4 |  |
-| `apps/ios/src/ui/FlashView.tsx` | 4 |  |
 | `apps/ios/src/ui/invitation/invitationRequests.ts` | 4 |  |
-| `apps/ios/src/ui/InviteeField.tsx` | 4 |  |
-| `apps/ios/src/ui/LoadingOrb.tsx` | 4 |  |
-| `apps/ios/src/ui/searchHandoff.ts` | 4 |  |
 | `apps/desktop/renderer/calendar/sidebar/UpdateCard.tsx` | 3 |  |
-| `apps/ios/src/ui/StartupFailure.tsx` | 3 |  |
 | `apps/ios/src/ui/settingsCode/CodePasteField.tsx` | 2 |  |
 | `apps/desktop/renderer/calendar/sidebar/GettingStartedCard.tsx` | 1 |  |
 | `apps/desktop/renderer/calendar/sidebar/MiniMonth.tsx` | 1 |  |

@@ -1715,6 +1715,84 @@
       "job": "079",
       "report": "reports/079.md",
       "verdict": "correct"
+    },
+    "apps/ios/src/ui/CaptureBanner.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
+      ],
+      "date": "2026-12-30",
+      "job": "080",
+      "report": "reports/080.md",
+      "verdict": "correct"
+    },
+    "apps/ios/src/ui/GroupedList.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
+      ],
+      "date": "2026-12-30",
+      "job": "080",
+      "notes": [
+        "Open the app offline with no kept copy of the account's photo: the account button shows the initial until the app is started again, also once online. Nothing else is affected. The fix is to try the photo again when the app comes back to the front."
+      ],
+      "report": "reports/080.md",
+      "verdict": "rare bug"
+    },
+    "apps/ios/src/ui/BirthdayDetail.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
+      ],
+      "date": "2026-12-30",
+      "job": "080",
+      "notes": [
+        "Leave a birthday's sheet open past midnight: its countdown (\"In 3 days\") can stay at yesterday's number until it is opened again. The fix is one line, the app's current day (`useToday`), as on the Mac."
+      ],
+      "report": "reports/080.md",
+      "verdict": "rare bug"
+    },
+    "apps/ios/src/ui/FlashView.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
+      ],
+      "date": "2026-12-30",
+      "job": "080",
+      "report": "reports/080.md",
+      "verdict": "correct"
+    },
+    "apps/ios/src/ui/InviteeField.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
+      ],
+      "date": "2026-12-30",
+      "job": "080",
+      "report": "reports/080.md",
+      "verdict": "correct"
+    },
+    "apps/ios/src/ui/LoadingOrb.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
+      ],
+      "date": "2026-12-30",
+      "job": "080",
+      "report": "reports/080.md",
+      "verdict": "nothing to model"
+    },
+    "apps/ios/src/ui/searchHandoff.ts": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
+      ],
+      "date": "2026-12-30",
+      "job": "080",
+      "report": "reports/080.md",
+      "verdict": "correct"
+    },
+    "apps/ios/src/ui/StartupFailure.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
+      ],
+      "date": "2026-12-30",
+      "job": "080",
+      "report": "reports/080.md",
+      "verdict": "correct"
     }
   },
   "last": 81,
