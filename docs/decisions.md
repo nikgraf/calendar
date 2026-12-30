@@ -7,6 +7,11 @@ These choices still shape Maytide. For how they work, see the
 
 ## Product and distribution
 
+- **Show pricing beside both homepage downloads** (2026-12-30, #623).
+  Two steps separate the free beta from the later one-time purchase per
+  app. Keeping the estimates visible saves visitors a click and makes the
+  timing clearer than a caption beneath the buttons. Final prices and
+  the duration of the published beta remain open.
 - **Pay once, per platform** (2026-12-27, #569). Everything is in the app
   for a trial, then it is read-only until bought: once for the Mac (about
   €35), once for the iPhone (about €15). A purchase is kept for good and
