@@ -1725,13 +1725,6 @@
     613
   ],
   "running": {
-    "077": {
-      "files": [
-        "apps/desktop/renderer/ui/Copyable.tsx",
-        "apps/desktop/renderer/ui/useFlash.ts"
-      ],
-      "since": "2026-12-30T03:51:01.625Z"
-    },
     "079": {
       "files": [
         "apps/ios/src/ui/assistant/MicHalo.tsx",
