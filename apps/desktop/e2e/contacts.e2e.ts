@@ -317,6 +317,59 @@ describe('invitee combobox', () => {
     }
   });
 
+  // No retry: after a failed attempt the second one has no guest left to lose.
+  it('keeps the guests when a held Delete has emptied the field', { retry: 0 }, async () => {
+    const { cdp } = app;
+    const before = await chips();
+    await cdp.type(INPUT, 'jo');
+    const press = (autoRepeat: boolean) =>
+      cdp.send('Input.dispatchKeyEvent', {
+        autoRepeat,
+        code: 'Backspace',
+        commands: ['deleteBackward'],
+        key: 'Backspace',
+        type: 'rawKeyDown',
+        windowsVirtualKeyCode: 8,
+      });
+    await press(false);
+    for (let repeat = 0; repeat < 6; repeat += 1) {
+      await press(true);
+    }
+    expect(await cdp.evaluate(($, input: string) => $.value(input), INPUT)).toBe('');
+    expect(await chips()).toEqual(before);
+    // Pressed anew in the empty field, it takes the last guest.
+    await press(false);
+    await cdp.waitUntil(($) => $.count('[data-invitee]') === 1);
+    await typeInvitee('bob@example.com');
+    await pressKey('Enter');
+    await cdp.waitUntil(($) => $.count('[data-invitee]') === 2);
+  });
+
+  it('leaves Return and Escape to an input method that is composing', async () => {
+    const { cdp } = app;
+    const before = await chips();
+    await typeInvitee('');
+    await cdp.evaluate(($, input: string) => $.el(input)!.focus(), INPUT);
+    await cdp.send('Input.imeSetComposition', { selectionEnd: 2, selectionStart: 2, text: 'ke' });
+    await cdp.waitUntil(($) => $.has('[role="option"][aria-selected="true"]'));
+    await cdp.pressEnter();
+    await cdp.pressEscape();
+    expect(await chips()).toEqual(before);
+    expect(await cdp.evaluate(($) => $.has('[role="option"]'))).toBe(true);
+    // Composed, Return takes the tinted guest.
+    await cdp.send('Input.insertText', { text: 'ke' });
+    await cdp.waitUntil(($) => $.has('[role="option"][aria-selected="true"]'));
+    await cdp.pressEnter();
+    await cdp.waitUntil(
+      ($, count: number) => $.count('[data-invitee]') === count,
+      before.length + 1,
+    );
+    await cdp.evaluate(($) => {
+      $.all('[data-invitee] button').at(-1)!.click();
+    });
+    await cdp.waitUntil(($, count: number) => $.count('[data-invitee]') === count, before.length);
+  });
+
   it('saves the guest list as an update op, a typed address with it and the organizer intact', async () => {
     const { cdp } = app;
     // Typed and never confirmed: the click below is dispatched, so the

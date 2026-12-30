@@ -225,6 +225,16 @@ describe('The draft thread', () => {
     }
   });
 
+  /** Presses a draft's block and lets go an hour below, on the free grid: no new event may open. */
+  const slideOff = async (from: { x: number; y: number }) => {
+    const { cdp } = app;
+    await cdp.mouse('mousePressed', from.x, from.y);
+    await cdp.mouse('mouseMoved', from.x, from.y + 48);
+    await cdp.mouse('mouseReleased', from.x, from.y + 48);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(await cdp.evaluate(($) => $.has('[data-testid="discard-confirm"]'))).toBe(false);
+  };
+
   it('draws a phrase as a draft, moves it on a second phrase, takes it back on Undo, and writes it on Save', async () => {
     const { cdp } = app;
     await cdp.evaluate(commandN);
@@ -380,8 +390,12 @@ describe('The draft thread', () => {
     expect(await cdp.evaluate(card, 'title')).toBe('Standup');
     expect(await cdp.evaluate(($) => $.count('[data-testid="assistant-draft"]'))).toBe(2);
 
-    // A click on another draft's block focuses it.
+    // A press that slides off another draft's block is given up: no new event.
     const planning = await cdp.locate('[data-testid="draft-block"][data-draft-start="14:00"]');
+    await slideOff(planning);
+    expect(await cdp.evaluate(($) => $.text('[data-testid="draft-position"]'))).toBe('1 of 3');
+
+    // A click on it focuses it.
     await cdp.click(planning.x, planning.y);
     await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '2 of 3');
     await cdp.waitUntil(titleIs, TITLE, 'Planning');
@@ -1499,6 +1513,9 @@ describe('The draft thread', () => {
     expect(await cdp.evaluate(($, block: string) => $.el(block)?.dataset.color, TODO_BLOCK)).toBe(
       GROCERIES,
     );
+    // A press that slides off it is given up: no new event.
+    await slideOff(await cdp.locate(TODO_BLOCK));
+    expect(await cdp.evaluate(headingIs, 'New reminder')).toBe(true);
 
     // A Google list keeps the day alone: a chip in the all-day lane, without a color of its own.
     await cdp.evaluate(setSelect, LIST, 'acc-e2e:list-errands');

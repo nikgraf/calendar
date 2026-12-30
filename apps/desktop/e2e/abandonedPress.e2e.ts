@@ -405,6 +405,58 @@ describe('A press on an item that is given up', () => {
     );
   });
 
+  it('opens no new event when a press on a checkbox slides off it', async () => {
+    const { cdp } = app;
+    const block = '[data-testid="timed-task-ek-call"]';
+    const from = await cdp.locate(`${block} button`);
+    const title = await cdp.locate(block, { avoid: 'button' });
+    // Onto the to-do's own title, and past it onto the free grid.
+    for (const to of [title, { x: from.x, y: from.y - HOUR_HEIGHT }]) {
+      await cdp.mouse('mousePressed', from.x, from.y);
+      await cdp.mouse('mouseMoved', to.x, to.y);
+      await cdp.mouse('mouseReleased', to.x, to.y);
+      await pause(500);
+      expect(await editorOpen()).toBe(false);
+    }
+    // Nothing was ticked, and the next click on the grid is a click again.
+    // The first EventKit write after launch waits for the bridge to come up.
+    await pause(2000);
+    expect((await readTasks(app.userDataDir)).find(({ id }) => id === 'ek-call')?.status).toBe(
+      'needsAction',
+    );
+    await cdp.click(from.x, from.y - HOUR_HEIGHT);
+    await cdp.waitUntil(($) => $.has('[data-testid="editor"]'));
+  });
+
+  it('stays in the month when a press on a checkbox slides off it', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('view-month');
+    const cell = `[data-testid="month-grid"] [data-day="${today.toString()}"]`;
+    // Measured in one go: `locate` would scroll the weeks under the second point.
+    const { free, from } = await cdp.waitForValue(($, day: string) => {
+      const box = $.el(day)?.getBoundingClientRect();
+      const check = $.el(`${day} button[aria-label^="Complete task"]`)?.getBoundingClientRect();
+      return box && check
+        ? {
+            // The end of the line with the day's number.
+            free: { x: Math.round(box.right - 10), y: Math.round(box.top + 12) },
+            from: {
+              x: Math.round(check.left + check.width / 2),
+              y: Math.round(check.top + check.height / 2),
+            },
+          }
+        : null;
+    }, cell);
+    await cdp.mouse('mousePressed', from.x, from.y);
+    await cdp.mouse('mouseMoved', free.x, free.y);
+    await cdp.mouse('mouseReleased', free.x, free.y);
+    await pause(500);
+    expect(await cdp.evaluate(($) => $.has('[data-testid="month-grid"]'))).toBe(true);
+    // A click there opens the day.
+    await cdp.click(free.x, free.y);
+    await cdp.waitUntil(($) => !$.has('[data-testid="month-grid"]'));
+  });
+
   // No retry: after a failed attempt the second one passes without the fix.
   it('still takes Return after the pressed row went away with its list', { retry: 0 }, async () => {
     const { cdp } = app;

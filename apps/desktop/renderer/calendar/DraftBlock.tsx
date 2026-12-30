@@ -126,6 +126,7 @@ export function DraftBlock({
     return (
       <DraftTodoBlock
         box={box}
+        drag={drag}
         hourHeight={hourHeight}
         occurrence={occurrence}
         onClick={onClick}
@@ -165,6 +166,7 @@ export function DraftBlock({
       data-testid={candidate ? 'slot-candidate' : 'draft-block'}
       onClick={(clickEvent) => {
         clickEvent.stopPropagation();
+        drag.consumeSuppressedClick();
         pick();
       }}
       onKeyDown={pressOn(pick)}
@@ -174,7 +176,7 @@ export function DraftBlock({
         if (draggable) {
           drag.onDraftPointerDown(occurrence, box.id, pointerEvent, 'move');
         } else {
-          pointerEvent.stopPropagation();
+          drag.onStillPointerDown(pointerEvent);
         }
       }}
       onPointerMove={drag.onPointerMove}
@@ -233,6 +235,7 @@ const startLabel = (occurrence: DraftOccurrence, timeZone: string): string =>
  */
 function DraftTodoBlock({
   box,
+  drag,
   hourHeight,
   occurrence,
   onClick,
@@ -240,6 +243,7 @@ function DraftTodoBlock({
   tint,
 }: {
   box: PositionedBox;
+  drag: ReturnType<typeof useEventDrag>;
   hourHeight: number;
   occurrence: DraftOccurrence;
   onClick: (draftId: string) => void;
@@ -263,10 +267,11 @@ function DraftTodoBlock({
       data-testid="draft-block"
       onClick={(clickEvent) => {
         clickEvent.stopPropagation();
+        drag.consumeSuppressedClick();
         pick();
       }}
       onKeyDown={pressOn(pick)}
-      onPointerDown={(pointerEvent) => pointerEvent.stopPropagation()}
+      onPointerDown={drag.onStillPointerDown}
       role="button"
       style={{
         ...draftFill(tint),

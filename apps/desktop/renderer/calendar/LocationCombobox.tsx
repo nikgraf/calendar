@@ -45,6 +45,13 @@ export function LocationCombobox({ model }: { model: ReturnType<typeof useEventE
         onBlur={dismiss}
         onChange={(changeEvent) => setText(changeEvent.target.value)}
         onKeyDown={(keyEvent) => {
+          if (keyEvent.nativeEvent.isComposing) {
+            // An input method's keys are its own, as in InviteeCombobox.
+            if (keyEvent.key === 'Escape') {
+              keyEvent.stopPropagation();
+            }
+            return;
+          }
           if (!open) {
             return;
           }

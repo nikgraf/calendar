@@ -635,6 +635,16 @@ export const useEventDrag = ({
     originRef.current = origin;
   };
 
+  /**
+   * A press on what never drags: a block's checkbox, a draft to be picked.
+   * Its own click goes no further; one that slid off it clicks the block or
+   * the day column instead, and must not open a new event there.
+   */
+  const onStillPointerDown = (domEvent: React.PointerEvent) => {
+    domEvent.stopPropagation();
+    suppressClickRef.current = true;
+  };
+
   const onPointerMove = (domEvent: React.PointerEvent) => {
     const origin = originRef.current;
     if (!origin || origin.pointerId !== domEvent.pointerId) {
@@ -831,6 +841,7 @@ export const useEventDrag = ({
     onPointerDown,
     onPointerMove,
     onPointerUp,
+    onStillPointerDown,
     onTaskPointerDown,
     preview,
     subscribeDeltas,
