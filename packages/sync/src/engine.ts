@@ -74,7 +74,6 @@ import {
   afterPull,
   afterWrite,
   type Asked,
-  askedAt,
   CALENDAR_LIST_SCOPE,
   DEFAULT_SYNC_PACES,
   isDue,
@@ -323,6 +322,9 @@ const make: Effect.Effect<
   let heldLast: ReadonlySet<string> = new Set();
   // When more than the pace was last asked for (pacing.ts): a scope not
   // pulled since is read by whichever pass comes next.
+  // Device clocks can repeat or go back between a pull and a failed request.
+  // Compare their order independently of the timestamps used for pacing.
+  let revision = 0;
   let asked: Asked = NEVER_ASKED;
   /**
    * Runs `pull`, which answers whether it brought anything, when its
@@ -361,8 +363,9 @@ const make: Effect.Effect<
       ) {
         return;
       }
+      const through = revision;
       const changed = yield* pull;
-      pulls.set(key, afterPull(pulls.get(key), nowMs, changed));
+      pulls.set(key, afterPull(pulls.get(key), nowMs, changed, through));
     });
   // Imported visibility parked for rows that had not synced yet is applied
   // after every calendar/list pass; the repos it needs are resolved here.
@@ -1704,7 +1707,10 @@ const make: Effect.Effect<
       .withPermits(1)(
         Effect.gen(function* () {
           const nowMs = yield* Clock.currentTimeMillis;
-          asked = askedAt(asked, nowMs, everything);
+          if (everything) {
+            revision += 1;
+            asked = { ...asked, all: revision };
+          }
           // Once a pass, also with nothing to sync: a rejected change leaves
           // its list after 30 days though no other joins it and the app
           // stays open.
@@ -1895,8 +1901,9 @@ const make: Effect.Effect<
       Effect.andThen(
         // Stamped now, not when the pass runs: what a pass already running
         // reads before this moment is read once more.
-        Effect.map(Clock.currentTimeMillis, (nowMs) => {
-          asked = { ...asked, returned: nowMs };
+        Effect.sync(() => {
+          revision += 1;
+          asked = { ...asked, returned: revision };
         }),
         requestSync,
       ),

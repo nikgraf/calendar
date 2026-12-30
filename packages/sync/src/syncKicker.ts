@@ -15,7 +15,8 @@ export const makeSyncKicker = (
   let lastKickAt = 0;
   return () => {
     const now = Date.now();
-    if (now - lastKickAt < minIntervalMs) {
+    // A clock set back must not suppress kicks until it catches up.
+    if (now >= lastKickAt && now - lastKickAt < minIntervalMs) {
       return;
     }
     lastKickAt = now;

@@ -97,6 +97,7 @@ import {
   CALENDAR_COLOR_EVENT_ID,
   CalendarNotWritableError,
   ConflictNotResolvableError,
+  CopyDestinationUnavailableError,
   EventAlreadyThereError,
   EventNotFoundError,
   type EventMutationsShape,
@@ -917,12 +918,23 @@ const make: Effect.Effect<
   const crossStore = <A, E1, E2, R1, R2>(
     route: { readonly source: 'apple' | 'google'; readonly target: 'apple' | 'google' },
     from: CopyFrom,
+    destination: string,
     create: Effect.Effect<A, E1, R1>,
     remove: Effect.Effect<unknown, E2, R2>,
-  ): Effect.Effect<A, E1 | E2 | SqlError, R1 | R2> => {
+  ): Effect.Effect<A, CopyDestinationUnavailableError | E1 | E2 | SqlError, R1 | R2> => {
     if (route.target === 'apple') {
       return Effect.tap(create, () => transactional(remove));
     }
+    // Check inside the transaction that queues the copy. A removal starting
+    // later must see that copy when it releases sources. An earlier removal
+    // may still be waiting for tokens, or have already deleted the account.
+    const queueCopy = Effect.gen(function* () {
+      const account = yield* accountRepo.get(destination);
+      if (!account || (yield* accountRepo.isRemoving(destination))) {
+        return yield* CopyDestinationUnavailableError.make({});
+      }
+      return yield* create;
+    });
     if (route.source === 'google') {
       return transactional(
         Effect.gen(function* () {
@@ -932,7 +944,7 @@ const make: Effect.Effect<
             calendarId: from.containerId,
             eventId: from.id,
           })).filter((op) => COPY_KINDS.has(op.kind) && op.copySource !== undefined);
-          const created = yield* create;
+          const created = yield* queueCopy;
           const copies = yield* queuedSince(before, COPY_KINDS);
           yield* remove;
           const deletes = yield* queuedSince(before, DELETE_KINDS);
@@ -961,7 +973,7 @@ const make: Effect.Effect<
           const { copy, created } = yield* sql.withTransaction(
             Effect.gen(function* () {
               const before = yield* queuedIds;
-              const created = yield* create;
+              const created = yield* queueCopy;
               // The item's own create; a completion queued behind it is no copy.
               const [copy] = yield* queuedSince(before, COPY_KINDS);
               if (copy && from.kept) {
@@ -3050,6 +3062,7 @@ const make: Effect.Effect<
       yield* crossStore(
         route,
         eventFrom(params, route.source, source),
+        target.accountId,
         createIn(route.target, draft),
         deleteFrom(route.source, params, source.master),
       );
@@ -3329,6 +3342,7 @@ const make: Effect.Effect<
       return yield* crossStore(
         { source: sourceProvider, target: targetProvider },
         taskFrom(source, sourceProvider),
+        target.accountId,
         createIn(targetProvider),
         deleteTaskFrom(sourceProvider, { accountId, taskId, taskListId }),
       );
@@ -3384,6 +3398,7 @@ const make: Effect.Effect<
       return yield* crossStore(
         { source: sourceProvider, target: targetProvider },
         eventFrom(params, sourceProvider, source),
+        target.accountId,
         createTaskIn(targetProvider, {
           ...draft,
           accountId: target.accountId,
@@ -3412,6 +3427,7 @@ const make: Effect.Effect<
       return yield* crossStore(
         { source: sourceProvider, target: targetProvider },
         taskFrom(source, sourceProvider),
+        draft.accountId,
         createIn(targetProvider, draft),
         deleteTaskFrom(sourceProvider, { accountId, taskId, taskListId }),
       );

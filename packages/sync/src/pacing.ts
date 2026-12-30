@@ -51,10 +51,12 @@ export interface Pulled {
   readonly changedAt: number;
   /** When it was last pulled. Null: a change of ours was sent since, so the next pass pulls. */
   readonly pulledAt: number | null;
+  /** Requests made through the start of this pull. */
+  readonly revision: number;
 }
 
 /**
- * When more than the pace was last asked for: `all` by a pass that reads
+ * Request revisions, independent of the wall clock: `all` by a pass that reads
  * everything (Sync Now, a new calendar, the iPhone's background refresh),
  * `returned` by the person coming back to the app or the machine waking.
  * A scope not pulled since is still owed that, by whichever pass comes
@@ -68,16 +70,6 @@ export interface Asked {
 }
 
 export const NEVER_ASKED: Asked = { all: null, returned: null };
-
-/** A clock set back must not leave a stamp ahead of every pull to come. */
-const notAfter = (at: number | null, nowMs: number): number | null =>
-  at === null ? null : Math.min(at, nowMs);
-
-/** `asked` as a pass starting now takes it: `everything` when it reads all. */
-export const askedAt = (asked: Asked, nowMs: number, everything: boolean): Asked => ({
-  all: everything ? nowMs : notAfter(asked.all, nowMs),
-  returned: notAfter(asked.returned, nowMs),
-});
 
 export const isDue = (options: {
   readonly asked: Asked;
@@ -99,25 +91,35 @@ export const isDue = (options: {
   if (age < 0) {
     return true;
   }
-  if (asked.all !== null && pulledAt < asked.all) {
+  if (asked.all !== null && pulled.revision < asked.all) {
     return true;
   }
   const quiet = Math.max(0, nowMs - pulled.changedAt);
   const wait =
-    asked.returned !== null && pulledAt < asked.returned
+    asked.returned !== null && pulled.revision < asked.returned
       ? pace.min
       : Math.min(pace.max, Math.max(pace.min, quiet / QUIET_SHARE));
   return age >= Math.min(wait, ceilingMs ?? Number.POSITIVE_INFINITY);
 };
 
 /** A pull that succeeded. A first pull counts as a change: its scope starts at `min`. */
-export const afterPull = (pulled: Pulled | undefined, nowMs: number, changed: boolean): Pulled => ({
+export const afterPull = (
+  pulled: Pulled | undefined,
+  nowMs: number,
+  changed: boolean,
+  revision: number,
+): Pulled => ({
   changedAt: changed || pulled === undefined ? nowMs : pulled.changedAt,
   pulledAt: nowMs,
+  revision,
 });
 
 /** A change of ours went to Google: the next pass reads what Google made of it. */
-export const afterWrite = (nowMs: number): Pulled => ({ changedAt: nowMs, pulledAt: null });
+export const afterWrite = (nowMs: number): Pulled => ({
+  changedAt: nowMs,
+  pulledAt: null,
+  revision: 0,
+});
 
 /** The calendar list, as a scope: a queued color change is one of its entries. */
 export const CALENDAR_LIST_SCOPE = 'calendarList';

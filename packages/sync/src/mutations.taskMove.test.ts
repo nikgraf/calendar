@@ -9,6 +9,7 @@ import {
 } from '@calendar/core';
 import { AccountRepo, PendingOpRepo, reposLayer, runMigrations, TaskRepo } from '@calendar/db';
 import {
+  TokenManager,
   GoogleCalendarClient,
   type GoogleCalendarClientShape,
   GooglePeopleClient,
@@ -27,11 +28,12 @@ import {
 } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Deferred, Effect, Fiber, Layer, Scheduler } from 'effect';
+import { Deferred, Effect, Fiber, Layer, Result, Scheduler } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
+import { commonBackendHandlers } from './backendHandlers.ts';
 import { EventMutations } from './mutations.ts';
 
 // Queue assertions run before the drain's worker gets a turn.
@@ -1831,4 +1833,57 @@ describe('deleting a Google parent task', () => {
       expect(yield* rowAt('acc-1', 'list-1', 's2')).toBeDefined();
     }).pipe(noYield, Effect.provide(testLayer(fake.client, recordingTasks([]))));
   });
+});
+
+describe('a task move into an account being removed', () => {
+  for (const source of ['apple', 'google'] as const) {
+    it.effect(`keeps the ${source} task when a move overlaps token removal`, () => {
+      const fake = fakeWith();
+      const calls: Array<string> = [];
+      const tasks = {
+        ...recordingTasks(calls),
+        insertTask: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+      };
+      return Effect.gen(function* () {
+        yield* seed;
+        yield* withSubtasks;
+        const removing = yield* Deferred.make<void>();
+        const resume = yield* Deferred.make<void>();
+        const tokenManager = Layer.mock(TokenManager, {
+          removeTokens: () =>
+            Effect.andThen(Deferred.succeed(removing, undefined), Deferred.await(resume)),
+        });
+        const fiber = yield* Effect.forkChild(
+          commonBackendHandlers
+            .removeAccount({ accountId: 'acc-2' })
+            .pipe(Effect.provide(tokenManager)),
+        );
+        yield* Deferred.await(removing);
+        const result = yield* Effect.result(
+          source === 'apple'
+            ? move([APPLE, 'list-a', 'rem-timed'], ['acc-2', 'list-x'], {
+                dueDate: tomorrow,
+                title: 'Call mom',
+              })
+            : move(['acc-1', 'list-1', 't1'], ['acc-2', 'list-x'], {
+                dueDate: tomorrow,
+                title: 'Pay rent',
+              }),
+        );
+        yield* Deferred.succeed(resume, undefined);
+        yield* Fiber.join(fiber);
+        const mutations = yield* EventMutations;
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        expect(fake.state.reminders.has('rem-timed')).toBe(true);
+        expect(calls).toEqual([]);
+        expect((yield* rowAt('acc-1', 'list-1', 't1'))?.title).toBe('Pay rent');
+        for (const id of ['s1', 's2']) {
+          expect((yield* rowAt('acc-1', 'list-1', id))?.parentId).toBe('t1');
+        }
+        expect(yield* queued).toEqual([]);
+        expect(Result.isFailure(result)).toBe(true);
+      }).pipe(noYield, Effect.provide(testLayer(fake.client, tasks)));
+    });
+  }
 });

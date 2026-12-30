@@ -20,6 +20,7 @@ import {
 } from '@calendar/db';
 import {
   ApiUnavailableError,
+  TokenManager,
   type GcalEvent,
   GoogleApiError,
   GoogleCalendarClient,
@@ -30,13 +31,14 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { DateTime, Effect, Fiber, Layer, Result, Scheduler } from 'effect';
+import { DateTime, Deferred, Effect, Fiber, Layer, Result, Scheduler } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
+import { commonBackendHandlers } from './backendHandlers.ts';
 import { EventMutations } from './mutations.ts';
 
 const HOUR = 3_600_000;
@@ -1952,6 +1954,24 @@ describe('a move Google never makes', () => {
     title: 'Moved standup',
   });
 
+  it.effect('removing the destination leaves a series and its edited occurrence in place', () =>
+    Effect.gen(function* () {
+      yield* seed([series, exception]);
+      const mutations = yield* EventMutations;
+      const accounts = yield* AccountRepo;
+      const failure = yield* Effect.flip(
+        accounts.whileRemoving(
+          'acc-2',
+          mutations.moveEvent(move(['acc-1', 'cal-1', series.id], ['acc-2', 'cal-3'])),
+        ),
+      );
+      expect(failure._tag).toBe('CopyDestinationUnavailableError');
+      expect((yield* rowAt('acc-1', 'cal-1', series.id))?.recurrence).toEqual(series.recurrence);
+      expect((yield* rowAt('acc-1', 'cal-1', exception.id))?.title).toBe(exception.title);
+      expect(yield* queued).toEqual([]);
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), appleFake()))),
+  );
+
   it.effect('an edit queued behind a refused move goes back to the source', () => {
     const calls: Array<Call> = [];
     return Effect.gen(function* () {
@@ -2522,4 +2542,76 @@ describe('a move Google never makes', () => {
       expect((yield* rowAt('acc-1', 'cal-2b', 'evt-a'))?.syncStatus).toBe('synced');
     }).pipe(noYield, Effect.provide(testLayer(google, appleFake())));
   });
+});
+
+describe('a move into an account being removed', () => {
+  for (const source of ['apple', 'google'] as const) {
+    it.effect(`keeps the ${source} original when a move overlaps token removal`, () => {
+      const apple = appleFake();
+      const calls: Array<Call> = [];
+      const google = recordingGoogle(calls, {
+        insertEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+      });
+      return Effect.gen(function* () {
+        yield* seed([googleEvent()]);
+        const removing = yield* Deferred.make<void>();
+        const resume = yield* Deferred.make<void>();
+        const tokenManager = Layer.mock(TokenManager, {
+          removeTokens: () =>
+            Effect.andThen(Deferred.succeed(removing, undefined), Deferred.await(resume)),
+        });
+        const fiber = yield* Effect.forkChild(
+          commonBackendHandlers
+            .removeAccount({ accountId: 'acc-2' })
+            .pipe(Effect.provide(tokenManager)),
+        );
+        yield* Deferred.await(removing);
+        const mutations = yield* EventMutations;
+        const from: [string, string, string] =
+          source === 'apple'
+            ? [APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single']
+            : ['acc-1', 'cal-1', 'evt-a'];
+        const result = yield* Effect.result(mutations.moveEvent(move(from, ['acc-2', 'cal-3'])));
+        yield* Deferred.succeed(resume, undefined);
+        yield* Fiber.join(fiber);
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        expect(yield* (yield* AccountRepo).get('acc-2')).toBeUndefined();
+        expect(dentists(apple)).toHaveLength(1);
+        expect(calls.filter((call) => call.kind === 'delete')).toEqual([]);
+        expect((yield* rowAt('acc-1', 'cal-1', 'evt-a'))?.title).toBe('Planning');
+        expect(yield* queued).toEqual([]);
+        expect(Result.isFailure(result)).toBe(true);
+      }).pipe(noYield, Effect.provide(testLayer(google, apple)));
+    });
+  }
+});
+
+it.effect('a failed removal drops only its own guard and permits a later move', () => {
+  const apple = appleFake();
+  const google = recordingGoogle([], {
+    insertEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+  });
+  return Effect.gen(function* () {
+    yield* seed([googleEvent()]);
+    const repo = yield* AccountRepo;
+    const mutations = yield* EventMutations;
+    yield* repo.whileRemoving(
+      'acc-2',
+      Effect.gen(function* () {
+        yield* Effect.flip(repo.whileRemoving('acc-2', Effect.fail('failure')));
+        expect(yield* repo.isRemoving('acc-2')).toBe(true);
+        expect(yield* repo.isRemoving('acc-1')).toBe(false);
+      }),
+    );
+    expect(yield* repo.isRemoving('acc-2')).toBe(false);
+    yield* mutations.moveEvent(
+      move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-2', 'cal-3']),
+    );
+    expect(dentists(apple)).toHaveLength(0);
+    expect((yield* queued).some((op) => op.copySource !== undefined)).toBe(true);
+    yield* mutations.releaseAccountCopies('acc-2');
+    expect(dentists(apple)).toHaveLength(1);
+    expect(yield* queued).toEqual([]);
+  }).pipe(noYield, Effect.provide(testLayer(google, apple)));
 });

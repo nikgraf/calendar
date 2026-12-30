@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
   afterPull,
   type Asked,
-  askedAt,
   afterWrite,
   CALENDAR_LIST_SCOPE,
   DEFAULT_SYNC_PACES,
@@ -35,7 +34,7 @@ const due = (
     everything: options.everything ?? false,
     nowMs: NOW,
     pace,
-    pulled: { changedAt: NOW - quiet, pulledAt: NOW - age },
+    pulled: { changedAt: NOW - quiet, pulledAt: NOW - age, revision: 2 },
   });
 
 describe('isDue', () => {
@@ -72,19 +71,17 @@ describe('isDue', () => {
   });
 
   it('coming back to the app asks whatever is older than the shortest wait', () => {
-    const asked = { returned: NOW };
+    const asked = { returned: 3 };
     expect(due(1.5 * MINUTE, 24 * 60 * MINUTE, { asked })).toBe(true);
     expect(due(1.5 * MINUTE - 1, 24 * 60 * MINUTE, { asked })).toBe(false);
   });
 
   it('and one too young then is asked once it is that old, by whichever pass comes', () => {
-    // Pulled 40 seconds before the return, which is 50 seconds back.
-    const asked = { returned: NOW - 50_000 };
+    // The pull covers requests through revision 2.
+    const asked = { returned: 3 };
     expect(due(1.5 * MINUTE, 24 * 60 * MINUTE, { asked })).toBe(true);
     // Pulled since the return: back at its pace.
-    expect(due(1.5 * MINUTE, 24 * 60 * MINUTE, { asked: { returned: NOW - 2 * MINUTE } })).toBe(
-      false,
-    );
+    expect(due(1.5 * MINUTE, 24 * 60 * MINUTE, { asked: { returned: 1 } })).toBe(false);
   });
 
   it('a pass that reads everything asks one pulled a moment ago too', () => {
@@ -92,9 +89,9 @@ describe('isDue', () => {
   });
 
   it('what such a pass did not get to is asked by the next, however young', () => {
-    expect(due(10_000, 24 * 60 * MINUTE, { asked: { all: NOW - 5000 } })).toBe(true);
+    expect(due(10_000, 24 * 60 * MINUTE, { asked: { all: 3 } })).toBe(true);
     // Pulled since: back at its pace.
-    expect(due(5000, 24 * 60 * MINUTE, { asked: { all: NOW - 10_000 } })).toBe(false);
+    expect(due(5000, 24 * 60 * MINUTE, { asked: { all: 1 } })).toBe(false);
   });
 
   it('a ceiling shortens the wait and never lengthens it', () => {
@@ -121,46 +118,39 @@ describe('isDue', () => {
   });
 });
 
-describe('askedAt', () => {
-  it('a pass that reads everything stamps its start', () => {
-    expect(askedAt({ all: 1000, returned: 2000 }, 5000, true)).toEqual({
-      all: 5000,
-      returned: 2000,
-    });
-  });
-
-  it('any other pass leaves the stamps as they are', () => {
-    expect(askedAt({ all: 1000, returned: null }, 5000, false)).toEqual({
-      all: 1000,
-      returned: null,
-    });
-  });
-
-  it('a stamp ahead of the clock comes back to it: the clock went back', () => {
-    expect(askedAt({ all: 9000, returned: 8000 }, 5000, false)).toEqual({
-      all: 5000,
-      returned: 5000,
-    });
-  });
-});
-
 describe('afterPull', () => {
-  const before: Pulled = { changedAt: 1000, pulledAt: 2000 };
+  const before: Pulled = { changedAt: 1000, pulledAt: 2000, revision: 1 };
 
   it('a pull that brought nothing leaves the scope as quiet as it was', () => {
-    expect(afterPull(before, 5000, false)).toEqual({ changedAt: 1000, pulledAt: 5000 });
+    expect(afterPull(before, 5000, false, 3)).toEqual({
+      changedAt: 1000,
+      pulledAt: 5000,
+      revision: 3,
+    });
   });
 
   it('one that brought something starts the quiet time again', () => {
-    expect(afterPull(before, 5000, true)).toEqual({ changedAt: 5000, pulledAt: 5000 });
+    expect(afterPull(before, 5000, true, 3)).toEqual({
+      changedAt: 5000,
+      pulledAt: 5000,
+      revision: 3,
+    });
   });
 
   it('a first pull counts as a change', () => {
-    expect(afterPull(undefined, 5000, false)).toEqual({ changedAt: 5000, pulledAt: 5000 });
+    expect(afterPull(undefined, 5000, false, 3)).toEqual({
+      changedAt: 5000,
+      pulledAt: 5000,
+      revision: 3,
+    });
   });
 
   it('a pull after a change of ours keeps the scope asked often for a while', () => {
-    expect(afterPull(afterWrite(4000), 5000, false)).toEqual({ changedAt: 4000, pulledAt: 5000 });
+    expect(afterPull(afterWrite(4000), 5000, false, 3)).toEqual({
+      changedAt: 4000,
+      pulledAt: 5000,
+      revision: 3,
+    });
   });
 });
 
@@ -207,7 +197,7 @@ describe('UNPACED', () => {
           everything: false,
           nowMs: NOW,
           pace: each,
-          pulled: { changedAt: 0, pulledAt: NOW - 1000 },
+          pulled: { changedAt: 0, pulledAt: NOW - 1000, revision: 2 },
         }),
       ).toBe(true);
     }

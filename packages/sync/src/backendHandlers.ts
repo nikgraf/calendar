@@ -521,17 +521,22 @@ export const commonBackendHandlers = {
     Effect.gen(function* () {
       const accountRepo = yield* AccountRepo;
       const account = (yield* accountRepo.list).find((candidate) => candidate.id === accountId);
-      // Its queued ops go with it: the sources of its queued copies stay.
-      // First: an Apple source EventKit will not take back keeps the
-      // account as it was, signed in, its copy still queued.
-      // One whose calendar or list is gone asks first (ConfirmSourceLossError).
-      yield* (yield* EventMutations).releaseAccountCopies(accountId, { confirmSourceLoss });
-      if (account?.provider !== 'apple') {
-        // The Apple accounts hold no tokens; their data is the cascade below.
-        // Through the manager: a refresh in flight would restore them.
-        yield* (yield* TokenManager).removeTokens(accountId);
-      }
-      yield* accountRepo.remove(accountId);
+      yield* accountRepo.whileRemoving(
+        accountId,
+        Effect.gen(function* () {
+          // Its queued ops go with it: the sources of its queued copies stay.
+          // First: an Apple source EventKit will not take back keeps the
+          // account as it was, signed in, its copy still queued.
+          // One whose calendar or list is gone asks first (ConfirmSourceLossError).
+          yield* (yield* EventMutations).releaseAccountCopies(accountId, { confirmSourceLoss });
+          if (account?.provider !== 'apple') {
+            // The Apple accounts hold no tokens; their data is the cascade below.
+            // Through the manager: a refresh in flight would restore them.
+            yield* (yield* TokenManager).removeTokens(accountId);
+          }
+          yield* accountRepo.remove(accountId);
+        }),
+      );
       // What Google turned down for it names items that are no longer here.
       yield* (yield* RejectedChangeRepo).removeForAccount(accountId);
       if (account) {

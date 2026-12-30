@@ -10,6 +10,7 @@ import { rowsOf } from './sqlRows.ts';
 
 export interface AccountRepoShape {
   readonly get: (accountId: string) => Effect.Effect<Account | undefined, SqlError>;
+  readonly isRemoving: (accountId: string) => Effect.Effect<boolean>;
   readonly list: Effect.Effect<ReadonlyArray<Account>, SqlError>;
   readonly remove: (accountId: string) => Effect.Effect<void, SqlError>;
   /** Flipped off when a People call reports the scopes were never granted. */
@@ -24,12 +25,19 @@ export interface AccountRepoShape {
   /** Flipped off when a tasks call reports the scope was never granted. */
   readonly setTasksEnabled: (accountId: string, enabled: boolean) => Effect.Effect<void, SqlError>;
   readonly upsert: (account: Account) => Effect.Effect<void, SqlError>;
+  /** From before releasing queued copies through token removal and the SQLite cascade. */
+  readonly whileRemoving: <A, E, R>(
+    accountId: string,
+    effect: Effect.Effect<A, E, R>,
+  ) => Effect.Effect<A, E, R>;
 }
 
 const makeAccountRepo: Effect.Effect<AccountRepoShape, never, Reactivity | SqlClient> = Effect.gen(
   function* () {
     const sql = yield* SqlClient;
     const reactivity = yield* committedReactivity;
+    // A separate entry per caller keeps overlapping removals independent.
+    const removals = new Set<{ readonly accountId: string }>();
     const invalidating = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       reactivity.mutation([ACCOUNTS_KEY], effect);
 
@@ -39,6 +47,8 @@ const makeAccountRepo: Effect.Effect<AccountRepoShape, never, Reactivity | SqlCl
           sql`SELECT * FROM accounts WHERE id = ${accountId}`.pipe(rowsOf(AccountRow)),
           (rows) => (rows[0] ? accountFromRow(rows[0]) : undefined),
         ),
+      isRemoving: (accountId) =>
+        Effect.sync(() => [...removals].some((entry) => entry.accountId === accountId)),
       list: Effect.map(
         sql`SELECT * FROM accounts ORDER BY created_at`.pipe(rowsOf(AccountRow)),
         (rows) => rows.map(accountFromRow),
@@ -99,6 +109,16 @@ const makeAccountRepo: Effect.Effect<AccountRepoShape, never, Reactivity | SqlCl
             provider = excluded.provider,
             contacts_enabled = excluded.contacts_enabled
         `),
+        ),
+      whileRemoving: (accountId, effect) =>
+        Effect.acquireUseRelease(
+          Effect.sync(() => {
+            const entry = { accountId };
+            removals.add(entry);
+            return entry;
+          }),
+          () => effect,
+          (entry) => Effect.sync(() => removals.delete(entry)),
         ),
     };
   },

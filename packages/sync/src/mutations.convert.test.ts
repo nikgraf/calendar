@@ -1216,3 +1216,36 @@ describe('a conversion whose copy Google answers 409', () => {
     );
   });
 });
+
+it.effect('removing the Google destination leaves an occurrence and a reminder unconverted', () => {
+  const apple = appleFake([appleSeries]);
+  const reminders = remindersFake();
+  return Effect.gen(function* () {
+    yield* seed;
+    const accounts = yield* AccountRepo;
+    const slot = base + WEEK;
+    const occurrences = apple.client.events({ endUtc: base + 5 * WEEK, startUtc: base - HOUR });
+    const before = yield* occurrences;
+    yield* accounts.whileRemoving(
+      'acc-1',
+      Effect.gen(function* () {
+        const event = yield* Effect.flip(
+          toTask(
+            [APPLE_CAL, 'ek-home', 'ek-series'],
+            ['acc-1', 'list-1'],
+            { dueDate: day.add({ days: 7 }).toString(), title: 'Run' },
+            slot,
+          ),
+        );
+        expect(event._tag).toBe('CopyDestinationUnavailableError');
+        const reminder = yield* Effect.flip(
+          toEvent([APPLE_REM, 'list-a', 'rem-timed'], eventDraft('acc-1', 'cal-1')),
+        );
+        expect(reminder._tag).toBe('CopyDestinationUnavailableError');
+      }),
+    );
+    expect(yield* occurrences).toEqual(before);
+    expect(reminders.state.reminders.has('rem-timed')).toBe(true);
+    expect(yield* queued).toEqual([]);
+  }).pipe(noYield, Effect.provide(testLayer(apple, reminders.client)));
+});
