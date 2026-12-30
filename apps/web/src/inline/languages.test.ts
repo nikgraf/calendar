@@ -66,9 +66,13 @@ function setup() {
     search.dispatchEvent(new Event('input'));
     return children.filter((row) => !row.hidden).map((row) => row.textContent);
   };
-  const enter = (isComposing = false) =>
+  const enter = (isComposing = false, keyCode = 13) =>
     search.dispatchEvent(
-      Object.assign(new Event('keydown', { cancelable: true }), { isComposing, key: 'Enter' }),
+      Object.assign(new Event('keydown', { cancelable: true }), {
+        isComposing,
+        key: 'Enter',
+        keyCode,
+      }),
     );
   return { back, enter, filter, first, guide, index, info, other, sample, search, status };
 }
@@ -79,6 +83,7 @@ describe('Assistant language search', () => {
     expect(filter('bokmal')).toEqual(['Norwegian Bokmål']);
     expect(filter(' français ')).toEqual(['French']);
     expect(enter(true)).toBe(true);
+    expect(enter(false, 229)).toBe(true);
     expect(info.hidden).toBe(true);
     // Cancel Enter so it cannot also activate the newly focused Back button.
     expect(enter()).toBe(false);

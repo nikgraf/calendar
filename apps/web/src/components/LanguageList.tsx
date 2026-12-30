@@ -136,7 +136,10 @@ export function LanguageList() {
               determines what you can dictate on your device. Optional speech models can
               double-check phrases, but they don’t add languages.
             </p>
-            <p className="mb-2 font-medium">Languages covered by the optional speech models</p>
+            <p className="mb-2 font-medium">
+              On macOS 27.2, for example, you can dictate in only 9 of the 30 languages these models
+              cover.
+            </p>
             <p className="text-ink-secondary">{speechLanguages}</p>
           </details>
         </div>

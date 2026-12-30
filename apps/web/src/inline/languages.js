@@ -75,7 +75,10 @@
 
   search.addEventListener('input', filter);
   search.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.isComposing) {
+    // compositionend can precede the confirming Enter. Only 229 still identifies
+    // that key as part of the input method (MDN, Element: keydown event).
+    // oxlint-disable-next-line typescript/no-deprecated
+    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
       // Selecting a language focuses Back. Don't also activate it with this Enter.
       event.preventDefault();
       list.querySelector('li:not([hidden]) button')?.click();

@@ -91,6 +91,7 @@ describe('built website', () => {
     expect(guide).toMatch(/use English or German[^.]*schedule[^.]*find a time/i);
     expect(guide).toContain('Settings › Dictation › Language');
     expect(guide).toMatch(/speech models[^.]*don’t add languages/i);
+    expect(guide).toMatch(/macOS 27\.2[^.]*9 of the 30 languages/);
     const names = [...guide.matchAll(/<li[^>]*>([^<]+)<\/li>/g)].map((match) => match[1] ?? '');
     expect(names).toHaveLength(201);
     expect(names).toEqual([...new Set(names)].toSorted((a, b) => a.localeCompare(b, 'en')));
