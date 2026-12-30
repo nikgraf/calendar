@@ -143,6 +143,38 @@ describe('a task held in the timeline', () => {
     expect(dropped()).toEqual([['2026-12-14', { dayIndex: 1, kind: 'timed', minute: 11 * 60 }]]);
   });
 
+  it('stays as it is when brought back to its chip in the lane, the grid scrolled or not', () => {
+    const { drop, indicators, lift, move, scroll } = hold();
+    lift(200, 14);
+    move(200, 90);
+    scroll(-56);
+    move(202, 15);
+    expect(indicators()).toEqual({ grid: 0, lane: 0 });
+    drop(202, 15);
+    expect(dropped()).toEqual([]);
+  });
+
+  it('stays as it is when brought back to its slot where the grid has scrolled it to', () => {
+    const { drop, indicators, lift, move, scroll } = hold();
+    lift(200, 220);
+    move(200, 300);
+    scroll(56);
+    move(200, 166);
+    expect(indicators()).toEqual({ grid: 0, lane: 0 });
+    drop(200, 166);
+    expect(dropped()).toEqual([]);
+  });
+
+  it('goes to the lane when let go there, its slot scrolled under it', () => {
+    const { drop, lift, move, scroll } = hold();
+    lift(200, 60);
+    move(200, 120);
+    scroll(46);
+    move(200, 14);
+    drop(200, 14);
+    expect(dropped()).toEqual([['2026-12-14', { dayIndex: 1, kind: 'allDay' }]]);
+  });
+
   it('stays on a day on screen when let go over the hour gutter or the right edge', () => {
     // 338 / 7 is no round number of points: the first column's own edge is not either.
     for (const layout of [{}, { buffer: 7, days: 7, width: 338 }]) {

@@ -88,10 +88,12 @@ export const useTaskDrag = (layout: TaskDragLayout) => {
   const active = useSharedValue(false);
   const lastX = useSharedValue(0);
   const lastY = useSharedValue(0);
-  // Where the finger was as the hold completed, and the edge scroll's count then.
+  // Where the finger was as the hold completed, whether over the grid, and
+  // where the grid's midnight was then.
   const heldX = useSharedValue(0);
   const heldY = useSharedValue(0);
-  const heldTicks = useSharedValue(0);
+  const heldInGrid = useSharedValue(false);
+  const heldMidnight = useSharedValue(0);
   const {
     buffer,
     columnWidth,
@@ -110,33 +112,48 @@ export const useTaskDrag = (layout: TaskDragLayout) => {
 
   const visibleWidth = (dayCount - 2 * buffer) * columnWidth;
 
+  /** The grid's top edge in the container, and where its midnight is, scrolled above it. */
+  const gridPlace = () => {
+    'worklet';
+    const top = laneTop.value + laneHeight;
+    return { midnight: top - scrollY.value, top };
+  };
   /**
-   * Where a release would land. None by the place it was held, unless the
-   * grid scrolled under it: a hold let go there asked for nothing, and the
-   * finger is seldom on the task's own time. Over the hour gutter or the
-   * right edge it is the nearest day on screen, a point inside it: the next
-   * column is off screen, where the task would be out of sight.
+   * Whether the finger is by the place it was held. A place in the grid
+   * goes with it as it scrolls; one in the lane stays.
+   */
+  const byHeldPlace = (windowX: number, windowY: number): boolean => {
+    'worklet';
+    const { midnight, top } = gridPlace();
+    const scrolled =
+      heldInGrid.value && windowY - containerY.value >= top ? midnight - heldMidnight.value : 0;
+    return Math.hypot(windowX - heldX.value, windowY - heldY.value - scrolled) < HOLD_DRIFT_PX;
+  };
+
+  /**
+   * Where a release would land. None by the place it was held: a hold let
+   * go there asked for nothing, and the finger is seldom on the task's own
+   * time. Over the hour gutter or the right edge it is the nearest day on
+   * screen, a point inside it: the next column is off screen, where the
+   * task would be out of sight.
    */
   const targetAt = (windowX: number, windowY: number): DropTarget | null => {
     'worklet';
-    if (
-      edge.ticks.value === heldTicks.value &&
-      Math.hypot(windowX - heldX.value, windowY - heldY.value) < HOLD_DRIFT_PX
-    ) {
+    if (byHeldPlace(windowX, windowY)) {
       return null;
     }
     const x = Math.min(
       Math.max(windowX - containerX.value, gutterWidth + 1),
       gutterWidth + visibleWidth - 1,
     );
-    const laneBottom = laneTop.value + laneHeight;
+    const { midnight, top } = gridPlace();
     return dropTargetAt(x, windowY - containerY.value, {
       columnWidth,
       dayCount,
-      grid: { bottom: containerHeight.value, top: laneBottom },
-      gridContentTop: laneBottom - scrollY.value,
+      grid: { bottom: containerHeight.value, top },
+      gridContentTop: midnight,
       hourHeight: HOUR_HEIGHT,
-      lane: { bottom: laneBottom, top: laneTop.value },
+      lane: { bottom: top, top: laneTop.value },
       stripLeft: gutterWidth - buffer * columnWidth + stripOffset.value,
     });
   };
@@ -172,7 +189,9 @@ export const useTaskDrag = (layout: TaskDragLayout) => {
     active.value = true;
     heldX.value = windowX;
     heldY.value = windowY;
-    heldTicks.value = edge.ticks.value;
+    const { midnight, top } = gridPlace();
+    heldInGrid.value = windowY - containerY.value >= top;
+    heldMidnight.value = midnight;
     ghostOpacity.value = withTiming(1, { duration: 120 });
     edge.begin();
     edge.follow(windowY);
