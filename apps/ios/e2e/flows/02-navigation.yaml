@@ -151,8 +151,11 @@ tags:
           from:
             id: 'task-row-task-room'
           direction: RIGHT
-      - tapOn:
+      # Twice: the task's checkbox comes up under the finger, and the second
+      # tap must not tick it off.
+      - doubleTapOn:
           id: 'task-indent-task-room'
+          delay: 100
       - extendedWaitUntil:
           visible: 'Reserve the room, subtask of Plan the offsite.*'
           timeout: 10000

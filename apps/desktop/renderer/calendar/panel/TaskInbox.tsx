@@ -20,6 +20,7 @@ import {
   taskDropAt,
 } from '@calendar/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { firstClick } from '../../ui/firstClick.ts';
 import { TaskCheck } from '../TaskCheck.tsx';
 import type { useEventDrag } from '../useEventDrag.ts';
 
@@ -250,6 +251,15 @@ export function TaskInbox({
         } ${dragging ? 'opacity-50' : ''}`}
         data-task-key={calendarTaskKey(task)}
         data-testid={`panel-task-${task.id}`}
+        // The second click of a double click on a checkbox can land on the row
+        // that came up there. A pointer event has no click count; this one,
+        // sent right after the press, has.
+        onMouseDown={(event) => {
+          if (event.detail > 1) {
+            pressRef.current = null;
+            drag.abandon();
+          }
+        }}
         onPointerCancel={(event) => {
           pressRef.current = null;
           setLine(null);
@@ -269,13 +279,15 @@ export function TaskInbox({
         }}
         onPointerMove={drag.onPointerMove}
         onPointerUp={release}
+        role="presentation"
       >
         <TaskCheck
           aria-label={`${done ? 'Reopen' : 'Mark done'}: ${task.title}`}
           checked={done}
           disabled={readOnly}
           listColor={listColorOf(task)}
-          onClick={() => toggle(task)}
+          // Ticked off, a row goes and the next one comes up under the pointer.
+          onClick={firstClick(() => toggle(task))}
           onPointerDown={(event) => event.stopPropagation()}
           overdue={late}
           size="row"

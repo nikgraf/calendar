@@ -12,8 +12,9 @@ import {
   type TaskRecord,
   Temporal,
 } from '@calendar/core';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { createSecondTap, type SecondTap } from './secondTap.ts';
 import { TaskCheck } from './TaskCheck.tsx';
 import { blockTitle, type ThemeColors, useEventColors, useStyles } from './theme.ts';
 
@@ -50,6 +51,7 @@ export function AgendaView({
   today: string;
 }) {
   const styles = useStyles(makeStyles);
+  const [secondTap] = useState(createSecondTap);
   const sections = useMemo(
     () =>
       buildAgenda({
@@ -80,6 +82,7 @@ export function AgendaView({
           onEventPress={onEventPress}
           onTaskPress={onTaskPress}
           onToggleTask={onToggleTask}
+          secondTap={secondTap}
           timeZone={timeZone}
         />
       )}
@@ -115,6 +118,7 @@ function AgendaRow({
   onEventPress,
   onTaskPress,
   onToggleTask,
+  secondTap,
   timeZone,
 }: {
   colorOf: (event: EventRecord) => string;
@@ -123,6 +127,8 @@ function AgendaRow({
   onEventPress: (event: EventRecord) => void;
   onTaskPress: (task: TaskRecord) => void;
   onToggleTask: (task: TaskRecord) => void;
+  /** A task ticked off moves below the open ones, and another row comes up in its place. */
+  secondTap: SecondTap;
   timeZone: string;
 }) {
   const styles = useStyles(makeStyles);
@@ -133,6 +139,7 @@ function AgendaRow({
         color={colorOf(item.event)}
         event={item.event}
         onEventPress={onEventPress}
+        secondTap={secondTap}
         timeZone={timeZone}
       />
     );
@@ -141,7 +148,11 @@ function AgendaRow({
     return (
       <Pressable
         accessibilityRole="button"
-        onPress={() => onBirthdayPress(item.birthday)}
+        onPress={(tap) => {
+          if (!secondTap.isSecond(tap)) {
+            onBirthdayPress(item.birthday);
+          }
+        }}
         style={[styles.row, styles.birthdayRow]}
         testID="agenda-birthday"
       >
@@ -159,7 +170,12 @@ function AgendaRow({
         accessibilityLabel={done ? `Reopen ${task.title}` : `Complete ${task.title}`}
         accessibilityRole="button"
         hitSlop={8}
-        onPress={() => onToggleTask(task)}
+        onPress={(tap) => {
+          if (!secondTap.isSecond(tap)) {
+            secondTap.acted(tap);
+            onToggleTask(task);
+          }
+        }}
       >
         {({ pressed }) => (
           <TaskCheck checked={done} listColor={listColorOf(task)} pressed={pressed} size="agenda" />
@@ -167,7 +183,11 @@ function AgendaRow({
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        onPress={() => onTaskPress(task)}
+        onPress={(tap) => {
+          if (!secondTap.isSecond(tap)) {
+            onTaskPress(task);
+          }
+        }}
         style={styles.taskBody}
       >
         {task.dueTime ? <Text style={styles.taskTime}>{formatPlainTime(task.dueTime)}</Text> : null}
@@ -184,11 +204,13 @@ function AgendaEventRow({
   color,
   event,
   onEventPress,
+  secondTap,
   timeZone,
 }: {
   color: string;
   event: EventRecord;
   onEventPress: (event: EventRecord) => void;
+  secondTap: SecondTap;
   timeZone: string;
 }) {
   const styles = useStyles(makeStyles);
@@ -196,7 +218,11 @@ function AgendaEventRow({
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => onEventPress(event)}
+      onPress={(tap) => {
+        if (!secondTap.isSecond(tap)) {
+          onEventPress(event);
+        }
+      }}
       style={[styles.row, { backgroundColor: tint.fill }]}
       testID="agenda-event"
     >
