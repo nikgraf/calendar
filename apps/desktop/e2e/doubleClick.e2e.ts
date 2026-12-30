@@ -183,6 +183,41 @@ describe('A double click in the calendar', () => {
     expect(await formDate()).toBe(thursday.toString());
   });
 
+  // Behind another app, macOS spends the first click on the window: the page hears the second alone.
+  it('counts the second click when the first only brought the window forward', async () => {
+    const { cdp } = app;
+    const forward = () => cdp.evaluate(() => void window.dispatchEvent(new Event('blur')));
+    const { x, y } = await cdp.locate(MEETING);
+    await forward();
+    await press(x, y, 2);
+    await cdp.waitUntil(($) => $.has('[data-testid="inspector-title"]'));
+    await cdp.pressEscape();
+    await cdp.waitUntil(($) => !$.has('[data-testid="panel"]'));
+    await forward();
+    await press(x, y + 100, 2);
+    await cdp.waitUntil(($) => $.has('[data-testid="panel"]'));
+    expect(await formDate()).toBe(thursday.toString());
+  });
+
+  it('makes nothing of a press that slides off a checkbox after a double click in the row', async () => {
+    const { cdp } = app;
+    const { x } = await cdp.locate(MEETING);
+    const foot = await cdp.evaluate(
+      ($) => $.el('[data-testid="all-day-space"]')!.getBoundingClientRect().bottom - 4,
+    );
+    await press(x, foot, 1);
+    await cdp.waitUntil(($) => $.has('[data-testid="panel"]'));
+    await press(x, foot, 2);
+    await cdp.pressEscape();
+    await cdp.waitUntil(($) => !$.has('[data-testid="panel"]'));
+    const box = await cdp.locate('[data-testid="all-day-lane"] [aria-label="Complete task Late"]');
+    await cdp.mouse('mousePressed', box.x, box.y, 1);
+    await cdp.mouse('mouseMoved', box.x, foot, 1);
+    await cdp.mouse('mouseReleased', box.x, foot, 1);
+    await cdp.waitUntilRendered(() => true);
+    expect(await panelKind()).toBeNull();
+  });
+
   it('still drags what its second press holds', async () => {
     const { cdp } = app;
     const title = () =>

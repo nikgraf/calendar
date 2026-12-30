@@ -26,6 +26,7 @@ import {
   useSyncExternalStore,
   type RefObject,
 } from 'react';
+import { isRepeatedClick } from '../ui/firstClick.ts';
 
 const DRAG_THRESHOLD_PX = 4;
 /** How deep the band along the grid's top and bottom edge is that scrolls a drag. */
@@ -330,7 +331,7 @@ export const useEventDrag = ({
     // second click of a double click would open instead. Only the press's
     // mousedown, right after its pointerdown, says which click it is.
     const onRepeatedPress = (mouse: MouseEvent) => {
-      if (mouse.detail > 1 && originRef.current) {
+      if (originRef.current && isRepeatedClick(mouse)) {
         originRef.current.repeated = true;
       }
     };

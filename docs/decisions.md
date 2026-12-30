@@ -460,6 +460,15 @@ These choices still shape Maytide. For how they work, see the
   day; turning the buttons off, as the next still comes up under the click. Open:
   a double click on the only conflict, the screenshot hint or a color swatch acts
   on what is behind.
+- **A double click in the Mac's calendar acts once** (2026-12-30, #622). The
+  panel a click opens narrows the days, a ticked to-do moves down and a day of
+  the month opens, so the second click opened, ticked or made whatever came up
+  there. The week and the month drop it, wherever it lands. A second press that
+  moves still drags. Rejected: opening only once a second click is ruled out,
+  which slows every click; keeping the days' width while the panel slides in, as
+  they jump later all the same. Open: a click without a press, as VoiceOver
+  sends, on a timed event makes a new event instead of opening it; Return opens
+  it.
 - **A custom calendar color on Mac** (2026-12-28, #581). It is saved once, as
   the system's picker closes; Escape gives it up. The popover stays, or a
   swatch pressed over the picker would lose its click. Rejected: saving every
@@ -673,9 +682,8 @@ These choices still shape Maytide. For how they work, see the
   the same place for half a second, as after an invitation's answer (#592);
   the Mac's rail ignores the second click, on a checkbox or a row. Rejected:
   the whole list taking no tap meanwhile, which swallows quick ticks on one
-  row after another; keeping ticked rows in place. Open: in the all-day
-  lane and the month, a day's only late or undated task moves below the
-  others when ticked, with the same result.
+  row after another; keeping ticked rows in place. The all-day lane and the
+  month followed in #622.
 - **Task order** (2026-10-15, #210, #211, #217). Use the list's update time
   to detect reordering. Moving a task between lists may not leave a deletion
   record in the old list. Check both lists and keep children with their parent.

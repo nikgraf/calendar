@@ -93,7 +93,6 @@ export const useLaneDrag = ({
 
   const onPointerDown = (domEvent: React.PointerEvent<HTMLElement>) => {
     const lane = domEvent.currentTarget;
-    clickedRef.current = null;
     if (domEvent.button !== 0 || domEvent.target !== lane) {
       return;
     }
@@ -145,6 +144,13 @@ export const useLaneDrag = ({
     }
   };
 
+  // Every press in the lane, a chip's too, which keeps its own to itself: one
+  // that slides off a checkbox clicks the lane, and must not find a day whose
+  // own click was dropped.
+  const onPointerDownCapture = () => {
+    clickedRef.current = null;
+  };
+
   const onClick = (click: React.MouseEvent<HTMLElement>) => {
     const day = clickedRef.current;
     clickedRef.current = null;
@@ -160,6 +166,7 @@ export const useLaneDrag = ({
       onLostPointerCapture: abandon,
       onPointerCancel: abandon,
       onPointerDown,
+      onPointerDownCapture,
       onPointerMove,
       onPointerUp,
     },
