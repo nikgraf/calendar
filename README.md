@@ -1,6 +1,6 @@
 # Hook checks
 
-**162 of 192 files with React state are checked at their current version.** Updated 2026-12-30 03:59 UTC.
+**164 of 192 files with React state are checked at their current version.** Updated 2026-12-30 04:00 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -122,7 +122,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `calendarNavigation.ts`: iPhone, week view, on another week than today's: swipe and press Today within about 0.2 s, while the swipe still settles. The calendar can go back to the week swiped to, and "+" then starts on a day that is not on screen. Pressing Today again helps. The fix is to keep the focused day and the week's first day in one state, and to drop a swipe's late page change, as noted for DayTimeline.tsx. ([report](reports/075.md))
 - `Copyable.tsx`: Press Copy again while it says Copied, and the word goes away two seconds after the first press; if the text changes meanwhile, Copied stands over a text that was not copied. Nothing is lost. The fix is one timer that starts over, and a Copied that remembers its text. ([report](reports/077.md))
 
-## Checked (162)
+## Checked (164)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -237,6 +237,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | [fixed](reports/076.md) | 2026-12-30 | `c90f315e` | [#612](https://github.com/nikgraf/calendar/pull/612) |
 | `apps/desktop/renderer/ui/Copyable.tsx` | [rare bug](reports/077.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/desktop/renderer/ui/useFlash.ts` | [fixed](reports/077.md) | 2026-12-30 | `fe32306b` |  |
+| `apps/ios/app/_layout.tsx` | [correct](reports/078.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/EventDetailSheet.tsx` | checked by its PR | | | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
@@ -260,6 +261,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/theme.ts` | [nothing to model](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/update.ts` | [nothing to model](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/useMediaQuery.ts` | [correct](reports/074.md) | 2026-12-30 | `fe32306b` |  |
+| `apps/ios/app/editor.tsx` | [correct](reports/078.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `apps/ios/src/onboarding.ts` | [nothing to model](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/assistant/TuckAway.tsx` | [rare bug](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
@@ -289,11 +291,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (30), riskiest first
+## Still to check (28), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/app/_layout.tsx` | 8 |  |
 | `apps/ios/src/ui/assistant/MicHalo.tsx` | 8 |  |
 | `apps/ios/src/ui/CaptureBanner.tsx` | 8 |  |
 | `apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx` | 8 |  |
@@ -303,7 +304,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/assistant/SwitchCapsule.tsx` | 5 |  |
 | `apps/ios/src/ui/assistant/useKeyboardInset.ts` | 5 |  |
 | `apps/ios/src/ui/GroupedList.tsx` | 5 |  |
-| `apps/ios/app/editor.tsx` | 4 |  |
 | `apps/ios/src/ui/BirthdayDetail.tsx` | 4 |  |
 | `apps/ios/src/ui/FlashView.tsx` | 4 |  |
 | `apps/ios/src/ui/invitation/invitationRequests.ts` | 4 |  |

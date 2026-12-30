@@ -1648,6 +1648,24 @@
       "job": "077",
       "report": "reports/077.md",
       "verdict": "fixed"
+    },
+    "apps/ios/app/_layout.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
+      ],
+      "date": "2026-12-30",
+      "job": "078",
+      "report": "reports/078.md",
+      "verdict": "correct"
+    },
+    "apps/ios/app/editor.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
+      ],
+      "date": "2026-12-30",
+      "job": "078",
+      "report": "reports/078.md",
+      "verdict": "correct"
     }
   },
   "last": 78,
