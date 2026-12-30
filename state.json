@@ -2020,18 +2020,7 @@
     617,
     619
   ],
-  "running": {
-    "087": {
-      "files": [
-        "apps/ios/src/ui/DayColumn.tsx",
-        "apps/ios/src/ui/LocationField.tsx",
-        "apps/ios/src/ui/SearchFiltersSheet.tsx",
-        "apps/ios/src/ui/useLaneDraft.ts",
-        "apps/ios/src/ui/useTaskDrag.ts"
-      ],
-      "since": "2026-12-30T10:51:26.841Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
