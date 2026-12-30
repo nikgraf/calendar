@@ -182,6 +182,15 @@ These choices still shape Maytide. For how they work, see the
 
 ## Architecture and sync path
 
+- **Moves into an account being removed** (2026-12-30, #624).
+  Refuse incoming copies throughout removal. Checking only at the start
+  let a move arrive after recovery ran and lose its original. Keeping
+  the queue locked through credential removal would stall other accounts.
+  An unconfirmed write can still leave two copies if its reply was lost.
+- **Sync after clock corrections** (2026-12-30, #624). Order refresh
+  requests independently of the clock. Comparing timestamps could skip
+  a retry after the clock moved back. Keep elapsed time for pacing.
+
 - **Async boundaries** (2026-12-12, #463). Run composed Effects at the host
   boundary. Starting a Promise for each in-process request detached the
   work from caller cancellation and required a second error translation.
