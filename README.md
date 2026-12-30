@@ -1,6 +1,6 @@
 # Hook checks
 
-**151 of 192 files with React state are checked at their current version.** Updated 2026-12-30 01:51 UTC.
+**152 of 192 files with React state are checked at their current version.** Updated 2026-12-30 01:59 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -64,7 +64,8 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `AskPanel.tsx`: Ask a follow-up and open the Ask lesson before the answer is in: once the lesson is answered, the old question shows as "Looking…" until its own answer comes. Nothing is lost. The fix is to tell the field that its question was let go of. ([report](reports/025.md))
 - `AskPanel.tsx`: Ask something, go back, and ask something else while the model server does not answer: the panel shows the earlier question and answer, not the new question, until the server is back. The fix is in SearchOrAsk.tsx: start the new thread at once and show the question that waits. ([report](reports/025.md))
 - `MirrorsPage.tsx`: Save a new mirror, press Cancel and then Add Mirror again before the save is through: the finished save closes the second editor, with anything typed in it. A new mirror is saved on the iPhone alone, normally well before anyone gets that far. The fix is to close only the editor that was saved, one line in this file, or to turn Cancel off while a save runs in MirrorEditSheet.tsx, which is still to be checked. ([report](reports/026.md))
-- `SpeechSpikePage.tsx`: Internal measuring page: leave the app in the moment a run reads this iPhone's names, and Parakeet is still loaded for a run that is already over, which can take minutes before the page is free again. Nothing is lost. The fix is to look once more, after the names are read, whether the run was cut. ([report](reports/033.md))
+- `SpeechSpikePage.tsx`: Internal measuring page: dictate a phrase elsewhere in the app while a run is transcribing. The recordings after it are read without the run's names, and the result does not say so: its count of names written right is too low. Running again helps. The fix is one condition in parakeetRuntime.ts: dictation hands over no names while a run holds the model. ([report](reports/073.md))
+- `SpeechSpikePage.tsx`: Internal measuring page: leave the app in the moment dictation's model is let go, or the iPhone's names are read, just before a model loads. The load still begins, and its result is thrown away; the page then says the app left. The wait is lost, no data. The fix is to look once more, before each load, whether the app has left. ([report](reports/073.md))
 - `TimeZonePickerSheet.tsx`: Holds as long as iOS passes no tap to a sheet that is sliding away, which was not tried on a device. Otherwise a double tap on a zone would add a second one, the first of the full list. Swiping left removes it, and the fix would be to ignore taps once the sheet is closed. ([report](reports/026.md))
 - `AdvancedPage.tsx`: Clear Location Cache says nothing when it fails: the row just comes back. That takes a local database that cannot be written, and pressing it again retries. The Mac does the same. The fix is to show the error under the row, a few lines in each app. ([report](reports/033.md))
 - `ModelSection.tsx`: Words typed while a save is still being stored are replaced by what was saved. That takes milliseconds, unless macOS asks about the keychain meanwhile. The fix is to keep a field that changed since Save was pressed. ([report](reports/034.md))
@@ -118,7 +119,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `LocationsSection.tsx`: Clear location cache says nothing when it fails: the button just comes back. That takes a local database that cannot be written, and pressing it again retries. The fix is to show the error under the button, a few lines. ([report](reports/066.md))
 - `LessonBanner.tsx`: In the Create lesson, after the phrases model's download failed and with the speech model never asked for, a double tap on Try Again can also press Download Speech Model, which comes up partly in the same place: 712 MB are then fetched, over Wi-Fi only. Turning the speech model off in Settings › Dictation stops it. The fix is to ignore a tap in that button's first half second, as #604 does for mobile data. ([report](reports/067.md))
 
-## Checked (151)
+## Checked (152)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -156,6 +157,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/DiagnosticsPage.tsx` | [fixed](reports/065.md) | 2026-12-29 | `602f4494` | [#604](https://github.com/nikgraf/calendar/pull/604) |
 | `apps/desktop/renderer/calendar/panel/AskPanel.tsx` | [fixed](reports/025.md) | 2026-12-27 | `ad612e8a` | [#564](https://github.com/nikgraf/calendar/pull/564) |
 | `apps/desktop/renderer/calendar/useSlotDrag.ts` | [fixed](reports/038.md) | 2026-12-28 | `f105b7b4` | [#576](https://github.com/nikgraf/calendar/pull/576) |
+| `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | [rare bug](reports/073.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/desktop/renderer/ModelSection.tsx` | [fixed](reports/034.md) | 2026-12-28 | `f84b8c34` | [#574](https://github.com/nikgraf/calendar/pull/574) |
 | `apps/desktop/renderer/settingsCode/useQrCamera.ts` | [fixed](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
 | `packages/app-state/src/createdItem.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
@@ -274,11 +276,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (41), riskiest first
+## Still to check (40), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | 29 | changed since 2026-12-28 |
 | `apps/desktop/renderer/DictationSection.tsx` | 23 | changed since 2026-12-28 |
 | `packages/app-state/src/action.ts` | 10 |  |
 | `packages/app-state/src/calendarNavigation.ts` | 10 |  |

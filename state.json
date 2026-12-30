@@ -532,14 +532,15 @@
     },
     "apps/ios/src/ui/settings/SpeechSpikePage.tsx": {
       "commits": [
-        "9193e479095d19845609fa92a992b29c47d039d3"
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
       ],
-      "date": "2026-12-28",
-      "job": "033",
+      "date": "2026-12-30",
+      "job": "073",
       "notes": [
-        "Internal measuring page: leave the app in the moment a run reads this iPhone's names, and Parakeet is still loaded for a run that is already over, which can take minutes before the page is free again. Nothing is lost. The fix is to look once more, after the names are read, whether the run was cut."
+        "Internal measuring page: dictate a phrase elsewhere in the app while a run is transcribing. The recordings after it are read without the run's names, and the result does not say so: its count of names written right is too low. Running again helps. The fix is one condition in parakeetRuntime.ts: dictation hands over no names while a run holds the model.",
+        "Internal measuring page: leave the app in the moment dictation's model is let go, or the iPhone's names are read, just before a model loads. The load still begins, and its result is thrown away; the page then says the app left. The wait is lost, no data. The fix is to look once more, before each load, whether the app has left."
       ],
-      "report": "reports/033.md",
+      "report": "reports/073.md",
       "verdict": "rare bug"
     },
     "apps/ios/src/ui/settings/TimeZonePickerSheet.tsx": {
