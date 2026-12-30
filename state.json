@@ -1844,40 +1844,48 @@
     },
     "apps/desktop/renderer/calendar/sidebar/CalendarList.tsx": {
       "commits": [
-        "fe32306be663f12a6f767c4a938241eeec7d336f"
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "9866c494c68842a40554b7e828c0a7a4aebef3b2"
       ],
       "date": "2026-12-30",
       "job": "083",
+      "pr": 616,
       "report": "reports/083.md",
       "verdict": "fixed"
     },
     "apps/desktop/renderer/calendar/sidebar/MiniMonth.tsx": {
       "commits": [
-        "fe32306be663f12a6f767c4a938241eeec7d336f"
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "9866c494c68842a40554b7e828c0a7a4aebef3b2"
       ],
       "date": "2026-12-30",
       "job": "083",
+      "pr": 616,
       "report": "reports/083.md",
       "verdict": "fixed"
     },
     "apps/desktop/renderer/calendar/sidebar/GettingStartedCard.tsx": {
       "commits": [
-        "fe32306be663f12a6f767c4a938241eeec7d336f"
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "9866c494c68842a40554b7e828c0a7a4aebef3b2"
       ],
       "date": "2026-12-30",
       "job": "083",
       "notes": [
         "Leave the Getting started card's menu open, take the card away in the Settings window (or tick its last lesson) and bring it back there: the menu is open again by itself. A click beside it closes it. The fix is to keep the menu's state in the open card, so that it goes with it."
       ],
+      "pr": 616,
       "report": "reports/083.md",
       "verdict": "rare bug"
     },
     "apps/desktop/renderer/calendar/sidebar/UpdateCard.tsx": {
       "commits": [
-        "fe32306be663f12a6f767c4a938241eeec7d336f"
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "9866c494c68842a40554b7e828c0a7a4aebef3b2"
       ],
       "date": "2026-12-30",
       "job": "083",
+      "pr": 616,
       "report": "reports/083.md",
       "verdict": "nothing to model"
     }
@@ -1934,7 +1942,8 @@
     612,
     613,
     614,
-    615
+    615,
+    616
   ],
   "running": {
     "083": {
