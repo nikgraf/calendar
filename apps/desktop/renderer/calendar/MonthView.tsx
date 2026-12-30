@@ -32,6 +32,7 @@ import { useMemo, useRef } from 'react';
 import type { ColorLookup } from './colors.ts';
 import { EnvelopeIcon } from '../ui/icons.tsx';
 import { isElement } from '../ui/domTargets.ts';
+import { firstClicksOnly } from '../ui/firstClick.ts';
 import { DraftMonthChip } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
 import { eventLook, lookColors, stripes, useTint } from './tint.ts';
@@ -376,7 +377,12 @@ export function MonthView({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-testid="month-grid">
+    // A ticked to-do moves below the others: a double click's second would tick the next.
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      data-testid="month-grid"
+      onClickCapture={firstClicksOnly}
+    >
       <div className="grid shrink-0 grid-cols-7 border-b border-hairline bg-surface">
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((label) => (
           <div className="px-2 py-1.5 text-xs font-medium text-ink-secondary" key={label}>

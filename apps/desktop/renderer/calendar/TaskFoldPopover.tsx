@@ -7,6 +7,7 @@ import {
   type TaskRecord,
 } from '@calendar/core';
 import { useEffect, useRef } from 'react';
+import { isRepeatedClick } from '../ui/firstClick.ts';
 import { Popover } from '../ui/Popover.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
 import type { useEventDrag } from './useEventDrag.ts';
@@ -30,6 +31,8 @@ const LIST_MIN_PX = 96;
 /** A press on a row: where it began, and whether it has left the list since. */
 interface Press {
   left: boolean;
+  /** The second press of a double click: let go in place, it opens nothing. */
+  repeated: boolean;
   readonly row: string;
   readonly x: number;
   readonly y: number;
@@ -169,6 +172,11 @@ export function TaskFoldPopover({
                     // row, a checkbox's included, may act on it.
                     pressRef.current = null;
                   }}
+                  onMouseDown={(event) => {
+                    if (pressRef.current && isRepeatedClick(event)) {
+                      pressRef.current.repeated = true;
+                    }
+                  }}
                   onPointerCancel={(event) => {
                     pressRef.current = null;
                     drag.onPointerCancel(event);
@@ -176,7 +184,13 @@ export function TaskFoldPopover({
                   onPointerDown={(event) => {
                     pressRef.current =
                       event.button === 0
-                        ? { left: false, row: rowKey(task), x: event.clientX, y: event.clientY }
+                        ? {
+                            left: false,
+                            repeated: false,
+                            row: rowKey(task),
+                            x: event.clientX,
+                            y: event.clientY,
+                          }
                         : null;
                     drag.onTaskPointerDown(
                       task,
@@ -219,16 +233,18 @@ export function TaskFoldPopover({
                       return;
                     }
                     // Read before the release clears it: whether it lands.
-                    const drops = moved && drag.getDeltas().target !== null;
+                    const drops = drag.getDeltas().target !== null;
                     drag.onPointerUp(event);
                     // A release in place opened the task (the drag hook's
-                    // click), a drop moved it: either leaves the list. A
+                    // click), a drop moved it: either leaves the list. The
+                    // second press of a double click opened nothing, and a
                     // drag that lands nowhere (a read-only row, a release
                     // over the sidebar) changed nothing, and the list stays.
-                    if (!moved || drops) {
+                    if ((!moved && !press.repeated) || drops) {
                       onClose();
                     }
                   }}
+                  role="presentation"
                 >
                   <TaskCheck
                     aria-label={`${done ? 'Reopen' : 'Mark done'}: ${task.title}`}

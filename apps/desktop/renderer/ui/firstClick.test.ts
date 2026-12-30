@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vite-plus/test';
-import { firstClick, firstClicksOnly } from './firstClick.ts';
+import { firstClick, firstClicksOnly, watchPresses } from './firstClick.ts';
 
 it('runs for a click and a key press, not for the rest of a double click', () => {
   const run = vi.fn();
@@ -20,4 +20,22 @@ it('stops the second click of a double click before what is inside sees it', () 
   expect(stopPropagation).not.toHaveBeenCalled();
   firstClicksOnly({ detail: 2, stopPropagation });
   expect(stopPropagation).toHaveBeenCalledTimes(1);
+});
+
+it('counts the second click when the first only brought the window forward', () => {
+  const page = new EventTarget();
+  const stopPropagation = vi.fn();
+  const press = (detail: number) => {
+    page.dispatchEvent(new Event('pointerdown'));
+    firstClicksOnly({ detail, stopPropagation });
+  };
+  watchPresses(page);
+  press(1);
+  press(2);
+  expect(stopPropagation).toHaveBeenCalledTimes(1);
+  page.dispatchEvent(new Event('blur'));
+  press(2);
+  expect(stopPropagation).toHaveBeenCalledTimes(1);
+  press(3);
+  expect(stopPropagation).toHaveBeenCalledTimes(2);
 });

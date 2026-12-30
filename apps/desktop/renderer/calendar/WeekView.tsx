@@ -48,6 +48,7 @@ import {
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AllDayLane, type DrawnSpan, type FoldEntry, laneHeights } from './AllDayLane.tsx';
 import { type ColorLookup } from './colors.ts';
+import { firstClicksOnly } from '../ui/firstClick.ts';
 import { DayHeaders } from './DayHeaders.tsx';
 import { HEAD_MINUTES } from './blockText.ts';
 import { DraftBlock, DraftTrace } from './DraftBlock.tsx';
@@ -502,7 +503,14 @@ export function WeekView({
     [firstDay, timeZone, secondaryZones],
   );
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-testid="week-view" ref={rootRef}>
+    // The panel a click opens narrows the days, and a day clicked in the month
+    // turns into this view: a double click's second is over something else.
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      data-testid="week-view"
+      onClickCapture={firstClicksOnly}
+      ref={rootRef}
+    >
       <DayHeaders
         gutterClassName={gutterClassName}
         scrollbarWidth={scrollbarWidth}
@@ -646,7 +654,9 @@ export function WeekView({
                       // Both flags are consumed, so neither leaks into the next click.
                       const afterMove = drag.consumeSuppressedClick();
                       const afterSlot = slot.consumeSuppressedClick();
-                      if (afterMove || afterSlot) {
+                      // A click without a press (VoiceOver, a script) has no detail, and no
+                      // press before it: a flag a dropped click left is not its own.
+                      if (clickEvent.detail !== 0 && (afterMove || afterSlot)) {
                         return;
                       }
                       const bounds = clickEvent.currentTarget.getBoundingClientRect();

@@ -26,6 +26,7 @@ import {
   useSyncExternalStore,
   type RefObject,
 } from 'react';
+import { isRepeatedClick } from '../ui/firstClick.ts';
 
 const DRAG_THRESHOLD_PX = 4;
 /** How deep the band along the grid's top and bottom edge is that scrolls a drag. */
@@ -98,6 +99,8 @@ interface DragOrigin {
   /** Other days came on screen since the press: a block's can still click, but no longer drag. */
   paged: boolean;
   readonly pointerId: number;
+  /** The second press of a double click: it drags, but its click is the first's. */
+  repeated: boolean;
   readonly startClientX: number;
   readonly startClientY: number;
   /** The grid's scroll offset at the press: a scroll since then moves the drag by as much as the pointer. */
@@ -324,10 +327,19 @@ export const useEventDrag = ({
     const onPressStart = () => {
       suppressClickRef.current = false;
     };
+    // What a click opens can put another item under the pointer, which the
+    // second click of a double click would open instead. Only the press's
+    // mousedown, right after its pointerdown, says which click it is.
+    const onRepeatedPress = (mouse: MouseEvent) => {
+      if (originRef.current && isRepeatedClick(mouse)) {
+        originRef.current.repeated = true;
+      }
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keydown', onDraftEscape, true);
     window.addEventListener('keydown', onActivationKey, true);
     window.addEventListener('lostpointercapture', onLostCapture, true);
+    window.addEventListener('mousedown', onRepeatedPress, true);
     window.addEventListener('pointerdown', onPressStart, true);
     window.addEventListener('pointerup', onStrayRelease);
     return () => {
@@ -338,6 +350,7 @@ export const useEventDrag = ({
       window.removeEventListener('keydown', onDraftEscape, true);
       window.removeEventListener('keydown', onActivationKey, true);
       window.removeEventListener('lostpointercapture', onLostCapture, true);
+      window.removeEventListener('mousedown', onRepeatedPress, true);
       window.removeEventListener('pointerdown', onPressStart, true);
       window.removeEventListener('pointerup', onStrayRelease);
     };
@@ -542,6 +555,7 @@ export const useEventDrag = ({
       mode,
       paged: false,
       pointerId: domEvent.pointerId,
+      repeated: false,
       startClientX: domEvent.clientX,
       startClientY: domEvent.clientY,
       startScrollTop: scrollerRef.current?.scrollTop ?? 0,
@@ -579,6 +593,7 @@ export const useEventDrag = ({
       mode,
       paged: false,
       pointerId: domEvent.pointerId,
+      repeated: false,
       startClientX: domEvent.clientX,
       startClientY: domEvent.clientY,
       startScrollTop: scrollerRef.current?.scrollTop ?? 0,
@@ -618,6 +633,7 @@ export const useEventDrag = ({
       mode: 'move',
       paged: false,
       pointerId: domEvent.pointerId,
+      repeated: false,
       startClientX: domEvent.clientX,
       startClientY: domEvent.clientY,
       startScrollTop: scrollerRef.current?.scrollTop ?? 0,
@@ -720,7 +736,7 @@ export const useEventDrag = ({
       if (origin.target.kind === 'draft') {
         return;
       }
-      if (origin.mode === 'move') {
+      if (origin.mode === 'move' && !origin.repeated) {
         if (origin.target.kind === 'event') {
           onEventClick(origin.target.event);
         } else {
