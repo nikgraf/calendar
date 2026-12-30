@@ -257,7 +257,7 @@ function LaneDropIndicator({
 /**
  * The new event being drawn, with its days. Its row is the first one free
  * on all of them, which a lane that scrolls can have out of sight: the lane
- * scrolls to it. By hand, as `scrollIntoView` would move the strip sideways.
+ * scrolls to it. By hand, as `scrollIntoView` would move every scrolling ancestor.
  */
 function DrawnEvent({
   drawn,
