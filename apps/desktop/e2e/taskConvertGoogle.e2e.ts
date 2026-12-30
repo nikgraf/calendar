@@ -519,6 +519,43 @@ describe('Converting tasks against the fake Google API', () => {
       .toEqual({ event: true, left: [], pending: 0 });
   });
 
+  it("a double click on a subtask's checkbox opens no editor for the task that comes up there", async () => {
+    const { cdp } = app;
+    await cdp.showRail();
+    const socks = '[data-testid="panel-task-task-socks"]';
+    // Taken out of "Pack bags", below its last subtask "Umbrella".
+    await cdp.evaluate(($, row: string) => $.el(`${row} [data-row-title]`)!.focus(), socks);
+    for (const type of ['rawKeyDown', 'keyUp'] as const) {
+      await cdp.send('Input.dispatchKeyEvent', {
+        code: 'BracketLeft',
+        key: '[',
+        modifiers: 4,
+        type,
+        windowsVirtualKeyCode: 219,
+      });
+    }
+    await cdp.waitUntil(($, row: string) => $.has(row) && !$.has(`ul ul ${row}`), socks);
+    const { x, y } = await cdp.locate('ul ul [aria-label="Mark done: Umbrella"]');
+    const click = async (count: number) => {
+      await cdp.mouse('mousePressed', x, y, count);
+      await cdp.mouse('mouseReleased', x, y, count);
+    };
+    await click(1);
+    // The subtask's box was indented: the next row's title is under the pointer now.
+    await cdp.waitUntil(
+      (_$, at: { x: number; y: number }) =>
+        document.elementFromPoint(at.x, at.y)?.closest('[data-row-title]')?.textContent === 'Socks',
+      { x, y },
+    );
+    await click(2);
+    await cdp.waitUntilRendered(() => true);
+    expect(await cdp.evaluate(($) => $.has('[data-testid="editor"]'))).toBe(false);
+    // A click of its own still opens it.
+    await click(1);
+    await cdp.waitUntil(($) => $.has('[data-testid="editor"]'));
+    await cdp.clickTestId('editor-close');
+  });
+
   // Last: it completes tasks the cases above use.
   it('a double click on a checkbox in the rail ticks one task, not the one that comes up there', async () => {
     const { cdp } = app;

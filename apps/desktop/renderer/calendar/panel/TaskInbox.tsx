@@ -251,6 +251,15 @@ export function TaskInbox({
         } ${dragging ? 'opacity-50' : ''}`}
         data-task-key={calendarTaskKey(task)}
         data-testid={`panel-task-${task.id}`}
+        // The second click of a double click on a checkbox can land on the row
+        // that came up there. A pointer event has no click count; this one,
+        // sent right after the press, has.
+        onMouseDown={(event) => {
+          if (event.detail > 1) {
+            pressRef.current = null;
+            drag.abandon();
+          }
+        }}
         onPointerCancel={(event) => {
           pressRef.current = null;
           setLine(null);
@@ -270,6 +279,7 @@ export function TaskInbox({
         }}
         onPointerMove={drag.onPointerMove}
         onPointerUp={release}
+        role="presentation"
       >
         <TaskCheck
           aria-label={`${done ? 'Reopen' : 'Mark done'}: ${task.title}`}
