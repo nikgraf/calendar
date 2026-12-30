@@ -1680,17 +1680,7 @@
     610,
     612
   ],
-  "running": {
-    "076": {
-      "files": [
-        "apps/desktop/renderer/calendar/InviteeCombobox.tsx",
-        "apps/desktop/renderer/calendar/BirthdayDetail.tsx",
-        "apps/desktop/renderer/calendar/TimedTaskBlock.tsx",
-        "apps/desktop/renderer/calendar/usePinnedLane.ts"
-      ],
-      "since": "2026-12-30T02:51:22.191Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }

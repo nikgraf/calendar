@@ -1,12 +1,12 @@
 # Hook checks
 
-**160 of 192 files with React state are checked at their current version.** Updated 2026-12-30 03:30 UTC.
+**160 of 192 files with React state are checked at their current version.** Updated 2026-12-30 03:45 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-- **076**: `InviteeCombobox.tsx`, `BirthdayDetail.tsx`, `TimedTaskBlock.tsx`, `usePinnedLane.ts` (since 2026-12-30 02:51 UTC)
+Nothing.
 
 ## Pull requests waiting for you
 
