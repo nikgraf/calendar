@@ -1,6 +1,6 @@
 # Hook checks
 
-**152 of 192 files with React state are checked at their current version.** Updated 2026-12-30 02:00 UTC.
+**154 of 192 files with React state are checked at their current version.** Updated 2026-12-30 02:02 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -81,7 +81,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `ConflictBanner.tsx`: A change queued earlier that conflicts just as you click, or a slow Take theirs that lands just before an impatient second click, puts another conflict under the pointer, and the click settles that one unread. The fix is to ignore clicks for a moment after the banner changes. ([report](reports/038.md))
 - `modelChoice.ts`: When the iPhone's storage is so full that the small settings note cannot be written, Settings › Assistant still says Saved, and the choice is gone at the next launch: the app asks the model or server chosen before again, or its own. The code keeps the choice for that launch on purpose, but says nothing. The fix is to report the failed write as the change's failure, as #574 does on the Mac. ([report](reports/040.md))
 - `editorUnsaved.ts`: On a new event, look at Reminder and go back, add only a guest or a place, tap Reminder and agree to drop it, then tap Event: it is still there, but closing no longer asks and it is gone. A fix would read a form's opening again only when nothing was ever put in. ([report](reports/039.md))
-- `DictationSection.tsx`: If the Mac's helper is down as Settings opens, the language lists hold only Automatic, Off and what was picked before, and nothing says so. Opening Settings again helps. The fix is a load that shows its error and can be tried again. ([report](reports/041.md))
+- `DictationSection.tsx`: If the Mac's helper is down as Settings opens, the language lists hold only Automatic, Off and what was picked before, and nothing says so. Opening Settings again helps. The fix is a load that shows its error and can be tried again. ([report](reports/074.md))
 - `CaptureHint.tsx`: A double click on Keep hidden opens an empty new event behind the hint. Nothing is lost, Escape closes it. The fix would keep the hint up a moment after its answer, where a recording could then show it. ([report](reports/041.md))
 - `DictationLanguagePage.tsx`: Go to the Settings app from Settings › Dictation, add a keyboard and come back: Automatic's second language still shows the one from before until the page is opened again. Dictation itself uses the new one. The fix is to ask again when the app comes back, a few lines. ([report](reports/042.md))
 - `ModelSpikePage.tsx`: Internal measuring page: press Load while the Assistant's model is in memory and leave the app in the moment that model is being let go. The load still begins behind the screen, where iOS may end the app. Nothing is lost. The fix is to look once more, before the load, whether the app has left. ([report](reports/042.md))
@@ -118,7 +118,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `LocationsSection.tsx`: Clear location cache says nothing when it fails: the button just comes back. That takes a local database that cannot be written, and pressing it again retries. The fix is to show the error under the button, a few lines. ([report](reports/066.md))
 - `LessonBanner.tsx`: In the Create lesson, after the phrases model's download failed and with the speech model never asked for, a double tap on Try Again can also press Download Speech Model, which comes up partly in the same place: 712 MB are then fetched, over Wi-Fi only. Turning the speech model off in Settings › Dictation stops it. The fix is to ignore a tap in that button's first half second, as #604 does for mobile data. ([report](reports/067.md))
 
-## Checked (152)
+## Checked (154)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -168,6 +168,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/editorKinds.ts` | [correct](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/ios/src/modelChoice.ts` | [rare bug](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/inviteeField.ts` | fixed | 2026-12-24 | `5005262f` | [#524](https://github.com/nikgraf/calendar/pull/524) |
+| `apps/desktop/renderer/DictationSection.tsx` | [rare bug](reports/074.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/CalendarScreen.tsx` | [fixed](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
 | `apps/desktop/renderer/calendars/CalendarDialogs.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/SettingsFileSection.tsx` | [rare bug](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
@@ -246,6 +247,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/TaskNotificationsSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/theme.ts` | [nothing to model](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/update.ts` | [nothing to model](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
+| `apps/desktop/renderer/useMediaQuery.ts` | [correct](reports/074.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/app/setup/_layout.tsx` | checked by its PR | | | [#537](https://github.com/nikgraf/calendar/pull/537) |
 | `apps/ios/src/onboarding.ts` | [nothing to model](reports/040.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/assistant/TuckAway.tsx` | [rare bug](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
@@ -275,11 +277,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (40), riskiest first
+## Still to check (38), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/DictationSection.tsx` | 23 | changed since 2026-12-28 |
 | `packages/app-state/src/action.ts` | 10 |  |
 | `packages/app-state/src/calendarNavigation.ts` | 10 |  |
 | `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | 8 |  |
@@ -298,7 +299,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | 4 | changed since 2026-12-27 |
 | `apps/desktop/renderer/calendar/TimedTaskBlock.tsx` | 4 |  |
 | `apps/desktop/renderer/calendar/usePinnedLane.ts` | 4 |  |
-| `apps/desktop/renderer/useMediaQuery.ts` | 4 |  |
 | `apps/ios/app/editor.tsx` | 4 |  |
 | `apps/ios/src/ui/BirthdayDetail.tsx` | 4 |  |
 | `apps/ios/src/ui/FlashView.tsx` | 4 |  |
