@@ -82,16 +82,27 @@ describe('built website', () => {
     expect(languages).toMatch(/lang="de">.*?Kaffee mit Anna/s);
   });
 
-  it('lists the Assistant languages and identifies the subset covered by the speech models', () => {
+  it('lists the Assistant languages and identifies the subset covered by the speech models', async () => {
     const section = home.split('id="languages"')[1]?.split('</section>')[0] ?? '';
     const list = section.split('<details')[1]?.split('</details>')[0] ?? '';
     expect(list).toMatch(/<summary[^>]*>All 201 languages and dialects<\/summary>/);
     expect(list).toContain('Settings › Dictation › Language');
-    const speech = list.match(/<p[^>]*>(Arabic, [^<]+)<\/p>/)?.[1]?.split(', ') ?? [];
-    expect(new Set(speech).size).toBe(30);
-    expect(speech).toEqual(
-      expect.arrayContaining(['Arabic', 'English', 'German', 'Maltese', 'Vietnamese']),
+    expect(list).toMatch(/speech models[^.]*don’t add languages/i);
+
+    // Keep the static site independent of workspace packages.
+    const source = await readFile(
+      new URL('../../../packages/ai/src/parakeetModel.ts', import.meta.url),
+      'utf8',
     );
+    const declaration =
+      source.split('export const SPEECH_MODEL_LANGUAGES:')[1]?.split('};')[0] ?? '';
+    const codes = new Set(
+      [...declaration.matchAll(/'[a-z]{2}'/g)].map((match) => match[0].slice(1, -1)),
+    );
+    const english = new Intl.DisplayNames(['en'], { type: 'language' });
+    const speech = [...codes].map((code) => english.of(code)).toSorted();
+    expect(speech).toHaveLength(30);
+    expect(list).toContain(`>${speech.join(', ')}</p>`);
 
     const groups = [...list.matchAll(/<dd[^>]*>([^<]+)<\/dd>/g)]
       .map((match) => match[1])

@@ -43,8 +43,10 @@ export function LanguageList() {
         <div className="min-w-0 flex-[1_1_340px]">
           <h3 className="mb-2 font-semibold">Dictating an event</h3>
           <p className="text-ink-secondary">
-            In Maytide, check Settings › Dictation › Language to see which languages Apple’s speech
-            recognition supports on your device.
+            Check Settings › Dictation › Language in Maytide to see which languages Apple’s speech
+            recognition offers on your device. The optional speech models can double-check each
+            phrase, but they don’t add languages. On macOS 27.2, for example, Apple’s recognizer
+            supports 9 of the 30 languages these models cover.
           </p>
         </div>
         <div className="min-w-0 flex-[1_1_340px]">
