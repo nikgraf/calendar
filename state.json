@@ -2024,14 +2024,7 @@
     619,
     620
   ],
-  "running": {
-    "089": {
-      "files": [
-        "apps/desktop/renderer/calendar/WeekView.tsx"
-      ],
-      "since": "2026-12-30T12:51:30.400Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }

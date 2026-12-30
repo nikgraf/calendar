@@ -1,12 +1,12 @@
 # Hook checks
 
-**186 of 191 files with React state are checked at their current version.** Updated 2026-12-30 13:16 UTC.
+**186 of 191 files with React state are checked at their current version.** Updated 2026-12-30 13:35 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-- **089**: `WeekView.tsx` (since 2026-12-30 12:51 UTC)
+Nothing.
 
 ## Pull requests waiting for you
 
