@@ -1966,7 +1966,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 89,
+  "last": 90,
   "prs": [
     522,
     531,
@@ -2024,7 +2024,15 @@
     619,
     620
   ],
-  "running": {},
+  "running": {
+    "090": {
+      "files": [
+        "apps/ios/src/ui/DraggableEventBlock.tsx",
+        "apps/ios/src/ui/DayColumn.tsx"
+      ],
+      "since": "2026-12-30T13:51:05.959Z"
+    }
+  },
   "stalled": [],
   "waiting": []
 }
