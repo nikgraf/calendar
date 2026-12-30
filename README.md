@@ -7,7 +7,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **081**: `SettingsCodePanel.tsx`, `CodeScanner.tsx`, `CodePasteField.tsx` (since 2026-12-30 05:51 UTC)
-- **082**: `SetupContext.tsx` (since 2026-12-30 06:51 UTC)
 
 ## Pull requests waiting for you
 
