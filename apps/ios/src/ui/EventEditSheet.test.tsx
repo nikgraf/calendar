@@ -9,12 +9,16 @@ const state = vi.hoisted(() => ({
   cells: [] as Array<unknown>,
   completed: vi.fn(),
   dismissKeyboard: vi.fn(),
+  fontScale: 1,
   held: false,
+  kind: 'reminder',
   next: 0,
   onPhrase: undefined as QuickAddModelOptions['onPhrase'] | undefined,
+  picker: vi.fn<(options: { options: Array<string> }, choose: (index: number) => void) => void>(),
   refusal: undefined as string | undefined,
   sendSaid: undefined as ((words: string) => Promise<void>) | undefined,
   submit: vi.fn(() => Promise.resolve()),
+  switchTo: vi.fn(),
   unsaved: false,
 }));
 vi.mock('react', async (original) => ({
@@ -32,13 +36,14 @@ vi.mock('react', async (original) => ({
 }));
 vi.mock('react-native', () => ({
   AccessibilityInfo: {},
+  ActionSheetIOS: { showActionSheetWithOptions: state.picker },
   Alert: {},
   Keyboard: { dismiss: state.dismissKeyboard },
   Modal: 'Modal',
   ScrollView: 'ScrollView',
   StyleSheet: { absoluteFill: {}, create: <T,>(styles: T) => styles },
   Text: 'Text',
-  useWindowDimensions: () => ({ fontScale: 1, width: 390 }),
+  useWindowDimensions: () => ({ fontScale: state.fontScale, width: 390 }),
   View: 'View',
 }));
 vi.mock('react-native-reanimated', () => ({ default: { View: 'Animated.View' } }));
@@ -49,7 +54,12 @@ vi.mock('@calendar/app-state', async () => ({
   editorTitle: () => ({ noun: 'reminder', verb: 'Edit' }),
   openingWords: () => undefined,
   useLatched: (value: boolean) => value,
-  useLatest: <T,>(current: T) => ({ current }),
+  useLatest: (current: unknown) => {
+    const at = state.next++;
+    const ref = state.cells[at] ?? { current };
+    state.cells[at] = ref;
+    return Object.assign(ref, { current });
+  },
   useMarkLesson: () => () => Promise.resolve(),
   useQuickAddModel: ({ onPhrase }: QuickAddModelOptions) => {
     state.onPhrase = onPhrase;
@@ -62,7 +72,12 @@ vi.mock('@calendar/app-state', async () => ({
     assistant: 'saved',
     drafts: [],
     eventModel: { busy: false },
-    kinds: { available: [], kind: 'reminder', mode: 'todo' },
+    kinds: {
+      available: ['event', 'reminder'],
+      kind: state.kind,
+      mode: state.kind === 'event' ? 'event' : 'todo',
+      switchTo: state.switchTo,
+    },
     onPhrase: () => Promise.resolve(state.refusal),
     steps: { line: [], of: 0 },
     taskModel: { busy: false, provider: 'apple', toggleCompletion: state.completed },
@@ -178,16 +193,36 @@ const draw = (opensOn: 'assistant' | 'form') => {
   });
 };
 const bar = () => find(draw('assistant'), (type) => type === 'AssistantBar');
+const menu = () => find(draw('form'), (_, { testID }) => testID === 'editor-kind');
 
 beforeEach(() => {
   state.busy = false;
   state.cells = [];
   state.completed.mockClear();
   state.dismissKeyboard.mockClear();
+  state.fontScale = 1;
   state.held = false;
+  state.kind = 'reminder';
+  state.picker.mockClear();
   state.refusal = undefined;
   state.submit.mockClear();
+  state.switchTo = vi.fn();
   state.unsaved = false;
+});
+
+it('uses the current editor when a preview lands while the large-text Kind menu is open', () => {
+  state.fontScale = 2;
+  state.kind = 'event';
+  menu()?.onPress?.();
+  const opened = state.picker.mock.lastCall;
+  expect(opened?.[0].options).toEqual(['Event', 'Reminder', 'Cancel']);
+  const previous = state.switchTo;
+  state.kind = 'reminder';
+  state.switchTo = vi.fn();
+  menu();
+  opened?.[1](0);
+  expect(state.switchTo).toHaveBeenCalledExactlyOnceWith('event');
+  expect(previous).not.toHaveBeenCalled();
 });
 
 it("closes the Assistant's field once its phrase is taken", async () => {

@@ -283,7 +283,11 @@ function KindControl({
   const { eventModel, kinds, marks, previewing, taskModel } = editor;
   const { available, kind, switchTo } = kinds;
   const { fontScale, width } = useWindowDimensions();
+  const busy = isBusy(editor);
   const select = (next: ItemKind) => {
+    if (busy || previewing || !available.includes(next)) {
+      return;
+    }
     if (
       kind === 'event' &&
       next !== 'event' &&
@@ -300,7 +304,8 @@ function KindControl({
     }
     void switchTo(next);
   };
-  const busy = isBusy(editor);
+  // The menu keeps its original button order, but a preview may land before the answer.
+  const latestSelect = useLatest(select);
   const show =
     !birthday &&
     available.length > 1 &&
@@ -324,7 +329,7 @@ function KindControl({
               (index) => {
                 const picked = available[index];
                 if (picked) {
-                  select(picked);
+                  latestSelect.current(picked);
                 }
               },
             )
@@ -861,7 +866,7 @@ const useTypingField = (initial: boolean, shut: boolean) => {
 type EditorAction = Exclude<ScopeAction, 'delete'>;
 function PreviewStatus({ editor }: { editor: Editor }) {
   const styles = useSheetStyles();
-  const { eventModel, kinds, taskModel } = editor;
+  const { eventModel, kinds } = editor;
   if (!eventModel.isRecurring) {
     return null;
   }
@@ -872,9 +877,8 @@ function PreviewStatus({ editor }: { editor: Editor }) {
       </Text>
     );
   }
-  const saveError = kinds.mode === 'todo' ? taskModel.error : eventModel.error;
   const retry = kinds.retryPreview;
-  return retry && saveError ? (
+  return retry ? (
     <Section tight>
       <Row
         onPress={() => void kinds.switchTo(retry.next, retry.scope)}

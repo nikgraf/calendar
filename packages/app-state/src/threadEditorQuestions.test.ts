@@ -213,6 +213,24 @@ it('drops Retry when the person chooses a different scope on the event', async (
   expect(seriesEditor().kinds.retryPreview).toBeUndefined();
 });
 
+it.each(['event', 'reminder'])(
+  'drops conversion Retry when Save reports a different %s error',
+  async (kind) => {
+    if (kind === 'reminder') {
+      await seriesEditor().kinds.switchTo('reminder', 'instance');
+    }
+    previewEventToTask.mockRejectedValueOnce(new Error('Offline'));
+    await seriesEditor().kinds.switchTo('reminder', 'series');
+    expect(seriesEditor().kinds.retryPreview).toMatchObject({ scope: 'series' });
+    const form = () => (kind === 'event' ? seriesEditor().eventModel : seriesEditor().taskModel);
+    form().setTitle('');
+    await form().save();
+    expect(form().error).toMatch(/title/iu);
+    expect(seriesEditor().kinds.retryPreview).toBeUndefined();
+    expect(convertEventToTask).not.toHaveBeenCalled();
+  },
+);
+
 it('keeps the previous scope as a step even when neither reminder repeats', async () => {
   await seriesEditor().kinds.switchTo('reminder', 'series');
   seriesEditor().taskModel.setRepeat('none');

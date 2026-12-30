@@ -113,7 +113,7 @@ export const useEditorKinds = ({
   const [switches] = useState(newestSwitch);
   const [preview, setPreview] = useState<
     | { kind: 'idle' | 'checking' }
-    | { at: RecurringScope; kind: 'failed'; next: TodoKind; scope: RecurringScope }
+    | { at: RecurringScope; kind: 'failed'; message: string; next: TodoKind; scope: RecurringScope }
   >({ kind: 'idle' });
   const switchTo = useCallback(
     (next: ItemKind, requested?: RecurringScope): Promise<boolean> => {
@@ -126,7 +126,7 @@ export const useEditorKinds = ({
       return switches.ask(
         { next, scope, shown: kind, shownScope: replace ? taskModel.convertScope : undefined },
         async (stands) => {
-          let previewFailed = false;
+          let previewError: string | undefined;
           const switched = await switchEditorMode({
             carry,
             confirm,
@@ -141,8 +141,8 @@ export const useEditorKinds = ({
             from: replace ? 'event' : mode,
             latest: () => latest.current,
             next,
-            onPreviewFailure: () => {
-              previewFailed = true;
+            onPreviewFailure: (message) => {
+              previewError = message;
             },
             previewEventToTask,
             replacing: replace,
@@ -155,8 +155,8 @@ export const useEditorKinds = ({
             return false;
           }
           setPreview(
-            previewFailed && checkingEvent
-              ? { at: eventModel.scope, kind: 'failed', next, scope }
+            previewError && checkingEvent
+              ? { at: eventModel.scope, kind: 'failed', message: previewError, next, scope }
               : { kind: 'idle' },
           );
           if (switched) {
@@ -265,6 +265,7 @@ export const useEditorKinds = ({
     return read;
   };
 
+  const formError = mode === 'todo' ? taskModel.error : eventModel.error;
   return {
     apply,
     /** The kinds the control offers, in its order; one entry means no control. */
@@ -277,7 +278,9 @@ export const useEditorKinds = ({
     mode,
     /** The caller retries through the same edit and history path as a fresh switch. */
     retryPreview:
-      preview.kind === 'failed' && preview.at === eventModel.scope ? preview : undefined,
+      preview.kind === 'failed' && preview.at === eventModel.scope && preview.message === formError
+        ? preview
+        : undefined,
     show,
     switchTo,
     todoLanding,

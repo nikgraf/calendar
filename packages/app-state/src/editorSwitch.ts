@@ -239,7 +239,7 @@ export const switchEditorMode = async ({
       Partial<Pick<ReturnType<typeof useTaskEditorModel>, 'repeatFields'>>;
   };
   readonly next: ItemKind;
-  readonly onPreviewFailure?: (() => void) | undefined;
+  readonly onPreviewFailure?: ((message: string) => void) | undefined;
   /** The backend preview: it carries a series' rule and an Apple event's URL, which the record lacks. */
   readonly previewEventToTask: (params: PreviewEventToTaskParams) => Promise<EventToTaskPreview>;
   /** The person changed Replace on the to-do form. */
@@ -477,8 +477,9 @@ async function carryEvent(
     // The stored event refused (it is gone, or an occurrence nothing can
     // address by its slot): the event form stays, and says why.
     if (stands()) {
-      onPreviewFailure?.();
-      eventModel.showError(errorMessage(error));
+      const message = errorMessage(error);
+      onPreviewFailure?.(message);
+      eventModel.showError(message);
     }
     return false;
   }
