@@ -2022,13 +2022,6 @@
     620
   ],
   "running": {
-    "090": {
-      "files": [
-        "apps/ios/src/ui/DraggableEventBlock.tsx",
-        "apps/ios/src/ui/DayColumn.tsx"
-      ],
-      "since": "2026-12-30T13:51:05.959Z"
-    },
     "091": {
       "files": [
         "apps/desktop/renderer/calendar/AllDayLane.tsx",
