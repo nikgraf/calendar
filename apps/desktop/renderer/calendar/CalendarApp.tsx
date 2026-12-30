@@ -276,7 +276,6 @@ function CalendarBody({
     panByDays,
     range,
     scrollToDay,
-    setFocused,
     showMonth,
     slide,
     step,
@@ -972,6 +971,7 @@ function CalendarBody({
             accounts={accounts}
             calendars={calendars}
             focused={focused}
+            jump={jump.count}
             onManageAccounts={() => void window.calendarBridge.openSettings('accounts')}
             onOpenLesson={openLesson}
             onOpenSetup={requestSetup}
@@ -998,7 +998,7 @@ function CalendarBody({
               onDraftClick={requestDraftFocus}
               onEventClick={(event) => setPanel({ event, kind: 'inspector' })}
               onSelectDay={(date) => {
-                setFocused(date);
+                goToDay(date);
                 changeView('day');
               }}
               onShowMonth={showMonth}

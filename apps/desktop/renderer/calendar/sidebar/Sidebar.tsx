@@ -10,6 +10,7 @@ export function Sidebar({
   accounts,
   calendars,
   focused,
+  jump,
   onManageAccounts,
   onOpenLesson,
   onOpenSetup,
@@ -21,6 +22,8 @@ export function Sidebar({
   accounts: ReadonlyArray<Account>;
   calendars: ReadonlyArray<CalendarInfo>;
   focused: Temporal.PlainDate;
+  /** How often the calendar was sent to a day: the small month goes back to it. */
+  jump: number;
   onManageAccounts: () => void;
   /** A Getting started row: its lesson opens in the side panel. */
   onOpenLesson: (id: LessonId) => void;
@@ -40,6 +43,7 @@ export function Sidebar({
     >
       <MiniMonth
         focused={focused}
+        jump={jump}
         key={`${String(focused.year)}-${String(focused.month)}`}
         onPick={onPickDay}
         today={today}
