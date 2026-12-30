@@ -1946,15 +1946,6 @@
     616
   ],
   "running": {
-    "083": {
-      "files": [
-        "apps/desktop/renderer/calendar/sidebar/CalendarList.tsx",
-        "apps/desktop/renderer/calendar/sidebar/UpdateCard.tsx",
-        "apps/desktop/renderer/calendar/sidebar/GettingStartedCard.tsx",
-        "apps/desktop/renderer/calendar/sidebar/MiniMonth.tsx"
-      ],
-      "since": "2026-12-30T07:51:06.724Z"
-    },
     "084": {
       "files": [
         "apps/ios/src/ui/invitation/invitationRequests.ts"
