@@ -6,7 +6,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Running now
 
-- **075**: `action.ts`, `calendarNavigation.ts` (since 2026-12-30 02:51 UTC)
 - **076**: `InviteeCombobox.tsx`, `BirthdayDetail.tsx`, `TimedTaskBlock.tsx`, `usePinnedLane.ts` (since 2026-12-30 02:51 UTC)
 
 ## Pull requests waiting for you

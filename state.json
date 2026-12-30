@@ -1647,13 +1647,6 @@
     610
   ],
   "running": {
-    "075": {
-      "files": [
-        "packages/app-state/src/action.ts",
-        "packages/app-state/src/calendarNavigation.ts"
-      ],
-      "since": "2026-12-30T02:51:08.219Z"
-    },
     "076": {
       "files": [
         "apps/desktop/renderer/calendar/InviteeCombobox.tsx",
