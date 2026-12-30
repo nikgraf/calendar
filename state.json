@@ -1769,18 +1769,7 @@
     612,
     613
   ],
-  "running": {
-    "079": {
-      "files": [
-        "apps/ios/src/ui/assistant/MicHalo.tsx",
-        "apps/ios/src/ui/assistant/SwitchCapsule.tsx",
-        "apps/ios/src/ui/assistant/useKeyboardInset.ts",
-        "apps/ios/src/ui/assistant/QuestionCard.tsx",
-        "apps/ios/src/ui/assistant/PlaceMap.tsx"
-      ],
-      "since": "2026-12-30T04:51:05.005Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
