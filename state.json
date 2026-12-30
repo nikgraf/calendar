@@ -1567,7 +1567,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 73,
+  "last": 74,
   "prs": [
     522,
     531,
@@ -1623,6 +1623,13 @@
         "apps/ios/src/ui/settings/SpeechSpikePage.tsx"
       ],
       "since": "2026-12-30T01:51:04.810Z"
+    },
+    "074": {
+      "files": [
+        "apps/desktop/renderer/DictationSection.tsx",
+        "apps/desktop/renderer/useMediaQuery.ts"
+      ],
+      "since": "2026-12-30T01:51:24.061Z"
     }
   },
   "stalled": [],

@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **073**: `SpeechSpikePage.tsx` (since 2026-12-30 01:51 UTC)
+- **074**: `DictationSection.tsx`, `useMediaQuery.ts` (since 2026-12-30 01:51 UTC)
 
 ## Pull requests waiting for you
 
