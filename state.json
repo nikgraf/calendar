@@ -1946,12 +1946,6 @@
     616
   ],
   "running": {
-    "084": {
-      "files": [
-        "apps/ios/src/ui/invitation/invitationRequests.ts"
-      ],
-      "since": "2026-12-30T07:51:20.372Z"
-    },
     "085": {
       "files": [
         "apps/ios/app/(tabs)/tasks.tsx"
