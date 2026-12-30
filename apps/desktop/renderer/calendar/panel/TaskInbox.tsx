@@ -20,6 +20,7 @@ import {
   taskDropAt,
 } from '@calendar/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { firstClick } from '../../ui/firstClick.ts';
 import { TaskCheck } from '../TaskCheck.tsx';
 import type { useEventDrag } from '../useEventDrag.ts';
 
@@ -275,7 +276,8 @@ export function TaskInbox({
           checked={done}
           disabled={readOnly}
           listColor={listColorOf(task)}
-          onClick={() => toggle(task)}
+          // Ticked off, a row goes and the next one comes up under the pointer.
+          onClick={firstClick(() => toggle(task))}
           onPointerDown={(event) => event.stopPropagation()}
           overdue={late}
           size="row"

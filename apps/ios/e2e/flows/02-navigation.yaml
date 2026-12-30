@@ -155,7 +155,7 @@ tags:
       # tap must not tick it off.
       - doubleTapOn:
           id: 'task-indent-task-room'
-          delay: 200
+          delay: 100
       - extendedWaitUntil:
           visible: 'Reserve the room, subtask of Plan the offsite.*'
           timeout: 10000

@@ -604,13 +604,13 @@ These choices still shape Maytide. For how they work, see the
   (`todoLanding`). A rule written back unchanged stays whole, day and end.
   Rejected: `ReminderFields.repeat` as its home, a second place for one rule;
   leaving it off the card like a first phrase's time (#315).
-- **A double tap in the iPhone's Tasks tab counts once** (2026-12-30, #617).
-  Ticking or indenting a task moves the rows, and the second tap ticked off
-  whatever came up under the finger. A tap in the same place is ignored for
-  half a second, as after an invitation's answer (#592). Rejected: the whole
-  list taking no tap meanwhile, which swallows quick ticks on one row after
-  another; keeping ticked rows in place. Open: the Mac's task rail can still
-  tick two tasks at a double click.
+- **A double tap in the task list counts once** (2026-12-30, #617). Ticking
+  or indenting a task moves the rows, and the second tap ticked off whatever
+  came up under the finger. The iPhone's Tasks tab ignores a tap in the same
+  place for half a second, as after an invitation's answer (#592); the Mac's
+  rail ignores the second click. Rejected: the whole list taking no tap
+  meanwhile, which swallows quick ticks on one row after another; keeping
+  ticked rows in place.
 - **Task order** (2026-10-15, #210, #211, #217). Use the list's update time
   to detect reordering. Moving a task between lists may not leave a deletion
   record in the old list. Check both lists and keep children with their parent.

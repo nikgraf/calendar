@@ -518,4 +518,46 @@ describe('Converting tasks against the fake Google API', () => {
       }))
       .toEqual({ event: true, left: [], pending: 0 });
   });
+
+  // Last: it completes tasks the cases above use.
+  it('a double click on a checkbox in the rail ticks one task, not the one that comes up there', async () => {
+    const { cdp } = app;
+    await cdp.showRail();
+    const undated = '[data-section="No date"] [aria-label^="Mark done"]';
+    const today = '[data-section="Today"] [aria-label^="Mark done"]';
+    const boxes = async (selector: string) =>
+      (
+        await cdp.evaluate(
+          ($, all: string) => $.all(all).map((box) => box.getAttribute('aria-label') ?? ''),
+          selector,
+        )
+      ).sort();
+    const [first] = await cdp.evaluate(
+      ($, all: string) => $.all(all).map((box) => box.getAttribute('aria-label')),
+      undated,
+    );
+    const others = (await boxes(undated)).filter((label) => label !== first);
+    const { x, y } = await cdp.locate(undated);
+    const click = async (count: number) => {
+      await cdp.mouse('mousePressed', x, y, count);
+      await cdp.mouse('mouseReleased', x, y, count);
+    };
+    await click(1);
+    await expect.poll(() => boxes(undated)).toEqual(others);
+    // Another task's checkbox is under the pointer now.
+    expect(
+      await cdp.evaluate(
+        (_$, at: { x: number; y: number }) =>
+          document.elementFromPoint(at.x, at.y)?.closest('button')?.getAttribute('aria-label'),
+        { x, y },
+      ),
+    ).toMatch(/^Mark done/);
+    await click(2);
+    // A click on another row still counts; once it shows, so would the second one's.
+    const count = (await boxes(today)).length;
+    const next = await cdp.locate(today);
+    await cdp.click(next.x, next.y);
+    await expect.poll(async () => (await boxes(today)).length).toBe(count - 1);
+    expect(await boxes(undated)).toEqual(others);
+  });
 });
