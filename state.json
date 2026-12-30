@@ -395,13 +395,16 @@
     },
     "apps/desktop/renderer/calendar/WeekView.tsx": {
       "commits": [
-        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d",
-        "76e11c633e95d7624f8863bb1a7de9c3c2a54d98"
+        "8f3110d5f9b6c0d22ad72771d24aa691e70db305",
+        "29300dd42c4c104d44e1134e8f49040fbc0d5fc7"
       ],
-      "date": "2026-12-27",
-      "job": "020",
-      "pr": 560,
-      "report": "reports/020.md",
+      "date": "2026-12-30",
+      "job": "089",
+      "notes": [
+        "With the keyboard, Tab also goes to the two days on each side of the week, which are off screen: the focus is out of sight for those steps, and Return on such a day opens a new event for it. Closing it helps. The fix is to leave those days out of the Tab order while they are off screen."
+      ],
+      "pr": 620,
+      "report": "reports/089.md",
       "verdict": "fixed"
     },
     "apps/desktop/renderer/calendar/BirthdayDetail.tsx": {
@@ -2018,7 +2021,8 @@
     615,
     616,
     617,
-    619
+    619,
+    620
   ],
   "running": {
     "089": {

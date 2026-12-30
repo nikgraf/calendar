@@ -1,6 +1,6 @@
 # Hook checks
 
-**185 of 191 files with React state are checked at their current version.** Updated 2026-12-30 12:55 UTC.
+**186 of 191 files with React state are checked at their current version.** Updated 2026-12-30 13:10 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#620](https://github.com/nikgraf/calendar/pull/620) Tab leaves the Mac's all-day events on their days (draft)
 - [#619](https://github.com/nikgraf/calendar/pull/619) A task held on the iPhone and let go stays as it is, and lands only on days on screen (draft)
 
 ## Rare bugs and open questions, your call
@@ -52,6 +53,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `BirthdayReminderList.tsx`: Logging out or restarting the Mac while a time is half typed probably stops the logout once (from reading, not run). Nothing is lost. The fix is to save each typed time in the main process instead of holding the window. ([report](reports/017.md))
 - `EditorPanel.tsx`: With a model server chosen that does not respond and no model of the Mac's own, press ⌘N and type to the Assistant within about four seconds of starting the app: when the check gives up, the editor jumps to Form in the middle of the sentence. What was typed is still under the Assistant tab, and closing asks first; keys pressed after the jump are lost. The fix is one condition: stay on the Assistant, which says why it cannot answer, when its field holds words. The field turns off either way. ([report](reports/072.md))
 - `AgentsSection.tsx`: Change an agent's access when the app cannot save it (a full disk, say): the message shows, but the menu keeps the new choice until the access editor is opened again, so it can show less access than the agent has. The fix is to take the edit back when its save fails, a few lines. ([report](reports/021.md))
+- `WeekView.tsx`: With the keyboard, Tab also goes to the two days on each side of the week, which are off screen: the focus is out of sight for those steps, and Return on such a day opens a new event for it. Closing it helps. The fix is to leave those days out of the Tab order while they are off screen. ([report](reports/089.md))
 - `BirthdayDetail.tsx`: Leave the birthday dialog open past midnight: its countdown ("In 3 days") stays at yesterday's number until it is opened again. The fix is to hand it the app's current day, one prop. ([report](reports/076.md))
 - `TaskInbox.tsx`: Turning the mouse wheel in the middle of a task drag, or a sync that moves the rows just then, leaves the drop line where it was. The task then lands under the pointer, not at the line, until the pointer moves again. The fix is to draw the line again when the list scrolls or changes. ([report](reports/022.md))
 - `TaskInbox.tsx`: A double click on a task's checkbox can also complete the next task, which moves up under the pointer. Read from the code, not tried. The fix is to ignore a second click just after the rows moved. ([report](reports/022.md))
@@ -127,7 +129,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `tasks.tsx`: Left open, elsewhere: in the all-day lane and the month view, a day's only late or undated task moves below the others when ticked, so a double tap can tick a second one. Read in the code, not tried. Unticking helps. The fix is the same guard on those checkboxes and titles. ([report](reports/085.md))
 - `useTaskDrag.ts`: A second finger that taps another task during a drag hides the drag's ghost and stops the scrolling at the edge; the first drag still lands. The fix is for each pan to track whether the drag is its own, as useLaneDraft does. ([report](reports/087.md))
 
-## Checked (185)
+## Checked (186)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -155,6 +157,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/DayTimeline.tsx` | [fixed](reports/016.md) | 2026-12-26 | `473e814d` | [#556](https://github.com/nikgraf/calendar/pull/556) |
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | checked by its PR | | | [#613](https://github.com/nikgraf/calendar/pull/613) |
 | `apps/desktop/renderer/calendar/panel/TaskInbox.tsx` | checked by its PR | | | [#617](https://github.com/nikgraf/calendar/pull/617) |
+| `apps/desktop/renderer/calendar/WeekView.tsx` | [fixed](reports/089.md) | 2026-12-30 | `29300dd4` | [#620](https://github.com/nikgraf/calendar/pull/620) |
 | `apps/desktop/renderer/agents/AgentsSection.tsx` | checked by its PR | | | [#596](https://github.com/nikgraf/calendar/pull/596) |
 | `apps/desktop/renderer/MirrorsSection.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `packages/app-state/src/notices.ts` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -317,11 +320,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (6), riskiest first
+## Still to check (5), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/calendar/WeekView.tsx` | 36 | changed since 2026-12-27 |
 | `apps/ios/src/ui/DraggableEventBlock.tsx` | 16 | changed since 2026-12-29 |
 | `apps/desktop/renderer/calendar/AllDayLane.tsx` | 13 | changed since 2026-12-29 |
 | `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | 12 | changed since 2026-12-29 |
