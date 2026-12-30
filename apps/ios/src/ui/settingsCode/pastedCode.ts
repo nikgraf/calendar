@@ -1,45 +1,67 @@
-import { extractSettingsCode } from '@calendar/core/settingsCode';
+import { decodeSettingsCode, extractSettingsCode } from '@calendar/core/settingsCode';
+import { Effect, Option } from 'effect';
 
-/** Where each code in the text starts. */
+interface FoundCode {
+  readonly code: string;
+  /** What it decodes to; null when it is damaged. */
+  readonly settings: string | null;
+}
+
+/** Where each code in the text starts, however little of it is there. */
 const startsIn = (text: string): ReadonlyArray<number> =>
   [...text.matchAll(/MAYTIDE:\d+:/gi)].map((match) => match.index);
 
-/** How many characters two texts share from the front, or from the back. */
-const shared = (a: string, b: string, back: boolean): number => {
-  const end = Math.min(a.length, b.length);
-  let count = 0;
-  while (count < end && a.at(back ? -1 - count : count) === b.at(back ? -1 - count : count)) {
-    count++;
+/** Every code in the text: each runs up to where the next one starts. */
+const codesIn = (text: string): ReadonlyArray<FoundCode> => {
+  const starts = startsIn(text);
+  return starts.flatMap((start, index) => {
+    const code = extractSettingsCode(text.slice(start, starts[index + 1]));
+    if (code === null) {
+      return [];
+    }
+    const settings = Option.getOrNull(Effect.runSync(Effect.option(decodeSettingsCode(code))));
+    return [{ code, settings: settings && JSON.stringify(settings) }];
+  });
+};
+
+/** How many characters went in between two texts, whatever they replaced. */
+const putIn = (before: string, value: string): number => {
+  const most = Math.min(before.length, value.length);
+  let head = 0;
+  while (head < most && before[head] === value[head]) {
+    head++;
   }
-  return count;
+  let tail = 0;
+  while (tail < most - head && before.at(-1 - tail) === value.at(-1 - tail)) {
+    tail++;
+  }
+  return value.length - head - tail;
 };
 
 /**
  * What a change of the paste field means: the code that landed, if one
  * did, and the text the field holds from then on. iOS pastes at the
  * cursor, so a second code lands against the one still in the field, and
- * the two read as the first. The code just put in is the one meant, the
- * same one again included, and it takes the field over. Typing and
- * deleting land nothing while the field holds a code.
+ * the two read as the first. So each code in the text is looked at on its
+ * own: one with other settings than the field held is the one meant, then
+ * a damaged one that is no leftover of the old, then the same one put in
+ * once more. It takes the field over. Typing, deleting and other words
+ * beside a code land nothing.
  */
 export const pastedCode = (
   before: string,
   value: string,
 ): { readonly code: string | null; readonly text: string } => {
-  const head = shared(before, value, false);
-  const tail = shared(before, value, true);
-  const changed =
-    value.length - head - Math.min(tail, Math.min(before.length, value.length) - head);
-  const held = extractSettingsCode(before);
-  if (changed <= 1 && held !== null) {
-    return { code: null, text: value };
-  }
-  // The last code to start ahead of what the field held behind the cursor, up
-  // to the next one. Old letters may stay behind it: decoding ignores them.
-  const starts = startsIn(value);
-  const last = starts.findLastIndex((start) => start < value.length - tail);
-  const code =
-    extractSettingsCode(value.slice(starts[last], starts[last + 1])) ?? extractSettingsCode(value);
-  const landed = code !== held || starts.length > startsIn(before).length;
-  return code !== null && landed ? { code, text: code } : { code: null, text: value };
+  const held = codesIn(before);
+  const now = codesIn(value);
+  const pasted = putIn(before, value) > 1;
+  const landed =
+    now.findLast(
+      ({ settings }) => settings !== null && !held.some((old) => old.settings === settings),
+    ) ??
+    now.findLast(({ code, settings }) => settings === null && pasted && !before.includes(code)) ??
+    (startsIn(value).length > startsIn(before).length
+      ? (now.findLast(({ settings }) => settings !== null) ?? (pasted ? now.at(-1) : undefined))
+      : undefined);
+  return landed ? { code: landed.code, text: landed.code } : { code: null, text: value };
 };
