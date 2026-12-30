@@ -101,9 +101,10 @@ export function TimedTaskBlock({
             listColor={listColor}
             onClick={(event) => {
               event.stopPropagation();
+              drag.consumeSuppressedClick();
               onToggleTask(task);
             }}
-            onPointerDown={(event) => event.stopPropagation()}
+            onPointerDown={drag.onCheckPointerDown}
           />
         }
         lines={taskLines(clearPixels(box, pixelHeight, hourHeight, dragging !== null))}

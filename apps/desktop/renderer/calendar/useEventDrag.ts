@@ -635,6 +635,16 @@ export const useEventDrag = ({
     originRef.current = origin;
   };
 
+  /**
+   * A press on a block's checkbox, which never drags. Its own click ticks
+   * and goes no further; one that slid off the box clicks the block or the
+   * day column instead, and must not open a new event there.
+   */
+  const onCheckPointerDown = (domEvent: React.PointerEvent) => {
+    domEvent.stopPropagation();
+    suppressClickRef.current = true;
+  };
+
   const onPointerMove = (domEvent: React.PointerEvent) => {
     const origin = originRef.current;
     if (!origin || origin.pointerId !== domEvent.pointerId) {
@@ -826,6 +836,7 @@ export const useEventDrag = ({
     getDeltas,
     /** The pointer of a panel drag; pair with `subscribeGhost`. */
     getPointer,
+    onCheckPointerDown,
     onDraftPointerDown,
     onPointerCancel,
     onPointerDown,

@@ -35,8 +35,8 @@ const sourceLabel = (contact: Contact): string =>
  * people on a year of events. Hand-rolled (no UI library in the repo):
  * the listbox is absolutely positioned under the input, ArrowUp/Down move
  * the highlight, Enter takes the highlight or the typed address, comma
- * and blur take a typed address, Backspace on an empty input removes the
- * last chip, Escape closes the list without closing the editor. The
+ * and blur take a typed address, Backspace pressed on an empty input
+ * removes the last chip, Escape closes the list without closing the editor. The
  * state machine is useInviteeField, shared with the iOS field.
  */
 export function InviteeCombobox({
@@ -164,7 +164,14 @@ export function InviteeCombobox({
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={(keyEvent) => {
-            if (keyEvent.key === 'ArrowDown') {
+            if (keyEvent.nativeEvent.isComposing) {
+              // An input method's keys (Japanese, Chinese) are its own: Return
+              // takes its word, not the highlighted guest. The app would leave
+              // the editor on Escape.
+              if (keyEvent.key === 'Escape') {
+                keyEvent.stopPropagation();
+              }
+            } else if (keyEvent.key === 'ArrowDown') {
               keyEvent.preventDefault();
               moveHighlight(1);
             } else if (keyEvent.key === 'ArrowUp') {
@@ -184,7 +191,8 @@ export function InviteeCombobox({
             } else if (keyEvent.key === 'Escape' && showList) {
               keyEvent.stopPropagation();
               setOpen(false);
-            } else if (keyEvent.key === 'Backspace') {
+            } else if (keyEvent.key === 'Backspace' && !keyEvent.repeat) {
+              // Held to clear the text, it stops at the guests.
               removeLast();
             }
           }}

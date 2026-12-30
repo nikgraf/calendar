@@ -405,6 +405,27 @@ describe('A press on an item that is given up', () => {
     );
   });
 
+  it('opens no new event when a press on a checkbox slides off it', async () => {
+    const { cdp } = app;
+    const block = '[data-testid="timed-task-ek-call"]';
+    const from = await cdp.locate(`${block} button`);
+    const title = await cdp.locate(block, { avoid: 'button' });
+    // Onto the to-do's own title, and past it onto the free grid.
+    for (const to of [title, { x: from.x, y: from.y - HOUR_HEIGHT }]) {
+      await cdp.mouse('mousePressed', from.x, from.y);
+      await cdp.mouse('mouseMoved', to.x, to.y);
+      await cdp.mouse('mouseReleased', to.x, to.y);
+      await pause(500);
+      expect(await editorOpen()).toBe(false);
+    }
+    // Nothing was ticked, and the next click on the grid is a click again.
+    expect((await readTasks(app.userDataDir)).find(({ id }) => id === 'ek-call')?.status).toBe(
+      'needsAction',
+    );
+    await cdp.click(from.x, from.y - HOUR_HEIGHT);
+    await cdp.waitUntil(($) => $.has('[data-testid="editor"]'));
+  });
+
   // No retry: after a failed attempt the second one passes without the fix.
   it('still takes Return after the pressed row went away with its list', { retry: 0 }, async () => {
     const { cdp } = app;
