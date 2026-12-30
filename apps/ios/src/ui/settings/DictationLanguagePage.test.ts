@@ -1,21 +1,10 @@
 /// <reference types="node" />
-import { transformFileSync } from '@babel/core';
-import { createRequire } from 'node:module';
 import path from 'node:path';
-import vm from 'node:vm';
 import { AUTOMATIC, listenedLocale, secondAfter } from '@calendar/ai';
 import { expect, it } from 'vite-plus/test';
+import { builtForIos } from '../../builtForIos.ts';
 
 const PAGE = path.resolve(import.meta.dirname, 'DictationLanguagePage.tsx');
-
-/** What Expo's Metro transformer says of a release build with `experiments.reactCompiler` on (app.json). */
-const METRO = {
-  engine: 'hermes',
-  isDev: false,
-  name: 'metro',
-  platform: 'ios',
-  supportsReactCompiler: true,
-};
 
 /**
  * The page's module as Expo builds it for the app, the React Compiler
@@ -27,26 +16,7 @@ interface Page {
   readonly useSecondLanguage: () => string;
 }
 
-const builtPage = (imports: Record<string, unknown>): Page => {
-  const require = createRequire(import.meta.url);
-  const expo = createRequire(require.resolve('expo/package.json'));
-  const result = transformFileSync(PAGE, {
-    babelrc: false,
-    caller: METRO,
-    configFile: false,
-    plugins: [require.resolve('@babel/plugin-transform-modules-commonjs')],
-    presets: [expo.resolve('babel-preset-expo')],
-  });
-  const code = result?.code ?? '';
-  expect(code).toContain('react/compiler-runtime');
-  const module = { exports: {} as Page };
-  vm.runInNewContext(code, {
-    exports: module.exports,
-    module,
-    require: (specifier: string) => imports[specifier] ?? {},
-  });
-  return module.exports;
-};
+const builtPage = (imports: Record<string, unknown>): Page => builtForIos(PAGE, imports) as Page;
 
 /** The page as built, over a choice and an Automatic language the test sets. */
 const pageOver = (state: { automatic: string | undefined; chosen: string; second?: string }) => {

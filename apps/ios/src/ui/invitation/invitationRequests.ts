@@ -28,14 +28,23 @@ export const requestInvitation = (request: InvitationRequest): void => {
   }
 };
 
+/**
+ * The request waiting, taken. A function of its own, not lines in the hook's
+ * effect: there the React Compiler reads `pending` only after it is cleared.
+ */
+const takePending = (): InvitationRequest | undefined => {
+  const waiting = pending;
+  pending = undefined;
+  return waiting;
+};
+
 /** The calendar's side: `onRequest` for the request waiting at mount, then for each tap. */
 export const useInvitationRequests = (onRequest: (request: InvitationRequest) => void): void => {
   const handle = useEffectEvent(onRequest);
   useEffect(() => {
     const listener = (request: InvitationRequest) => handle(request);
     listeners.add(listener);
-    const waiting = pending;
-    pending = undefined;
+    const waiting = takePending();
     if (waiting) {
       listener(waiting);
     }
