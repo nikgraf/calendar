@@ -329,6 +329,15 @@ These choices still shape Maytide. For how they work, see the
   Open: nobody has read a full day off real accounts yet, and the busiest
   minute is not kept.
 
+- **The Mac's log takes the backend's warnings** (2026-12-29, #602). Effect
+  prints every level with `console.log`, and `logs/main.log` took only
+  `console.warn` and `console.error`: a failed sync left no line. The
+  backend's runtime has a logger that writes warnings, errors and fatals to
+  the file. Rejected: sending every level through `console.error`, which
+  files an info line as an error. `PRIVACY.md` names the log: a line can
+  hold a calendar's ID, and Disconnect leaves the file. Open: a warning that
+  repeats is written each time; the iPhone has no log file.
+
 ## Calendar: editing, gestures, views
 
 - **Save only changes** (2026-10-14, #208). Send only fields the user edited.
