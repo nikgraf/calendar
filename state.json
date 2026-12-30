@@ -1617,14 +1617,7 @@
     605,
     610
   ],
-  "running": {
-    "070": {
-      "files": [
-        "apps/ios/src/ui/settings/SettingsContext.tsx"
-      ],
-      "since": "2026-12-29T22:51:29.195Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
