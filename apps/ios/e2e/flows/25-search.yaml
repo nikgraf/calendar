@@ -41,7 +41,7 @@ tags:
       id: 'event-detail-title'
       text: 'Kolkata series'
     timeout: 10000
-# The edit and delete scopes are full-width options. "Following" has no
+# The native sheet offers three delete options. "Following" has no
 # equivalent for a conversion. Cancelling leaves the detail in place.
 - assertVisible:
     id: 'event-convert-reminder'
@@ -49,10 +49,8 @@ tags:
     id: 'event-convert-task'
 - tapOn:
     id: 'event-delete'
-- assertVisible:
-    id: 'scope-following'
-- tapOn:
-    id: 'scope-cancel'
+- assertVisible: 'This and Following Events'
+- tapOn: 'Cancel'
 - tapOn:
     id: 'event-detail-close'
 - extendedWaitUntil:
@@ -67,10 +65,8 @@ tags:
     timeout: 10000
 - tapOn:
     id: 'event-convert-task'
-- assertNotVisible:
-    id: 'scope-following'
-- tapOn:
-    id: 'scope-instance'
+- assertNotVisible: 'This and Following Events'
+- tapOn: 'This Event Only'
 - extendedWaitUntil:
     visible:
       id: 'conversion-scope'

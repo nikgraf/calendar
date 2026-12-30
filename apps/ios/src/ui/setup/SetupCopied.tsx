@@ -44,6 +44,17 @@ export function SetupCopied() {
     imported?.appleAccountsPending.some((entry) => entry.kind === 'apple-reminders') === true &&
     !accounts.some(isAppleRemindersAccount);
   const contactsPending = contacts === 'notDetermined';
+  // Only what failed for a row of this page: the steps before it share the
+  // provider, and their sign-in, for a new account, names none.
+  const failure =
+    error !== null &&
+    (error.from === 'google'
+      ? error.email !== undefined
+      : error.from === 'contacts' ||
+        imported?.appleAccountsPending.some((entry) => entry.kind === `apple-${error.from}`) ===
+          true)
+      ? error.message
+      : null;
 
   // Alerts: the file's notification switches are applied; what iOS still
   // needs is the one-time permission, asked by saving a switched-on one
@@ -234,7 +245,7 @@ export function SetupCopied() {
           </View>
         </>
       ) : null}
-      {error ? <Footer tone="danger">{error}</Footer> : null}
+      {failure === null ? null : <Footer tone="danger">{failure}</Footer>}
       {imported ? (
         <>
           <Text style={styles.header}>Already applied</Text>

@@ -55,8 +55,8 @@ const features = [
   {
     body: (
       <>
-        Set several reminders for every birthday in your contacts. Give anyone their own schedule,
-        down to the hour.{' '}
+        Set reminders on the day or up to 8 weeks ahead. Choose the exact day and time for each
+        person.{' '}
         <a className={inlineLink} href="#birthdays">
           Try the birthday demo
         </a>
@@ -172,6 +172,34 @@ export function HomePage() {
         </div>
       </section>
 
+      <section aria-labelledby="languages-title" className={container} id="languages">
+        <div className="flex flex-wrap items-center gap-x-20 gap-y-8 border-b border-hairline py-12 sm:py-16">
+          <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-4">
+            <p className={eyebrow}>Assistant languages</p>
+            <h2 className={`${h2} text-balance`} id="languages-title">
+              First-class support for English and German.
+            </h2>
+            <p className={lead}>
+              We fine-tune and test Maytide’s Assistant in both languages. Describing events should
+              also work well in every other language the model supports.
+            </p>
+            <p className={lead}>
+              For now, use English or German to ask about your schedule or find a time to meet.
+            </p>
+          </div>
+          <dl className="m-0 flex min-w-0 flex-[1_1_380px] flex-col gap-6">
+            <div className="border-l-4 border-event-mint-edge pl-4">
+              <dt className="text-sm text-ink-secondary">English</dt>
+              <dd className="m-0 text-lg font-medium">“Coffee with Anna tomorrow at 3 pm”</dd>
+            </div>
+            <div className="border-l-4 border-event-lilac-edge pl-4" lang="de">
+              <dt className="text-sm text-ink-secondary">Deutsch</dt>
+              <dd className="m-0 text-lg font-medium">„Morgen um 15 Uhr Kaffee mit Anna“</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
       <section className={`${container} flex flex-col gap-10 py-24`} id="features">
         <div className="flex max-w-[640px] flex-col gap-3">
           <h2 className={h2}>The parts other calendars leave out.</h2>
@@ -202,12 +230,14 @@ export function HomePage() {
               Time to send a gift. A nudge to call.
             </h2>
             <p className={lead}>
-              In Settings, open Notifications and set reminders for everyone. Get one 3 days before
-              each birthday to buy a card and another on the day to call.
+              Set a schedule for everyone in Settings › Notifications › Birthday Reminders. Get a
+              reminder the evening before each birthday to pick up a card and another on the day to
+              call.
             </p>
             <p className={lead}>
-              Mailing Mom a gift? Open her birthday to add a reminder 2 weeks before. Change the
-              times or remove reminders just for her.
+              Mailing Mom a gift? Search your contacts for her name and add a reminder 10 days
+              ahead. She’ll appear under Exceptions, where you can change her reminders or turn them
+              off.
             </p>
           </div>
           <BirthdayDemo />

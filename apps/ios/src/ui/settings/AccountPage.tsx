@@ -127,7 +127,9 @@ export function AccountPage() {
         subtitle={account.displayName ? `${account.displayName} · Google` : 'Google Account'}
         title={account.email}
       />
-      {error ? <Footer tone="danger">{error}</Footer> : null}
+      {error?.from === 'google' && error.email === account.email ? (
+        <Footer tone="danger">{error.message}</Footer>
+      ) : null}
 
       {account.status === 'reauth_required' ? (
         <Section footer="Google ended this session. What you change meanwhile stays on this iPhone and syncs after you sign in.">

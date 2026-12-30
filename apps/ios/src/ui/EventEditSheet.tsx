@@ -9,6 +9,7 @@ import {
   openingWords,
   ownStateOf,
   useLatched,
+  useLatest,
   useMarkLesson,
   useQuickAddModel,
   useSaidOnOpen,
@@ -78,7 +79,7 @@ import { type EditorHold, SwipeGuard, useDiscard } from './discardGuard.tsx';
 import { useSheetStyles } from './editSheetShared.ts';
 import { EventEditForm } from './EventEditForm.tsx';
 import { FieldFlashContext, FlashView } from './FlashView.tsx';
-import { ScopePicker, ScopeRow, type ScopeAction } from './SeriesScope.tsx';
+import { ScopeRow, type ScopeAction, showScopeSheet } from './SeriesScope.tsx';
 import { Row, Section } from './GroupedList.tsx';
 import { LessonBanner } from './lesson/LessonBanner.tsx';
 import { ReminderEditForm } from './ReminderEditForm.tsx';
@@ -861,40 +862,6 @@ const useTypingField = (initial: boolean, shut: boolean) => {
 };
 
 type EditorAction = Exclude<ScopeAction, 'delete'>;
-function EditorScopePicker({
-  editor,
-  scopeAction,
-  setScopeAction,
-}: {
-  editor: Editor;
-  scopeAction: EditorAction | null;
-  setScopeAction: (action: EditorAction | null) => void;
-}) {
-  const { kinds } = editor;
-  return scopeAction ? (
-    <ScopePicker
-      action={scopeAction}
-      model={editor.eventModel}
-      onCancel={() => setScopeAction(null)}
-      onChoose={(scope) => {
-        setScopeAction(null);
-        if (scopeAction === 'edit') {
-          editor.eventModel.setScope(scope);
-        } else {
-          void kinds.switchTo(scopeAction, scope);
-        }
-      }}
-      selected={
-        kinds.mode === 'todo'
-          ? editor.taskModel.convertScope
-          : scopeAction === 'edit'
-            ? editor.eventModel.scope
-            : undefined
-      }
-      unavailable={editor.taskModel.unsupportedSeries}
-    />
-  ) : null;
-}
 function PreviewStatus({ editor }: { editor: Editor }) {
   const styles = useSheetStyles();
   const { eventModel, kinds, taskModel } = editor;
@@ -1118,10 +1085,22 @@ export function EventEditSheet({
     />
   ) : null;
 
-  const [scopeAction, setScopeAction] = useState<EditorAction | null>(null);
+  const latest = useLatest(editor);
   const openScope = (action: EditorAction) => {
     Keyboard.dismiss();
-    setScopeAction(action);
+    showScopeSheet({
+      action,
+      model: editor.eventModel,
+      onChoose: (scope) => {
+        const current = latest.current;
+        if (action === 'edit') {
+          current.eventModel.setScope(scope);
+        } else {
+          void current.kinds.switchTo(action, scope);
+        }
+      },
+      unavailable: editor.taskModel.unsupportedSeries,
+    });
   };
   const { noun, verb } = editorTitle({
     kind: kinds.kind,
@@ -1260,11 +1239,6 @@ export function EventEditSheet({
             ) : null}
           </View>
         </SwitchAnchorContext>
-        <EditorScopePicker
-          editor={editor}
-          scopeAction={scopeAction}
-          setScopeAction={setScopeAction}
-        />
       </View>
     );
   }

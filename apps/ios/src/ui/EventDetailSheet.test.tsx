@@ -5,7 +5,10 @@ import { beforeEach, expect, it, vi } from 'vite-plus/test';
 const state = vi.hoisted(() => ({
   busy: false,
   convert: vi.fn(),
+  picker: vi.fn<(options: { options: Array<string> }, choose: (index: number) => void) => void>(),
   readOnly: false,
+  remove: vi.fn(() => Promise.resolve()),
+  repeat: 'Weekly',
   respond: vi.fn(() => Promise.resolve()),
   run: vi.fn(() => Promise.resolve()),
   secondTapOver: () => Promise.resolve(),
@@ -17,6 +20,7 @@ vi.mock('react', async (original) => ({
   useState: <T,>(value: T) => [value, () => {}],
 }));
 vi.mock('react-native', () => ({
+  ActionSheetIOS: { showActionSheetWithOptions: state.picker },
   Linking: {},
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
@@ -36,7 +40,6 @@ vi.mock('./GroupedList.tsx', () => ({
   Row: 'Row',
   Rows: 'Rows',
 }));
-vi.mock('./SeriesScope.tsx', () => ({ ScopePicker: 'ScopePicker' }));
 vi.mock('../appleCalendarClient.ts', () => ({ canShowAppleEvent: true, showAppleEvent: vi.fn() }));
 vi.mock('./EventEditSheet.tsx', () => ({ confirmEditorRequest: vi.fn() }));
 vi.mock('./LocationMap.tsx', () => ({ LocationMap: 'LocationMap' }));
@@ -58,17 +61,22 @@ vi.mock('@calendar/app-state', () => ({
   useAction: () => ({ busy: state.busy, error: null, run: state.run }),
   useAwaitingReply: () => () => true,
   useCurrentEvent: (event: EventRecord) => event,
-  useEventEditorModel: () => ({
+  useEventEditorModel: ({ seed }: { seed: { event: EventRecord } }) => ({
     canRsvp: true,
     error: null,
-    isRecurring: false,
+    existing: seed.event,
+    isRecurring: Boolean(seed.event.recurringEventId || seed.event.recurrence),
     joinUrl: 'https://meet.example.com/planning',
     readOnly: state.readOnly,
+    remove: state.remove,
+    repeatLoaded: true,
+    repeatSummary: state.repeat,
     respond: state.respond,
     rsvp: 'needsAction',
     scope: 'instance',
   }),
   useEventPlace: () => ({}),
+  useLatest: <T,>(current: T) => ({ current }),
   useTimeZones: () => ({ secondary: [] }),
 }));
 
@@ -101,7 +109,10 @@ const pathTo = (node: ReactNode, is: (props: Props) => boolean): ReadonlyArray<P
   return [];
 };
 
-const sheet = (taskLists: ReadonlyArray<TaskListInfo> = []): ReactNode =>
+const sheet = (
+  taskLists: ReadonlyArray<TaskListInfo> = [],
+  series?: 'master' | 'occurrence',
+): ReactNode =>
   EventDetailSheet({
     calendars: [],
     event: EventRecord.make({
@@ -111,6 +122,8 @@ const sheet = (taskLists: ReadonlyArray<TaskListInfo> = []): ReactNode =>
       etag: null,
       id: 'planning',
       isAllDay: false,
+      ...(series === 'master' ? { recurrence: ['RRULE:FREQ=WEEKLY'] } : {}),
+      ...(series === 'occurrence' ? { recurringEventId: 'series' } : {}),
       startUtc: 0,
       status: 'confirmed',
       syncedAt: 0,
@@ -135,7 +148,10 @@ const takesTaps = (testID: string): boolean => {
 beforeEach(() => {
   state.busy = false;
   state.readOnly = false;
+  state.repeat = 'Weekly';
   state.convert.mockClear();
+  state.picker.mockClear();
+  state.remove.mockClear();
 });
 
 it('waits out a double tap once an invitation is answered', () => {
@@ -174,12 +190,73 @@ it.each(['reminder', 'task'])('opens %s by name even with both kinds available',
   const button = pathTo(sheet(lists), (p) => p.testID === `event-convert-${kind}`).at(-1);
   expect(button?.disabled).toBe(false);
   button?.onPress?.();
+  expect(state.picker).not.toHaveBeenCalled();
   expect(state.convert).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ id: 'planning' }),
     'instance',
     kind,
   );
 });
+
+const openSheet = (id: string, series: 'master' | 'occurrence' = 'occurrence') => {
+  pathTo(sheet(lists, series), (p) => p.testID === id)
+    .at(-1)
+    ?.onPress?.();
+  const call = state.picker.mock.lastCall;
+  expect(call).toBeDefined();
+  return call;
+};
+
+it.each(['reminder', 'task'])('offers just one date or the entire series for a %s', (kind) => {
+  const call = openSheet(`event-convert-${kind}`);
+  expect(call?.[0]).toEqual({
+    cancelButtonIndex: 2,
+    disabledButtonIndices: [],
+    options: ['This Event Only', 'Entire Series', 'Cancel'],
+    title: 'Which events do you want to convert?',
+  });
+  call?.[1](2);
+  expect(state.convert).not.toHaveBeenCalled();
+  openSheet(`event-convert-${kind}`)?.[1](1);
+  expect(state.convert).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id: 'planning' }),
+    'series',
+    kind,
+  );
+});
+
+it('keeps the native indices aligned when there is no individual occurrence', () => {
+  const call = openSheet('event-convert-reminder', 'master');
+  expect(call?.[0]).toMatchObject({ cancelButtonIndex: 1, options: ['Entire Series', 'Cancel'] });
+  call?.[1](0);
+  expect(state.convert).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'series', 'reminder');
+});
+
+it('disables the whole series when a reminder cannot keep the rule', () => {
+  state.repeat = '';
+  const call = openSheet('event-convert-reminder');
+  expect(call?.[0]).toMatchObject({
+    disabledButtonIndices: [1],
+    message: expect.stringContaining('repeat schedule'),
+  });
+  call?.[1](1);
+  expect(state.convert).not.toHaveBeenCalled();
+  openSheet('event-convert-reminder')?.[1](0);
+  expect(state.convert).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'instance', 'reminder');
+});
+
+it('keeps the following option for delete and waits for a choice', () => {
+  const call = openSheet('event-delete');
+  expect(call?.[0]).toMatchObject({
+    cancelButtonIndex: 3,
+    options: ['This Event Only', 'This and Following Events', 'Entire Series', 'Cancel'],
+  });
+  call?.[1](3);
+  expect(state.remove).not.toHaveBeenCalled();
+  openSheet('event-delete')?.[1](1);
+  expect(state.remove).toHaveBeenCalledExactlyOnceWith('following');
+});
+
 it('shows unavailable destinations without falling back and hides writes on read-only calendars', () => {
   const button = pathTo(sheet(lists.slice(1)), (p) => p.testID === 'event-convert-reminder').at(-1);
   expect(button?.disabled).toBe(true);

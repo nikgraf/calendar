@@ -385,7 +385,7 @@ describe('switchEditorMode on a saved item with fields typed and not saved', () 
       eventModel: {
         ...eventModel,
         setTaskForm: (next: TaskConvertValues) => handed.push(next),
-      } as Form,
+      },
       from: 'todo',
       latest: () => ({ eventModel, taskModel: { values: () => values } }),
       next: 'event',

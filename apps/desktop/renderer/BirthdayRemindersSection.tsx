@@ -26,6 +26,11 @@ import {
 } from '@calendar/core';
 import { type ReactNode, useState } from 'react';
 import { BirthdayReminderList } from './BirthdayReminderList.tsx';
+import {
+  hearPermission,
+  NOTIFICATIONS_BLOCKED,
+  useNotificationsRefused,
+} from './notificationRefusal.ts';
 import { Button } from './ui/Button.tsx';
 import { CONTROL_CLASS } from './ui/buttonStyles.ts';
 
@@ -303,13 +308,10 @@ export function BirthdayRemindersSection() {
     useBirthdayReminderSettings(),
     setBirthdayReminderSettings,
   );
-  // What the line under the pane says: a save that failed, or that macOS
-  // lets no notification through. A later save that works takes back the
-  // first; only the general switch's own save knows about the second.
-  const [notice, setNotice] = useState<{
-    readonly kind: 'blocked' | 'failed';
-    readonly text: string;
-  } | null>(null);
+  // The last save that failed, for everyone or one person; the next one
+  // that works takes it back.
+  const [failure, setFailure] = useState<string | null>(null);
+  const refused = useNotificationsRefused();
   const [query, setQuery] = useState('');
   const [selection, setSelection] = useState<Selection>({ kind: 'everyone' });
   const tried = useLessonTried();
@@ -317,25 +319,16 @@ export function BirthdayRemindersSection() {
   if (!settings) {
     return null;
   }
+  const fail = (error: unknown) => setFailure(errorMessage(error));
   const save = (next: Partial<BirthdayReminderSettings>): Promise<void> =>
-    persist(next).then(
-      ({ notificationsGranted }) => {
-        tried();
-        setNotice(
-          notificationsGranted
-            ? null
-            : {
-                kind: 'blocked',
-                text: 'Notifications are off — allow Maytide in System Settings › Notifications.',
-              },
-        );
-      },
-      (error: unknown) => setNotice({ kind: 'failed', text: errorMessage(error) }),
-    );
-  const fail = (error: unknown) => setNotice({ kind: 'failed', text: errorMessage(error) });
+    persist(next).then(({ notificationsGranted }) => {
+      tried();
+      setFailure(null);
+      hearPermission({ asked: next.enabled === true, granted: notificationsGranted });
+    }, fail);
   const personSaved = () => {
     tried();
-    setNotice((current) => (current?.kind === 'failed' ? null : current));
+    setFailure(null);
   };
   if (settledBirthdaySelection(selection, people) !== selection) {
     // Render-phase state adjustment (the React "derive from props" pattern):
@@ -347,6 +340,7 @@ export function BirthdayRemindersSection() {
     selection.kind === 'without'
       ? people?.without.find((contact) => contact.id === selection.id)
       : undefined;
+  const notice = failure ?? (refused && settings.enabled ? NOTIFICATIONS_BLOCKED : null);
   return (
     <section className="rounded-popover bg-surface-subtle p-4">
       <h2 className="font-medium">Birthday reminders</h2>
@@ -405,7 +399,7 @@ export function BirthdayRemindersSection() {
       </div>
       {notice ? (
         <p className="mt-3 text-sm text-warning" data-testid="birthday-notice" role="status">
-          {notice.text}
+          {notice}
         </p>
       ) : null}
       <p className="mt-3 text-xs text-ink-secondary" data-testid="birthday-device-only">

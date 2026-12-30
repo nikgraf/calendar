@@ -40,45 +40,22 @@ export const locationToLookUp = ({
     : '';
 
 /**
- * The latest word on the place, for a pick whose answer comes late: a
- * typeahead pick resolves its coordinates after an await, and a chip or
- * "As said" pressed meanwhile has said otherwise — the same text, maybe,
- * but no pin — so the answer counts only while the pick is still the
- * last word.
- */
-export const latestWord = () => {
-  let spoken = 0;
-  return {
-    /** A new word: the number `stands` recognizes it by. */
-    speak: () => {
-      spoken += 1;
-      return spoken;
-    },
-    stands: (word: number) => word === spoken,
-  };
-};
-
-/**
- * The pin a pick's late answer leaves on the form: none once a later word
- * was said, nor when the field reads another text by then that has a pin
- * of its own (another draft's or step's), which the answer would take the
- * place of. Over any other text it is kept: it counts again once the
- * picked text is back.
+ * The pin a pick's late answer leaves on the form: none when the field
+ * reads another text by then that has a pin of its own (another draft's or
+ * step's), which the answer would take the place of. Over any other text
+ * it is kept: it counts again once the picked text is back.
  */
 export const pinOfPick = ({
   geo,
   location,
   resolved,
-  stands,
 }: {
   /** The pin the form holds now. */
   readonly geo: GeoLocation | undefined;
   /** What the field reads now. */
   readonly location: string;
   readonly resolved: GeoLocation | null;
-  /** The pick is still the last word on the place (`latestWord`). */
-  readonly stands: boolean;
 }): GeoLocation | undefined =>
-  resolved !== null && stands && (geoMatches(resolved, location) || !geoMatches(geo, location))
+  resolved !== null && (geoMatches(resolved, location) || !geoMatches(geo, location))
     ? resolved
     : undefined;

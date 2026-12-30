@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { NetworkReading } from './assistantModel.ts';
+import { MOBILE_OFFER_MS } from './mobileOffer.ts';
 import type { ParakeetChoice, PhraseRecogniser } from './parakeetModel.ts';
 import { createParakeetStore, ParakeetNeedsWifi, type ParakeetPort } from './parakeetStore.ts';
 
@@ -225,6 +226,10 @@ const orders = (length: number): ReadonlyArray<ReadonlyArray<Step>> =>
 /** Lets the store's awaits run: a choice written, a download begun. */
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('createParakeetStore', () => {
   it('starts on with nothing asked for, and reads with Parakeet once it is here', async () => {
     const fake = fakePort();
@@ -246,6 +251,7 @@ describe('createParakeetStore', () => {
   });
 
   it('waits for Wi-Fi on mobile data, and goes on there or once mobile data is allowed', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
     const fake = fakePort({ path: MOBILE });
     const store = createParakeetStore({ port: fake.port, supported: true });
     await store.boot();
@@ -259,10 +265,69 @@ describe('createParakeetStore', () => {
     fake.moveTo(MOBILE);
     await fake.finish(false);
     expect(store.getState().files).toEqual({ for: 'wifi', kind: 'waiting', progress: 0.3 });
+    vi.advanceTimersByTime(MOBILE_OFFER_MS);
     void store.allowMobileData();
     await tick();
     expect(fake.choice()).toEqual({ download: 'any', on: true });
     expect(store.getState().files.kind).toBe('downloading');
+  });
+
+  it('leaves mobile data alone at the second tap of a double tap on Download', async () => {
+    vi.useFakeTimers();
+    const fake = fakePort({ path: MOBILE });
+    const store = createParakeetStore({ port: fake.port, supported: true });
+    await store.boot();
+    await store.download('wifi');
+    // "Use Mobile Data" is where Download was now.
+    expect(store.getState().files.kind).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(499);
+    void store.allowMobileData();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.choice()).toEqual({ download: 'wifi', on: true });
+    expect(fake.downloads()).toBe(0);
+    // A tap made for it counts.
+    await vi.advanceTimersByTimeAsync(1);
+    void store.allowMobileData();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.choice()).toEqual({ download: 'any', on: true });
+    expect(fake.downloads()).toBe(1);
+  });
+
+  it('counts the half second from when mobile data is offered, not from an earlier wait', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const fake = fakePort({ path: { constrained: false, expensive: false, satisfied: false } });
+    const store = createParakeetStore({ port: fake.port, supported: true });
+    await store.boot();
+    await store.download('wifi');
+    expect(store.getState().files).toMatchObject({ for: 'network', kind: 'waiting' });
+    vi.advanceTimersByTime(MOBILE_OFFER_MS);
+    fake.moveTo(MOBILE);
+    expect(store.getState().files).toMatchObject({ for: 'wifi', kind: 'waiting' });
+    void store.allowMobileData();
+    await tick();
+    expect(fake.choice()).toEqual({ download: 'wifi', on: true });
+    expect(fake.downloads()).toBe(0);
+  });
+
+  it('gives mobile data its half second each time it is offered', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const fake = fakePort({ path: MOBILE });
+    const store = createParakeetStore({ port: fake.port, supported: true });
+    await store.boot();
+    await store.download('wifi');
+    expect(store.getState().files).toMatchObject({ for: 'wifi', kind: 'waiting' });
+    // On Wi-Fi it goes on and fails; back on mobile data, Try Again is tapped twice.
+    fake.moveTo(WIFI);
+    await fake.finish(false);
+    expect(store.getState().files.kind).toBe('failed');
+    vi.advanceTimersByTime(MOBILE_OFFER_MS);
+    fake.moveTo(MOBILE);
+    await store.retry();
+    expect(store.getState().files).toMatchObject({ for: 'wifi', kind: 'waiting' });
+    vi.advanceTimersByTime(200);
+    void store.allowMobileData();
+    await tick();
+    expect(fake.choice()).toEqual({ download: 'wifi', on: true });
   });
 
   it('picks up a download asked for at the last launch, and fetches again what a purge took', async () => {
@@ -471,6 +536,33 @@ describe('createParakeetStore', () => {
     expect(picked.choice()).toEqual({ on: true, recogniser: 'parakeet' });
     picked.speaks('en-US');
     expect((await launch(picked)).getState().recogniser).toBe('parakeet');
+  });
+
+  it('leaves a language that changes before the launch to the launch', async () => {
+    // The app was started out of view: the launch waits for it to come in
+    // front, and what Automatic comes to is known before that. Parakeet's
+    // files are here, Cohere was picked and never downloaded.
+    const fake = choosingPort({
+      choice: { on: true, recogniser: 'cohere' },
+      here: ['parakeet'],
+      language: 'en-US',
+    });
+    const store = createParakeetStore({ port: fake.port, supported: true });
+    fake.speaks('de-DE');
+    await store.offerAgain();
+    // Nothing was looked at or told: the choice kept is not read yet.
+    expect(fake.told).toEqual([]);
+    expect(store.getState().files).toEqual({ kind: 'absent' });
+
+    await store.boot();
+    expect(store.getState()).toEqual({ files: { kind: 'absent' }, on: true, recogniser: 'cohere' });
+    // The download offered is Cohere's, and it starts.
+    const asked = store.download('wifi');
+    await tick();
+    await fake.finish(true);
+    await asked;
+    expect(store.getState().files.kind).toBe('ready');
+    expect(fake.has('cohere')).toBe(true);
   });
 
   it('offers the other model at once when the language listened in changes, until someone chose', async () => {
@@ -693,12 +785,14 @@ describe('createParakeetStore', () => {
   });
 
   it('allows no mobile data for a model nobody asked to download', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
     // Parakeet's download waits for Wi-Fi: the screen offers Use Mobile Data.
     const fake = choosingPort({ choice: { download: 'wifi', on: true }, path: MOBILE });
     const held = holding(fake.port);
     const store = createParakeetStore({ port: held.port, supported: true });
     await store.boot();
     expect(store.getState().files).toEqual({ for: 'wifi', kind: 'waiting', progress: 0 });
+    vi.advanceTimersByTime(MOBILE_OFFER_MS);
     // Cohere is picked, and the button is pressed before the screen has caught up.
     held.hold('recogniser');
     void store.setRecogniser('cohere');

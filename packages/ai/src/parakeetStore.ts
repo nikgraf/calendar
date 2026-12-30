@@ -1,6 +1,7 @@
 import { failureText } from '@calendar/core';
 import { Effect, Schema } from 'effect';
 import type { NetworkReading } from './assistantModel.ts';
+import { createMobileOffer } from './mobileOffer.ts';
 import {
   PARAKEET_DEFAULT,
   type ParakeetChoice,
@@ -72,7 +73,7 @@ export type ParakeetStoreDeps =
   | { readonly port: ParakeetPort; readonly supported: true };
 
 export interface ParakeetStore {
-  /** Over mobile data too, after the person said so (iPhone). */
+  /** Over mobile data too, after the person said so (iPhone); nothing just after it came to be offered (`createMobileOffer`). */
   readonly allowMobileData: () => Promise<void>;
   /** At app start: the choice kept, the files found, a download asked for picked up. */
   readonly boot: () => Promise<void>;
@@ -204,8 +205,10 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
         ),
       }
     : { files: { kind: 'unsupported', reason: deps.reason }, on: false };
+  const mobileOffer = createMobileOffer();
   const put = (next: ParakeetState) => {
     state = next;
+    mobileOffer.shown(state.files.kind === 'waiting' && state.files.for === 'wifi');
     for (const listener of listeners) {
       listener();
     }
@@ -237,6 +240,8 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
   }
   const { port } = deps;
   let choice: ParakeetChoice = PARAKEET_DEFAULT;
+  /** Whether the launch has begun: until then the choice kept is unread. */
+  let launched = false;
   let terms: ReadonlyArray<string> = [];
   let people: ReadonlyArray<string> = [];
   /** The download under way, so a second ask joins it. */
@@ -435,8 +440,12 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
   };
 
   return {
-    allowMobileData: () =>
-      starting(async () => {
+    allowMobileData: async () => {
+      // Asked at the press, not in its turn: by then the offer may have been up long enough.
+      if (!mobileOffer.takesTap()) {
+        return;
+      }
+      await starting(async () => {
         // Allowed for the download that waits for Wi-Fi. By its turn that
         // may be gone (the other recogniser picked, switched off): the
         // press was not for whatever is shown now.
@@ -445,9 +454,11 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
         }
         await remember({ ...choice, download: 'any', ...reading(state.recogniser) });
         return true;
-      }),
+      });
+    },
     boot: () =>
       inTurn(async () => {
+        launched = true;
         const kept = (await port.readChoice().catch(() => undefined)) ?? PARAKEET_DEFAULT;
         // A download kept without a recogniser is from before there were two.
         const chosen = kept.recogniser ?? (kept.download === undefined ? undefined : 'parakeet');
@@ -493,8 +504,11 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
         // Chosen, with a pick or a download, or a build with Parakeet alone:
         // no language moves it. Nor files that are here and read (Parakeet's
         // from before there were two): a look at them that failed now would
-        // take them for gone.
+        // take them for gone. Before the launch nothing is offered yet: the
+        // launch reads what is kept and asks for the language itself (an
+        // app started out of view launches when it comes in front).
         if (
+          !launched ||
           port.recogniser === undefined ||
           choice.recogniser !== undefined ||
           state.files.kind === 'ready'

@@ -211,6 +211,47 @@ describe('invitee combobox', () => {
     await typeInvitee('');
   });
 
+  it('leaves Enter the first guest when the list opens under a resting mouse', async () => {
+    const { cdp } = app;
+    await typeInvitee('da');
+    await cdp.waitUntil(($) => $.count('[role="option"]') === 2);
+    const second = await cdp.locate('[role="option"]', { index: 1 });
+    await typeInvitee('');
+    await cdp.waitUntil(($) => !$.has('[role="option"]'));
+    // No button held, unlike `cdp.mouse`: Chromium looks under a resting mouse only then.
+    await cdp.send('Input.dispatchMouseEvent', {
+      button: 'none',
+      buttons: 0,
+      type: 'mouseMoved',
+      x: second.x,
+      y: second.y,
+    });
+    // Marked two frames after a row came under it, when React has drawn what that did.
+    await cdp.evaluate(() => {
+      const slid = (event: MouseEvent) => {
+        if ((event.target as Element).closest('[role="option"]')) {
+          document.removeEventListener('mouseover', slid);
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              document.body.dataset.slid = 'true';
+            }),
+          );
+        }
+      };
+      document.addEventListener('mouseover', slid);
+    });
+    await typeInvitee('da');
+    await cdp.waitUntil(() => document.body.dataset.slid === 'true');
+    const tinted = await cdp.evaluate(($) =>
+      $.all('[role="option"]').map((el) => el.getAttribute('aria-selected')),
+    );
+    await cdp.evaluate(() => {
+      delete document.body.dataset.slid;
+    });
+    await typeInvitee('');
+    expect(tinted).toEqual(['true', 'false']);
+  });
+
   it('suggests a guest of past events whom no address book holds, the one met most first', async () => {
     const { cdp } = app;
     // "Dan Saved" sorts first by name and is a saved contact; Dana was on two meetings.

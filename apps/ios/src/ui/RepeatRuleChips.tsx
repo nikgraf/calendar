@@ -3,7 +3,7 @@ import {
   ORDINAL_OPTIONS,
   REPEAT_ENDS_OPTIONS,
   REPEAT_OPTIONS,
-  type useRepeatState,
+  type RepeatControls,
   WEEKDAY_OPTIONS,
 } from '@calendar/app-state';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -13,9 +13,6 @@ import { dateFromParts, toDateString, useSheetStyles } from './editSheetShared.t
 import { FieldFlash } from './FlashView.tsx';
 import { ChipsRow, Footer, Row, Section } from './GroupedList.tsx';
 import { useTheme } from './theme.ts';
-
-/** The repeat form state both editors expose (everything but the spec exit). */
-export type RepeatRuleState = Omit<ReturnType<typeof useRepeatState>, 'toSpec'>;
 
 /**
  * The repeat rule as one card, shared by the event and the reminder
@@ -35,7 +32,7 @@ export function RepeatRuleChips({
 }: {
   /** The due/start date: seeds "until" and names the monthly day. */
   anchorDate: string;
-  state: RepeatRuleState;
+  state: RepeatControls;
   testIDPrefix: string;
 }) {
   const styles = useSheetStyles();

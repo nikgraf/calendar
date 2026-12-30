@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   type AssistantDownloadDeps,
   createAssistantDownload,
@@ -7,7 +7,12 @@ import {
   type TransferNetwork,
   type TransferPort,
 } from './assistantDownload.ts';
-import { type AssistantModelManifest, type NetworkReading, statusOf } from '@calendar/ai';
+import {
+  type AssistantModelManifest,
+  MOBILE_OFFER_MS,
+  type NetworkReading,
+  statusOf,
+} from '@calendar/ai';
 
 const MANIFEST: AssistantModelManifest = {
   bytes: 1000,
@@ -106,6 +111,10 @@ const storeOf = (files: ModelFiles, transfer: TransferPort) =>
     transfer,
   } satisfies AssistantDownloadDeps);
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('the Assistant model’s download', () => {
   it('fetches nothing before the person agrees; an old "Not Now" stands for its version', async () => {
     const files = fakeFiles();
@@ -174,15 +183,58 @@ describe('the Assistant model’s download', () => {
   });
 
   it('moves a running transfer to mobile data once the person allows it', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
     const files = fakeFiles();
     const { moves, transfer } = fakeTransfer({ path: MOBILE });
     const store = storeOf(files.files, transfer);
     await store.boot();
     await store.agree('wifi');
+    vi.advanceTimersByTime(MOBILE_OFFER_MS);
     await store.allowMobileData();
     expect(moves).toEqual(['any']);
     expect(store.getState()).toMatchObject({ kind: 'downloading' });
     expect(files.written().answer).toEqual({ answer: 'mobile', version: 'v1' });
+  });
+
+  it('leaves mobile data alone at the second tap of a double tap on Download', async () => {
+    vi.useFakeTimers();
+    const files = fakeFiles();
+    const { emit, moves, starts, transfer } = fakeTransfer({ path: MOBILE });
+    const store = storeOf(files.files, transfer);
+    await store.boot();
+    await store.agree('wifi');
+    // "Use Mobile Data" is where Download was now.
+    expect(store.getState().kind).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(200);
+    await store.allowMobileData();
+    expect(files.written().answer).toEqual({ answer: 'wifi', version: 'v1' });
+    expect({ moves, starts }).toEqual({ moves: [], starts: ['wifi'] });
+    expect(store.getState().kind).toBe('waiting');
+    // A tap made for it counts, though the store told its state again meanwhile.
+    await vi.advanceTimersByTimeAsync(299);
+    emit().onPath(MOBILE);
+    await vi.advanceTimersByTimeAsync(1);
+    await store.allowMobileData();
+    expect(moves).toEqual(['any']);
+    expect(store.getState().kind).toBe('downloading');
+  });
+
+  it('counts the half second from when mobile data is offered, not from an earlier wait', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const files = fakeFiles();
+    const { emit, moves, transfer } = fakeTransfer({
+      path: { constrained: false, expensive: false, satisfied: false },
+    });
+    const store = storeOf(files.files, transfer);
+    await store.boot();
+    await store.agree('wifi');
+    expect(store.getState()).toMatchObject({ for: 'network', kind: 'waiting' });
+    vi.advanceTimersByTime(MOBILE_OFFER_MS);
+    emit().onPath(MOBILE);
+    expect(store.getState()).toMatchObject({ for: 'wifi', kind: 'waiting' });
+    await store.allowMobileData();
+    expect(moves).toEqual([]);
+    expect(files.written().answer).toEqual({ answer: 'wifi', version: 'v1' });
   });
 
   it('adopts a transfer the last launch started, on the network the answer allows', async () => {

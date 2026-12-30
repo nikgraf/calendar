@@ -7,6 +7,7 @@ import {
   useCurrentEvent,
   useEventEditorModel,
   useEventPlace,
+  useLatest,
   useTimeZones,
 } from '@calendar/app-state';
 import {
@@ -31,7 +32,7 @@ import { confirmEditorRequest } from './EventEditSheet.tsx';
 import { AnswerButtons, RespondButton } from './invitation/AnswerButtons.tsx';
 import { LocationMap } from './LocationMap.tsx';
 import { Chevron, LeadingSymbol, Row, Rows } from './GroupedList.tsx';
-import { ScopePicker } from './SeriesScope.tsx';
+import { showScopeSheet } from './SeriesScope.tsx';
 import { SheetButton } from './SheetButton.tsx';
 import { BOX_FONT_SCALE, type ThemeColors, useEventTint, useStyles, useTheme } from './theme.ts';
 import { ZoneLines } from './ZoneLines.tsx';
@@ -110,18 +111,26 @@ export function EventDetailSheet({
   const awaitingReply = useAwaitingReply();
   const { canRsvp, error, isRecurring, joinUrl, readOnly, respond, rsvp } = model;
   const { colors } = useTheme();
-  const [action, setAction] = useState<TodoKind | 'delete' | null>(null);
   const available = availableItemKinds({ calendars, taskLists });
-  const choose = (next: TodoKind | 'delete', scope: RecurringScope) => {
-    setAction(null);
+  // A sync can update the event or remove a destination while the native sheet is open.
+  const choose = useLatest((next: TodoKind | 'delete', scope: RecurringScope) => {
+    if (gone || readOnly) {
+      return;
+    }
     if (next === 'delete') {
-      void model.removeAt(scope);
+      void model.remove(scope);
     } else if (available.includes(next)) {
       onConvert(event, scope, next);
     }
+  });
+  const ask = (action: TodoKind | 'delete') => {
+    const onChoose = (scope: RecurringScope) => choose.current(action, scope);
+    if (isRecurring) {
+      showScopeSheet({ action, model, onChoose });
+    } else {
+      onChoose('instance');
+    }
   };
-  const ask = (next: TodoKind | 'delete') =>
-    isRecurring ? setAction(next) : choose(next, 'instance');
   // An invitation not answered yet, on the user's own calendar (a
   // coworker's lists the coworker as `self`): its answer moves up, under
   // the time.
@@ -345,14 +354,6 @@ export function EventDetailSheet({
           )}
         </View>
       </ScrollView>
-      {action && !readOnly ? (
-        <ScopePicker
-          action={action}
-          model={model}
-          onCancel={() => setAction(null)}
-          onChoose={(scope) => choose(action, scope)}
-        />
-      ) : null}
     </View>
   );
 }

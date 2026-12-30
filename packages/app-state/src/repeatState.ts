@@ -12,7 +12,6 @@ import {
   type Weekday,
   weekdayOf,
 } from '@calendar/core';
-import { useState } from 'react';
 
 export type RepeatEnds = 'after' | 'never' | 'on';
 /** Monthly rules repeat on the anchor's day of the month, or on "the Nth weekday". */
@@ -288,50 +287,102 @@ export const repeatChangedSince = (
   recurrenceKey(repeatSpecFrom(fields, anchorIso)) !==
   recurrenceKey(repeatSpecFrom(seeded, anchorIso));
 
-/**
- * The repeat-rule form state shared by the event editor (RRULE for
- * Google, the structured rule for Apple Calendar) and the Reminders form
- * (EKRecurrenceRule) — same chips, same validation, one seed shape.
- * `anchorIso` is the due/start date: switching to weekly starts from its
- * weekday, and the monthly "weekday" mode from its ordinal and weekday.
- * `toSpec()` is the single exit.
- */
-export const useRepeatState = (
-  seed: RepeatSeed | undefined,
-  anchorIso: string,
+/** A form's repeat, kept with what "changed" is measured against. */
+export interface RepeatState {
+  readonly fields: RepeatFields;
   /**
-   * Names the seed: when it changes (a series' master arrived after the
-   * form opened), the form re-seeds from `seed`. Omitted, the first seed
-   * is the only one.
+   * The fields as seeded, kept: not the seed read again, which a form may
+   * derive from what it holds now (an event's lines are read with its
+   * start time, and a UTC end falls on another day once that moves).
    */
-  seedKey?: string,
-) => {
-  const [fields, setFields] = useState<RepeatFields>(() => seedRepeatFields(seed));
-  // The fields as seeded, kept: what "changed" is measured against. Not
-  // `seed` read again — a caller may derive it from what the form holds
-  // now (an event's lines are read with its start time, and a UTC end
-  // falls on another day once that moves).
-  const [seeded, setSeeded] = useState(fields);
-  // Adjusting state on a prop change, during render (the React-sanctioned
-  // form): the master's lines land once, after the editor opened.
-  const [appliedSeedKey, setAppliedSeedKey] = useState(seedKey);
-  if (seedKey !== appliedSeedKey) {
-    const next = seedRepeatFields(seed);
-    setAppliedSeedKey(seedKey);
-    setFields(next);
-    setSeeded(next);
-  }
-  // Functional updates: a handler may call two setters in one tick (Ends
-  // "on date" then seeding "until"), and the second must see the first.
-  const update = (
-    patch: Partial<RepeatFields> | ((current: RepeatFields) => Partial<RepeatFields>),
-  ) =>
-    setFields((current) => ({
-      ...current,
-      ...(typeof patch === 'function' ? patch(current) : patch),
-    }));
+  readonly seeded: RepeatFields;
+  /** Names the seed: another one (a series' master arrived after the form opened) seeds the form again. */
+  readonly seedKey: string | undefined;
+}
 
+export const seedRepeat = (seed: RepeatSeed | undefined, seedKey?: string): RepeatState => {
+  const fields = seedRepeatFields(seed);
+  return { fields, seeded: fields, seedKey };
+};
+
+/** What happens to a form's repeat fields. */
+export type RepeatEdit =
+  /** Fields a thread kept (`repeatFields`) come back as they were, an invalid number included. */
+  | { readonly fields: RepeatFields; readonly kind: 'kept' }
+  | { readonly kind: 'ordinal'; readonly ordinal: MonthlyOrdinal }
+  | { readonly kind: 'ordinal-weekday'; readonly weekday: Weekday }
+  /** Another rule in place of the fields (a conversion carries the other editor's in). */
+  | { readonly kind: 'rule'; readonly rule: RepeatSeed | undefined }
+  /**
+   * A phrase's rule, from its day: the fields as they stand where they
+   * make it already (`repeatFieldsFor`), so a phrase that keeps the rule
+   * keeps what was typed for it.
+   */
+  | { readonly anchorIso: string; readonly kind: 'said'; readonly rule: RepeatSeed | undefined }
+  | {
+      readonly kind: 'set';
+      readonly to: Partial<
+        Pick<RepeatFields, 'count' | 'ends' | 'interval' | 'monthly' | 'repeat' | 'until'>
+      >;
+    }
+  | { readonly kind: 'weekday'; readonly weekday: Weekday };
+
+/**
+ * The repeat fields after `edit`. `anchorIso` is the form's due or start
+ * date: a weekday toggled starts from its weekday, and picking an ordinal
+ * or a weekday of the month makes both authoritative, so the pair stops
+ * following the date from then on.
+ */
+export const editRepeat = (
+  fields: RepeatFields,
+  edit: RepeatEdit,
+  anchorIso: string,
+): RepeatFields => {
+  switch (edit.kind) {
+    case 'kept':
+      return edit.fields;
+    case 'ordinal':
+      return {
+        ...fields,
+        ordinal: edit.ordinal,
+        ordinalExplicit: true,
+        ordinalWeekday: shownOrdinal(fields, anchorIso).weekday,
+      };
+    case 'ordinal-weekday':
+      return {
+        ...fields,
+        ordinal: shownOrdinal(fields, anchorIso).ordinal,
+        ordinalExplicit: true,
+        ordinalWeekday: edit.weekday,
+      };
+    case 'rule':
+      return seedRepeatFields(edit.rule);
+    case 'said':
+      return repeatFieldsFor(edit.rule, fields, edit.anchorIso);
+    case 'set':
+      return { ...fields, ...edit.to };
+    case 'weekday':
+      return {
+        ...fields,
+        weekdays: toggleWeekdayIn(shownWeekdays(fields, anchorIso), edit.weekday),
+        weekdaysExplicit: true,
+      };
+  }
+};
+
+/**
+ * What the repeat controls show and call, the same for the event editor
+ * (RRULE for Google, the structured rule for Apple Calendar) and the
+ * Reminders form (EKRecurrenceRule). `edit` takes each change to the form
+ * that holds `fields`.
+ */
+export const repeatControls = (
+  { fields, seeded }: RepeatState,
+  anchorIso: string,
+  edit: (edit: RepeatEdit) => void,
+) => {
   const ordinal = shownOrdinal(fields, anchorIso);
+  const shown = repeatDisplaySpec(fields, anchorIso);
   return {
     repeat: fields.repeat,
     /** The rule is another one than the form was seeded with (`repeatChangedSince`). */
@@ -345,48 +396,22 @@ export const useRepeatState = (
     repeatOrdinal: ordinal.ordinal,
     repeatOrdinalWeekday: ordinal.weekday,
     /** "Weekly on weekends", for the summary line under the controls; '' when off. */
-    repeatSummary: (() => {
-      const spec = repeatDisplaySpec(fields, anchorIso);
-      return spec === undefined ? '' : recurrenceLabel(spec);
-    })(),
+    repeatSummary: shown === undefined ? '' : recurrenceLabel(shown),
     repeatUntil: fields.until,
     repeatWeekdays: shownWeekdays(fields, anchorIso),
-    /** Re-seeds the whole form (a conversion carries the other editor's rule in). */
-    resetRepeat: (next: RepeatSeed | undefined) => setFields(seedRepeatFields(next)),
-    /** Puts fields kept by `repeatFields` back as they were, an invalid number included. */
-    restoreRepeatFields: (next: RepeatFields) => setFields(next),
-    setRepeat: (repeat: RecurrenceFrequency | 'none') => update({ repeat }),
-    setRepeatCount: (count: string) => update({ count }),
-    setRepeatEnds: (ends: RepeatEnds) => update({ ends }),
-    setRepeatInterval: (interval: string) => update({ interval }),
-    setRepeatMonthly: (monthly: MonthlyMode) => update({ monthly }),
-    /**
-     * Takes `rule` over, from `anchor` (`repeatFieldsFor`): the fields as
-     * they stand where they make it already, so a phrase that keeps the
-     * rule keeps what was typed for it.
-     */
-    takeRule: (rule: RepeatSeed | undefined, anchor: string) =>
-      setFields((current) => repeatFieldsFor(rule, current, anchor)),
-    // Picking an ordinal or weekday makes both authoritative: the pair
-    // stops following the date from then on.
-    setRepeatOrdinal: (next: MonthlyOrdinal) =>
-      update((current) => ({
-        ordinal: next,
-        ordinalExplicit: true,
-        ordinalWeekday: shownOrdinal(current, anchorIso).weekday,
-      })),
-    setRepeatOrdinalWeekday: (next: Weekday) =>
-      update((current) => ({
-        ordinal: shownOrdinal(current, anchorIso).ordinal,
-        ordinalExplicit: true,
-        ordinalWeekday: next,
-      })),
-    setRepeatUntil: (until: string) => update({ until }),
-    toggleWeekday: (day: Weekday) =>
-      update((current) => ({
-        weekdays: toggleWeekdayIn(shownWeekdays(current, anchorIso), day),
-        weekdaysExplicit: true,
-      })),
-    toSpec: () => repeatSpecFrom(fields, anchorIso),
+    resetRepeat: (rule: RepeatSeed | undefined) => edit({ kind: 'rule', rule }),
+    restoreRepeatFields: (kept: RepeatFields) => edit({ fields: kept, kind: 'kept' }),
+    setRepeat: (repeat: RecurrenceFrequency | 'none') => edit({ kind: 'set', to: { repeat } }),
+    setRepeatCount: (count: string) => edit({ kind: 'set', to: { count } }),
+    setRepeatEnds: (ends: RepeatEnds) => edit({ kind: 'set', to: { ends } }),
+    setRepeatInterval: (interval: string) => edit({ kind: 'set', to: { interval } }),
+    setRepeatMonthly: (monthly: MonthlyMode) => edit({ kind: 'set', to: { monthly } }),
+    setRepeatOrdinal: (next: MonthlyOrdinal) => edit({ kind: 'ordinal', ordinal: next }),
+    setRepeatOrdinalWeekday: (weekday: Weekday) => edit({ kind: 'ordinal-weekday', weekday }),
+    setRepeatUntil: (until: string) => edit({ kind: 'set', to: { until } }),
+    toggleWeekday: (weekday: Weekday) => edit({ kind: 'weekday', weekday }),
   };
 };
+
+/** The repeat part of an editor's model, as the repeat controls take it. */
+export type RepeatControls = ReturnType<typeof repeatControls>;

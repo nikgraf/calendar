@@ -6,7 +6,8 @@ import {
   taskMoveLossSummary,
 } from '@calendar/core';
 import { applyAlarmChange } from './draftExtras.ts';
-import { type OpenedOccurrence, recurringTimesError, repeatScopeError } from './editorModel.ts';
+import type { OpenedOccurrence } from './eventForm.ts';
+import { recurringTimesError, repeatScopeError } from './eventSave.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
 import { recurrenceKey } from './repeatState.ts';
 import type { ReminderFields } from './taskEditorModel.ts';

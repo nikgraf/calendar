@@ -35,6 +35,7 @@ import { app, powerMonitor } from 'electron';
 import { Duration, Effect, Layer, ManagedRuntime, Schema } from 'effect';
 import { RpcSerialization, RpcServer } from 'effect/rpc';
 import { runGoogleSignIn } from './auth/loopbackFlow.ts';
+import { fileLoggerLayer } from './log.ts';
 import { loadOAuthConfig } from './oauthConfig.ts';
 import { getPrivacyState, setPrivacyChoice } from './privacy.ts';
 import { desktopAppleCalendarLayer } from './appleCalendarClient.ts';
@@ -137,6 +138,8 @@ export const startBackendHost = (controls: Effect.Effect<HostHandlers>): Backend
     Layer.provideMerge(platformLayer),
     Layer.provideMerge(desktopNotificationSink),
     Layer.provideMerge(desktopPlatformSettings),
+    // Under everything: a warning from any layer above reaches the log file.
+    Layer.provideMerge(fileLoggerLayer),
   );
 
   const requireOAuth = Effect.suspend(() =>

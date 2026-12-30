@@ -5,8 +5,8 @@ import {
   initialCalendarKey,
   openingTimeFields,
   seedTimeFields,
-} from './editorModel.ts';
-import { seedDueTiming } from './taskEditorModel.ts';
+} from './eventForm.ts';
+import { seedDueTiming } from './taskForm.ts';
 
 const initialDate = Temporal.PlainDate.from('2026-09-16');
 

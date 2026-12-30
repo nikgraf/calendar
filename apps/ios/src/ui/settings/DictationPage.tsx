@@ -11,7 +11,6 @@ import {
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, AppState } from 'react-native';
 import { type MicrophoneMode, loadSpeechModule } from '../../../modules/maytide-speech/index.ts';
-import { secondLanguage } from '../../dictationLanguages.ts';
 import { parakeet, useParakeetState } from '../../parakeetRuntime.ts';
 import { voiceProcessing } from '../../voiceProcessing.ts';
 import {
@@ -23,7 +22,12 @@ import {
   SettingsPage,
   SwitchRow,
 } from '../GroupedList.tsx';
-import { languageLabel, useDictationLocale, useSpeechLanguages } from './DictationLanguagePage.tsx';
+import {
+  languageLabel,
+  useDictationLocale,
+  useSecondLanguage,
+  useSpeechLanguages,
+} from './DictationLanguagePage.tsx';
 
 const MODE_LABELS: Record<MicrophoneMode, string> = {
   standard: 'Standard',
@@ -51,7 +55,8 @@ const useMicrophoneMode = (): MicrophoneMode | undefined => {
 
 /**
  * What Second Language shows: Off, the language it comes to, None; and
- * nothing while Automatic's is not known yet.
+ * nothing while that is not known yet (`known`: the language listened
+ * in, and for Automatic the second it comes to).
  */
 const secondValue = (
   chosen: string,
@@ -61,7 +66,7 @@ const secondValue = (
   if (chosen === OFF) {
     return 'Off';
   }
-  if (chosen === AUTOMATIC && !known) {
+  if (!known) {
     return undefined;
   }
   return second === undefined ? 'None' : languageLabel(second);
@@ -85,14 +90,15 @@ const confirmDelete = (bytes: number) => {
  * both); where its files stand, and the one action that state offers
  * (download, mobile data, try again), with Delete once it is here. Nothing
  * while this build has none. `locale`: the language dictation listens in,
- * said when the recogniser does not know it.
+ * said when the recogniser does not know it; nothing is said of it while
+ * it is Automatic and that is not known yet.
  */
-function ParakeetSection({ locale }: { locale: string }) {
+function ParakeetSection({ locale }: { locale: string | undefined }) {
   const { files, on, recogniser } = useParakeetState();
   if (files.kind === 'unsupported') {
     return null;
   }
-  const gap = speechModelGap(recogniser, locale, languageLabel);
+  const gap = locale === undefined ? undefined : speechModelGap(recogniser, locale, languageLabel);
   const copy = parakeetCopy(files, {
     device: 'iPhone',
     network: parakeet().network(),
@@ -177,9 +183,16 @@ export function DictationPage() {
   const mode = useMicrophoneMode();
   const native = loadSpeechModule();
   const locale = useDictationLocale();
-  const chosenSecond = useSyncExternalStore(secondLanguage.subscribe, secondLanguage.get);
+  const chosenSecond = useSecondLanguage();
   const languages = useSpeechLanguages(locale);
-  const second = secondLanguageNow(chosenSecond, languages?.automatic, locale);
+  const second =
+    locale === undefined
+      ? undefined
+      : secondLanguageNow(chosenSecond, languages?.automatic, locale);
+  const secondKnown =
+    locale !== undefined && (chosenSecond !== AUTOMATIC || languages?.settled === true);
+  // Automatic's language is known a moment after the page opens.
+  const language = locale === undefined ? undefined : languageLabel(locale);
 
   return (
     <SettingsPage testID="settings-page-dictation">
@@ -214,7 +227,7 @@ export function DictationPage() {
       </Section>
       {native?.languages === undefined ? (
         <Section footer="Dictation listens in this iPhone’s language. Change it in the Settings app, under General › Language & Region.">
-          <Row testID="dictation-language" title="Language" value={languageLabel(locale)} />
+          <Row testID="dictation-language" title="Language" value={language} />
         </Section>
       ) : (
         <Section footer="Dictation listens in the language. Each phrase is read in the second language too, so a place said that language’s way is found, such as a German place in an English sentence.">
@@ -222,14 +235,14 @@ export function DictationPage() {
             href="/settings/dictation-language"
             testID="dictation-language"
             title="Language"
-            value={languageLabel(locale)}
+            value={language}
             valueTestID="dictation-language-value"
           />
           <NavRow
             href="/settings/dictation-second-language"
             testID="dictation-second-language"
             title="Second Language"
-            value={secondValue(chosenSecond, second, languages?.settled === true)}
+            value={secondValue(chosenSecond, second, secondKnown)}
             valueTestID="dictation-second-language-value"
           />
         </Section>

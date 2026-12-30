@@ -110,7 +110,7 @@ export function SetupApple({ provider }: { provider: 'calendar' | 'reminders' })
           </>
         )}
       </View>
-      {error ? <Footer tone="danger">{error}</Footer> : null}
+      {error?.from === provider ? <Footer tone="danger">{error.message}</Footer> : null}
       <SetupNote testID="setup-apple-note">
         {blocked
           ? `${name}: ${

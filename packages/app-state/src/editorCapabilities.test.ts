@@ -1,11 +1,7 @@
 import { CalendarInfo } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
-import {
-  editorCapabilities,
-  recurringTimesError,
-  repeatScopeError,
-  updateSendsTimes,
-} from './editorModel.ts';
+import { editorCapabilities } from './eventForm.ts';
+import { recurringTimesError, repeatScopeError, updateSendsTimes } from './eventSave.ts';
 
 const calendar = (provider: 'apple' | 'google', accessRole: CalendarInfo['accessRole'] = 'owner') =>
   CalendarInfo.make({

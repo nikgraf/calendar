@@ -16,22 +16,19 @@ name: Convert a finite series from details and Edit, cancelling before the write
 - tapOn: 'Mountain club trip planning.*'
 - tapOn:
     id: 'event-convert-reminder'
-- assertNotVisible:
-    id: 'scope-following'
-- tapOn:
-    id: 'scope-series'
+- assertVisible: 'Which events do you want to convert\?'
+- assertNotVisible: 'This and Following Events'
+- tapOn: 'Entire Series'
 - assertVisible: 'Weekly.*6 times.*Replaces the entire series.*'
 - assertVisible:
     id: 'reminder-time'
 - tapOn:
     id: 'conversion-scope'
-- tapOn:
-    id: 'scope-instance'
+- tapOn: 'This Event Only'
 - assertVisible: 'One reminder.*Other events stay on your calendar.*'
 - tapOn:
     id: 'conversion-scope'
-- tapOn:
-    id: 'scope-series'
+- tapOn: 'Entire Series'
 - assertVisible: 'Weekly.*6 times.*Replaces the entire series.*'
 - tapOn:
     id: 'editor-cancel'
@@ -45,23 +42,22 @@ name: Convert a finite series from details and Edit, cancelling before the write
 - tapOn:
     id: 'mode-reminder'
 - tapOn:
-    id: 'scope-cancel'
+    text: 'Cancel'
+    below: 'Which events do you want to convert\?'
 - tapOn:
     id: 'event-scope'
-- tapOn:
-    id: 'scope-following'
+- tapOn: 'This and Following Events'
 - tapOn:
     id: 'mode-reminder'
-- assertNotVisible:
-    id: 'scope-following'
+- assertNotVisible: 'This and Following Events'
 - tapOn:
-    id: 'scope-cancel'
+    text: 'Cancel'
+    below: 'Which events do you want to convert\?'
 - assertVisible: 'Apply to.*This and following events.*'
-# A deliberate choice of All goes straight through to a repeating reminder.
+# An explicit choice of the entire series goes straight through.
 - tapOn:
     id: 'event-scope'
-- tapOn:
-    id: 'scope-series'
+- tapOn: 'Entire Series'
 - tapOn:
     id: 'mode-reminder'
 - assertVisible: 'Weekly.*6 times.*Replaces the entire series.*'

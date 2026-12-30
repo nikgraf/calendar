@@ -193,6 +193,15 @@ export const readDeviceSetting = async (userDataDir: string, key: string): Promi
   );
 };
 
+/** The main process's log file as the app has written it so far; empty before its first line. */
+export const readMainLog = (userDataDir: string): string => {
+  try {
+    return readFileSync(join(userDataDir, 'logs', 'main.log'), 'utf8');
+  } catch {
+    return '';
+  }
+};
+
 export const readSettings = (userDataDir: string): Record<string, unknown> => {
   try {
     return JSON.parse(readFileSync(join(userDataDir, 'settings.json'), 'utf8')) as Record<

@@ -218,6 +218,15 @@ These choices still shape Maytide. For how they work, see the
   way: holding the iPhone's microphone right after a thumb slipped off it no
   longer turns it off. Rejected: `useReducer`, which needs an effect again to
   carry out each step, and shows a second press in one frame the old state.
+- **The editors' forms in reducers** (2026-12-29, #609). An editor's form is
+  one value. Pure functions say what an edit makes of it, what it shows and
+  what Save writes, and the hooks only join them to the data and the backend.
+  Before, the rules sat in the two hooks, and seven of their conditions could
+  be broken with every test green. Rejected: edits that carry finished values,
+  which leave the rules in the hooks, and one reducer for events and to-dos,
+  which share little but the repeat. Open:
+  `threadEditor.ts` still tracks applies and previews with flags that effects
+  watch, and should follow in a PR of its own.
 - **When a settings editor lets go** (2026-12-23, #517). It shows what it
   sent until its saves are back and the setting has been read again, then
   whatever is stored. Waiting for the stored value to equal the sent one hid
@@ -329,6 +338,15 @@ These choices still shape Maytide. For how they work, see the
   Open: nobody has read a full day off real accounts yet, and the busiest
   minute is not kept.
 
+- **The Mac's log takes the backend's warnings** (2026-12-29, #602). Effect
+  prints every level with `console.log`, and `logs/main.log` took only
+  `console.warn` and `console.error`: a failed sync left no line. The
+  backend's runtime has a logger that writes warnings, errors and fatals to
+  the file. Rejected: sending every level through `console.error`, which
+  files an info line as an error. `PRIVACY.md` names the log: a line can
+  hold a calendar's ID, and Disconnect leaves the file. Open: a warning that
+  repeats is written each time; the iPhone has no log file.
+
 ## Calendar: editing, gestures, views
 
 - **Save only changes** (2026-10-14, #208). Send only fields the user edited.
@@ -363,10 +381,11 @@ These choices still shape Maytide. For how they work, see the
   name the two destinations separately. Picking the last used list could
   send a tap to the wrong one. Edit starts on one date, but converting asks
   which dates to replace unless the person already chose a compatible scope.
-  Assuming that default lost the repeat. A full-width row leaves room for
-  “This and following events” in Edit and Delete. Converting only supports
-  one date or the whole series. Reminders must be able to keep the rule.
-  Tasks keep just the date.
+  Assuming that default lost the repeat. The native action sheet gives
+  “This and Following Events” room in Edit and Delete. Conversion offers
+  one date or the whole series. The editor previews the result once,
+  avoiding the custom sheet’s repeated explanations. Reminders must be
+  able to keep the rule. Tasks keep just the date.
 - **What Save can't keep, it refuses by name** (2026-12-25, #549). A due day the
   month does not have, and a repeat that ends on a date whose date was cleared,
   stop Save and “Add all” with the reason. The first was stored and could not be
@@ -506,6 +525,11 @@ These choices still shape Maytide. For how they work, see the
   as one, and any change to the field drops it. Before, every new answer
   cleared it, which lost an arrow pressed right after typing. Rejected: only
   dropping it on each keystroke, which leaves that and a sync that moves it.
+- **Only a mouse that moves highlights a suggestion** (2026-12-29, #605). On
+  the Mac a row that slid under a resting pointer took the highlight, so Enter
+  invited another guest and the arrows never left the time zones in view.
+  Turning the wheel leaves the highlight where it was, too. Rejected: letting
+  the wheel move it, which takes telling the scroll of a wheel from the arrows'.
 - **A place filter is kept as typed, and compared on one line** (2026-12-27,
   #562). Whoever searches trims it; a line break in a saved place reads as a
   space, in the search and where it decides whether a place is already a
@@ -542,6 +566,14 @@ These choices still shape Maytide. For how they work, see the
 
 ## People, tasks and Apple accounts
 
+- **What failed is said where it was asked for** (2026-12-29, #610). On the
+  iPhone, the pages of Settings, and those of the setup, share one last
+  failure of a sign-in or an Apple connect. Each page shows only those of what
+  it offers, an account's page only its own; Settings' first page shows them
+  all. The setup's Google step has no Continue while a sign-in runs: no later
+  page would say that it failed. Rejected: clearing the failure when the page
+  changes, which loses it on the way back. Open: a sign-in started from a
+  calendar's page says that it failed only on the account's page.
 - **Google Contacts is a choice at sign-in** (2026-12-28, #587). The setup has
   a Google Contacts box, ticked at first: suggestions and birthdays make the
   product more useful, and Google's review wants no scope asked for unused. A
@@ -700,11 +732,25 @@ These choices still shape Maytide. For how they work, see the
   nothing while words are heard or on their way. Rejected: replacing the
   typed words, and keeping the microphone closed until a phrase landed.
   Open: Return doesn't say why it does nothing.
+- **Automatic dictation language is the iPhone's own** (2026-12-29, #601). On
+  the iPhone, Automatic listens in the first of the iPhone's languages that
+  Apple's recogniser has, read in JS from `AppleLanguages`, and in the app's
+  language when it has none of them: the app's own locale is English on every
+  iPhone. A stored second in the language listened in counts as Automatic.
+  Rejected: resolving it in Swift (a new build for a few lines), the first
+  language unchecked (the recogniser lacks Swedish and Dutch, so dictation
+  would stop there), and showing the app's language until the list is in.
+  Open: not run on an iPhone; the Mac's Automatic and stored second are as they were.
 - **Assistant history** (2026-11-26, #386). Saving sessions is opt-in. Keep
   at most 200 on the device as text, not audio.
 - **Model evaluation** (2026-11-15, #327). Reserve a blind set to measure
   generalization. Never inspect its prompts or answers while developing or
   reviewing a model. Bench results guide decisions, not CI pass or fail.
+- **A double tap on Download stays on Wi-Fi** (2026-12-29, #604). On mobile
+  data the button turns into Use Mobile Data in the same place, and the second
+  tap fetched 834 MB. The offer takes no tap for its first half second, in both
+  models' stores rather than in each of the five screens. Open: the button does
+  not look off meanwhile.
 
 ## Notifications, mirrors and agents
 
@@ -719,6 +765,12 @@ These choices still shape Maytide. For how they work, see the
   60 days. EventKit makes replies read-only, so use Apple's own interface
   instead of private APIs. Leave alerts to the system to avoid duplicates.
   The Mac link can open the first occurrence instead of the selected one.
+- **A refusal by macOS stays on show** (2026-12-29, #605). A window
+  hears it only as one of its notification switches turns on. The answer holds
+  for all three sections there: each with something on says so until macOS says
+  yes to any of them. Other changes used to take the line away. Open: a window
+  opened anew says nothing until a switch is turned on again, and an answer to
+  a settings import, the first start or the other window is not heard.
 - **A double tap answers one invitation** (2026-12-28, #592). The next one
   comes up in its place, and the second tap answered it unread. The answers
   stay off for half a second once one is stored, as a tap on the iPhone does
@@ -835,6 +887,15 @@ These choices still shape Maytide. For how they work, see the
   drawn editor drifted from the app and the original recording stalled.
   Compare birthday schedules side by side so changing one person leaves
   the defaults in view. Both demos start still for reduced motion.
+- **Birthday demo** (2026-12-29, #607). A fixed two-week reminder hid the
+  choice of days added in #599. Let visitors pick any unused day up to
+  eight weeks ahead for Mom. A native menu keeps the example usable without
+  JavaScript and leaves contact search to the apps.
+- **Assistant languages on the homepage** (2026-12-29, #608). English and
+  German get first-class support because we fine-tune and test in both.
+  We expect other languages the model supports to work well for describing
+  events. A broader claim would include questions about dates and requests
+  for free time, which depend on English and German wording in the apps.
 - **maytide.app on Cloudflare** (2026-12-24, #533, #534). GitHub Actions
   builds the website and uploads static files,
   free at any traffic; Cloudflare gets no access to the repo, so PRs have no

@@ -26,6 +26,10 @@ device. It reads Apple events from the system calendar and keeps address book
 contacts in memory. Sign-in tokens stay outside the database. iOS stores them
 in Keychain. The Mac app encrypts them with a key in Keychain.
 
+The Mac app keeps a log of warnings and errors in its data folder, about 2 MB
+at most. A line can hold what a failed request named, such as a calendar's
+ID, which can be an email address. Maytide sends the log nowhere.
+
 Google changes go to your Google account. Apple Calendar and Reminders save
 changes to the system stores, which can sync with iCloud or another account
 such as Exchange or CalDAV. Moving an item between accounts copies its data
@@ -126,7 +130,8 @@ provide the calendar, task and contact features described above.
 Disconnect an account in Settings to delete its cached data and tokens from
 that device. You can also [revoke Google access](https://myaccount.google.com/permissions).
 Disconnecting does not delete items already saved to your calendars or copies
-in exports or backups. Delete those separately. On Mac, deleting the app alone
+in exports or backups. Delete those separately. It also leaves the Mac's log
+as it is: older lines go as newer ones fill it. On Mac, deleting the app alone
 leaves its data folder in `~/Library/Application Support/`.
 
 ## Contact

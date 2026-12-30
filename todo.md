@@ -65,8 +65,10 @@ The first three items wait on others, so they start first.
       versions into a file or a mail the person can read first and
       sends themselves, and a support address on the website. Nothing
       is sent on its own, and `PRIVACY.md` says what the report holds.
-      Look first at what the iPhone's Diagnostics page and the Mac's
-      logs folder already offer.
+      What is there to put in it: the Mac's `logs/main.log` holds the
+      backend's warnings and errors; the iPhone keeps its last render
+      error, its last dictation error and its launches (Diagnostics),
+      and has no log file, so it gets one first.
 - [ ] Buying the app (several PRs: the trial and the read-only state in
       shared code first, then each platform's purchase) — a trial with
       everything in it, then read-only until bought. iPhone: one

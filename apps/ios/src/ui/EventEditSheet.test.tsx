@@ -49,6 +49,7 @@ vi.mock('@calendar/app-state', async () => ({
   editorTitle: () => ({ noun: 'reminder', verb: 'Edit' }),
   openingWords: () => undefined,
   useLatched: (value: boolean) => value,
+  useLatest: <T,>(current: T) => ({ current }),
   useMarkLesson: () => () => Promise.resolve(),
   useQuickAddModel: ({ onPhrase }: QuickAddModelOptions) => {
     state.onPhrase = onPhrase;
