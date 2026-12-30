@@ -2,14 +2,15 @@ import { extractSettingsCode } from '@calendar/core/settingsCode';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { type ThemeColors, useStyles, useTheme } from '../theme.ts';
+import { pastedCode } from './pastedCode.ts';
 
 /**
  * A field to paste a settings code into (the Mac's "Copy as text",
  * through Universal Clipboard). Pasting into a field is the person's own
  * act, so iOS shows no "Allow Paste" prompt — reading the clipboard from
  * code would. A code reads at once when one lands (not again while typing
- * around it); Return reads the code in the field again, or says the text
- * is not a code.
+ * around it) and takes the place of the one before it; Return reads the
+ * code in the field again, or says the text is not a code.
  */
 export function CodePasteField({
   disabled = false,
@@ -30,12 +31,11 @@ export function CodePasteField({
         autoCorrect={false}
         editable={!disabled}
         onChangeText={(value) => {
-          const before = extractSettingsCode(text);
-          setText(value);
+          const landed = pastedCode(text, value);
+          setText(landed.text);
           setNotCode(false);
-          const code = extractSettingsCode(value);
-          if (code && code !== before) {
-            onCode(code);
+          if (landed.code) {
+            onCode(landed.code);
           }
         }}
         onSubmitEditing={() => {
