@@ -1,6 +1,7 @@
 import { failureText } from '@calendar/core';
 import { Effect, Schema } from 'effect';
 import type { NetworkReading } from './assistantModel.ts';
+import { createMobileOffer } from './mobileOffer.ts';
 import {
   PARAKEET_DEFAULT,
   type ParakeetChoice,
@@ -72,7 +73,7 @@ export type ParakeetStoreDeps =
   | { readonly port: ParakeetPort; readonly supported: true };
 
 export interface ParakeetStore {
-  /** Over mobile data too, after the person said so (iPhone). */
+  /** Over mobile data too, after the person said so (iPhone); nothing just after it came to be offered (`createMobileOffer`). */
   readonly allowMobileData: () => Promise<void>;
   /** At app start: the choice kept, the files found, a download asked for picked up. */
   readonly boot: () => Promise<void>;
@@ -204,8 +205,10 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
         ),
       }
     : { files: { kind: 'unsupported', reason: deps.reason }, on: false };
+  const mobileOffer = createMobileOffer();
   const put = (next: ParakeetState) => {
     state = next;
+    mobileOffer.shown(state.files.kind === 'waiting' && state.files.for === 'wifi');
     for (const listener of listeners) {
       listener();
     }
@@ -437,8 +440,12 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
   };
 
   return {
-    allowMobileData: () =>
-      starting(async () => {
+    allowMobileData: async () => {
+      // Asked at the press, not in its turn: by then the offer may have been up long enough.
+      if (!mobileOffer.takesTap()) {
+        return;
+      }
+      await starting(async () => {
         // Allowed for the download that waits for Wi-Fi. By its turn that
         // may be gone (the other recogniser picked, switched off): the
         // press was not for whatever is shown now.
@@ -447,7 +454,8 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
         }
         await remember({ ...choice, download: 'any', ...reading(state.recogniser) });
         return true;
-      }),
+      });
+    },
     boot: () =>
       inTurn(async () => {
         launched = true;

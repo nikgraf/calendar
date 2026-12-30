@@ -720,6 +720,11 @@ These choices still shape Maytide. For how they work, see the
 - **Model evaluation** (2026-11-15, #327). Reserve a blind set to measure
   generalization. Never inspect its prompts or answers while developing or
   reviewing a model. Bench results guide decisions, not CI pass or fail.
+- **A double tap on Download stays on Wi-Fi** (2026-12-29, #604). On mobile
+  data the button turns into Use Mobile Data in the same place, and the second
+  tap fetched 834 MB. The offer takes no tap for its first half second, in both
+  models' stores rather than in each of the five screens. Open: the button does
+  not look off meanwhile.
 
 ## Notifications, mirrors and agents
 
