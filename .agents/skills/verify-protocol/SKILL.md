@@ -22,7 +22,7 @@ the copy but its reply never arrived?
 ## Set up outside the checkout
 
 Use a fresh directory per investigation. Keep models, replays and the
-checker there. Run from the checkout and keep this shell for the check.
+checker there. Run setup from the checkout in Bash or Zsh.
 
 ```sh
 REPO=$(git rev-parse --show-toplevel) &&
@@ -31,8 +31,13 @@ cd "$V" &&
 echo '{"name":"protocol-check","private":true,"type":"module"}' > package.json &&
 { echo 'packages: []'; grep -E '^(minimumReleaseAge|trustPolicy|blockExoticSubdeps):' \
   "$REPO/pnpm-workspace.yaml"; } > pnpm-workspace.yaml &&
-pnpm add -D --save-exact --ignore-scripts tla@0.0.33
+pnpm add -D --save-exact --ignore-scripts tla@0.0.33 &&
+printf 'REPO=%q\nV=%q\n' "$REPO" "$V"
 ```
+
+Copy the two printed assignments into each new shell command. The shell
+can lose its variables and reset its directory between calls. Use absolute
+paths for scratch files or enter the printed directory before writing.
 
 Use fixtures only. No live accounts, secrets or network after install.
 Run one checker at a time. See the [clock example](clock.md) for a
@@ -58,6 +63,7 @@ for what the checker can miss.
 4. Run from `$V` in a separate process.
 
    ```sh
+   cd "${V:?repeat the setup assignments}" || exit 1
    NODE_OPTIONS=--max-old-space-size=768 nice -n 10 ./node_modules/.bin/tla case.tla.ts
    ```
 

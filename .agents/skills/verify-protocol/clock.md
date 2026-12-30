@@ -2,11 +2,12 @@
 
 From the [scratch setup](SKILL.md#set-up-outside-the-checkout), take the
 implementation from the original investigation. For a new check import
-the current source instead. The expected failure below exits nonzero,
-so run it separately from setup.
+the current source instead. Start each command with the two assignments
+printed by setup. The first check is expected to exit nonzero.
 
 ```sh
-git -C "$REPO" show 3ce99d14:packages/sync/src/syncKicker.ts > syncKicker.ts
+cd "${V:?repeat the setup assignments}" || exit 1
+git -C "${REPO:?repeat the setup assignments}" show 3ce99d14:packages/sync/src/syncKicker.ts > syncKicker.ts || exit 1
 cat > case.tla.ts <<'TS'
 import { makeSyncKicker } from './syncKicker.ts';
 
@@ -36,6 +37,7 @@ Expect a violation of `noMiss`. Even if a focus was ignored, a full
 Replay the failure with the original function in a fresh Node process.
 
 ```sh
+cd "${V:?repeat the setup assignments}" || exit 1
 node --input-type=module <<'JS'
 import { makeSyncKicker } from './syncKicker.ts';
 let calls = 0;
