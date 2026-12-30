@@ -429,15 +429,17 @@ export function AllDayLane({
           </button>
         ) : null}
       </div>
-      {/* Scrolls up and down; the box inside clips the panning strip, so
-          nothing ever scrolls it sideways (a focused chip, scrollIntoView). */}
+      {/* Scrolls up and down. The box inside clips the panning strip, and
+          with `overflow-clip`, not `overflow-hidden`: focus on a chip of a
+          day beside the view would scroll a hidden box sideways, and the
+          lane would stay off the grid's days. */}
       <div
         className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-width:none]"
         data-testid="all-day-scroller"
         data-wheel-scroll
         ref={scrollerRef}
       >
-        <div className="relative overflow-hidden" ref={contentRef}>
+        <div className="relative overflow-clip" ref={contentRef}>
           <div
             className="relative h-full"
             data-testid="all-day-space"

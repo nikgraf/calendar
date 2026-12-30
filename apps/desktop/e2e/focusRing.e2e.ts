@@ -1,4 +1,4 @@
-import { Account, CalendarInfo } from '@calendar/core';
+import { Account, CalendarInfo, EventRecord, Temporal } from '@calendar/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp } from './harness.ts';
 import type { PageKit } from './page.ts';
@@ -11,6 +11,29 @@ import type { PageKit } from './page.ts';
 // nobody chose. The spec reads the colors the page was sent, whatever
 // this Mac's accent is, and compares what is drawn with them.
 const TZ = 'Europe/Vienna';
+const today = Temporal.Now.plainDateISO(TZ);
+/** This week's Thursday. */
+const thursday = today.add({ days: 4 - today.dayOfWeek });
+
+const allDay = (id: string, title: string, day: Temporal.PlainDate) => {
+  const startUtc = day.toZonedDateTime('UTC').epochMilliseconds;
+  return EventRecord.make({
+    accountId: 'acc-e2e',
+    calendarId: 'cal-e2e',
+    endDate: day.add({ days: 1 }).toString(),
+    endUtc: startUtc + 86_400_000,
+    etag: '"1"',
+    id,
+    isAllDay: true,
+    startDate: day.toString(),
+    startUtc,
+    status: 'confirmed',
+    syncedAt: 1,
+    syncStatus: 'synced',
+    title,
+    updatedAt: 1,
+  });
+};
 
 const seed = {
   accounts: [
@@ -37,7 +60,11 @@ const seed = {
       timeZone: TZ,
     }),
   ],
-  events: [],
+  events: [
+    allDay('evt-fair', 'Fair', thursday),
+    // Next Monday: drawn beside the week for a swipe to reveal, off screen at rest.
+    allDay('evt-offsite', 'Offsite', thursday.add({ days: 4 })),
+  ],
 };
 
 // CDP key events don't carry macOS meta reliably: dispatch ⌘N to the app's own window listener.
@@ -177,6 +204,27 @@ describe('keyboard focus', () => {
       await cdp.send('Emulation.setEmulatedMedia', { features: [] });
     }
   }, 60_000);
+
+  it('leaves the all-day lane over its days when it goes to an item of the next week', async () => {
+    const { cdp } = app;
+    /** How far the item on screen lies from its day's column. */
+    const offColumn = () =>
+      cdp.waitForValue(($, day: string) => {
+        const chip = $.el('[data-testid="all-day-lane"] [title="Fair"]');
+        const column = $.el(`[data-testid="week-grid"] [data-day="${day}"]`);
+        return chip && column
+          ? Math.abs(
+              Math.round(chip.getBoundingClientRect().left - column.getBoundingClientRect().left),
+            )
+          : null;
+      }, thursday.toString());
+    const before = await offColumn();
+    expect(before).toBeLessThan(5);
+    await cdp.evaluate(($) => $.el('[data-testid="all-day-lane"] [title="Fair"]')!.focus());
+    await cdp.pressTab();
+    await cdp.waitUntil(() => document.activeElement?.getAttribute('title') === 'Offsite');
+    expect(await offColumn()).toBe(before);
+  }, 30_000);
 
   it('gives checkboxes the Mac’s accent color', async () => {
     const { cdp } = app;
