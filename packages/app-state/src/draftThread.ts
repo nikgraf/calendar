@@ -27,6 +27,7 @@ import {
   draftMinutes,
   normalizeLocationKey,
   type PlaceCandidate,
+  type RecurringScope,
   ReminderOverride,
   Temporal,
 } from '@calendar/core';
@@ -68,6 +69,8 @@ import {
 import { type PlaceChange, type PlaceChoice, settlePlace } from './draftPlaces.ts';
 import { type Asked, askedAfterTurn } from './draftQuestions.ts';
 import type { EventEditorPrefill } from './editorModel.ts';
+import type { LastCarry } from './editorSwitch.ts';
+import type { Conversion } from './taskForm.ts';
 import { useLatest } from './latest.ts';
 import { type OtherReading, otherReadings, type ReadingOutcome } from './otherReadings.ts';
 import { convertQuickAddItem, type QuickAddItem } from './quickAddItem.ts';
@@ -158,6 +161,18 @@ export interface DraftExtras {
    * end. They count while they make that rule (`repeatFieldsFor`).
    */
   readonly repeat?: RepeatFields | undefined;
+  /** The saved series this step edits or replaces. Unchosen still asks on conversion. */
+  readonly series?:
+    | {
+        readonly conversion?: {
+          readonly carry: LastCarry;
+          readonly event: EventEditorPrefill;
+          readonly repeat: RepeatFields;
+          readonly task: Conversion;
+        };
+        readonly scope: RecurringScope | undefined;
+      }
+    | undefined;
   /** A to-do's notes, when the form showed the draft as one. */
   readonly taskNotes?: string | undefined;
   /** A to-do whose due day the form let go of: its stored day is a placeholder. */

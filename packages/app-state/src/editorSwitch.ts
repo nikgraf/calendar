@@ -205,8 +205,8 @@ const fillEvent = async ({
  * "This event", which one occurrence cannot take along. Flipping back to the kind the
  * item already is only changes the mode, so the original form is
  * untouched, and flipping to the other kind again finds what was typed
- * there: it carries again only once the original form or its scope has
- * changed. A new item keeps what the other side cannot hold (an event's
+ * there. Changing the source form carries its fields again. Changing
+ * just the scope swaps the repeat. A new item keeps what the other side cannot hold (an event's
  * end, a to-do without a due day) while its day and time stay; a rule
  * given to the event dates the to-do. Only the newest switch lands
  * (`stands`). Resolves whether the mode changed.
@@ -218,7 +218,9 @@ export const switchEditorMode = async ({
   from,
   latest,
   next,
+  onPreviewFailure,
   previewEventToTask,
+  replacing,
   sourceKind,
   stands,
   taskModel,
@@ -237,8 +239,11 @@ export const switchEditorMode = async ({
       Partial<Pick<ReturnType<typeof useTaskEditorModel>, 'repeatFields'>>;
   };
   readonly next: ItemKind;
+  readonly onPreviewFailure?: (() => void) | undefined;
   /** The backend preview: it carries a series' rule and an Apple event's URL, which the record lacks. */
   readonly previewEventToTask: (params: PreviewEventToTaskParams) => Promise<EventToTaskPreview>;
+  /** The person changed Replace on the to-do form. */
+  readonly replacing?: boolean | undefined;
   readonly sourceKind: EditorSourceKind;
   /** Whether this is still the newest switch asked for. */
   readonly stands: () => boolean;
@@ -384,7 +389,17 @@ export const switchEditorMode = async ({
     return true;
   }
   return carryEvent(
-    { carry, eventModel, latest, previewEventToTask, stands, taskModel, timeZone },
+    {
+      carry,
+      eventModel,
+      latest,
+      onPreviewFailure,
+      previewEventToTask,
+      replacing,
+      stands,
+      taskModel,
+      timeZone,
+    },
     targetKey,
     event,
   );
@@ -395,13 +410,23 @@ async function carryEvent(
     carry,
     eventModel,
     latest,
+    onPreviewFailure,
     previewEventToTask,
+    replacing,
     stands,
     taskModel,
     timeZone,
   }: Pick<
     Parameters<typeof switchEditorMode>[0],
-    'carry' | 'eventModel' | 'latest' | 'previewEventToTask' | 'stands' | 'taskModel' | 'timeZone'
+    | 'carry'
+    | 'eventModel'
+    | 'latest'
+    | 'onPreviewFailure'
+    | 'previewEventToTask'
+    | 'replacing'
+    | 'stands'
+    | 'taskModel'
+    | 'timeZone'
   >,
   targetKey: string,
   event: NonNullable<typeof eventModel.existing>,
@@ -426,7 +451,7 @@ async function carryEvent(
       latest().eventModel.changedRule !== undefined;
     if (stays) {
       eventModel.showError(
-        'Choose “All events” to convert it with this repeat, or set the repeat back.',
+        'Choose the entire series to convert it with this repeat, or set the repeat back.',
       );
     }
     return stays;
@@ -452,6 +477,7 @@ async function carryEvent(
     // The stored event refused (it is gone, or an occurrence nothing can
     // address by its slot): the event form stays, and says why.
     if (stands()) {
+      onPreviewFailure?.();
       eventModel.showError(errorMessage(error));
     }
     return false;
@@ -465,14 +491,15 @@ async function carryEvent(
   const carried = eventValuesToTaskValues(values, timeZone);
   const recurrence = changed ? changed.rule : preview.carriedRecurrence;
   const source = reading();
-  if (carry.current?.source === source && carry.current.scope !== scope) {
+  const removedRepeat = changed !== undefined && changed.rule === undefined;
+  if (replacing || (carry.current?.source === source && carry.current.scope !== scope)) {
     const otherRepeat = latest().taskModel.repeatFields;
-    if (carry.current.otherRepeat) {
+    if (carry.current?.otherRepeat) {
       taskModel.restoreRepeatFields(carry.current.otherRepeat);
     } else {
       taskModel.resetRepeat(recurrence);
     }
-    taskModel.setConvertScope(scope, recurrence);
+    taskModel.setConvertScope(scope, recurrence, removedRepeat);
     taskModel.setListKey(targetKey);
     carry.current = { otherRepeat, scope, source };
     return true;
@@ -482,7 +509,7 @@ async function carryEvent(
     recurrence,
     url: carried.url ?? preview.carriedUrl,
   });
-  taskModel.setConvertScope(scope, recurrence);
+  taskModel.setConvertScope(scope, recurrence, removedRepeat);
   // The preview counts the stored guests, without the organizer and the
   // person's own entry, which the form's list no longer tells apart.
   const known = new Set((event.attendees ?? []).map((attendee) => emailKey(attendee.email)));

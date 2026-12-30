@@ -72,7 +72,7 @@ describe('turnRefusal', () => {
   it('refuses a changed rule at "This event", and takes it at a scope that can hold one', () => {
     const daily = with_({ recurrence: { freq: 'daily' } });
     expect(turnRefusal(weekly, daily, false, series('instance'))).toBe(
-      'Choose “All events” or “This and following” to change how it repeats.',
+      'Choose the entire series or this and following events to change how it repeats.',
     );
     expect(turnRefusal(weekly, daily, false, series('series'))).toBeUndefined();
     expect(turnRefusal(weekly, daily, false, series('following'))).toBeUndefined();
@@ -137,7 +137,7 @@ describe('turnRefusal', () => {
   });
 
   it('refuses another calendar for a part of a series, which moves as a whole', () => {
-    const sentence = 'Choose “All events” to move a series.';
+    const sentence = 'Choose the entire series to move it.';
     expect(turnRefusal(weekly, weekly, false, series('instance'), true)).toBe(sentence);
     expect(turnRefusal(weekly, weekly, false, series('following'), true)).toBe(sentence);
     expect(turnRefusal(weekly, weekly, false, series('series'), true)).toBeUndefined();

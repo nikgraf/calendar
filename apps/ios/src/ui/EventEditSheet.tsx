@@ -79,7 +79,7 @@ import { type EditorHold, SwipeGuard, useDiscard } from './discardGuard.tsx';
 import { useSheetStyles } from './editSheetShared.ts';
 import { EventEditForm } from './EventEditForm.tsx';
 import { FieldFlashContext, FlashView } from './FlashView.tsx';
-import { ScopeRow, type ScopeAction, showScopeSheet } from './SeriesScope.tsx';
+import { ScopeRow, type ScopeAction, showScopeSheet, unsupportedRepeat } from './SeriesScope.tsx';
 import { Row, Section } from './GroupedList.tsx';
 import { LessonBanner } from './lesson/LessonBanner.tsx';
 import { ReminderEditForm } from './ReminderEditForm.tsx';
@@ -290,10 +290,7 @@ function KindControl({
       eventModel.isRecurring &&
       (!eventModel.scopeChosen ||
         kinds.convertBlocked ||
-        (next === 'reminder' &&
-          eventModel.scope === 'series' &&
-          eventModel.repeatLoaded &&
-          !eventModel.repeatSummary))
+        (next === 'reminder' && eventModel.scope === 'series' && unsupportedRepeat(eventModel)))
     ) {
       if (kinds.checking) {
         void switchTo(kind);
@@ -876,9 +873,14 @@ function PreviewStatus({ editor }: { editor: Editor }) {
     );
   }
   const saveError = kinds.mode === 'todo' ? taskModel.error : eventModel.error;
-  return kinds.retryPreview && saveError ? (
+  const retry = kinds.retryPreview;
+  return retry && saveError ? (
     <Section tight>
-      <Row onPress={() => void kinds.retryPreview?.()} testID="retry-conversion" title="Retry" />
+      <Row
+        onPress={() => void kinds.switchTo(retry.next, retry.scope)}
+        testID="retry-conversion"
+        title="Retry"
+      />
     </Section>
   ) : null;
 }
@@ -1099,7 +1101,7 @@ export function EventEditSheet({
           void current.kinds.switchTo(action, scope);
         }
       },
-      unavailable: editor.taskModel.unsupportedSeries,
+      unavailable: editor.kinds.mode === 'todo' && editor.taskModel.unsupportedSeries,
     });
   };
   const { noun, verb } = editorTitle({

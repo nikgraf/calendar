@@ -133,7 +133,7 @@ export const repeatScopeError = ({
   readonly scope: RecurringScope;
 }): string | undefined =>
   isRecurring && dirty && scope === 'instance'
-    ? 'Choose “All events” or “This and following” to change how it repeats.'
+    ? 'Choose the entire series or this and following events to change how it repeats.'
     : undefined;
 
 /**

@@ -362,7 +362,7 @@ export const useEventEditorModel = ({
     setLocation: (text: string) => edit({ kind: 'location', text }),
     setReminderMinutes: (index: number, minutes: number) =>
       edit({ index, kind: 'reminder-moved', minutes }),
-    setScope: (scope: RecurringScope) => edit({ kind: 'scope', scope }),
+    setScope: (scope: RecurringScope | undefined) => edit({ kind: 'scope', scope }),
     setStartTime: (time: string) => edit({ kind: 'start-time', time }),
     /** The to-do form a conversion left, for Save to name what was typed there (`switchEditorMode`). */
     setTaskForm: (values: TaskConvertValues) => edit({ kind: 'task-form', values }),

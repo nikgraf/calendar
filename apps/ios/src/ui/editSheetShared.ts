@@ -1,6 +1,9 @@
 import { StyleSheet } from 'react-native';
 import { groupedGround, type ThemeColors, useStyles } from './theme.ts';
 
+/** Long titles wrap on screen, but pasted paragraphs still make a single title. */
+export const singleLineTitle = (text: string) => text.replaceAll(/[\r\n\u2028\u2029]+/gu, ' ');
+
 /**
  * The editor models store wall-clock strings (YYYY-MM-DD / HH:MM) shared
  * with desktop; the native pickers speak JS Date. Reminders, tasks and

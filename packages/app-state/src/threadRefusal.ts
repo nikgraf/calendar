@@ -280,6 +280,6 @@ export const turnRefusal = (
   return (
     seriesError ??
     guestsRefusal(guests, limits.canInvite) ??
-    (moves && !limits.canMoveCalendar ? 'Choose “All events” to move a series.' : undefined)
+    (moves && !limits.canMoveCalendar ? 'Choose the entire series to move it.' : undefined)
   );
 };

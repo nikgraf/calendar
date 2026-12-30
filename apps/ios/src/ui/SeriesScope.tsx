@@ -20,6 +20,10 @@ const buttons = {
 const scopes: ReadonlyArray<RecurringScope> = ['instance', 'following', 'series'];
 const unsupported = 'Reminders can’t keep this repeat schedule.';
 
+/** A deliberate change to None is a valid one-off reminder. */
+export const unsupportedRepeat = (model: EventModel) =>
+  !model.changedRule && model.repeatLoaded && !model.repeatSummary;
+
 /** The sheet only chooses dates. The editor previews the result before Convert. */
 export function showScopeSheet({
   action,
@@ -40,8 +44,7 @@ export function showScopeSheet({
   const choices = scopes.filter((scope) =>
     converting ? seriesConvertsAt(event, scope) : scope === 'series' || !!event.recurringEventId,
   );
-  const blocked =
-    action === 'reminder' && (unavailable || (model.repeatLoaded && !model.repeatSummary));
+  const blocked = action === 'reminder' && (unavailable || unsupportedRepeat(model));
   const message = blocked
     ? unsupported
     : converting && model.scope === 'following'

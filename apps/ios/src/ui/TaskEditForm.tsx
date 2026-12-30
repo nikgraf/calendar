@@ -3,7 +3,7 @@ import type { useTaskEditorModel } from '@calendar/app-state';
 import type { TaskRecord } from '@calendar/core';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Linking, Text } from 'react-native';
-import { dateFromParts, useSheetStyles, toDateString } from './editSheetShared.ts';
+import { dateFromParts, singleLineTitle, useSheetStyles, toDateString } from './editSheetShared.ts';
 import { FieldFlash } from './FlashView.tsx';
 import { FormScroll } from './FormScroll.tsx';
 import { ActionRow, FieldRow, Section } from './GroupedList.tsx';
@@ -45,10 +45,11 @@ export function TaskEditForm({
           <FieldRow
             autoFocus={autoFocusTitle && !task}
             multiline={!!scopeRow}
-            onChangeText={taskModel.setTitle}
+            onChangeText={(text) => taskModel.setTitle(singleLineTitle(text))}
             placeholder="Title"
             ref={anchors?.form}
             style={styles.titleField}
+            submitBehavior="blurAndSubmit"
             testID="task-title"
             value={taskModel.title}
           />

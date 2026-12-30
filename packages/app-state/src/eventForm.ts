@@ -703,7 +703,7 @@ export type EventFormEdit =
   | { readonly kind: 'reminders-default'; readonly useDefault: boolean }
   | { readonly edit: RepeatEdit; readonly kind: 'repeat' }
   | { readonly kind: 'rsvp'; readonly response: RsvpResponse }
-  | { readonly kind: 'scope'; readonly scope: RecurringScope }
+  | { readonly kind: 'scope'; readonly scope: RecurringScope | undefined }
   /** A drag of the draft on the calendar: its days and times follow, as if typed. */
   | { readonly kind: 'shifted'; readonly shift: DraftShift }
   /** A free slot the finder found: the event moves to its day and times. */
@@ -982,8 +982,8 @@ const edited = (form: EventForm, edit: EventFormEdit, facts: EventFormFacts): Ev
       return {
         ...form,
         calendarKey: own ?? form.calendarKey,
-        scope: edit.scope,
-        scopeChosen: true,
+        scope: edit.scope ?? 'instance',
+        scopeChosen: edit.scope !== undefined,
       };
     }
     case 'shifted':

@@ -1,6 +1,7 @@
 import { isValidElement, type ReactNode } from 'react';
 import { EventRecord, TaskListInfo } from '@calendar/core';
 import { beforeEach, expect, it, vi } from 'vite-plus/test';
+import { singleLineTitle } from './editSheetShared.ts';
 
 const state = vi.hoisted(() => ({
   busy: false,
@@ -8,6 +9,7 @@ const state = vi.hoisted(() => ({
   picker: vi.fn<(options: { options: Array<string> }, choose: (index: number) => void) => void>(),
   readOnly: false,
   remove: vi.fn(() => Promise.resolve()),
+  removedRepeat: false,
   repeat: 'Weekly',
   respond: vi.fn(() => Promise.resolve()),
   run: vi.fn(() => Promise.resolve()),
@@ -63,6 +65,7 @@ vi.mock('@calendar/app-state', () => ({
   useCurrentEvent: (event: EventRecord) => event,
   useEventEditorModel: ({ seed }: { seed: { event: EventRecord } }) => ({
     canRsvp: true,
+    changedRule: state.removedRepeat ? { rule: undefined } : undefined,
     error: null,
     existing: seed.event,
     isRecurring: Boolean(seed.event.recurringEventId || seed.event.recurrence),
@@ -149,6 +152,7 @@ beforeEach(() => {
   state.busy = false;
   state.readOnly = false;
   state.repeat = 'Weekly';
+  state.removedRepeat = false;
   state.convert.mockClear();
   state.picker.mockClear();
   state.remove.mockClear();
@@ -243,6 +247,21 @@ it('disables the whole series when a reminder cannot keep the rule', () => {
   expect(state.convert).not.toHaveBeenCalled();
   openSheet('event-convert-reminder')?.[1](0);
   expect(state.convert).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'instance', 'reminder');
+});
+
+it('allows the whole series when Repeat was explicitly set to None', () => {
+  state.repeat = '';
+  state.removedRepeat = true;
+  const call = openSheet('event-convert-reminder');
+  expect(call?.[0]).toMatchObject({ disabledButtonIndices: [] });
+  call?.[1](1);
+  expect(state.convert).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'series', 'reminder');
+});
+
+it('allows long titles to wrap without saving pasted line breaks', () => {
+  expect(singleLineTitle('Call Alex\r\nabout boots\u2028and skis')).toBe(
+    'Call Alex about boots and skis',
+  );
 });
 
 it('keeps the following option for delete and waits for a choice', () => {

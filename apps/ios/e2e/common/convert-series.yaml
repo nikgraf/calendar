@@ -61,6 +61,17 @@ name: Convert a finite series from details and Edit, cancelling before the write
 - tapOn:
     id: 'mode-reminder'
 - assertVisible: 'Weekly.*6 times.*Replaces the entire series.*'
+# Undo restores the events to replace together with the repeat rule.
+- tapOn:
+    id: 'conversion-scope'
+- tapOn: 'This Event Only'
+- assertVisible: 'One reminder.*Other events stay on your calendar.*'
+- tapOn:
+    id: 'step-back'
+- tapOn:
+    id: 'step-use'
+- assertVisible: 'Replace.*Entire series.*'
+- assertVisible: 'Weekly.*6 times.*Replaces the entire series.*'
 - tapOn:
     id: 'editor-cancel'
 - tapOn: 'Discard Changes'

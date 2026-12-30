@@ -11,7 +11,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { calendarGroupLabel } from './calendarGroupLabel.ts';
 import { Chip } from './Chip.tsx';
-import { useSheetStyles } from './editSheetShared.ts';
+import { singleLineTitle, useSheetStyles } from './editSheetShared.ts';
 import { FindTimeFields } from './FindTimeFields.tsx';
 import { FieldFlash } from './FlashView.tsx';
 import { FormScroll } from './FormScroll.tsx';
@@ -182,10 +182,11 @@ export function EventEditForm({
             clearButtonMode="while-editing"
             editable={!readOnly}
             multiline={isRecurring}
-            onChangeText={setTitle}
+            onChangeText={(text) => setTitle(singleLineTitle(text))}
             placeholder="Title"
             ref={anchors?.form}
             style={styles.titleField}
+            submitBehavior="blurAndSubmit"
             testID="event-title"
             value={title}
           />

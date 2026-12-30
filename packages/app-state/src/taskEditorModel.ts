@@ -19,6 +19,8 @@ import { useLatest } from './latest.ts';
 import { useOneWrite } from './oneWrite.ts';
 import { repeatControls, type RepeatFields } from './repeatState.ts';
 import {
+  type Conversion,
+  conversionOf,
   openTaskForm,
   reminderFieldsOf,
   taskConvertValuesOf,
@@ -218,11 +220,13 @@ export const useTaskEditorModel = ({
       seed.convertFromEvent === undefined && !view.readOnly && !view.recurrenceUnsupported
         ? () => edit({ dated: false, kind: 'dated' })
         : undefined,
+    conversion: () => conversionOf(form),
     /** The Reminders-only fields, for a thread to keep with its draft. */
     reminderFields: () => reminderFieldsOf(form),
     remove: () =>
       write.run(() => deleteTaskForm(facts, { confirm, edit, onClose, writes: mutations })),
     restoreAlarms: (alarms: ReadonlyArray<number>) => edit({ alarms, kind: 'alarms' }),
+    restoreConversion: (conversion: Conversion) => edit({ conversion, kind: 'restore-conversion' }),
     restoreReminderFields: (
       fields: ReminderFields | undefined,
       item: Pick<QuickAddTaskPrefill, 'date' | 'recurrence'>,
@@ -230,8 +234,11 @@ export const useTaskEditorModel = ({
     save: () => write.run(() => runAskedSave({ confirm, latest: () => saved.current })),
     setAlarm: (alarm: number | undefined) => edit({ alarm, kind: 'alarm' }),
     /** The scope the fields a conversion carried in stand for (`switchEditorMode`). */
-    setConvertScope: (scope: RecurringScope, recurrence: TaskConvertValues['recurrence']) =>
-      edit({ kind: 'convert-scope', recurrence, scope }),
+    setConvertScope: (
+      scope: RecurringScope,
+      recurrence: TaskConvertValues['recurrence'],
+      removedRepeat = false,
+    ) => edit({ kind: 'convert-scope', recurrence, removedRepeat, scope }),
     setDueDate: (date: string) => edit({ date, kind: 'due-date' }),
     setDueTime: (time: string) => edit({ kind: 'due-time', time }),
     /** The event form a conversion left, for Save to name what was typed there. */

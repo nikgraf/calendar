@@ -256,6 +256,9 @@ The class found in the most PRs (54), almost all by Opus.
   value against the default), not by representation (`JSON.stringify` key
   order, a UTC `UNTIL`, alert order)? Does an edit put back read as no
   change, and "Repeat → None" as one?
+- After Undo, Redo and "Use this", does Save target exactly the items
+  the restored form names? Check the write in both directions. A single
+  reminder once replaced a whole series after Undo (#606).
 - Did you look at it at 1024×768, in a 400 px-tall window, in the 560 px
   Settings window, at 320 px wide, with a long string, and after a scroll
   or the keyboard was left over?

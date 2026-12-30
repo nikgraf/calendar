@@ -143,6 +143,7 @@ export type StepField =
   | 'notes'
   | 'priority'
   | 'reminders'
+  | 'scope'
   | 'url';
 
 const FIELD_NAMES: Record<StepField, string> = {
@@ -157,6 +158,7 @@ const FIELD_NAMES: Record<StepField, string> = {
   priority: 'Priority',
   reminders: 'Notifications',
   repeat: 'Repeat',
+  scope: 'Events',
   time: 'Time',
   title: 'Title',
   url: 'URL',
@@ -185,6 +187,13 @@ export interface ChangeLabels {
 }
 
 const kindLabel = (item: QuickAddItem): string => (item.kind === 'task' ? 'To-do' : 'Event');
+
+const scopeLabel = (draft: Draft) =>
+  ({
+    following: 'This and following events',
+    instance: 'This event only',
+    series: 'Entire series',
+  })[draft.extras?.series?.scope ?? 'instance'];
 
 /** A to-do the form let go of the day of has none; everything else is on its day. */
 const isUndated = (draft: Draft): boolean =>
@@ -432,6 +441,14 @@ export const draftChanges = (
   ] as const;
   return [
     ...itemChanges(before, after),
+    ...(before?.extras?.series && after.extras?.series && before.item.kind === after.item.kind
+      ? differs(
+          'scope',
+          [scopeLabel(before), scopeLabel(after)],
+          scopeLabel(before),
+          scopeLabel(after),
+        )
+      : []),
     ...guestChanges(before, after),
     ...differs(
       'notes',
@@ -533,6 +550,7 @@ export const cardLines = (
   const reminder = item.kind === 'task' ? extras?.reminder : undefined;
   return [
     ...line('date', dayText(draft), true),
+    ...line('scope', scopeLabel(draft), false),
     ...line(
       'time',
       sentence(timesOf(item)),

@@ -610,7 +610,7 @@ describe('switchEditorMode on an occurrence of a series', () => {
   });
 
   it('"This event" with a changed rule stays an event and says what converts it', async () => {
-    const why = 'Choose “All events” to convert it with this repeat, or set the repeat back.';
+    const why = 'Choose the entire series to convert it with this repeat, or set the repeat back.';
     const changed = { rule: { freq: 'daily', interval: 1 } } as const;
     const stopped = await convertAt('instance', undefined, undefined, changed);
     expect(stopped).toMatchObject({ adopted: [], asked: [], shown: [why], switched: false });

@@ -112,7 +112,8 @@ export const useEditorKinds = ({
   const carry = useRef<LastCarry>(null);
   const [switches] = useState(newestSwitch);
   const [preview, setPreview] = useState<
-    { kind: 'idle' | 'checking' } | { kind: 'failed'; next: TodoKind; scope: RecurringScope }
+    | { kind: 'idle' | 'checking' }
+    | { at: RecurringScope; kind: 'failed'; next: TodoKind; scope: RecurringScope }
   >({ kind: 'idle' });
   const switchTo = useCallback(
     (next: ItemKind, requested?: RecurringScope): Promise<boolean> => {
@@ -125,6 +126,7 @@ export const useEditorKinds = ({
       return switches.ask(
         { next, scope, shown: kind, shownScope: replace ? taskModel.convertScope : undefined },
         async (stands) => {
+          let previewFailed = false;
           const switched = await switchEditorMode({
             carry,
             confirm,
@@ -139,7 +141,11 @@ export const useEditorKinds = ({
             from: replace ? 'event' : mode,
             latest: () => latest.current,
             next,
+            onPreviewFailure: () => {
+              previewFailed = true;
+            },
             previewEventToTask,
+            replacing: replace,
             sourceKind,
             stands,
             taskModel,
@@ -149,7 +155,9 @@ export const useEditorKinds = ({
             return false;
           }
           setPreview(
-            !switched && checkingEvent ? { kind: 'failed', next, scope } : { kind: 'idle' },
+            previewFailed && checkingEvent
+              ? { at: eventModel.scope, kind: 'failed', next, scope }
+              : { kind: 'idle' },
           );
           if (switched) {
             if (requested !== undefined) {
@@ -240,12 +248,12 @@ export const useEditorKinds = ({
    * does not land, and each draft keeps its own fields. A kind nothing
    * here can hold is read as one something can. Returns the item as the form took it.
    */
-  const show = (item: QuickAddItem): QuickAddItem => {
+  const show = (item: QuickAddItem, restored: LastCarry = null): QuickAddItem => {
     const canEvent = offered.includes('event');
     const canTodo = offered.some((option) => option !== 'event');
     const asEvent = item.kind === 'event' ? canEvent || !canTodo : !canTodo && canEvent;
     const read = convertQuickAddItem(item, asEvent ? 'event' : 'task');
-    carry.current = null;
+    carry.current = read.kind === 'task' ? restored : null;
     switches.drop();
     setPreview({ kind: 'idle' });
     setMode(read.kind === 'event' ? 'event' : 'todo');
@@ -262,12 +270,14 @@ export const useEditorKinds = ({
     /** The kinds the control offers, in its order; one entry means no control. */
     available,
     checking: preview.kind === 'checking',
-    retryPreview:
-      preview.kind === 'failed' ? () => switchTo(preview.next, preview.scope) : undefined,
-    /** Both to-do kinds are disabled: a series does not convert at "This and following". */
+    /** At "This and following" the Mac disables conversion and iOS asks which events to replace. */
     convertBlocked,
     kind,
+    lastCarry: () => carry.current,
     mode,
+    /** The caller retries through the same edit and history path as a fresh switch. */
+    retryPreview:
+      preview.kind === 'failed' && preview.at === eventModel.scope ? preview : undefined,
     show,
     switchTo,
     todoLanding,

@@ -69,8 +69,22 @@ export interface TaskForm {
   readonly repeat: RepeatState;
   readonly timed: boolean;
   readonly title: string;
+  readonly unsupportedSeries: boolean;
   readonly url: string;
 }
+
+/** The source and loss baseline that must travel with a conversion through Undo. */
+export type Conversion = Pick<
+  TaskForm,
+  'carried' | 'convertScope' | 'eventForm' | 'unsupportedSeries'
+>;
+
+export const conversionOf = ({
+  carried,
+  convertScope,
+  eventForm,
+  unsupportedSeries,
+}: TaskForm): Conversion => ({ carried, convertScope, eventForm, unsupportedSeries });
 
 /** What the form is read with and does not hold. */
 export interface TaskFormFacts {
@@ -128,6 +142,7 @@ export const openTaskForm = (
     priority: existing?.priority,
     repeat: seedRepeat(existing?.recurrence),
     title: existing?.title ?? seed.title ?? '',
+    unsupportedSeries: false,
     url: existing?.url ?? '',
   };
 };
@@ -169,8 +184,10 @@ export type TaskFormEdit =
   | {
       readonly kind: 'convert-scope';
       readonly recurrence: TaskConvertValues['recurrence'];
+      readonly removedRepeat?: boolean;
       readonly scope: RecurringScope;
     }
+  | { readonly conversion: Conversion; readonly kind: 'restore-conversion' }
   | { readonly dated: boolean; readonly kind: 'dated' }
   | { readonly date: string; readonly kind: 'due-date' }
   | { readonly kind: 'due-time'; readonly time: string }
@@ -243,7 +260,10 @@ const edited = (form: TaskForm, edit: TaskFormEdit): TaskForm => {
         ...form,
         carried: form.carried && { ...form.carried, recurrence: edit.recurrence },
         convertScope: edit.scope,
+        unsupportedSeries: edit.scope === 'series' && !edit.recurrence && !edit.removedRepeat,
       };
+    case 'restore-conversion':
+      return { ...form, ...edit.conversion };
     case 'dated':
       return { ...form, dated: edit.dated };
     case 'due-date':
@@ -399,7 +419,7 @@ export const taskFormView = (form: TaskForm, facts: TaskFormFacts) => {
     taskLists: offeredLists.filter((list) => list.provider === provider),
     timed: form.timed,
     title: form.title,
-    unsupportedSeries: form.convertScope === 'series' && !form.carried?.recurrence,
+    unsupportedSeries: form.unsupportedSeries,
     url: form.url,
   };
 };

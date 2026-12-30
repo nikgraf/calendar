@@ -523,7 +523,7 @@ describe('Converting between events and tasks', () => {
     await cdp.waitUntil(shows, repeat, 'weekly');
     // One occurrence cannot take it along: the event stays, and says why.
     await clickTestId('mode-reminder');
-    const why = 'Choose “All events” to convert it with this repeat, or set the repeat back.';
+    const why = 'Choose the entire series to convert it with this repeat, or set the repeat back.';
     await cdp.waitUntil(heading, why);
     expect(await cdp.evaluate(heading, 'Edit event')).toBe(true);
     await cdp.clickButtonWithText('All events');
