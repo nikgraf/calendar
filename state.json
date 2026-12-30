@@ -1619,12 +1619,6 @@
     610
   ],
   "running": {
-    "073": {
-      "files": [
-        "apps/ios/src/ui/settings/SpeechSpikePage.tsx"
-      ],
-      "since": "2026-12-30T01:51:04.810Z"
-    },
     "074": {
       "files": [
         "apps/desktop/renderer/DictationSection.tsx",
