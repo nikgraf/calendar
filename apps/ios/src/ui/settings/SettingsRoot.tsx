@@ -85,7 +85,7 @@ export function SettingsRoot() {
       <SettingsPage testID="settings-root">
         {error ? (
           <Footer testID="settings-error" tone="danger">
-            {error}
+            {error.message}
           </Footer>
         ) : null}
         {unsynced > 0 ? (

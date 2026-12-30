@@ -557,6 +557,14 @@ These choices still shape Maytide. For how they work, see the
 
 ## People, tasks and Apple accounts
 
+- **What failed is said where it was asked for** (2026-12-29, #610). On the
+  iPhone, the pages of Settings, and those of the setup, share one last
+  failure of a sign-in or an Apple connect. Each page shows only those of what
+  it offers, an account's page only its own; Settings' first page shows them
+  all. The setup's Google step has no Continue while a sign-in runs: no later
+  page would say that it failed. Rejected: clearing the failure when the page
+  changes, which loses it on the way back. Open: a sign-in started from a
+  calendar's page says that it failed only on the account's page.
 - **Google Contacts is a choice at sign-in** (2026-12-28, #587). The setup has
   a Google Contacts box, ticked at first: suggestions and birthdays make the
   product more useful, and Google's review wants no scope asked for unused. A

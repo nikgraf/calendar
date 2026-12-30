@@ -58,7 +58,7 @@ function ContactsBody() {
                 ? 'A Google account that left Google Contacts out allows them on its page in Settings.'
                 : 'Your Google contacts already come with the Google sign-in.'}
             </Footer>
-            {error ? <Footer tone="danger">{error}</Footer> : null}
+            {error ? <Footer tone="danger">{error.message}</Footer> : null}
           </>
         }
       >

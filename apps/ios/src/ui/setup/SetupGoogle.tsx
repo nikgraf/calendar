@@ -24,7 +24,13 @@ export function SetupGoogle() {
   return (
     <SetupScreen
       actions={
-        <SetupButton label="Continue" onPress={() => next('google')} testID="setup-continue" />
+        // Off while a sign-in runs: only this step says that it failed.
+        <SetupButton
+          disabled={busy}
+          label="Continue"
+          onPress={() => next('google')}
+          testID="setup-continue"
+        />
       }
       lead="Sign in to each Google account you use. They all show in one calendar."
       onSkip={() => finish('skipped')}
@@ -74,7 +80,10 @@ export function SetupGoogle() {
           />
         </Rows>
       </View>
-      {error ? <Footer tone="danger">{error}</Footer> : null}
+      {/* A sign-in for one account names it, and was started on "Copied". */}
+      {error?.from === 'google' && error.email === undefined ? (
+        <Footer tone="danger">{error.message}</Footer>
+      ) : null}
       <SetupNote>
         {`Google asks for ${googleAsksCopy({ contacts, tasks })}. The sign-in sheet comes straight back here. Nothing leaves this iPhone except to Google.`}
       </SetupNote>

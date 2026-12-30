@@ -168,7 +168,7 @@ export function DevicePage() {
 
   return (
     <SettingsPage testID="settings-page-device">
-      {error ? <Footer tone="danger">{error}</Footer> : null}
+      {error && error.from !== 'google' ? <Footer tone="danger">{error.message}</Footer> : null}
       <Section
         footer={
           <>
