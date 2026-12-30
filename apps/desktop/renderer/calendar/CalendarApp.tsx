@@ -276,7 +276,6 @@ function CalendarBody({
     panByDays,
     range,
     scrollToDay,
-    setFocused,
     showMonth,
     slide,
     step,
@@ -999,7 +998,7 @@ function CalendarBody({
               onDraftClick={requestDraftFocus}
               onEventClick={(event) => setPanel({ event, kind: 'inspector' })}
               onSelectDay={(date) => {
-                setFocused(date);
+                goToDay(date);
                 changeView('day');
               }}
               onShowMonth={showMonth}

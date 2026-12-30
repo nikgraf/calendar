@@ -49,6 +49,8 @@ describe('the sidebar', () => {
       cdp.waitUntil(($, day: string) => $.has(day), middleOf(months));
     const browse = () =>
       cdp.evaluate(($) => $.el('[data-testid="sidebar"] button[aria-label="Next month"]')!.click());
+    // Also where a failed first attempt left it browsed away.
+    await cdp.clickTestId('today');
     await shows(0);
     await browse();
     await shows(1);
@@ -61,6 +63,32 @@ describe('the sidebar', () => {
     await shows(1);
     await cdp.clickTestId('today');
     await shows(0);
+  });
+
+  it('brings the small month back for a day opened from the month view', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('today');
+    await cdp.clickTestId('view-month');
+    const middle = today.with({ day: 15 }).toString();
+    await cdp.waitUntil(
+      ($, iso: string) => $.has(`[data-testid="month-grid"] [data-day="${iso}"]`),
+      middle,
+    );
+    await cdp.evaluate(($) =>
+      $.el('[data-testid="sidebar"] button[aria-label="Next month"]')!.click(),
+    );
+    await cdp.waitUntil(($, day: string) => !$.has(day), `[data-testid="mini-day-${middle}"]`);
+    await cdp.evaluate(
+      ($, iso: string) => $.el(`[data-testid="month-grid"] [data-day="${iso}"]`)!.click(),
+      middle,
+    );
+    await cdp.waitUntil(($, day: string) => $.has(day), `[data-testid="mini-day-${middle}"]`);
+    // In view, as the one day the day view shows.
+    expect(
+      await cdp.evaluate(($) =>
+        $.all('[data-testid^="mini-day-"][data-in-view]').map((day) => day.dataset['testid']),
+      ),
+    ).toEqual([`mini-day-${middle}`]);
   });
 
   it('keeps why one Apple app did not connect while the other is tried', async () => {
