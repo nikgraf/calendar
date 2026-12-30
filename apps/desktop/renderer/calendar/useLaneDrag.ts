@@ -29,7 +29,9 @@ const daysBetween = (pressed: Temporal.PlainDate, pointed: Temporal.PlainDate): 
  * A new all-day event drawn in the all-day lane, as `useSlotDrag` draws a
  * timed one in the grid: a press on the lane's empty space is that day, a
  * drag stretches it over the days on screen, and the release hands them to
- * `onCreate`. Escape abandons it, and so do other days coming on screen.
+ * `onCreate`. A press that never moved waits for its click, which the week
+ * view drops when it is the second of a double click. Escape abandons it, and
+ * so do other days coming on screen.
  * A press on a chip is the chip's.
  */
 export const useLaneDrag = ({
@@ -44,6 +46,8 @@ export const useLaneDrag = ({
 }) => {
   const [selection, setSelection] = useState<LaneSelection | null>(null);
   const originRef = useRef<LaneOrigin | null>(null);
+  /** The day a press that never moved was let go on, until its click. */
+  const clickedRef = useRef<Temporal.PlainDate | null>(null);
 
   const abandon = () => {
     originRef.current = null;
@@ -89,6 +93,7 @@ export const useLaneDrag = ({
 
   const onPointerDown = (domEvent: React.PointerEvent<HTMLElement>) => {
     const lane = domEvent.currentTarget;
+    clickedRef.current = null;
     if (domEvent.button !== 0 || domEvent.target !== lane) {
       return;
     }
@@ -133,12 +138,25 @@ export const useLaneDrag = ({
     follow(origin, domEvent.clientX);
     const { first, last } = drawnAt(origin, domEvent.clientX);
     abandon();
-    onCreate(first, last);
+    if (origin.active) {
+      onCreate(first, last);
+    } else {
+      clickedRef.current = origin.day;
+    }
+  };
+
+  const onClick = (click: React.MouseEvent<HTMLElement>) => {
+    const day = clickedRef.current;
+    clickedRef.current = null;
+    if (day && click.target === click.currentTarget) {
+      onCreate(day, day);
+    }
   };
 
   return {
     /** The lane strip's pointer handlers. */
     handlers: {
+      onClick,
       onLostPointerCapture: abandon,
       onPointerCancel: abandon,
       onPointerDown,
