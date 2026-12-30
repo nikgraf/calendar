@@ -1,6 +1,6 @@
 # Hook checks
 
-**185 of 190 files with React state are checked at their current version.** Updated 2026-12-30 11:09 UTC.
+**190 of 190 files with React state are checked at their current version.** Updated 2026-12-30 11:25 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -125,8 +125,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `SettingsCodePanel.tsx`: If the iPhone cannot read its own settings, the page says "Reading these settings…" with no error and no way to try again. From reading the code; the Mac's card does the same. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts) and show it with Try again. ([report](reports/081.md))
 - `GettingStartedCard.tsx`: Leave the Getting started card's menu open, take the card away in the Settings window (or tick its last lesson) and bring it back there: the menu is open again by itself. A click beside it closes it. The fix is to keep the menu's state in the open card, so that it goes with it. ([report](reports/083.md))
 - `tasks.tsx`: Left open, elsewhere: in the all-day lane and the month view, a day's only late or undated task moves below the others when ticked, so a double tap can tick a second one. Read in the code, not tried. Unticking helps. The fix is the same guard on those checkboxes and titles. ([report](reports/085.md))
+- `useTaskDrag.ts`: A second finger that taps another task during a drag hides the drag's ghost and stops the scrolling at the edge; the first drag still lands. The fix is for each pan to track whether the drag is its own, as useLaneDraft does. ([report](reports/087.md))
 
-## Checked (185)
+## Checked (190)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -310,18 +311,18 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/app/(tabs)/tasks.tsx` | [fixed](reports/085.md) | 2026-12-30 | `98951562` | [#617](https://github.com/nikgraf/calendar/pull/617) |
 | `apps/ios/src/ui/assistant/PlaceMap.tsx` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/BirthdayReminderRows.tsx` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
+| `apps/ios/src/ui/DayColumn.tsx` | [correct](reports/087.md) | 2026-12-30 | `3ce99d14` |  |
 | `apps/ios/src/ui/lesson/LessonBanner.tsx` | [rare bug](reports/067.md) | 2026-12-29 | `3d869da8` |  |
+| `apps/ios/src/ui/LocationField.tsx` | [nothing to model](reports/087.md) | 2026-12-30 | `3ce99d14` |  |
+| `apps/ios/src/ui/SearchFiltersSheet.tsx` | [correct](reports/087.md) | 2026-12-30 | `3ce99d14` |  |
 | `apps/ios/src/ui/settings/MirrorsPage.tsx` | [rare bug](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/ReadCodePage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
+| `apps/ios/src/ui/useLaneDraft.ts` | [correct](reports/087.md) | 2026-12-30 | `3ce99d14` |  |
+| `apps/ios/src/ui/useTaskDrag.ts` | [fixed](reports/087.md) | 2026-12-30 | `3ce99d14` |  |
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (5), riskiest first
+## Still to check (0), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/DayColumn.tsx` | 1 |  |
-| `apps/ios/src/ui/LocationField.tsx` | 1 |  |
-| `apps/ios/src/ui/SearchFiltersSheet.tsx` | 1 |  |
-| `apps/ios/src/ui/useLaneDraft.ts` | 1 |  |
-| `apps/ios/src/ui/useTaskDrag.ts` | 1 |  |
