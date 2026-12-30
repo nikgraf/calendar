@@ -39,7 +39,7 @@ describe('built website', () => {
       expect(html).toMatch(/^<!doctype html><html lang="en">/i);
       expect(html).toMatch(/<link rel="stylesheet" href="\/assets\/[^"]+\.css">/);
       expect(html).toContain('name="viewport"');
-      expect(html.match(/<script/g)).toHaveLength(html === home ? 4 : 1);
+      expect(html.match(/<script/g)).toHaveLength(html === home ? 5 : 1);
       expect(html).not.toMatch(/<script[^>]*\ssrc=/);
       const script = html.indexOf('maytide-theme');
       expect(script).toBeGreaterThan(-1);
@@ -72,22 +72,38 @@ describe('built website', () => {
     expect(home).toContain('<link rel="canonical" href="https://maytide.app/">');
   });
 
-  it('distinguishes first-class Assistant languages from those expected to work well', () => {
-    const languages = home.split('id="languages"')[1]?.split('</section>')[0] ?? '';
-    expect(languages).toContain('Maytide’s Assistant');
-    expect(languages).toMatch(/first-class support for English and German/i);
-    expect(languages).toMatch(/describing events should[^.]*work well[^.]*other language/i);
-    expect(languages).toMatch(/use English or German[^.]*ask[^.]*find a time/i);
-    expect(languages).toContain('Coffee with Anna');
-    expect(languages).toMatch(/lang="de">.*?Kaffee mit Anna/s);
+  it('keeps language support beside the Assistant demo and puts the details behind the link', () => {
+    const ai = home.split('id="ai"')[1]?.split('</section>')[0] ?? '';
+    const note = ai.split('id="languages"')[1]?.split('</button>')[0] ?? '';
+    expect(note.replaceAll(/<[^>]+>/g, '')).toContain('Works best in English and German.');
+    expect(note).toMatch(/popovertarget="language-guide"/i);
+    expect(note).toContain('What about other languages?');
+    expect(note).not.toMatch(/201|Qwen|dictation/i);
+    expect(home).not.toContain('id="languages-title"');
   });
 
-  it('lists the Assistant languages and identifies the subset covered by the speech models', async () => {
-    const section = home.split('id="languages"')[1]?.split('</section>')[0] ?? '';
-    const list = section.split('<details')[1]?.split('</details>')[0] ?? '';
-    expect(list).toMatch(/<summary[^>]*>All 201 languages and dialects<\/summary>/);
-    expect(list).toContain('Settings › Dictation › Language');
-    expect(list).toMatch(/speech models[^.]*don’t add languages/i);
+  it('ships a browsable directory with the full language list even without scripts', async () => {
+    const guide = home.split('id="language-guide"')[1]?.split('</section>')[0] ?? '';
+    expect(guide).toContain('popover="auto"');
+    expect(guide).toContain('Search languages');
+    expect(guide).toContain('First-class support');
+    expect(guide).toMatch(/describing events[^.]*should work well/i);
+    expect(guide).toMatch(/use English or German[^.]*schedule[^.]*find a time/i);
+    expect(guide).toContain('Settings › Dictation › Language');
+    expect(guide).toMatch(/speech models[^.]*don’t add languages/i);
+    const names = [...guide.matchAll(/<li[^>]*>([^<]+)<\/li>/g)].map((match) => match[1] ?? '');
+    expect(names).toHaveLength(201);
+    expect(names).toEqual([...new Set(names)].toSorted((a, b) => a.localeCompare(b, 'en')));
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'Afrikaans',
+        'Hindi',
+        'Norwegian Nynorsk',
+        'Cantonese',
+        'Ta’izzi-Adeni Arabic',
+        'Zulu',
+      ]),
+    );
 
     // Keep the static site independent of workspace packages.
     const source = await readFile(
@@ -102,21 +118,9 @@ describe('built website', () => {
     const english = new Intl.DisplayNames(['en'], { type: 'language' });
     const speech = [...codes].map((code) => english.of(code)).toSorted();
     expect(speech).toHaveLength(30);
-    expect(list).toContain(`>${speech.join(', ')}</p>`);
-
-    const groups = [...list.matchAll(/<dd[^>]*>([^<]+)<\/dd>/g)]
-      .map((match) => match[1])
-      .join(', ');
-    // Count each Arabic and Chinese variety, then compare the speech models by language.
-    expect(groups.split(', ')).toHaveLength(201);
-    const names = groups.replaceAll(/ \([^)]+\)/g, '').split(', ');
-    expect(names).toHaveLength(188);
-    expect(names).toEqual([...new Set(names)].toSorted((a, b) => a.localeCompare(b, 'en')));
-    expect(names).toEqual(
-      expect.arrayContaining([...speech, 'Afrikaans', 'Hindi', 'Norwegian Nynorsk', 'Zulu']),
-    );
-    expect(list).toContain('Cantonese');
-    expect(list).toContain('Ta’izzi-Adeni');
+    expect(guide).toContain(`>${speech.join(', ')}</p>`);
+    const languages = names.map((name) => name.replace(/^.+ (Arabic|Chinese)$/, '$1'));
+    expect(languages).toEqual(expect.arrayContaining(speech));
   });
 
   it('offers every platform its own download group', () => {

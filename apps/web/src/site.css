@@ -66,6 +66,78 @@ body {
   color: var(--on-primary);
 }
 
+/* Keep the search and close button in reach as the language list scrolls. */
+#language-guide {
+  width: min(44rem, 100% - 24px);
+  max-height: calc(100dvh - 32px);
+  padding-inline: clamp(16px, 4vw, 32px);
+  overscroll-behavior: contain;
+}
+
+#language-guide::backdrop {
+  background: rgb(30 25 35 / 25%);
+}
+
+#language-guide:popover-open {
+  display: flex;
+  flex-direction: column;
+  height: min(30rem, 100dvh - 32px);
+}
+
+#language-index:not([hidden]) {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+#language-info,
+#language-index ul {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+#language-index li {
+  border-top: 1px solid var(--border);
+  line-height: 1.4;
+}
+
+#language-index li button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 6px;
+  text-align: left;
+  cursor: pointer;
+  outline-offset: -2px;
+}
+
+#language-index li button::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border: solid var(--border-strong);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+
+#language-index li button:hover {
+  background: var(--weekend);
+}
+
+/* Without search, let the introduction and all names scroll together. */
+#language-guide:has(label[hidden]) :is(#language-index, #language-info, ul) {
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+#language-guide:has(label[hidden]) #language-index {
+  order: 1;
+}
+
 /* For keyboard users: past the nav to the page, shown only while focused. */
 .skip-link {
   position: absolute;

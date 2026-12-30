@@ -151,9 +151,9 @@ export function HomePage() {
             <h2 className={`${h2} text-balance`}>Say it once. It’s on the calendar.</h2>
             <p className={lead}>
               Type or dictate a sentence and Maytide turns it into an event with the time, the place
-              and the guests. Every word is read by a model on your device, so nothing you type
-              leaves it.
+              and the guests.
             </p>
+            <LanguageList />
             <ul className="m-0 flex list-none flex-col gap-4 p-0">
               {aiPoints.map((point) => (
                 <li className="flex flex-col gap-0.5" key={point.title}>
@@ -163,42 +163,12 @@ export function HomePage() {
               ))}
             </ul>
             <p className="m-0 text-sm text-ink-secondary">
-              On the device, or on a model server of your own if you choose one, on the iPhone and
-              the Mac.
+              The Assistant runs on your iPhone or Mac unless you choose a model server of your own.
             </p>
           </div>
           <div className="flex min-w-0 flex-[1_1_380px] justify-center">
             <AiDemo />
           </div>
-        </div>
-      </section>
-
-      <section aria-labelledby="languages-title" className={container} id="languages">
-        <div className="flex flex-wrap items-center gap-x-20 gap-y-8 border-b border-hairline py-12 sm:py-16">
-          <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-4">
-            <p className={eyebrow}>Assistant languages</p>
-            <h2 className={`${h2} text-balance`} id="languages-title">
-              First-class support for English and German.
-            </h2>
-            <p className={lead}>
-              We fine-tune and test Maytide’s Assistant in both languages. Describing events should
-              also work well in every other language the model supports.
-            </p>
-            <p className={lead}>
-              For now, use English or German to ask about your schedule or find a time to meet.
-            </p>
-          </div>
-          <dl className="m-0 flex min-w-0 flex-[1_1_380px] flex-col gap-6">
-            <div className="border-l-4 border-event-mint-edge pl-4">
-              <dt className="text-sm text-ink-secondary">English</dt>
-              <dd className="m-0 text-lg font-medium">“Coffee with Anna tomorrow at 3 pm”</dd>
-            </div>
-            <div className="border-l-4 border-event-lilac-edge pl-4" lang="de">
-              <dt className="text-sm text-ink-secondary">Deutsch</dt>
-              <dd className="m-0 text-lg font-medium">„Morgen um 15 Uhr Kaffee mit Anna“</dd>
-            </div>
-          </dl>
-          <LanguageList />
         </div>
       </section>
 
