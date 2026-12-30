@@ -816,7 +816,7 @@ describe('The editor’s Assistant and Form views', () => {
     await cdp.waitUntil(
       ($) =>
         $.text('[data-testid="quick-add-status"]') ===
-        'Choose “All events” or “This and following” to change how it repeats.',
+        'Choose the entire series or this and following events to change how it repeats.',
     );
     expect(await cdp.evaluate(exists, 'step-control')).toBe(false);
     // What it can hold lands: this occurrence, half an hour later.

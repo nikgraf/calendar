@@ -133,7 +133,7 @@ export const repeatScopeError = ({
   readonly scope: RecurringScope;
 }): string | undefined =>
   isRecurring && dirty && scope === 'instance'
-    ? 'Choose “All events” or “This and following” to change how it repeats.'
+    ? 'Choose the entire series or this and following events to change how it repeats.'
     : undefined;
 
 /**
@@ -540,8 +540,9 @@ export const deleteEventForm = async (
     edit,
     onClose,
     writes,
-  }: EditorWrite<EventFormEdit, 'deleteEvent' | 'deleteRecurring'> & {
+  }: Omit<EditorWrite<EventFormEdit, 'deleteEvent' | 'deleteRecurring'>, 'onClose'> & {
     readonly confirm: EditorConfirm;
+    readonly onClose: (scope: RecurringScope) => void | Promise<void>;
   },
 ): Promise<void> => {
   const { existing } = facts;
@@ -561,16 +562,17 @@ export const deleteEventForm = async (
     if (!answer) {
       return;
     }
+    const removing = deleteScope(answer, scope);
     await (masterId
       ? writes.deleteRecurring({
           accountId,
           calendarId,
           masterId,
           originalStartUtc: slotOf(form, existing),
-          scope: deleteScope(answer, scope),
+          scope: removing,
         })
       : writes.deleteEvent({ accountId, calendarId, eventId: id }));
-    await onClose();
+    await onClose(removing);
   });
 };
 

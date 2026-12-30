@@ -295,6 +295,24 @@ describe('another draft in the form', () => {
 });
 
 describe('an event’s fields in the form', () => {
+  it('checks the rule carried by the current scope without overwriting the edited title', () => {
+    const editor = taskEditor({ kind: 'reminder' });
+    editor.edit(
+      { keepDue: false, kind: 'adopted', values: carried },
+      { kind: 'title', title: 'Edited' },
+      { kind: 'convert-scope', recurrence: undefined, scope: 'series' },
+    );
+    expect(editor.read().unsupportedSeries).toBe(true);
+    editor.edit({ kind: 'convert-scope', recurrence: undefined, scope: 'instance' });
+    expect(editor.read()).toMatchObject({ convertScope: 'instance', unsupportedSeries: false });
+    editor.edit({ kind: 'convert-scope', recurrence: weekly, scope: 'series' });
+    expect(editor.read()).toMatchObject({
+      convertScope: 'series',
+      title: 'Edited',
+      unsupportedSeries: false,
+    });
+  });
+
   it('replace its own, whatever list is picked', () => {
     const editor = taskEditor({ dated: false, kind: 'task' });
     editor.edit({ keepDue: false, kind: 'adopted', values: carried });

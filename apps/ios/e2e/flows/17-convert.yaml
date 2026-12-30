@@ -198,6 +198,7 @@ tags:
       - extendedWaitUntil:
           notVisible: 'Maytide e2e convert.*'
           timeout: 10000
+      - runFlow: ../common/convert-series.yaml
       # Undo the connection this flow made, like 15 does for Apple Calendar.
       - runFlow:
           when:

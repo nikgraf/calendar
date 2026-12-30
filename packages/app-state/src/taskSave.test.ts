@@ -36,6 +36,7 @@ const sent = (editor: ReturnType<typeof taskEditor>, name: string) =>
 
 const scope = (to: 'following' | 'instance' | 'series'): TaskFormEdit => ({
   kind: 'convert-scope',
+  recurrence: to === 'series' ? weekly : undefined,
   scope: to,
 });
 

@@ -106,6 +106,8 @@ export interface EventForm {
   /** The record's reply as the form last saw it. */
   readonly rsvpStored: Attendee['responseStatus'] | undefined;
   readonly scope: RecurringScope;
+  /** Opening on one occurrence is a default, not permission to drop a series on conversion. */
+  readonly scopeChosen: boolean;
   /**
    * How many days the end follows the start, as last seen whole: a start
    * field cleared mid-edit (desktop) still carries the end to the next date.
@@ -606,6 +608,7 @@ export const openEventForm = (
     rsvp,
     rsvpStored: rsvp,
     scope: seed.initialScope ?? 'instance',
+    scopeChosen: seed.initialScope !== undefined,
     spanDays: daysFrom(times.date, times.endDate) ?? 0,
     taskForm: undefined,
     timeSource:
@@ -700,7 +703,7 @@ export type EventFormEdit =
   | { readonly kind: 'reminders-default'; readonly useDefault: boolean }
   | { readonly edit: RepeatEdit; readonly kind: 'repeat' }
   | { readonly kind: 'rsvp'; readonly response: RsvpResponse }
-  | { readonly kind: 'scope'; readonly scope: RecurringScope }
+  | { readonly kind: 'scope'; readonly scope: RecurringScope | undefined }
   /** A drag of the draft on the calendar: its days and times follow, as if typed. */
   | { readonly kind: 'shifted'; readonly shift: DraftShift }
   /** A free slot the finder found: the event moves to its day and times. */
@@ -976,7 +979,12 @@ const edited = (form: EventForm, edit: EventFormEdit, facts: EventFormFacts): Ev
     case 'scope': {
       // An occurrence-scoped edit cannot move: the series moves as a whole.
       const own = edit.scope === 'series' ? undefined : storedCalendarKey(facts);
-      return { ...form, calendarKey: own ?? form.calendarKey, scope: edit.scope };
+      return {
+        ...form,
+        calendarKey: own ?? form.calendarKey,
+        scope: edit.scope ?? 'instance',
+        scopeChosen: edit.scope !== undefined,
+      };
     }
     case 'shifted':
       return shiftBy(form, edit.shift);
@@ -1057,6 +1065,7 @@ export const eventFormView = (form: EventForm, facts: EventFormFacts) => {
     ruleAnswered: existing === undefined || !isRecurring || master.answered,
     ruleKey: ruleKeyOf(facts),
     scope: form.scope,
+    scopeChosen: form.scopeChosen,
     startTime: form.startTime,
     targetProvider: targetProviderOf(form, facts),
     /** The primary zone the date/time fields are wall clock in. */

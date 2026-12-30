@@ -700,7 +700,7 @@ describe('EventMutations recurring scopes', () => {
               }),
             );
             expect(error._tag).toBe('RecurringSplitUnsupportedError');
-            expect(error.message).toContain('This event');
+            expect(error.message).toContain('Choose this event only or the entire series.');
             expect(yield* rowOf('master1')).toEqual(record);
             expect(yield* listOps).toEqual([]);
             const window = yield* events.getWindow(start - 1, Date.parse('2027-01-01T00:00:00Z'));

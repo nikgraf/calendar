@@ -258,7 +258,7 @@ describe('recurringTimesError', () => {
 describe('repeatScopeError', () => {
   it('asks for a series scope only once the rule was edited on an occurrence', () => {
     expect(repeatScopeError({ dirty: true, isRecurring: true, scope: 'instance' })).toMatch(
-      /All events/,
+      /entire series/,
     );
     expect(repeatScopeError({ dirty: true, isRecurring: true, scope: 'series' })).toBeUndefined();
     expect(

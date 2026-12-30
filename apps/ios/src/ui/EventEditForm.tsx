@@ -1,8 +1,7 @@
-import { use } from 'react';
+import { type ReactNode, use } from 'react';
 import {
   calendarGroups,
   RSVP_OPTIONS,
-  SCOPE_OPTIONS,
   useAccounts,
   type useEventEditorModel,
   useTimeZones,
@@ -12,7 +11,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { calendarGroupLabel } from './calendarGroupLabel.ts';
 import { Chip } from './Chip.tsx';
-import { useSheetStyles } from './editSheetShared.ts';
+import { singleLineTitle, useSheetStyles } from './editSheetShared.ts';
 import { FindTimeFields } from './FindTimeFields.tsx';
 import { FieldFlash } from './FlashView.tsx';
 import { FormScroll } from './FormScroll.tsx';
@@ -34,7 +33,6 @@ import { LocationMap } from './LocationMap.tsx';
 import { dateForPicker, dateStringFromPicker, timeStringFromPicker } from './pickerDates.ts';
 import { ReminderChips } from './ReminderChips.tsx';
 import { RepeatRuleChips } from './RepeatRuleChips.tsx';
-import { SegmentedControl } from './SegmentedControl.tsx';
 import { ZoneLines } from './ZoneLines.tsx';
 import { SwitchAnchorContext } from './assistant/useViewSwitch.ts';
 
@@ -47,12 +45,14 @@ export function EventEditForm({
   autoFocusTitle = true,
   bare,
   model,
+  scopeRow,
 }: {
   /** Off when the quick-add field above the form takes the focus. */
   autoFocusTitle?: boolean;
   /** The content only: the sheet around it owns the scroll view (`FormScroll`). */
   bare?: boolean | undefined;
   model: ReturnType<typeof useEventEditorModel>;
+  scopeRow?: ReactNode;
 }) {
   const styles = useSheetStyles();
   // The title the form rises to from the Assistant's card (`useViewSwitch`).
@@ -85,7 +85,6 @@ export function EventEditForm({
     removeAttendee,
     respond,
     rsvp,
-    scope,
     setCalendarKey,
     setDate,
     setDescription,
@@ -93,7 +92,6 @@ export function EventEditForm({
     setEndTime,
     setGuestText,
     setIsAllDay,
-    setScope,
     setStartTime,
     setTitle,
     startTime,
@@ -115,31 +113,39 @@ export function EventEditForm({
      changed day or time marks the whole row, as every other field's
      mark does; an all-day event's changed times mark the All-day row. */
   const timeMarks = isAllDay ? 'date' : (['date', 'time'] as const);
-  const datePickers = (
+  const dateRow = (
     which: 'end' | 'start',
     day: string,
     time: string,
     setDay: (next: string) => void,
     setTime: (next: string) => void,
   ) => (
-    <View style={styles.pickerPair} testID={which === 'start' ? 'event-date' : 'event-end-date'}>
-      <DateTimePicker
-        display="compact"
-        mode="date"
-        onValueChange={(_, picked) => setDay(dateStringFromPicker(picked, timeZone))}
-        timeZoneName={timeZone}
-        value={dateForPicker(day, undefined, timeZone)}
-      />
-      {isAllDay ? null : (
-        <DateTimePicker
-          display="compact"
-          mode="time"
-          onValueChange={(_, picked) => setTime(timeStringFromPicker(picked, timeZone))}
-          timeZoneName={timeZone}
-          value={dateForPicker(day, time, timeZone)}
-        />
-      )}
-    </View>
+    <RowSlot testID={which === 'start' ? 'event-start' : 'event-end'}>
+      <View style={styles.dateRow}>
+        <Text style={styles.dateLabel}>{which === 'start' ? 'Starts' : 'Ends'}</Text>
+        <View
+          style={styles.pickerPair}
+          testID={which === 'start' ? 'event-date' : 'event-end-date'}
+        >
+          <DateTimePicker
+            display="compact"
+            mode="date"
+            onValueChange={(_, picked) => setDay(dateStringFromPicker(picked, timeZone))}
+            timeZoneName={timeZone}
+            value={dateForPicker(day, undefined, timeZone)}
+          />
+          {isAllDay ? null : (
+            <DateTimePicker
+              display="compact"
+              mode="time"
+              onValueChange={(_, picked) => setTime(timeStringFromPicker(picked, timeZone))}
+              timeZoneName={timeZone}
+              value={dateForPicker(day, time, timeZone)}
+            />
+          )}
+        </View>
+      </View>
+    </RowSlot>
   );
 
   return (
@@ -166,18 +172,6 @@ export function EventEditForm({
           <Text style={styles.joinLabel}>Join meeting</Text>
         </Pressable>
       ) : null}
-      {isRecurring ? (
-        <View style={styles.topControl}>
-          <SegmentedControl
-            accessibilityLabel="Apply to"
-            ground
-            grow
-            onChange={setScope}
-            options={SCOPE_OPTIONS.map((option) => ({ label: option.short, value: option.value }))}
-            value={scope}
-          />
-        </View>
-      ) : null}
 
       <Section tight>
         <FieldFlash bleedX={0} bleedY={0} field="title" radius={0}>
@@ -187,15 +181,18 @@ export function EventEditForm({
             // instead of deleting the old title character by character.
             clearButtonMode="while-editing"
             editable={!readOnly}
-            onChangeText={setTitle}
+            multiline={isRecurring}
+            onChangeText={(text) => setTitle(singleLineTitle(text))}
             placeholder="Title"
             ref={anchors?.form}
+            style={styles.titleField}
+            submitBehavior="blurAndSubmit"
             testID="event-title"
             value={title}
           />
         </FieldFlash>
       </Section>
-
+      {scopeRow}
       <Section tight>
         <FieldFlash bleedX={0} bleedY={0} field={isAllDay ? 'time' : null} radius={0}>
           <SwitchRow
@@ -206,18 +203,10 @@ export function EventEditForm({
           />
         </FieldFlash>
         <FieldFlash bleedX={0} bleedY={0} field={timeMarks} radius={0}>
-          <Row
-            accessory={datePickers('start', date, startTime, setDate, setStartTime)}
-            testID="event-start"
-            title="Starts"
-          />
+          {dateRow('start', date, startTime, setDate, setStartTime)}
         </FieldFlash>
         <FieldFlash bleedX={0} bleedY={0} field={timeMarks} radius={0}>
-          <Row
-            accessory={datePickers('end', endDate, endTime, setEndDate, setEndTime)}
-            testID="event-end"
-            title="Ends"
-          />
+          {dateRow('end', endDate, endTime, setEndDate, setEndTime)}
         </FieldFlash>
         {zoneLines ? (
           <RowSlot>

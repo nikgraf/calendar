@@ -9,6 +9,7 @@ import {
   openingWords,
   ownStateOf,
   useLatched,
+  useLatest,
   useMarkLesson,
   useQuickAddModel,
   useSaidOnOpen,
@@ -30,6 +31,8 @@ import {
 import { type ReactNode, type Ref, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  ActionSheetIOS,
+  useWindowDimensions,
   Alert,
   Keyboard,
   Modal,
@@ -76,6 +79,7 @@ import { type EditorHold, SwipeGuard, useDiscard } from './discardGuard.tsx';
 import { useSheetStyles } from './editSheetShared.ts';
 import { EventEditForm } from './EventEditForm.tsx';
 import { FieldFlashContext, FlashView } from './FlashView.tsx';
+import { ScopeRow, type ScopeAction, showScopeSheet, unsupportedRepeat } from './SeriesScope.tsx';
 import { Row, Section } from './GroupedList.tsx';
 import { LessonBanner } from './lesson/LessonBanner.tsx';
 import { ReminderEditForm } from './ReminderEditForm.tsx';
@@ -224,7 +228,12 @@ function EditorHeader({
     (kinds.mode === 'todo' && taskModel.readOnly) ||
     (kinds.mode === 'event' && eventModel.readOnly);
   // An older step on show is kept or left before anything is written.
-  const saveOff = write.busy || previewing;
+  const converting = eventModel.isRecurring && kinds.mode === 'todo';
+  const saveOff =
+    write.busy ||
+    previewing ||
+    kinds.checking ||
+    (converting && kinds.kind === 'reminder' && taskModel.unsupportedSeries);
   return (
     <View style={styles.editorHeader}>
       <View style={styles.capsuleSide}>
@@ -243,7 +252,7 @@ function EditorHeader({
           <SheetButton
             busy={busy}
             disabled={saveOff}
-            label="Save"
+            label={converting ? 'Convert' : 'Save'}
             onPress={() => void (kinds.mode === 'todo' ? taskModel.save() : eventModel.save())}
             primary
             testID="event-save"
@@ -262,16 +271,41 @@ function EditorHeader({
 function KindControl({
   birthday,
   editor,
+  onScope,
   sourceKind,
 }: {
   readonly birthday: boolean;
   readonly editor: Editor;
+  readonly onScope: (action: EditorAction) => void;
   readonly sourceKind: EditorSourceKind;
 }) {
   const styles = useSheetStyles();
   const { eventModel, kinds, marks, previewing, taskModel } = editor;
-  const { available, convertBlocked, kind, switchTo } = kinds;
+  const { available, kind, switchTo } = kinds;
+  const { fontScale, width } = useWindowDimensions();
   const busy = isBusy(editor);
+  const select = (next: ItemKind) => {
+    if (busy || previewing || !available.includes(next)) {
+      return;
+    }
+    if (
+      kind === 'event' &&
+      next !== 'event' &&
+      eventModel.isRecurring &&
+      (!eventModel.scopeChosen ||
+        kinds.convertBlocked ||
+        (next === 'reminder' && eventModel.scope === 'series' && unsupportedRepeat(eventModel)))
+    ) {
+      if (kinds.checking) {
+        void switchTo(kind);
+      }
+      onScope(next);
+      return;
+    }
+    void switchTo(next);
+  };
+  // The menu keeps its original button order, but a preview may land before the answer.
+  const latestSelect = useLatest(select);
   const show =
     !birthday &&
     available.length > 1 &&
@@ -279,6 +313,33 @@ function KindControl({
     !(sourceKind === 'task' && taskModel.readOnly);
   if (!show) {
     return null;
+  }
+  if (fontScale > 1.35 || width / fontScale < 315) {
+    return (
+      <Section tight>
+        <Row
+          disabled={busy || previewing}
+          onPress={() =>
+            ActionSheetIOS.showActionSheetWithOptions(
+              {
+                cancelButtonIndex: available.length,
+                options: [...available.map((option) => KIND_LABELS[option]), 'Cancel'],
+                title: 'Kind',
+              },
+              (index) => {
+                const picked = available[index];
+                if (picked) {
+                  latestSelect.current(picked);
+                }
+              },
+            )
+          }
+          testID="editor-kind"
+          title="Kind"
+          value={KIND_LABELS[kind]}
+        />
+      </Section>
+    );
   }
   return (
     <View style={styles.topControl}>
@@ -294,9 +355,10 @@ function KindControl({
           accessibilityLabel="Kind"
           ground
           grow
-          onChange={(next) => void switchTo(next)}
+          large
+          onChange={select}
           options={available.map((option) => ({
-            disabled: busy || previewing || (option !== 'event' && convertBlocked),
+            disabled: busy || previewing,
             label: KIND_LABELS[option],
             testID: `mode-${option}`,
             value: option,
@@ -323,6 +385,7 @@ function EditorForm({
   editor,
   flipped,
   holds,
+  onScope,
   sourceKind,
   task,
   timeZone,
@@ -334,6 +397,7 @@ function EditorForm({
   readonly flipped: boolean;
   /** Closing would lose something: an unsaved change, or words to the Assistant not taken yet. */
   readonly holds: boolean;
+  readonly onScope: (action: EditorAction) => void;
   readonly sourceKind: EditorSourceKind;
   readonly task: TaskRecord | undefined;
   readonly timeZone: string;
@@ -350,20 +414,44 @@ function EditorForm({
         { onPress: () => resolve(true), style: 'destructive', text: completionTitle },
       ]);
     });
-  const autoFocusTitle = sourceKind !== 'new' && !flipped;
+  const recurring = sourceKind === 'event' && eventModel.isRecurring;
+  const autoFocusTitle = sourceKind !== 'new' && !flipped && !recurring;
+  const action = kinds.kind === 'event' ? 'edit' : kinds.kind;
+  const scopeRow =
+    recurring && !eventModel.readOnly ? (
+      <ScopeRow
+        action={action}
+        disabled={busy || kinds.checking}
+        model={eventModel}
+        onPress={() => onScope(action)}
+        task={taskModel}
+      />
+    ) : null;
   const fields = birthday ? (
     <BirthdayDetail occurrence={birthday} timeZone={timeZone} />
   ) : kinds.mode !== 'todo' ? (
-    <EventEditForm autoFocusTitle={autoFocusTitle} bare={bare} model={eventModel} />
+    <EventEditForm
+      autoFocusTitle={autoFocusTitle}
+      bare={bare}
+      model={eventModel}
+      scopeRow={scopeRow}
+    />
   ) : taskModel.provider === 'apple' ? (
     <ReminderEditForm
       autoFocusTitle={autoFocusTitle}
       bare={bare}
+      scopeRow={scopeRow}
       task={task}
       taskModel={taskModel}
     />
   ) : (
-    <TaskEditForm autoFocusTitle={autoFocusTitle} bare={bare} task={task} taskModel={taskModel} />
+    <TaskEditForm
+      autoFocusTitle={autoFocusTitle}
+      bare={bare}
+      scopeRow={scopeRow}
+      task={task}
+      taskModel={taskModel}
+    />
   );
   return (
     <FieldFlashContext value={marks}>
@@ -775,6 +863,32 @@ const useTypingField = (initial: boolean, shut: boolean) => {
   return [typing, setTyping] as const;
 };
 
+type EditorAction = Exclude<ScopeAction, 'delete'>;
+function PreviewStatus({ editor }: { editor: Editor }) {
+  const styles = useSheetStyles();
+  const { eventModel, kinds } = editor;
+  if (!eventModel.isRecurring) {
+    return null;
+  }
+  if (kinds.checking) {
+    return (
+      <Text accessibilityRole="alert" style={styles.formNote}>
+        Checking repeat schedule…
+      </Text>
+    );
+  }
+  const retry = kinds.retryPreview;
+  return retry ? (
+    <Section tight>
+      <Row
+        onPress={() => void kinds.switchTo(retry.next, retry.scope)}
+        testID="retry-conversion"
+        title="Retry"
+      />
+    </Section>
+  ) : null;
+}
+
 export function EventEditSheet({
   birthday,
   calendars,
@@ -977,6 +1091,23 @@ export function EventEditSheet({
     />
   ) : null;
 
+  const latest = useLatest(editor);
+  const openScope = (action: EditorAction) => {
+    Keyboard.dismiss();
+    showScopeSheet({
+      action,
+      model: editor.eventModel,
+      onChoose: (scope) => {
+        const current = latest.current;
+        if (action === 'edit') {
+          current.eventModel.setScope(scope);
+        } else {
+          void current.kinds.switchTo(action, scope);
+        }
+      },
+      unavailable: editor.kinds.mode === 'todo' && editor.taskModel.unsupportedSeries,
+    });
+  };
   const { noun, verb } = editorTitle({
     kind: kinds.kind,
     sourceKind,
@@ -988,11 +1119,22 @@ export function EventEditSheet({
       editor={editor}
       onClose={discard.cancel}
       presentation={presentation}
-      title={birthday ? 'Birthday' : `${verb} ${capitalize(noun)}`}
+      title={
+        birthday
+          ? 'Birthday'
+          : editor.eventModel.isRecurring && kinds.mode === 'todo'
+            ? capitalize(noun)
+            : `${verb} ${capitalize(noun)}`
+      }
     />
   );
   const kindControl = (
-    <KindControl birthday={birthday !== undefined} editor={editor} sourceKind={sourceKind} />
+    <KindControl
+      birthday={birthday !== undefined}
+      editor={editor}
+      onScope={openScope}
+      sourceKind={sourceKind}
+    />
   );
   const saveError = kinds.mode === 'todo' ? editor.taskModel.error : editor.eventModel.error;
   const form = (
@@ -1003,6 +1145,7 @@ export function EventEditSheet({
       flipped={switcher.flipped}
       // Read words too (`busy`): the ones Ask opened the editor with are not the field's own (`held`).
       holds={editor.unsaved || quick.held || quick.busy}
+      onScope={openScope}
       sourceKind={sourceKind}
       task={task}
       timeZone={timeZone}
@@ -1074,6 +1217,7 @@ export function EventEditSheet({
                   onTucked={setTucked}
                 >
                   {kindControl}
+                  <PreviewStatus editor={editor} />
                   {form}
                 </FormView>
               </SwitchLayer>

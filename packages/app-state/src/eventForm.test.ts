@@ -281,6 +281,15 @@ describe('the days of the form', () => {
 });
 
 describe('the scope of an occurrence’s edit', () => {
+  it('distinguishes the default from explicitly choosing just this date', () => {
+    const editor = eventEditor({ event: occurrence() });
+    expect(editor.read()).toMatchObject({ scope: 'instance', scopeChosen: false });
+    editor.edit({ kind: 'scope', scope: 'instance' });
+    expect(editor.read()).toMatchObject({ scope: 'instance', scopeChosen: true });
+    const seeded = eventEditor({ event: occurrence(), initialScope: 'series' });
+    expect(seeded.read()).toMatchObject({ scope: 'series', scopeChosen: true });
+  });
+
   it('puts the calendar back unless all events are edited: a series moves whole', () => {
     const editor = eventEditor({ event: occurrence(), initialScope: 'series' });
     editor.edit({ calendarKey: 'work:team', kind: 'calendar' });

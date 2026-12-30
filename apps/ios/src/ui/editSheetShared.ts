@@ -1,6 +1,9 @@
 import { StyleSheet } from 'react-native';
 import { groupedGround, type ThemeColors, useStyles } from './theme.ts';
 
+/** Long titles wrap on screen, but pasted paragraphs still make a single title. */
+export const singleLineTitle = (text: string) => text.replaceAll(/[\r\n\u2028\u2029]+/gu, ' ');
+
 /**
  * The editor models store wall-clock strings (YYYY-MM-DD / HH:MM) shared
  * with desktop; the native pickers speak JS Date. Reminders, tasks and
@@ -101,6 +104,18 @@ const makeSheetStyles = (colors: ThemeColors) =>
       paddingBottom: 48,
       paddingTop: 4,
     },
+    dateLabel: {
+      color: colors.text,
+      fontSize: 17,
+    },
+    // Let the two pickers move below the label before they squeeze it out.
+    dateRow: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      justifyContent: 'space-between',
+    },
     /** The editor's header row: Cancel · title · Save, the capsules a little apart from the title. */
     editorHeader: {
       alignItems: 'center',
@@ -165,7 +180,9 @@ const makeSheetStyles = (colors: ThemeColors) =>
     pickerPair: {
       alignItems: 'center',
       flexDirection: 'row',
+      flexWrap: 'wrap',
       gap: 4,
+      maxWidth: '100%',
     },
     readOnly: {
       opacity: 0.6,
@@ -184,7 +201,9 @@ const makeSheetStyles = (colors: ThemeColors) =>
       fontWeight: '600',
       textAlign: 'center',
     },
-    /** A control over the cards (the kind control, "Apply to"), in the cards' inset. */
+    /** A title grows with its lines, without the space reserved for longer notes. */
+    titleField: { minHeight: 52 },
+    /** The kind control, in the cards' inset. */
     topControl: {
       flexDirection: 'row',
       marginHorizontal: 16,

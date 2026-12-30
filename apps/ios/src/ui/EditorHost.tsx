@@ -1,7 +1,6 @@
 import type { CaptureSource } from '@calendar/ai';
 import {
   type AskActOpening,
-  defaultTodoKind,
   findNotificationEvent,
   findNotificationTask,
   useCalendars,
@@ -573,10 +572,10 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
           // Only itself: it stays mounted while the route slides away, and
           // its event going then must not close a sheet asked for since.
           onClose={() => setSheet((current) => (current === shown ? NONE : current))}
-          onConvert={(event, scope) =>
+          onConvert={(event, scope, kind) =>
             setSheet({
               backTo: { event, kind: 'detail' },
-              initialKind: defaultTodoKind(taskLists),
+              initialKind: kind,
               kind: 'edit',
               opening: nextOpening(),
               seed: {
@@ -595,6 +594,7 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
               seed: { event, initialDate: Temporal.Now.plainDateISO(timeZone) },
             })
           }
+          taskLists={taskLists}
           timeZone={timeZone}
         />
       );

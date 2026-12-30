@@ -89,7 +89,7 @@ describe('Save refuses', () => {
   it('a rule changed for one occurrence', async () => {
     const editor = eventEditor({ event: occurrence() });
     editor.edit(repeats({ kind: 'set', to: { interval: '2' } }));
-    expect(await refusal(editor)).toMatch(/^Choose “All events” or “This and following”/);
+    expect(await refusal(editor)).toMatch(/^Choose the entire series or this and following events/);
   });
 
   it('an all-day series moved whole, though not its title', async () => {

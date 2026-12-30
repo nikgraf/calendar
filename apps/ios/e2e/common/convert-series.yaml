@@ -1,0 +1,85 @@
+appId: app.maytide.dev
+name: Convert a finite series from details and Edit, cancelling before the write
+---
+# Called by 17 with both providers connected. The preview must carry the
+# weekly rule and its limit, even if a Google task was the last save.
+- tapOn: 'Search'
+- extendedWaitUntil:
+    visible:
+      id: 'search-hint'
+    timeout: 10000
+- runFlow:
+    file: search-for.yaml
+    env:
+      QUERY: 'mountain'
+      RESULT: 'Mountain club trip planning.*'
+- tapOn: 'Mountain club trip planning.*'
+- tapOn:
+    id: 'event-convert-reminder'
+- assertVisible: 'Which events do you want to convert\?'
+- assertNotVisible: 'This and Following Events'
+- tapOn: 'Entire Series'
+- assertVisible: 'Weekly.*6 times.*Replaces the entire series.*'
+- assertVisible:
+    id: 'reminder-time'
+- tapOn:
+    id: 'conversion-scope'
+- tapOn: 'This Event Only'
+- assertVisible: 'One reminder.*Other events stay on your calendar.*'
+- tapOn:
+    id: 'conversion-scope'
+- tapOn: 'Entire Series'
+- assertVisible: 'Weekly.*6 times.*Replaces the entire series.*'
+- tapOn:
+    id: 'editor-cancel'
+- runFlow:
+    when:
+      visible: 'Discard Changes'
+    commands:
+      - tapOn: 'Discard Changes'
+- runFlow: open-event-editor.yaml
+# A default is not a choice. Backing out must keep the event draft.
+- tapOn:
+    id: 'mode-reminder'
+- tapOn:
+    text: 'Cancel'
+    below: 'Which events do you want to convert\?'
+- tapOn:
+    id: 'event-scope'
+- tapOn: 'This and Following Events'
+- tapOn:
+    id: 'mode-reminder'
+- assertNotVisible: 'This and Following Events'
+- tapOn:
+    text: 'Cancel'
+    below: 'Which events do you want to convert\?'
+- assertVisible: 'Apply to.*This and following events.*'
+# An explicit choice of the entire series goes straight through.
+- tapOn:
+    id: 'event-scope'
+- tapOn: 'Entire Series'
+- tapOn:
+    id: 'mode-reminder'
+- assertVisible: 'Weekly.*6 times.*Replaces the entire series.*'
+# Undo restores the events to replace together with the repeat rule.
+- tapOn:
+    id: 'conversion-scope'
+- tapOn: 'This Event Only'
+- assertVisible: 'One reminder.*Other events stay on your calendar.*'
+- tapOn:
+    id: 'step-back'
+- tapOn:
+    id: 'step-use'
+- assertVisible: 'Replace.*Entire series.*'
+- assertVisible: 'Weekly.*6 times.*Replaces the entire series.*'
+- tapOn:
+    id: 'editor-cancel'
+- tapOn: 'Discard Changes'
+- tapOn:
+    id: 'event-detail-close'
+- tapOn: 'Close'
+- tapOn: 'Calendar'
+- extendedWaitUntil:
+    visible:
+      id: 'view-menu'
+    timeout: 10000

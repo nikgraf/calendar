@@ -1,4 +1,4 @@
-import { use } from 'react';
+import { type ReactNode, use } from 'react';
 import {
   REMINDER_PRIORITY_OPTIONS,
   reminderAlarmOptions,
@@ -9,7 +9,13 @@ import type { TaskRecord } from '@calendar/core';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Linking, Text } from 'react-native';
 import { Chip } from './Chip.tsx';
-import { dateFromParts, useSheetStyles, toDateString, toTimeString } from './editSheetShared.ts';
+import {
+  dateFromParts,
+  singleLineTitle,
+  useSheetStyles,
+  toDateString,
+  toTimeString,
+} from './editSheetShared.ts';
 import { FieldFlash } from './FlashView.tsx';
 import { FormScroll } from './FormScroll.tsx';
 import { ActionRow, ChipsRow, FieldRow, Row, Section, SwitchRow } from './GroupedList.tsx';
@@ -29,6 +35,7 @@ import { SwitchAnchorContext } from './assistant/useViewSwitch.ts';
 export function ReminderEditForm({
   autoFocusTitle = true,
   bare,
+  scopeRow,
   task,
   taskModel,
 }: {
@@ -36,10 +43,14 @@ export function ReminderEditForm({
   autoFocusTitle?: boolean;
   /** The content only: the sheet around it owns the scroll view (`FormScroll`). */
   bare?: boolean | undefined;
+  scopeRow?: ReactNode;
   task: TaskRecord | undefined;
   taskModel: ReturnType<typeof useTaskEditorModel>;
 }) {
   const styles = useSheetStyles();
+  const list = (
+    <TaskListPicker disabled={Boolean(task) && !taskModel.canMoveList} taskModel={taskModel} />
+  );
   const placeNote = reminderLocationAlarmsNote(task?.locationAlarms);
   // The title the form rises to from the Assistant's card (`useViewSwitch`).
   const anchors = use(SwitchAnchorContext);
@@ -61,9 +72,12 @@ export function ReminderEditForm({
         <FieldFlash bleedX={0} bleedY={0} field="title" radius={0}>
           <FieldRow
             autoFocus={autoFocusTitle && !task}
-            onChangeText={taskModel.setTitle}
+            multiline={!!scopeRow}
+            onChangeText={(text) => taskModel.setTitle(singleLineTitle(text))}
             placeholder="Title"
             ref={anchors?.form}
+            style={styles.titleField}
+            submitBehavior="blurAndSubmit"
             testID="task-title"
             value={taskModel.title}
           />
@@ -75,8 +89,9 @@ export function ReminderEditForm({
           value={taskModel.notes}
         />
       </Section>
+      {scopeRow}
 
-      <TaskListPicker disabled={Boolean(task) && !taskModel.canMoveList} taskModel={taskModel} />
+      {scopeRow ? null : list}
 
       <Section tight>
         {taskModel.dated ? (
@@ -117,8 +132,9 @@ export function ReminderEditForm({
           </FieldFlash>
         ) : null}
       </Section>
+      {scopeRow ? list : null}
 
-      {taskModel.recurrenceUnsupported ? (
+      {scopeRow && taskModel.unsupportedSeries ? null : taskModel.recurrenceUnsupported ? (
         <Section
           footer="This reminder repeats on a schedule Maytide cannot edit — change it in Reminders."
           header="Repeat"

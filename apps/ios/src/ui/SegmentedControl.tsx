@@ -11,7 +11,7 @@ export interface SegmentedOption<T extends string> {
 /**
  * One choice among a few, drawn as a soft-filled track with the chosen
  * segment lifted onto a surface — the editor's Event | Task | Reminder
- * control and "Apply to". Drawn here rather than SwiftUI's so each
+ * control. Drawn here rather than SwiftUI's so each
  * segment carries its own test id for the flows. `ground`: on the
  * grouped ground the editor's forms sit on, which is the fill color
  * itself, the track is a translucent darker shade and the segment a
@@ -21,6 +21,7 @@ export function SegmentedControl<T extends string>({
   accessibilityLabel,
   ground = false,
   grow = false,
+  large = false,
   onChange,
   options,
   value,
@@ -29,6 +30,7 @@ export function SegmentedControl<T extends string>({
   readonly ground?: boolean;
   /** Fills its row, the segments sharing the width equally; off, it takes its content's width. */
   readonly grow?: boolean;
+  readonly large?: boolean;
   readonly onChange: (value: T) => void;
   readonly options: ReadonlyArray<SegmentedOption<T>>;
   readonly value: T;
@@ -56,6 +58,7 @@ export function SegmentedControl<T extends string>({
             style={[
               styles.segment,
               grow && styles.segmentGrow,
+              large && styles.large,
               active && styles.segmentActive,
               active && ground && styles.segmentActiveGround,
               option.disabled && styles.disabled,
@@ -88,6 +91,11 @@ const makeStyles = (colors: ThemeColors) =>
     labelActive: {
       color: colors.text,
       fontWeight: '600',
+    },
+    large: {
+      justifyContent: 'center',
+      minHeight: 40,
+      paddingHorizontal: 4,
     },
     segment: {
       alignItems: 'center',

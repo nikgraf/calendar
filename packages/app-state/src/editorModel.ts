@@ -248,7 +248,7 @@ export const useEventEditorModel = ({
    * and nothing counts as unsaved, while the editor waits to go (the Mac's
    * waits for the grid to hold the write).
    */
-  onClose: () => void | Promise<void>;
+  onClose: (deletedScope?: RecurringScope) => void | Promise<void>;
   /**
    * Called when Save went through, right before `onClose` — the only way a
    * caller can tell a saved editor from a dismissed one (capture marks its
@@ -342,8 +342,10 @@ export const useEventEditorModel = ({
     /** Apple Maps link for the mapped place (https: routes to Maps on macOS and iOS). */
     mapsUrl: mapGeo ? openInMapsUrl(mapGeo) : undefined,
     pickPlace,
-    remove: () =>
-      write.run(() => deleteEventForm(form, facts, { confirm, edit, onClose, writes: mutations })),
+    remove: (scope = form.scope) =>
+      write.run(() =>
+        deleteEventForm({ ...form, scope }, facts, { confirm, edit, onClose, writes: mutations }),
+      ),
     removeAttendee: (email: string) => edit({ email, kind: 'guest-removed' }),
     removeReminder: (index: number) => edit({ index, kind: 'reminder-removed' }),
     respond: (response: RsvpResponse) => replyToEvent(facts, response, { edit, writes: mutations }),
@@ -360,7 +362,7 @@ export const useEventEditorModel = ({
     setLocation: (text: string) => edit({ kind: 'location', text }),
     setReminderMinutes: (index: number, minutes: number) =>
       edit({ index, kind: 'reminder-moved', minutes }),
-    setScope: (scope: RecurringScope) => edit({ kind: 'scope', scope }),
+    setScope: (scope: RecurringScope | undefined) => edit({ kind: 'scope', scope }),
     setStartTime: (time: string) => edit({ kind: 'start-time', time }),
     /** The to-do form a conversion left, for Save to name what was typed there (`switchEditorMode`). */
     setTaskForm: (values: TaskConvertValues) => edit({ kind: 'task-form', values }),

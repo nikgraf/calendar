@@ -62,7 +62,7 @@ export class RecurringSplitUnsupportedError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()('RecurringSplitUnsupportedError', { eventId: Schema.String }) {
   override readonly message =
-    'This occurrence cannot start “This and following” while keeping the repeat schedule. Choose “This event” or “All events”.';
+    'Starting a new series on this date would change the repeat schedule. Choose this event only or the entire series.';
 }
 
 /**

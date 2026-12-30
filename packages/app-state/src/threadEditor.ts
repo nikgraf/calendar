@@ -210,6 +210,7 @@ const EVENT_EDITS = [
   'setRepeatOrdinal',
   'setRepeatOrdinalWeekday',
   'setRepeatUntil',
+  'setScope',
   'setStartTime',
   'setTitle',
   'setUseDefaultReminders',
@@ -701,18 +702,41 @@ export const useThreadEditor = ({
     undated: !taskModel.dated,
   });
   const eventExtras = () => ({ ...eventModel.extras(), calendarKey: eventModel.calendarKey });
-  const currentExtras = (): DraftExtras =>
-    mode === 'event'
+  // Keep what Save replaces with the visible fields, including the hidden
+  // event whose repeat another change of scope will read.
+  const seriesExtras = (): DraftExtras['series'] => {
+    if (sourceKind !== 'event' || !eventModel.isRecurring) {
+      return undefined;
+    }
+    if (mode === 'event') {
+      return { scope: eventModel.scopeChosen ? eventModel.scope : undefined };
+    }
+    return {
+      conversion: {
+        carry: kinds.lastCarry(),
+        event: eventModel.toPrefill(),
+        repeat: eventModel.repeatFields,
+        task: taskModel.conversion(),
+      },
+      scope: taskModel.convertScope,
+    };
+  };
+  const currentExtras = (): DraftExtras => {
+    const series = seriesExtras();
+    return mode === 'event'
       ? {
           ...eventExtras(),
           hidden: { listKey: taskModel.listKey },
           repeat: eventModel.repeatFields,
+          series,
         }
       : {
           ...eventModel.extras(),
           ...todoExtras(),
           hidden: { calendarKey: eventModel.calendarKey, location: eventModel.location },
+          series,
         };
+  };
   // The latest render's readers, for a turn that reads the form after an await.
   // The draft whose fields the form holds as rendered: set with the fields
   // themselves, so a reading names the draft it is of — after the focus
@@ -865,13 +889,23 @@ export const useThreadEditor = ({
     taskModel.setListKey(draftListKey({ ...draft, extras }, taskLists, taskModel.listKey));
     taskModel.restoreReminderFields(extras?.reminder, item.prefill);
     taskModel.setNotes(extras?.taskNotes ?? '');
-    const as = kinds.show(item);
+    const series = extras?.series;
+    const conversion = series?.conversion;
+    if (series) {
+      eventModel.setScope(series.scope);
+    }
+    const as = kinds.show(item, conversion?.carry);
     if (as.kind === 'event') {
       // As typed for this draft, never as the one that left had it.
       eventModel.restoreRepeatFields(
         repeatFieldsFor(as.prefill.recurrence, extras?.repeat, as.prefill.date),
       );
     } else {
+      if (conversion) {
+        eventModel.applyPrefill(conversion.event);
+        eventModel.restoreRepeatFields(conversion.repeat);
+        taskModel.restoreConversion(conversion.task);
+      }
       eventModel.setLocation(extras?.hidden?.location ?? '');
       if (extras?.undated) {
         taskModel.clearDueDate?.();
@@ -1010,10 +1044,10 @@ export const useThreadEditor = ({
   // form between two kinds until it is answered: counted as an apply like
   // a phrase's own switch, so the focus, the steps and dictation wait.
   // Uncounted, the answer landed on whichever draft was focused by then.
-  const switchKind: typeof kinds.switchTo = async (next) => {
+  const switchKind: typeof kinds.switchTo = async (next, scope) => {
     setOpenApplies((open) => open + 1);
     try {
-      return await kinds.switchTo(next);
+      return await kinds.switchTo(next, scope);
     } finally {
       setOpenApplies((open) => open - 1);
     }
