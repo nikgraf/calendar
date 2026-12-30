@@ -860,6 +860,15 @@ describe('layoutDayColumn', () => {
       expect(byId(placed).ping).toMatchObject({ kind: 'block', slim: true });
       expect(points(placed, 'ping', PHONE_DAY)).toEqual([238, 102]);
       expect(points(placed, 'standup', PHONE_DAY)).toEqual([0, 238]);
+      // Without room for a slim column the standup would cover its title: a sliver.
+      for (const columnWidth of [MAC_WEEK_NARROW, PHONE_WEEK]) {
+        const narrow = layoutDayColumn(
+          [declined('ping', '09:00', '09:00'), at('standup', '09:00', '10:00')],
+          columnWidth,
+        );
+        expect(byId(narrow).ping).toMatchObject({ kind: 'sliver' });
+        expect(byId(narrow).standup).toMatchObject({ kind: 'block', layer: 0 });
+      }
     });
 
     it('keeps a declined event out of the rails, and every block clear of it', () => {

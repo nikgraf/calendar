@@ -659,9 +659,10 @@ const firstBeside = (rows: ReadonlyArray<Row>, span: Span): number | undefined =
 
 /**
  * A group without the room for a slim column. An event alone in its group
- * that has `NEAR_MINUTES` to itself before a block starts beside it lies
- * under those blocks, from the rails on (`insetOf`), and writes its title
- * in that time. Any other is a sliver in the room the blocks leave.
+ * that has `NEAR_MINUTES` to itself before a block starts beside it, or
+ * only rails beside it, lies under those blocks, from the rails on
+ * (`insetOf`), and writes its title in that time. Any other is a sliver in
+ * the room the blocks leave.
  */
 const thin = (
   group: Cluster,
@@ -672,9 +673,10 @@ const thin = (
   group.items.map((item) => {
     const { entry } = item;
     const length = entry.end - entry.start;
-    const clear = Math.min(length, (firstBeside(rows, entry) ?? entry.end) - entry.start);
-    if (group.columns === 1 && clear >= Math.min(NEAR_MINUTES, length)) {
+    const first = firstBeside(rows, entry);
+    if (group.columns === 1 && (first === undefined || first - entry.start >= NEAR_MINUTES)) {
       const left = insetOf(entry);
+      const clear = Math.min(length, (first ?? entry.end) - entry.start);
       return placed(entry, { kind: 'block', layer: 0, left, width: 1 - left }, clear);
     }
     const taken = each * group.columns;
