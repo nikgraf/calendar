@@ -1,6 +1,6 @@
 # Hook checks
 
-**191 of 191 files with React state are checked at their current version.** Updated 2026-12-30 14:13 UTC.
+**191 of 191 files with React state are checked at their current version.** Updated 2026-12-30 14:40 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#622](https://github.com/nikgraf/calendar/pull/622) A double click in the Mac's calendar acts once (draft)
 - [#620](https://github.com/nikgraf/calendar/pull/620) Tab leaves the Mac's all-day events on their days (draft)
 
 ## Rare bugs and open questions, your call
@@ -217,10 +218,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/desktop/renderer/ai/parakeetModel.ts` | checked by its PR | | | [#594](https://github.com/nikgraf/calendar/pull/594) |
 | `apps/desktop/renderer/AssistantSessionsSection.tsx` | [rare bug](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
-| `apps/desktop/renderer/calendar/AllDayLane.tsx` | [fixed](reports/091.md) | 2026-12-30 | `cea56346` |  |
+| `apps/desktop/renderer/calendar/AllDayLane.tsx` | [fixed](reports/091.md) | 2026-12-30 | `4831fde1` | [#622](https://github.com/nikgraf/calendar/pull/622) |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/AppleCalendarSection.tsx` | [fixed](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
-| `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | [fixed](reports/091.md) | 2026-12-30 | `cea56346` |  |
+| `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | [fixed](reports/091.md) | 2026-12-30 | `4831fde1` | [#622](https://github.com/nikgraf/calendar/pull/622) |
 | `apps/desktop/renderer/RemindersSection.tsx` | [fixed](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
 | `apps/desktop/renderer/settingsCode/CodeImportDialog.tsx` | [rare bug](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
 | `apps/desktop/renderer/ui/FocusTrap.tsx` | [fixed](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
@@ -261,7 +262,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/TaskDoneToggle.tsx` | [fixed](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/ios/src/ui/settings/NewCalendarRow.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/calendar/gridAnchor.ts` | [correct](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
-| `apps/desktop/renderer/calendar/MonthView.tsx` | [fixed](reports/091.md) | 2026-12-30 | `cea56346` |  |
+| `apps/desktop/renderer/calendar/MonthView.tsx` | [fixed](reports/091.md) | 2026-12-30 | `4831fde1` | [#622](https://github.com/nikgraf/calendar/pull/622) |
 | `apps/desktop/renderer/TimeZonesSection.tsx` | checked by its PR | | | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/ios/src/ui/assistant/SwitchCapsule.tsx` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/assistant/useKeyboardInset.ts` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |

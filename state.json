@@ -1332,7 +1332,8 @@
     },
     "apps/desktop/renderer/calendar/AllDayLane.tsx": {
       "commits": [
-        "cea56346ffeeea5d6973aa2cfd09bdb423092d7f"
+        "cea56346ffeeea5d6973aa2cfd09bdb423092d7f",
+        "4831fde1735d2444ba257100e122ee43314a26f9"
       ],
       "date": "2026-12-30",
       "job": "091",
@@ -1340,12 +1341,14 @@
         "A double click acted on what its first click had brought under the pointer: the next to-do was ticked too, or a new event was made on another day.",
         "Rare: with a folded list of two to-dos, tick one, untick it, press Escape: the focus goes to the page, not the chip."
       ],
+      "pr": 622,
       "report": "reports/091.md",
       "verdict": "fixed"
     },
     "apps/desktop/renderer/calendar/TimedEventBlock.tsx": {
       "commits": [
-        "cea56346ffeeea5d6973aa2cfd09bdb423092d7f"
+        "cea56346ffeeea5d6973aa2cfd09bdb423092d7f",
+        "4831fde1735d2444ba257100e122ee43314a26f9"
       ],
       "date": "2026-12-30",
       "job": "091",
@@ -1354,6 +1357,7 @@
         "Rare: a click without a press (as VoiceOver sends) on a timed event opens a new event instead of it; Return opens it. A fix gives the block a click handler for that case.",
         "Rare: on a crowded day, dragging a long event over midnight leaves its title on the other day until it is let go; nothing is lost."
       ],
+      "pr": 622,
       "report": "reports/091.md",
       "verdict": "fixed"
     },
@@ -1963,13 +1967,15 @@
     },
     "apps/desktop/renderer/calendar/MonthView.tsx": {
       "commits": [
-        "cea56346ffeeea5d6973aa2cfd09bdb423092d7f"
+        "cea56346ffeeea5d6973aa2cfd09bdb423092d7f",
+        "4831fde1735d2444ba257100e122ee43314a26f9"
       ],
       "date": "2026-12-30",
       "job": "091",
       "notes": [
         "A double click acted on what its first click had brought under the pointer: a double click on a day opened it and a new event with it, and one on a checkbox ticked the next to-do."
       ],
+      "pr": 622,
       "report": "reports/091.md",
       "verdict": "fixed"
     }
@@ -2030,7 +2036,8 @@
     616,
     617,
     619,
-    620
+    620,
+    622
   ],
   "running": {
     "091": {
