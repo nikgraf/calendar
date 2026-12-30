@@ -89,16 +89,15 @@ The first three items wait on others, so they start first.
       invitation's answer), which merchant, and what issues the
       licence: `PRIVACY.md` and the website say Maytide has no server,
       and an endpoint of our own for licences needs its sentence
-      there. With it on the website: the prices, terms of sale and how
-      to get a refund.
+      there. Replace the website’s estimates with final prices, terms
+      of sale and refund instructions.
 - [ ] Public downloads — replace the Mac beta with the stable release
       and add the iPhone App Store link as each becomes available.
       The website does not count downloads (`docs/decisions.md` →
       "maytide.app on Cloudflare").
-- [ ] Decide whether to run a free four-to-eight-week test before 1.0
-      with prices on the website from day one. The Mac beta already
-      has a public download. The proposed test would exercise sync on
-      calendars the fixtures and our own accounts do not cover.
+- [ ] Decide whether to run a four-to-eight-week sync test before 1.0.
+      The Mac beta is free and the website shows estimated launch prices.
+      The test would cover calendars the fixtures and our own accounts miss.
 
 ## Tier 0 — bugs
 

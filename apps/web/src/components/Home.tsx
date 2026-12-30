@@ -272,7 +272,7 @@ export function HomePage() {
 
       <section className="bg-primary text-on-primary" id="download">
         <div className={`${container} flex flex-wrap items-center justify-between gap-8 py-20`}>
-          <div className="flex max-w-[680px] min-w-0 flex-col gap-2.5">
+          <div className="flex max-w-[680px] min-w-0 flex-[1_1_520px] flex-col gap-2.5">
             {/* The band inverts with the scheme, so its lockup swaps the other way. */}
             <ThemePicture
               alt=""
