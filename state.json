@@ -1045,17 +1045,15 @@
     },
     "apps/ios/src/ui/setup/SetupContext.tsx": {
       "commits": [
-        "1e72c10c3651a783a19047c6148e7ff915afb13e",
-        "93a78a90044cda505c5a07e4e09623b4e0ee5e31"
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
       ],
-      "date": "2026-12-28",
-      "job": "050",
+      "date": "2026-12-30",
+      "job": "082",
       "notes": [
         "Two quick taps on Continue pass over the next page: the second lands on that page's own Continue. Nothing is lost, and swiping back brings it up. The fix is to ignore presses until a page has finished sliding in.",
-        "Allow Calendar or Reminders, then swipe back while the button still says Asking iOS: the next step opens by itself over the page you went back to. Nothing is lost. The fix is to go on only while the asking page is in front (SetupApple.tsx)."
+        "Allow Calendar or Reminders, then swipe back while the button still says Asking iOS: the next step opens by itself over the page you went back to, or the setup closes if that was the last step. Nothing is lost. The fix is to go on only while the asking page is in front (SetupApple.tsx)."
       ],
-      "pr": 585,
-      "report": "reports/050.md",
+      "report": "reports/082.md",
       "verdict": "rare bug"
     },
     "apps/ios/src/ui/CalendarScreen.tsx": {

@@ -1,6 +1,6 @@
 # Hook checks
 
-**180 of 192 files with React state are checked at their current version.** Updated 2026-12-30 06:51 UTC.
+**181 of 192 files with React state are checked at their current version.** Updated 2026-12-30 06:55 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -97,8 +97,8 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `parakeetRuntime.ts`: While the speech model downloads on Wi-Fi only, the iPhone drops to mobile data and is back on Wi-Fi within an instant. The download can then say it waits for Wi-Fi while on Wi-Fi, until the network changes again, the app is restarted or mobile data is allowed. The fix is to look at the network once more when the phone stopped a download, and start it again if Wi-Fi is there. ([report](reports/046.md))
 - `parakeetRuntime.ts`: Delete the speech model while it is still being loaded (up to half a minute after its download), press Delete again because nothing seems to happen, then Download: the first delete can take the new download's files, and it ends in "did not finish" with Try Again. The fix is to ignore a second Delete while one is out, or to show that it is being deleted. ([report](reports/046.md))
 - `TaskFoldPopover.tsx`: In the list of overdue to-dos, tick one due before the days on screen and untick it: its row is gone for about 20 ms, and with the keyboard the focus moves from its checkbox to the list. Nothing is lost, Tab goes back. The fix is to keep the rows until both of the calendar's reads are back. ([report](reports/049.md))
-- `SetupContext.tsx`: Two quick taps on Continue pass over the next page: the second lands on that page's own Continue. Nothing is lost, and swiping back brings it up. The fix is to ignore presses until a page has finished sliding in. ([report](reports/050.md))
-- `SetupContext.tsx`: Allow Calendar or Reminders, then swipe back while the button still says Asking iOS: the next step opens by itself over the page you went back to. Nothing is lost. The fix is to go on only while the asking page is in front (SetupApple.tsx). ([report](reports/050.md))
+- `SetupContext.tsx`: Two quick taps on Continue pass over the next page: the second lands on that page's own Continue. Nothing is lost, and swiping back brings it up. The fix is to ignore presses until a page has finished sliding in. ([report](reports/082.md))
+- `SetupContext.tsx`: Allow Calendar or Reminders, then swipe back while the button still says Asking iOS: the next step opens by itself over the page you went back to, or the setup closes if that was the last step. Nothing is lost. The fix is to go on only while the asking page is in front (SetupApple.tsx). ([report](reports/082.md))
 - `useStepKeys.ts`: In an editor with steps, type into an empty field, delete it all, type something else and press ⌘Z twice: the second press shows the step before instead of bringing back the deleted text. ⇧⌘Z returns to the newest step. The fix is to count the field's edits instead of comparing its text with where the typing began. ([report](reports/053.md))
 - `LessonPanel.tsx`: Try something in a lesson, leave its panel open, press Start Over in Settings and try something there again: the lesson stays unticked, also after Done. Opening it anew and trying it ticks it. The fix is to give each opening of a lesson its own key, as the editors have, or to let the panel tick again after a reset. ([report](reports/053.md))
 - `AssistantView.tsx`: In the Create lesson's demo, with the smallest text on the largest iPhone: undo the first step, open "How it works", put the step back. Its card is not scrolled into view; scrolling helps. The fix is to drop the hold when the conversation changes. ([report](reports/052.md))
@@ -128,7 +128,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `CodeScanner.tsx`: With the camera on, paste a settings code and cancel or fail its import, then hold the same code before the camera: nothing happens, and there is no button to start over until the page is left and opened again. Pasting it again works. The fix is to stop the camera when a code from elsewhere is read, so Scan is a fresh start. ([report](reports/081.md))
 - `SettingsCodePanel.tsx`: If the iPhone cannot read its own settings, the page says "Reading these settings…" with no error and no way to try again. From reading the code; the Mac's card does the same. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts) and show it with Try again. ([report](reports/081.md))
 
-## Checked (180)
+## Checked (181)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -248,6 +248,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/CaptureBanner.tsx` | [correct](reports/080.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/EventDetailSheet.tsx` | checked by its PR | | | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx` | [rare bug](reports/081.md) | 2026-12-30 | `0694612b` | [#614](https://github.com/nikgraf/calendar/pull/614) |
+| `apps/ios/src/ui/setup/SetupContext.tsx` | [rare bug](reports/082.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/desktop/renderer/Dialog.tsx` | checked by its PR | | | [#596](https://github.com/nikgraf/calendar/pull/596) |
@@ -313,11 +314,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (12), riskiest first
+## Still to check (11), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/setup/SetupContext.tsx` | 8 | changed since 2026-12-28 |
 | `apps/desktop/renderer/calendar/sidebar/CalendarList.tsx` | 6 |  |
 | `apps/ios/src/ui/invitation/invitationRequests.ts` | 4 |  |
 | `apps/desktop/renderer/calendar/sidebar/UpdateCard.tsx` | 3 |  |
