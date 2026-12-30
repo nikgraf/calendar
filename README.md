@@ -1,6 +1,6 @@
 # Hook checks
 
-**182 of 192 files with React state are checked at their current version.** Updated 2026-12-30 08:01 UTC.
+**182 of 192 files with React state are checked at their current version.** Updated 2026-12-30 08:07 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -11,6 +11,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#615](https://github.com/nikgraf/calendar/pull/615) An invitation tapped while the iPhone app opens is shown (draft)
 - [#614](https://github.com/nikgraf/calendar/pull/614) A second settings code pasted on the iPhone is the one that is read (draft)
 - [#613](https://github.com/nikgraf/calendar/pull/613) Times the Assistant gives an all-day event are highlighted in the Mac's form (draft)
 - [#612](https://github.com/nikgraf/calendar/pull/612) Sliding off a to-do's checkbox opens no new event, and a held Delete keeps the guests (draft)
@@ -127,7 +128,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `BirthdayDetail.tsx`: Leave a birthday's sheet open past midnight: its countdown ("In 3 days") can stay at yesterday's number until it is opened again. The fix is one line, the app's current day (`useToday`), as on the Mac. ([report](reports/080.md))
 - `CodeScanner.tsx`: With the camera on, paste a settings code and cancel or fail its import, then hold the same code before the camera: nothing happens, and there is no button to start over until the page is left and opened again. Pasting it again works. The fix is to stop the camera when a code from elsewhere is read, so Scan is a fresh start. ([report](reports/081.md))
 - `SettingsCodePanel.tsx`: If the iPhone cannot read its own settings, the page says "Reading these settings…" with no error and no way to try again. From reading the code; the Mac's card does the same. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts) and show it with Try again. ([report](reports/081.md))
-- `invitationRequests.ts`: An invitation's notification tapped while the calendar is still opening is not shown in the built app. A fix is on its way. ([report](reports/084.md))
 
 ## Checked (182)
 
@@ -282,7 +282,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/assistant/TuckAway.tsx` | [rare bug](reports/052.md) | 2026-12-28 | `7d63d19f` | [#590](https://github.com/nikgraf/calendar/pull/590) |
 | `apps/ios/src/ui/BirthdayDetail.tsx` | [rare bug](reports/080.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/FlashView.tsx` | [correct](reports/080.md) | 2026-12-30 | `fe32306b` |  |
-| `apps/ios/src/ui/invitation/invitationRequests.ts` | [rare bug](reports/084.md) | 2026-12-30 | `fe32306b` |  |
+| `apps/ios/src/ui/invitation/invitationRequests.ts` | [fixed](reports/084.md) | 2026-12-30 | `842fef5f` | [#615](https://github.com/nikgraf/calendar/pull/615) |
 | `apps/ios/src/ui/InviteeField.tsx` | [correct](reports/080.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/LoadingOrb.tsx` | [nothing to model](reports/080.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/searchHandoff.ts` | [correct](reports/080.md) | 2026-12-30 | `fe32306b` |  |

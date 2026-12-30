@@ -1833,15 +1833,14 @@
     },
     "apps/ios/src/ui/invitation/invitationRequests.ts": {
       "commits": [
-        "fe32306be663f12a6f767c4a938241eeec7d336f"
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "842fef5f1099e11482ab76ba0e5388e731cf9e9c"
       ],
       "date": "2026-12-30",
       "job": "084",
-      "notes": [
-        "An invitation's notification tapped while the calendar is still opening is not shown in the built app. A fix is on its way."
-      ],
+      "pr": 615,
       "report": "reports/084.md",
-      "verdict": "rare bug"
+      "verdict": "fixed"
     }
   },
   "last": 84,
@@ -1895,7 +1894,8 @@
     610,
     612,
     613,
-    614
+    614,
+    615
   ],
   "running": {
     "083": {
