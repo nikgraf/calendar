@@ -1,6 +1,6 @@
 # Hook checks
 
-**160 of 192 files with React state are checked at their current version.** Updated 2026-12-30 03:06 UTC.
+**160 of 192 files with React state are checked at their current version.** Updated 2026-12-30 03:30 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -232,7 +232,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/CalendarPage.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/ios/src/ui/settings/DictationPage.tsx` | checked by its PR | | | [#601](https://github.com/nikgraf/calendar/pull/601) |
 | `apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx` | [nothing to model](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
-| `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | [fixed](reports/076.md) | 2026-12-30 | `f87737fc` | [#612](https://github.com/nikgraf/calendar/pull/612) |
+| `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | [fixed](reports/076.md) | 2026-12-30 | `c90f315e` | [#612](https://github.com/nikgraf/calendar/pull/612) |
 | `apps/ios/src/ui/EventDetailSheet.tsx` | checked by its PR | | | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
@@ -245,10 +245,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/TimeZonePickerSheet.tsx` | [correct](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/TimeZonesPage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/settings/UnsyncedPage.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
-| `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | [rare bug](reports/076.md) | 2026-12-30 | `f87737fc` | [#612](https://github.com/nikgraf/calendar/pull/612) |
+| `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | [rare bug](reports/076.md) | 2026-12-30 | `c90f315e` | [#612](https://github.com/nikgraf/calendar/pull/612) |
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#576](https://github.com/nikgraf/calendar/pull/576) |
-| `apps/desktop/renderer/calendar/TimedTaskBlock.tsx` | [fixed](reports/076.md) | 2026-12-30 | `f87737fc` | [#612](https://github.com/nikgraf/calendar/pull/612) |
-| `apps/desktop/renderer/calendar/usePinnedLane.ts` | [correct](reports/076.md) | 2026-12-30 | `f87737fc` | [#612](https://github.com/nikgraf/calendar/pull/612) |
+| `apps/desktop/renderer/calendar/TimedTaskBlock.tsx` | [fixed](reports/076.md) | 2026-12-30 | `c90f315e` | [#612](https://github.com/nikgraf/calendar/pull/612) |
+| `apps/desktop/renderer/calendar/usePinnedLane.ts` | [correct](reports/076.md) | 2026-12-30 | `c90f315e` | [#612](https://github.com/nikgraf/calendar/pull/612) |
 | `apps/desktop/renderer/EventNotificationsSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/LocationsSection.tsx` | [rare bug](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/notificationRefusal.ts` | checked by its PR | | | [#605](https://github.com/nikgraf/calendar/pull/605) |

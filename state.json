@@ -406,7 +406,7 @@
     "apps/desktop/renderer/calendar/BirthdayDetail.tsx": {
       "commits": [
         "fe32306be663f12a6f767c4a938241eeec7d336f",
-        "f87737fc15f9ee035b8cae7bfe0c8ae32c815443"
+        "c90f315e30deef68c71f80c6ffed6df7a24eecb6"
       ],
       "date": "2026-12-30",
       "job": "076",
@@ -1598,7 +1598,7 @@
     "apps/desktop/renderer/calendar/InviteeCombobox.tsx": {
       "commits": [
         "fe32306be663f12a6f767c4a938241eeec7d336f",
-        "f87737fc15f9ee035b8cae7bfe0c8ae32c815443"
+        "c90f315e30deef68c71f80c6ffed6df7a24eecb6"
       ],
       "date": "2026-12-30",
       "job": "076",
@@ -1609,7 +1609,7 @@
     "apps/desktop/renderer/calendar/TimedTaskBlock.tsx": {
       "commits": [
         "fe32306be663f12a6f767c4a938241eeec7d336f",
-        "f87737fc15f9ee035b8cae7bfe0c8ae32c815443"
+        "c90f315e30deef68c71f80c6ffed6df7a24eecb6"
       ],
       "date": "2026-12-30",
       "job": "076",
@@ -1620,7 +1620,7 @@
     "apps/desktop/renderer/calendar/usePinnedLane.ts": {
       "commits": [
         "fe32306be663f12a6f767c4a938241eeec7d336f",
-        "f87737fc15f9ee035b8cae7bfe0c8ae32c815443"
+        "c90f315e30deef68c71f80c6ffed6df7a24eecb6"
       ],
       "date": "2026-12-30",
       "job": "076",
