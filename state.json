@@ -1834,7 +1834,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 81,
+  "last": 82,
   "prs": [
     522,
     531,
@@ -1895,6 +1895,12 @@
         "apps/ios/src/ui/settingsCode/CodePasteField.tsx"
       ],
       "since": "2026-12-30T05:51:23.823Z"
+    },
+    "082": {
+      "files": [
+        "apps/ios/src/ui/setup/SetupContext.tsx"
+      ],
+      "since": "2026-12-30T06:51:08.386Z"
     }
   },
   "stalled": [],
