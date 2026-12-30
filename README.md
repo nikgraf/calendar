@@ -1,6 +1,6 @@
 # Hook checks
 
-**154 of 192 files with React state are checked at their current version.** Updated 2026-12-30 02:51 UTC.
+**156 of 192 files with React state are checked at their current version.** Updated 2026-12-30 03:05 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -118,8 +118,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `EventInspector.tsx`: A reply or a delete that could not be stored shows a message, and it stays after the next try worked, until the panel is closed. Nothing is lost. The fix is to clear the message when a new try starts, in editorModel.ts, two lines. ([report](reports/063.md))
 - `LocationsSection.tsx`: Clear location cache says nothing when it fails: the button just comes back. That takes a local database that cannot be written, and pressing it again retries. The fix is to show the error under the button, a few lines. ([report](reports/066.md))
 - `LessonBanner.tsx`: In the Create lesson, after the phrases model's download failed and with the speech model never asked for, a double tap on Try Again can also press Download Speech Model, which comes up partly in the same place: 712 MB are then fetched, over Wi-Fi only. Turning the speech model off in Settings › Dictation stops it. The fix is to ignore a tap in that button's first half second, as #604 does for mobile data. ([report](reports/067.md))
+- `calendarNavigation.ts`: iPhone, week view, on another week than today's: swipe and press Today within about 0.2 s, while the swipe still settles. The calendar can go back to the week swiped to, and "+" then starts on a day that is not on screen. Pressing Today again helps. The fix is to keep the focused day and the week's first day in one state, and to drop a swipe's late page change, as noted for DayTimeline.tsx. ([report](reports/075.md))
 
-## Checked (154)
+## Checked (156)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -223,6 +224,8 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/EventInspector.tsx` | [fixed](reports/063.md) | 2026-12-29 | `81b6256d` | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/desktop/renderer/SettingsWindow.tsx` | [correct](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/ios/src/ui/lesson/LessonFrame.tsx` | [correct](reports/067.md) | 2026-12-29 | `3d869da8` |  |
+| `packages/app-state/src/action.ts` | [correct](reports/075.md) | 2026-12-30 | `fe32306b` |  |
+| `packages/app-state/src/calendarNavigation.ts` | [rare bug](reports/075.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/desktop/renderer/BirthdayRemindersSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/calendar/assistant/PlaceMap.tsx` | [correct](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/NoticeStack.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
@@ -278,12 +281,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (38), riskiest first
+## Still to check (36), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `packages/app-state/src/action.ts` | 10 |  |
-| `packages/app-state/src/calendarNavigation.ts` | 10 |  |
 | `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | 8 |  |
 | `apps/desktop/renderer/ui/Copyable.tsx` | 8 |  |
 | `apps/desktop/renderer/ui/useFlash.ts` | 8 |  |

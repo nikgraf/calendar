@@ -1573,6 +1573,27 @@
       "job": "074",
       "report": "reports/074.md",
       "verdict": "correct"
+    },
+    "packages/app-state/src/action.ts": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
+      ],
+      "date": "2026-12-30",
+      "job": "075",
+      "report": "reports/075.md",
+      "verdict": "correct"
+    },
+    "packages/app-state/src/calendarNavigation.ts": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
+      ],
+      "date": "2026-12-30",
+      "job": "075",
+      "notes": [
+        "iPhone, week view, on another week than today's: swipe and press Today within about 0.2 s, while the swipe still settles. The calendar can go back to the week swiped to, and \"+\" then starts on a day that is not on screen. Pressing Today again helps. The fix is to keep the focused day and the week's first day in one state, and to drop a swipe's late page change, as noted for DayTimeline.tsx."
+      ],
+      "report": "reports/075.md",
+      "verdict": "rare bug"
     }
   },
   "last": 76,
