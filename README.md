@@ -1,6 +1,6 @@
 # Hook checks
 
-**164 of 192 files with React state are checked at their current version.** Updated 2026-12-30 04:01 UTC.
+**164 of 192 files with React state are checked at their current version.** Updated 2026-12-30 04:03 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#613](https://github.com/nikgraf/calendar/pull/613) Times the Assistant gives an all-day event are highlighted in the Mac's form (draft)
 - [#612](https://github.com/nikgraf/calendar/pull/612) Sliding off a to-do's checkbox opens no new event, and a held Delete keeps the guests (draft)
 - [#610](https://github.com/nikgraf/calendar/pull/610) A failed Google sign-in no longer shows on the iPhone's Apple Calendar step (draft)
 - [#604](https://github.com/nikgraf/calendar/pull/604) A double tap on Download no longer fetches a model over mobile data
@@ -234,8 +235,8 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/DictationPage.tsx` | checked by its PR | | | [#601](https://github.com/nikgraf/calendar/pull/601) |
 | `apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx` | [nothing to model](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
 | `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | [fixed](reports/076.md) | 2026-12-30 | `c90f315e` | [#612](https://github.com/nikgraf/calendar/pull/612) |
-| `apps/desktop/renderer/ui/Copyable.tsx` | [rare bug](reports/077.md) | 2026-12-30 | `fe32306b` |  |
-| `apps/desktop/renderer/ui/useFlash.ts` | [fixed](reports/077.md) | 2026-12-30 | `fe32306b` |  |
+| `apps/desktop/renderer/ui/Copyable.tsx` | [rare bug](reports/077.md) | 2026-12-30 | `d89d443e` | [#613](https://github.com/nikgraf/calendar/pull/613) |
+| `apps/desktop/renderer/ui/useFlash.ts` | [fixed](reports/077.md) | 2026-12-30 | `d89d443e` | [#613](https://github.com/nikgraf/calendar/pull/613) |
 | `apps/ios/app/_layout.tsx` | [correct](reports/078.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/EventDetailSheet.tsx` | checked by its PR | | | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |

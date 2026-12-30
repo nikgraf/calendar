@@ -1630,22 +1630,26 @@
     },
     "apps/desktop/renderer/ui/Copyable.tsx": {
       "commits": [
-        "fe32306be663f12a6f767c4a938241eeec7d336f"
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "d89d443e359ee07fd08e29fbd0323a206a4eeacd"
       ],
       "date": "2026-12-30",
       "job": "077",
       "notes": [
         "Press Copy again while it says Copied, and the word goes away two seconds after the first press; if the text changes meanwhile, Copied stands over a text that was not copied. Nothing is lost. The fix is one timer that starts over, and a Copied that remembers its text."
       ],
+      "pr": 613,
       "report": "reports/077.md",
       "verdict": "rare bug"
     },
     "apps/desktop/renderer/ui/useFlash.ts": {
       "commits": [
-        "fe32306be663f12a6f767c4a938241eeec7d336f"
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "d89d443e359ee07fd08e29fbd0323a206a4eeacd"
       ],
       "date": "2026-12-30",
       "job": "077",
+      "pr": 613,
       "report": "reports/077.md",
       "verdict": "fixed"
     },
@@ -1717,7 +1721,8 @@
     604,
     605,
     610,
-    612
+    612,
+    613
   ],
   "running": {
     "077": {
