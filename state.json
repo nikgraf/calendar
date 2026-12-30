@@ -1963,7 +1963,7 @@
       "verdict": "fixed"
     }
   },
-  "last": 88,
+  "last": 89,
   "prs": [
     522,
     531,
@@ -2026,6 +2026,12 @@
         "apps/ios/src/ui/MonthGrid.tsx"
       ],
       "since": "2026-12-30T12:51:08.821Z"
+    },
+    "089": {
+      "files": [
+        "apps/desktop/renderer/calendar/WeekView.tsx"
+      ],
+      "since": "2026-12-30T12:51:30.400Z"
     }
   },
   "stalled": [],
