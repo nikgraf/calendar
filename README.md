@@ -7,7 +7,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **070**: `SettingsContext.tsx` (since 2026-12-29 22:51 UTC)
-- **071**: `EventEditSheet.tsx` (since 2026-12-29 23:51 UTC)
 
 ## Pull requests waiting for you
 
