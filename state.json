@@ -1962,12 +1962,6 @@
     617
   ],
   "running": {
-    "086": {
-      "files": [
-        "packages/app-state/src/threadEditor.ts"
-      ],
-      "since": "2026-12-30T10:51:06.709Z"
-    },
     "087": {
       "files": [
         "apps/ios/src/ui/DayColumn.tsx",

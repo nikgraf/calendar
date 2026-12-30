@@ -1,12 +1,11 @@
 # Hook checks
 
-**185 of 190 files with React state are checked at their current version.** Updated 2026-12-30 11:08 UTC.
+**185 of 190 files with React state are checked at their current version.** Updated 2026-12-30 11:09 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
 ## Running now
 
-- **086**: `threadEditor.ts` (since 2026-12-30 10:51 UTC)
 - **087**: `DayColumn.tsx`, `LocationField.tsx`, `SearchFiltersSheet.tsx`, `useLaneDraft.ts`, `useTaskDrag.ts` (since 2026-12-30 10:51 UTC)
 
 ## Pull requests waiting for you
