@@ -1,39 +1,45 @@
 import { extractSettingsCode } from '@calendar/core/settingsCode';
 
-const CODE_START = /MAYTIDE:\d+:/gi;
+/** Where each code in the text starts. */
+const startsIn = (text: string): ReadonlyArray<number> =>
+  [...text.matchAll(/MAYTIDE:\d+:/gi)].map((match) => match.index);
+
+/** How many characters two texts share from the front, or from the back. */
+const shared = (a: string, b: string, back: boolean): number => {
+  const end = Math.min(a.length, b.length);
+  let count = 0;
+  while (count < end && a.at(back ? -1 - count : count) === b.at(back ? -1 - count : count)) {
+    count++;
+  }
+  return count;
+};
 
 /**
  * What a change of the paste field means: the code that landed, if one
  * did, and the text the field holds from then on. iOS pastes at the
  * cursor, so a second code lands against the one still in the field, and
- * the two read as the first. What was put in counts on its own: a code in
- * it takes the field over, the same code again included. Typing around a
- * code lands nothing.
+ * the two read as the first. The code just put in is the one meant, the
+ * same one again included, and it takes the field over. Typing and
+ * deleting land nothing while the field holds a code.
  */
 export const pastedCode = (
   before: string,
   value: string,
 ): { readonly code: string | null; readonly text: string } => {
-  const added = value.length - before.length;
-  let head = 0;
-  while (head < before.length && before[head] === value[head]) {
-    head++;
+  const head = shared(before, value, false);
+  const tail = shared(before, value, true);
+  const changed =
+    value.length - head - Math.min(tail, Math.min(before.length, value.length) - head);
+  const held = extractSettingsCode(before);
+  if (changed <= 1 && held !== null) {
+    return { code: null, text: value };
   }
-  let tail = 0;
-  while (tail < before.length && before.at(-1 - tail) === value.at(-1 - tail)) {
-    tail++;
-  }
-  // Put in, not replaced: anywhere from `first` to `head` when the two texts
-  // repeat each other (every code starts alike). A code's own start decides.
-  const first = before.length - tail;
-  if (before !== '' && added > 0 && first <= head) {
-    const starts = [...value.matchAll(CODE_START)].map((match) => match.index);
-    const at = starts.find((index) => index >= first && index <= head) ?? head;
-    const code = extractSettingsCode(value.slice(at, at + added));
-    if (code) {
-      return { code, text: code };
-    }
-  }
-  const code = extractSettingsCode(value);
-  return { code: code === extractSettingsCode(before) ? null : code, text: value };
+  // The last code to start ahead of what the field held behind the cursor, up
+  // to the next one. Old letters may stay behind it: decoding ignores them.
+  const starts = startsIn(value);
+  const last = starts.findLastIndex((start) => start < value.length - tail);
+  const code =
+    extractSettingsCode(value.slice(starts[last], starts[last + 1])) ?? extractSettingsCode(value);
+  const landed = code !== held || starts.length > startsIn(before).length;
+  return code !== null && landed ? { code, text: code } : { code: null, text: value };
 };
