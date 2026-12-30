@@ -1560,6 +1560,26 @@ describe('The draft thread', () => {
     await leaveEditor(cdp);
   });
 
+  it('marks the hours a turn gives an all-day event, though their fields are drawn only once it has them', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.say('Conference | +1');
+    await cdp.waitUntil(titleIs, TITLE, 'Conference');
+    await cdp.waitUntil(($, start: string) => !$.has(start), START);
+    await cdp.say('| | 14:00-15:00');
+    await cdp.waitUntil(($, start: string) => $.value(start) === '14:00', START);
+    await cdp.waitUntil(marked, START);
+    await cdp.waitUntil(marked, 'input[aria-label="End time"]');
+    expect(await cdp.evaluate(marked, 'input[aria-label="Date"]')).toBe(false);
+    // Back and forward again: the fields go and come, the mark with them.
+    await cdp.clickTestId('step-back');
+    await cdp.waitUntil(($, start: string) => !$.has(start), START);
+    await cdp.clickTestId('step-forward');
+    await cdp.waitUntil(marked, START);
+    await leaveEditor(cdp);
+  });
+
   it('outlines the day an all-day draft stood on when a turn moves it', async () => {
     const { cdp } = app;
     // The test before may leave the calendar on another week (a +1 draft on a Sunday).

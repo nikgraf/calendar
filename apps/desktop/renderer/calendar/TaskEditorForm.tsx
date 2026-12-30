@@ -21,10 +21,9 @@ export function TaskEditorForm({
   task: TaskRecord | undefined;
   taskModel: ReturnType<typeof useTaskEditorModel>;
 }) {
-  // What the last turn changed tints and fades back (the thread's flash).
+  // What the step on show changed is marked, a field drawn later as it is drawn (`useFlash`).
   const titleFlash = useFieldFlash<HTMLInputElement>('title');
-  // Drawn only while dated: the mark waits for the field (see the Reminders form).
-  const dateFlash = useFieldFlash<HTMLInputElement>(taskModel.dated ? 'date' : null);
+  const dateFlash = useFieldFlash<HTMLInputElement>('date');
   const notesFlash = useFieldFlash<HTMLTextAreaElement>('notes');
   return (
     <div className="flex flex-col gap-4">

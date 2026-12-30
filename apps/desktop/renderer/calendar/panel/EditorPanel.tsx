@@ -353,7 +353,7 @@ export function EditorPanel({
   // ⌘Z and ⇧⌘Z go through the steps as the footer's arrows do, but in a field just typed into.
   useStepKeys(steps);
   // A step that made the item the other kind: the control stays marked.
-  const kindMark = useFlash<HTMLDivElement>(marks?.fields.has('kind') ? marks.key : null, true);
+  const kindMark = useFlash<HTMLDivElement>(marks?.fields.has('kind') ? marks.key : null);
 
   // The two views. Without an Assistant (a read-only item, a conversion)
   // there is the form alone, and no tabs.
