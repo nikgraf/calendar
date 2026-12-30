@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **086**: `threadEditor.ts` (since 2026-12-30 10:51 UTC)
+- **087**: `DayColumn.tsx`, `LocationField.tsx`, `SearchFiltersSheet.tsx`, `useLaneDraft.ts`, `useTaskDrag.ts` (since 2026-12-30 10:51 UTC)
 
 ## Pull requests waiting for you
 
