@@ -250,14 +250,16 @@
     },
     "apps/ios/src/ui/EventEditSheet.tsx": {
       "commits": [
-        "cb8bed3238c1e5313c01b2500742bebafd8fa4a2",
-        "439982df279d82ab947b6d060a5a39323dd04012"
+        "fe32306be663f12a6f767c4a938241eeec7d336f"
       ],
-      "date": "2026-12-27",
-      "job": "030",
-      "pr": 572,
-      "report": "reports/030.md",
-      "verdict": "fixed"
+      "date": "2026-12-30",
+      "job": "071",
+      "notes": [
+        "Someone makes a shared calendar read-only for you while its event is open on the Assistant: the form that replaces it is invisible, and a microphone that was on has no stop button. Cancel and opening the event again helps. A fix would move the switch to the form and end the dictation when the Assistant goes.",
+        "Tap Save, then Cancel before the write has answered, and the write is refused: the edits are gone without a message. A fix would show the failure as a toast once the editor is gone."
+      ],
+      "report": "reports/071.md",
+      "verdict": "rare bug"
     },
     "apps/ios/src/ui/assistant/useViewSwitch.ts": {
       "commits": [

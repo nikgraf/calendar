@@ -1,6 +1,6 @@
 # Hook checks
 
-**149 of 192 files with React state are checked at their current version.** Updated 2026-12-29 23:51 UTC.
+**150 of 192 files with React state are checked at their current version.** Updated 2026-12-30 00:18 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -40,6 +40,8 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `MonthGrid.tsx`: Flick the month and tap Show day on the invitation card while the list still coasts, for a day already on screen. The list coasts on, and if it reaches another month the shown day is lost; tapping again helps. The fix is to stop the list on its week when the day is on screen. ([report](reports/007.md))
 - `AskScreen.tsx`: In the Ask lesson, with a short screen or the keyboard up, Skip or opening the row takes the banner away and the answer's first line can end up under the header. A small scroll shows it. The fix is to follow the answer's new place when the layout moves it. ([report](reports/010.md))
 - `AskScreen.tsx`: Ask a follow-up, go to the Calendar tab and open the Ask lesson before the answer is in: once the lesson is answered, the old question shows as "Looking…" until its own answer comes. Nothing is lost. The fix is to tell the bar that its question was let go of. ([report](reports/010.md))
+- `EventEditSheet.tsx`: Someone makes a shared calendar read-only for you while its event is open on the Assistant: the form that replaces it is invisible, and a microphone that was on has no stop button. Cancel and opening the event again helps. A fix would move the switch to the form and end the dictation when the Assistant goes. ([report](reports/071.md))
+- `EventEditSheet.tsx`: Tap Save, then Cancel before the write has answered, and the write is refused: the edits are gone without a message. A fix would show the failure as a toast once the editor is gone. ([report](reports/071.md))
 - `useViewSwitch.ts`: Tap the way back in the instant a switch between Assistant and Form ends, before the screen has caught up: the form then folds or rises by a small fixed step instead of from the card's title. It still ends in the right view and nothing is lost. The fix is to measure whenever no run is under way, one condition in `flip`. ([report](reports/012.md))
 - `useViewSwitch.ts`: From reading, not run: a saved event is open on the Assistant and a sync makes its calendar read-only. The Assistant goes and the form in its place stays invisible, so the editor is empty below its header until it is closed and opened again. The fix is to snap to the form, or show it at full opacity, when the Assistant goes. ([report](reports/012.md))
 - `SearchPanel.tsx`: Scroll the results, type on, and open a result or Ask within a fifth of a second: back in the search, the new results start scrolled partway down. Scrolling up helps. The fix is to reset the kept scroll where the search lives, not in the panel. ([report](reports/013.md))
@@ -116,7 +118,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `LocationsSection.tsx`: Clear location cache says nothing when it fails: the button just comes back. That takes a local database that cannot be written, and pressing it again retries. The fix is to show the error under the button, a few lines. ([report](reports/066.md))
 - `LessonBanner.tsx`: In the Create lesson, after the phrases model's download failed and with the speech model never asked for, a double tap on Try Again can also press Download Speech Model, which comes up partly in the same place: 712 MB are then fetched, over Wi-Fi only. Turning the speech model off in Settings › Dictation stops it. The fix is to ignore a tap in that button's first half second, as #604 does for mobile data. ([report](reports/067.md))
 
-## Checked (149)
+## Checked (150)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -136,6 +138,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/panel/useViewSwitch.ts` | fixed | 2026-12-23 | `90a4395b` | [#514](https://github.com/nikgraf/calendar/pull/514) |
 | `apps/desktop/renderer/calendar/panel/SearchPanel.tsx` | [fixed](reports/013.md) | 2026-12-26 | `9f6fd778` | [#553](https://github.com/nikgraf/calendar/pull/553) |
 | `apps/ios/src/ui/settings/SettingsContext.tsx` | [fixed](reports/070.md) | 2026-12-29 | `b2e75820` | [#610](https://github.com/nikgraf/calendar/pull/610) |
+| `apps/ios/src/ui/EventEditSheet.tsx` | [rare bug](reports/071.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/assistant/useViewSwitch.ts` | [rare bug](reports/012.md) | 2026-12-26 | `92a46e7b` |  |
 | `apps/ios/src/ui/settings/useSettingsTransfer.ts` | [correct](reports/032.md) | 2026-12-28 | `9193e479` |  |
 | `apps/desktop/renderer/calendar/assistant/AssistantView.tsx` | [fixed](reports/014.md) | 2026-12-26 | `200bc2ca` | [#554](https://github.com/nikgraf/calendar/pull/554) |
@@ -270,11 +273,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (43), riskiest first
+## Still to check (42), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/EventEditSheet.tsx` | 49 | changed since 2026-12-27 |
 | `apps/desktop/renderer/calendar/panel/EditorPanel.tsx` | 40 | changed since 2026-12-26 |
 | `apps/ios/src/ui/settings/SpeechSpikePage.tsx` | 29 | changed since 2026-12-28 |
 | `apps/desktop/renderer/DictationSection.tsx` | 23 | changed since 2026-12-28 |
