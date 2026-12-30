@@ -140,6 +140,19 @@ describe('A double click in the calendar', () => {
     await app.cdp.waitUntilRendered(() => true);
   };
 
+  /**
+   * The middle and foot of what is on screen, left where it is. `locate`
+   * scrolls to the middle, and the month then settles back onto a week,
+   * out from under the pointer.
+   */
+  const place = async (selector: string) => {
+    await app.cdp.waitUntil(($, wanted: string) => $.has(wanted), selector);
+    return app.cdp.evaluate(($, wanted: string) => {
+      const { bottom, height, left, width } = $.el(wanted)!.getBoundingClientRect();
+      return { foot: bottom - 6, x: left + width / 2, y: bottom - height / 2 };
+    }, selector);
+  };
+
   it('opens the event that was clicked, not the one that comes up there', async () => {
     const { cdp } = app;
     await doubleClickPastPanel(await cdp.locate(MEETING));
@@ -251,11 +264,7 @@ describe('A double click in the calendar', () => {
     const { cdp } = app;
     await cdp.clickTestId('view-month');
     // The foot of the cell, below its event: in the day view the same point is in the hours.
-    const { x } = await cdp.locate(
-      `[data-testid="month-grid"] [data-day="${thursday.toString()}"]`,
-    );
-    const y = await cdp.evaluate(
-      ($, cell: string) => $.el(cell)!.getBoundingClientRect().bottom - 6,
+    const { foot: y, x } = await place(
       `[data-testid="month-grid"] [data-day="${thursday.toString()}"]`,
     );
     await press(x, y, 1);
@@ -275,7 +284,7 @@ describe('A double click in the calendar', () => {
     const { cdp } = app;
     await cdp.clickTestId(view);
     const box = (label: string) => `${root} [aria-label="${label}"]`;
-    const { x, y } = await cdp.locate(box('Complete task Late'));
+    const { x, y } = await place(box('Complete task Late'));
     await press(x, y, 1);
     await cdp.waitUntil(
       (_$, point: { x: number; y: number }) =>
