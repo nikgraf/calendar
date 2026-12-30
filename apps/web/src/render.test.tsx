@@ -235,6 +235,19 @@ describe('built website', () => {
     }
   });
 
+  it('shows the free beta and the planned one-time prices beside both downloads', () => {
+    const hero = home.slice(home.indexOf('<main'), home.indexOf('id="ai"'));
+    const download = home.split('id="download"')[1]?.split('</section>')[0] ?? '';
+    for (const section of [hero, download]) {
+      const steps = section.match(/<ol\b[^>]*>(.*?)<\/ol>/s)?.[1] ?? '';
+      const [beta, launch] = steps.split('</li>');
+      expect(beta).toContain('Free during beta');
+      expect(beta).toContain('Download Mac beta');
+      expect(launch).toContain('Pay once per app after beta');
+      expect(launch).toContain('About €35 for Mac and €15 for iPhone.');
+    }
+  });
+
   it('links the hero and download section to the rolling Mac beta on every platform', () => {
     const hero = home.slice(home.indexOf('<main'), home.indexOf('id="ai"'));
     const band = home.slice(home.indexOf('id="download"'));

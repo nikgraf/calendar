@@ -62,55 +62,61 @@ export function DownloadActions({
   tone?: 'default' | 'inverted';
 }) {
   const inverted = tone === 'inverted';
-  return (
-    <>
-      {groupsFor(releases).map((group) => (
-        <div
-          className="cta-group flex-col items-start gap-3"
-          data-for={group.platform}
-          key={group.platform}
-        >
-          {group.upcoming ? (
-            <p
-              className={`m-0 text-[15px] ${inverted ? 'text-on-primary/70' : 'text-ink-secondary'}`}
+  const primary = inverted ? 'inverted' : 'primary';
+  const muted = inverted ? 'text-on-primary/70' : 'text-ink-secondary';
+  const actions = groupsFor(releases).map((group) => (
+    <div
+      className="cta-group flex-col items-start gap-3"
+      data-for={group.platform}
+      key={group.platform}
+    >
+      {group.upcoming ? (
+        <p className={`m-0 text-[15px] ${muted}`}>
+          {`${group.upcoming} is `}
+          <a
+            className={
+              inverted
+                ? 'text-on-primary underline decoration-on-primary/40 underline-offset-[3px] hover:decoration-on-primary'
+                : 'text-ink underline decoration-hairline-strong underline-offset-[3px] hover:decoration-ink'
+            }
+            href="/#roadmap"
+          >
+            on the roadmap
+          </a>
+          .
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 @max-[375px]:gap-x-3.5 @max-[325px]:gap-x-2">
+        {[group.primary, group.secondary]
+          .filter((target) => target.href || !inverted)
+          .map((target, index) => (
+            <ButtonLink
+              href={target.href ?? links.download}
+              key={target.label}
+              variant={index === 0 ? primary : 'secondary'}
             >
-              {`${group.upcoming} is `}
-              <a
-                className={
-                  inverted
-                    ? 'text-on-primary underline decoration-on-primary/40 underline-offset-[3px] hover:decoration-on-primary'
-                    : 'text-ink underline decoration-hairline-strong underline-offset-[3px] hover:decoration-ink'
-                }
-                href="/#roadmap"
-              >
-                on the roadmap
-              </a>
-              .
-            </p>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-3">
-            {[group.primary, group.secondary]
-              .filter((target) => target.href || !inverted)
-              .map((target, index) => (
-                <ButtonLink
-                  href={target.href ?? links.download}
-                  key={target.label}
-                  variant={
-                    index === 0
-                      ? inverted
-                        ? 'inverted'
-                        : 'primary'
-                      : inverted
-                        ? 'invertedOutline'
-                        : 'outline'
-                  }
-                >
-                  {target.label}
-                </ButtonLink>
-              ))}
-          </div>
-        </div>
-      ))}
-    </>
+              {target.label}
+            </ButtonLink>
+          ))}
+      </div>
+    </div>
+  ));
+
+  return (
+    <ol
+      aria-label="Pricing"
+      className={`download-steps @container m-0 w-full list-none p-0 ${inverted ? 'max-w-[390px]' : ''}`}
+    >
+      <li className="relative flex flex-col gap-3 pb-[22px] pl-7">
+        <strong className="font-semibold">Free during beta</strong>
+        {actions}
+      </li>
+      <li className="relative pl-7">
+        <strong className="font-semibold">Pay once per app after beta</strong>
+        <p className={`m-0 mt-[3px] text-sm @max-[375px]:text-[13px] ${muted}`}>
+          About €35 for Mac and €15 for iPhone.
+        </p>
+      </li>
+    </ol>
   );
 }
