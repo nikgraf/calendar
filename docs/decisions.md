@@ -870,6 +870,12 @@ These choices still shape Maytide. For how they work, see the
   We expect other languages the model supports to work well for describing
   events. A broader claim would include questions about dates and requests
   for free time, which depend on English and German wording in the apps.
+- **Which languages to try** (2026-12-30, #618). List all 201 languages
+  and dialects from [Qwen3.5](https://qwen.ai/blog?id=qwen3.5) on demand
+  so visitors can find their language without scrolling past the whole
+  list. The 30 languages of the optional speech models are already in it.
+  Showing those as dictation choices would overpromise. Apple decides
+  which languages each device offers, so point visitors to Settings.
 - **maytide.app on Cloudflare** (2026-12-24, #533, #534). GitHub Actions
   builds the website and uploads static files,
   free at any traffic; Cloudflare gets no access to the repo, so PRs have no
