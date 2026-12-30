@@ -1892,10 +1892,13 @@
     "apps/ios/app/(tabs)/tasks.tsx": {
       "commits": [
         "fe32306be663f12a6f767c4a938241eeec7d336f",
-        "965286545531f35f8b4a247f2333f86de81967fc"
+        "98951562a3d4184119c99ff9f031b7d475063ece"
       ],
       "date": "2026-12-30",
       "job": "085",
+      "notes": [
+        "Left open, elsewhere: in the all-day lane and the month view, a day's only late or undated task moves below the others when ticked, so a double tap can tick a second one. Read in the code, not tried. Unticking helps. The fix is the same guard on those checkboxes and titles."
+      ],
       "pr": 617,
       "report": "reports/085.md",
       "verdict": "fixed"
