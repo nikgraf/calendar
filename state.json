@@ -1890,7 +1890,7 @@
       "verdict": "nothing to model"
     }
   },
-  "last": 84,
+  "last": 85,
   "prs": [
     522,
     531,
@@ -1951,6 +1951,12 @@
         "apps/ios/src/ui/invitation/invitationRequests.ts"
       ],
       "since": "2026-12-30T07:51:20.372Z"
+    },
+    "085": {
+      "files": [
+        "apps/ios/app/(tabs)/tasks.tsx"
+      ],
+      "since": "2026-12-30T08:51:04.667Z"
     }
   },
   "stalled": [],
