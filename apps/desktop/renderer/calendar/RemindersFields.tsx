@@ -31,7 +31,7 @@ export function RemindersFields({ model }: { model: ReturnType<typeof useEventEd
     setReminderMinutes,
     setUseDefaultReminders,
   } = model;
-  // What the last turn changed tints and fades back (the thread's flash).
+  // What the step on show changed is marked, a field drawn later as it is drawn (`useFlash`).
   const remindersFlash = useFieldFlash<HTMLDivElement>('reminders');
   const presets = isAllDay ? ALL_DAY_REMINDER_PRESET_MINUTES : REMINDER_PRESET_MINUTES;
   const options = (current: number) =>

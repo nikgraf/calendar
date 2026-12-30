@@ -28,14 +28,10 @@ export function ReminderEditorForm({
   task: TaskRecord | undefined;
   taskModel: ReturnType<typeof useTaskEditorModel>;
 }) {
-  // What the last turn changed tints and fades back (the thread's flash).
+  // What the step on show changed is marked, a field drawn later as it is drawn (`useFlash`).
   const titleFlash = useFieldFlash<HTMLInputElement>('title');
-  // A field drawn only in its mode takes its mark once it is drawn: the
-  // step's mark arrives a commit before the values that draw the field.
-  const dateFlash = useFieldFlash<HTMLInputElement>(taskModel.dated ? 'date' : null);
-  const timeFlash = useFieldFlash<HTMLInputElement>(
-    taskModel.dated && taskModel.timed ? 'time' : null,
-  );
+  const dateFlash = useFieldFlash<HTMLInputElement>('date');
+  const timeFlash = useFieldFlash<HTMLInputElement>('time');
   const placeNote = reminderLocationAlarmsNote(task?.locationAlarms);
   return (
     <fieldset className="flex flex-col gap-4" disabled={taskModel.readOnly}>

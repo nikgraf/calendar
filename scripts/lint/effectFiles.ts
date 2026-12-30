@@ -55,7 +55,6 @@ export const effectFiles: ReadonlyArray<string> = [
   'apps/desktop/renderer/ui/FocusTrap.tsx',
   'apps/desktop/renderer/ui/Popover.tsx',
   'apps/desktop/renderer/ui/SlidingColumn.tsx',
-  'apps/desktop/renderer/ui/useFlash.ts',
   'apps/ios/app/_layout.tsx',
   'apps/ios/app/editor.tsx',
   'apps/ios/app/setup/_layout.tsx',
