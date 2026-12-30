@@ -503,6 +503,14 @@ These choices still shape Maytide. For how they work, see the
   invited another guest and the arrows never left the time zones in view.
   Turning the wheel leaves the highlight where it was, too. Rejected: letting
   the wheel move it, which takes telling the scroll of a wheel from the arrows'.
+- **A held Delete and a composed word leave the guests alone** (2026-12-30,
+  #612). On the Mac a Delete held to clear the Invitees field went on to the
+  guests, and the Return that takes a Japanese word invited the highlighted
+  one. Only a new press removes a guest now. A press on a timed to-do's
+  checkbox that is let go beside it opens no new event either. Rejected:
+  holding the pointer on the checkbox, which ticks wherever it is let go.
+  Open: the iPhone's keyboard does not say a key is held, and the Location
+  field still takes that Return.
 - **A place filter is kept as typed, and compared on one line** (2026-12-27,
   #562). Whoever searches trims it; a line break in a saved place reads as a
   space, in the search and where it decides whether a place is already a
