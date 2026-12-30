@@ -1717,7 +1717,7 @@
       "verdict": "correct"
     }
   },
-  "last": 80,
+  "last": 81,
   "prs": [
     522,
     531,
@@ -1782,6 +1782,14 @@
         "apps/ios/src/ui/StartupFailure.tsx"
       ],
       "since": "2026-12-30T05:51:10.356Z"
+    },
+    "081": {
+      "files": [
+        "apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx",
+        "apps/ios/src/ui/settingsCode/CodeScanner.tsx",
+        "apps/ios/src/ui/settingsCode/CodePasteField.tsx"
+      ],
+      "since": "2026-12-30T05:51:23.823Z"
     }
   },
   "stalled": [],

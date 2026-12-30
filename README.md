@@ -7,6 +7,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 ## Running now
 
 - **080**: `CaptureBanner.tsx`, `GroupedList.tsx`, `BirthdayDetail.tsx`, `FlashView.tsx`, `InviteeField.tsx`, `LoadingOrb.tsx`, `searchHandoff.ts`, `StartupFailure.tsx` (since 2026-12-30 05:51 UTC)
+- **081**: `SettingsCodePanel.tsx`, `CodeScanner.tsx`, `CodePasteField.tsx` (since 2026-12-30 05:51 UTC)
 
 ## Pull requests waiting for you
 
