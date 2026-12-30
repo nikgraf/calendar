@@ -438,11 +438,11 @@ These choices still shape Maytide. For how they work, see the
   both apps draws it in paler colors of its own with the title struck through.
   Beside an event the user attends it takes a slim column at the right edge,
   three tenths of the width, and only the blocks in its way move over. Where
-  they would lose their titles, or the column is too narrow, it is a line.
-  Rejected: opacity (what lies under shows through), an even split, a line
-  everywhere (reads as broken) and narrowing the whole cluster. Open: a shared
-  calendar shows its owner's reply, and the line takes a tap on about 6 pt in
-  the iPhone's Week.
+  they would lose their titles, or the column is too narrow, it lies under
+  them, as in the overlap, or is a block 12 pt thin when they would cover its
+  title. Rejected: opacity (what lies under shows through), an even split, a
+  line (reads as broken) and narrowing the whole cluster. Open: a shared
+  calendar shows its owner's reply, and the thin block is hard to tap.
 - **All-day events** (2026-12-11, #456). Size the all-day area for the visible
   dates. Adjust the scroll position as its height changes so the same hour
   stays under the user's finger.

@@ -86,17 +86,29 @@ it.prop(
       expect(entry.clearHeight).toBeGreaterThan(0);
       expect(entry.clearHeight).toBeLessThanOrEqual(entry.height + EPSILON);
       // An event that yields leaves the columns exactly while one that does
-      // not runs beside it: for a slim column with room for a word, or a
-      // line, at the right edge.
+      // not runs beside it: for a slim column with room for a word, for a
+      // sliver at the right edge, or to lie under the others at full width.
       const aside = source.yields && input.some((other) => !other.yields && meets(other, source));
-      expect(entry.slim === true || (entry.kind === 'stripe' && entry.left >= 0.6 - EPSILON)).toBe(
-        aside,
-      );
-      if (entry.slim) {
+      if (!aside) {
+        expect(entry.slim).toBeUndefined();
+        expect(entry.kind).not.toBe('sliver');
+      } else if (entry.slim) {
         expect(entry.kind).toBe('block');
         expect(entry.layer).toBe(0);
         expect(entry.width * columnWidth).toBeGreaterThanOrEqual(48 - 1e-6);
         expect(entry.left * columnWidth).toBeGreaterThanOrEqual(68 - 1e-6);
+      } else if (entry.kind === 'sliver') {
+        expect(entry.width * columnWidth).toBeLessThanOrEqual(12 + 1e-6);
+        expect(entry.left).toBeGreaterThanOrEqual(0.6 - EPSILON);
+      } else {
+        // Under the others: to the right edge, with the time for a title
+        // before the first of them. The pairs above hold them over it.
+        expect(entry.kind).toBe('block');
+        expect(entry.layer).toBe(0);
+        expect(entry.left + entry.width).toBeCloseTo(1);
+        expect(entry.clearHeight).toBeGreaterThanOrEqual(
+          Math.min(30, source.endMinute - source.startMinute) / 1440 - EPSILON,
+        );
       }
       if (entry.kind !== 'block' && !aside) {
         // A rail is a long event that was never asked to keep its column.

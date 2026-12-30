@@ -97,7 +97,7 @@ export interface HeadPlace {
 export const titleLines = (room: number, compact: boolean, fontScale: number): number =>
   Math.max(1, Math.floor((room - 4) / ((compact ? TITLE_LINE_COMPACT : TITLE_LINE) * fontScale)));
 
-/** What the event's own view is filled with: a stripe is a line without words. */
+/** What the event's own view is filled with: a stripe is a line without words, a sliver a thin block. */
 const groundOf = (tint: EventColors, kind: PositionedBox['kind']): string =>
   kind === 'stripe' ? tint.line : tint.fill;
 
@@ -120,8 +120,9 @@ const snapPx = (px: number): number => {
  * start, or none where the rail is a stripe. The head is a view of its
  * own beside the line, so it can lie between the blocks' layers; scrolled
  * past the start it stays at the top of the view until the rail ends.
- * A stripe at the column's right edge is a declined event of any length,
- * beside an event the user attends where the slim column has no room.
+ * A sliver at the column's right edge is a declined event beside one the
+ * user attends, where there is no room for its title: a block too thin
+ * for words, with the same gestures.
  */
 export function DraggableEventBlock({
   clearHeight,
@@ -559,7 +560,7 @@ export function DraggableEventBlock({
               accessibilityElementsHidden={head !== null}
               accessibilityLabel={label}
               accessibilityRole="button"
-              hitSlop={kind === 'stripe' ? 6 : 2}
+              hitSlop={kind === 'rail' ? 2 : 6}
               importantForAccessibility={head === null ? 'auto' : 'no-hide-descendants'}
               onPress={onPress}
               style={styles.railPressable}

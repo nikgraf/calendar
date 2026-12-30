@@ -139,6 +139,10 @@ const besideEvents = [
   besideEvent('next-offsite', 'Afternoon offsite', [14, 0], [18, 0]),
   besideEvent('next-workshop', 'Hands-on workshop', [14, 15], [17, 0]),
   besideEvent('next-meeting', 'Wrap-up', [15, 0], [16, 0]),
+  // A declined event with half an hour to itself before the one the user
+  // attends starts: it keeps the width, and that one lies over it.
+  besideEvent('next-skipped', 'Skipped retro', [18, 0], [19, 0], true),
+  besideEvent('next-notes', 'Notes', [18, 30], [19, 0]),
 ];
 
 const seed = {
@@ -418,17 +422,20 @@ describe('a crowded day', () => {
     }
   });
 
-  it('draws a declined event as a line at the right edge beside the events the user attends', async () => {
+  it('draws a declined event as a sliver at the right edge beside an event that would cover its title', async () => {
     const { cdp } = app;
     await cdp.locate(block('next-early'));
     const declined = await cdp.evaluate(boxOf, block('next-declined'));
     const early = await cdp.evaluate(boxOf, block('next-early'));
     const inside = await cdp.evaluate(boxOf, block('next-inside'));
     const day = await cdp.evaluate(boxOf, `[data-day]:has(${block('next-declined')})`);
-    // A week's column has no room for a second title: a line, no head.
-    expect(declined.kind).toBe('stripe');
+    // A week's column has no room for a second title, and the briefing
+    // runs where the fair starts: a thin block without words, no head.
+    expect(declined.kind).toBe('sliver');
     expect(await cdp.evaluate(($, selector) => $.has(selector), head('next-declined'))).toBe(false);
-    expect(declined.right - declined.left).toBeLessThanOrEqual(6);
+    expect(await cdp.evaluate(($, selector) => $.text(selector), block('next-declined'))).toBe('');
+    expect(declined.right - declined.left).toBeGreaterThanOrEqual(8);
+    expect(declined.right - declined.left).toBeLessThanOrEqual(12);
     expect(day.right - declined.right).toBeLessThanOrEqual(4);
     // The two it runs beside are blocks with the rest of the width.
     for (const attended of [early, inside]) {
@@ -437,6 +444,37 @@ describe('a crowded day', () => {
       expect(attended.right).toBeLessThanOrEqual(declined.left);
       expect(declined.left - attended.right).toBeLessThanOrEqual(4);
     }
+  });
+
+  it('lays a declined event that starts first under the event the user attends', async () => {
+    const { cdp } = app;
+    await cdp.locate(block('next-skipped'));
+    const declined = await cdp.evaluate(boxOf, block('next-skipped'));
+    const attended = await cdp.evaluate(boxOf, block('next-notes'));
+    const day = await cdp.evaluate(boxOf, `[data-day]:has(${block('next-skipped')})`);
+    // It keeps the day's width and writes its title in its first half hour.
+    expect(declined.kind).toBe('block');
+    expect(declined.left - day.left).toBeLessThanOrEqual(2);
+    expect(day.right - declined.right).toBeLessThanOrEqual(4);
+    expect(await cdp.evaluate(($, selector) => $.text(selector), block('next-skipped'))).toContain(
+      'Skipped retro',
+    );
+    // The other starts below the title and stops short of the right edge.
+    expect(attended.kind).toBe('block');
+    expect(attended.top).toBeGreaterThan(declined.top + 20);
+    expect(declined.right - attended.right).toBeGreaterThanOrEqual(8);
+    expect(declined.right - attended.right).toBeLessThanOrEqual(14);
+    const eventAt = ($: PageKit, x: number, y: number) =>
+      document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-testid^="timed-event-"]')
+        ?.dataset.testid ?? '';
+    const middle = (attended.top + attended.bottom) / 2;
+    // Where they meet the attended one is on top; the declined one shows beside it.
+    expect(await cdp.evaluate(eventAt, (attended.left + attended.right) / 2, middle)).toBe(
+      'timed-event-next-notes',
+    );
+    expect(await cdp.evaluate(eventAt, declined.right - 4, middle)).toBe(
+      'timed-event-next-skipped',
+    );
   });
 
   it('keeps a head over the line of a long event that starts while it runs', async () => {
