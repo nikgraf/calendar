@@ -1960,14 +1960,7 @@
     616,
     617
   ],
-  "running": {
-    "085": {
-      "files": [
-        "apps/ios/app/(tabs)/tasks.tsx"
-      ],
-      "since": "2026-12-30T08:51:04.667Z"
-    }
-  },
+  "running": {},
   "stalled": [],
   "waiting": []
 }
