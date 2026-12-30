@@ -405,16 +405,16 @@
     },
     "apps/desktop/renderer/calendar/BirthdayDetail.tsx": {
       "commits": [
-        "2666be8188dfde0c154e4fe28f53338d9cbf2b7d",
-        "76e11c633e95d7624f8863bb1a7de9c3c2a54d98"
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "f87737fc15f9ee035b8cae7bfe0c8ae32c815443"
       ],
-      "date": "2026-12-27",
-      "job": "020",
+      "date": "2026-12-30",
+      "job": "076",
       "notes": [
         "Leave the birthday dialog open past midnight: its countdown (\"In 3 days\") stays at yesterday's number until it is opened again. The fix is to hand it the app's current day, one prop."
       ],
-      "pr": 560,
-      "report": "reports/020.md",
+      "pr": 612,
+      "report": "reports/076.md",
       "verdict": "rare bug"
     },
     "apps/desktop/renderer/calendar/panel/TaskInbox.tsx": {
@@ -1594,6 +1594,39 @@
       ],
       "report": "reports/075.md",
       "verdict": "rare bug"
+    },
+    "apps/desktop/renderer/calendar/InviteeCombobox.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "f87737fc15f9ee035b8cae7bfe0c8ae32c815443"
+      ],
+      "date": "2026-12-30",
+      "job": "076",
+      "pr": 612,
+      "report": "reports/076.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/TimedTaskBlock.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "f87737fc15f9ee035b8cae7bfe0c8ae32c815443"
+      ],
+      "date": "2026-12-30",
+      "job": "076",
+      "pr": 612,
+      "report": "reports/076.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/usePinnedLane.ts": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "f87737fc15f9ee035b8cae7bfe0c8ae32c815443"
+      ],
+      "date": "2026-12-30",
+      "job": "076",
+      "pr": 612,
+      "report": "reports/076.md",
+      "verdict": "correct"
     }
   },
   "last": 76,
@@ -1644,7 +1677,8 @@
     598,
     604,
     605,
-    610
+    610,
+    612
   ],
   "running": {
     "076": {

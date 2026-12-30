@@ -1,6 +1,6 @@
 # Hook checks
 
-**156 of 192 files with React state are checked at their current version.** Updated 2026-12-30 03:05 UTC.
+**160 of 192 files with React state are checked at their current version.** Updated 2026-12-30 03:06 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#612](https://github.com/nikgraf/calendar/pull/612) Sliding off a to-do's checkbox opens no new event, and a held Delete keeps the guests (draft)
 - [#610](https://github.com/nikgraf/calendar/pull/610) A failed Google sign-in no longer shows on the iPhone's Apple Calendar step (draft)
 - [#604](https://github.com/nikgraf/calendar/pull/604) A double tap on Download no longer fetches a model over mobile data
 
@@ -52,7 +53,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `BirthdayReminderList.tsx`: Logging out or restarting the Mac while a time is half typed probably stops the logout once (from reading, not run). Nothing is lost. The fix is to save each typed time in the main process instead of holding the window. ([report](reports/017.md))
 - `EditorPanel.tsx`: With a model server chosen that does not respond and no model of the Mac's own, press ⌘N and type to the Assistant within about four seconds of starting the app: when the check gives up, the editor jumps to Form in the middle of the sentence. What was typed is still under the Assistant tab, and closing asks first; keys pressed after the jump are lost. The fix is one condition: stay on the Assistant, which says why it cannot answer, when its field holds words. The field turns off either way. ([report](reports/072.md))
 - `AgentsSection.tsx`: Change an agent's access when the app cannot save it (a full disk, say): the message shows, but the menu keeps the new choice until the access editor is opened again, so it can show less access than the agent has. The fix is to take the edit back when its save fails, a few lines. ([report](reports/021.md))
-- `BirthdayDetail.tsx`: Leave the birthday dialog open past midnight: its countdown ("In 3 days") stays at yesterday's number until it is opened again. The fix is to hand it the app's current day, one prop. ([report](reports/020.md))
+- `BirthdayDetail.tsx`: Leave the birthday dialog open past midnight: its countdown ("In 3 days") stays at yesterday's number until it is opened again. The fix is to hand it the app's current day, one prop. ([report](reports/076.md))
 - `TaskInbox.tsx`: Turning the mouse wheel in the middle of a task drag, or a sync that moves the rows just then, leaves the drop line where it was. The task then lands under the pointer, not at the line, until the pointer moves again. The fix is to draw the line again when the list scrolls or changes. ([report](reports/022.md))
 - `TaskInbox.tsx`: A double click on a task's checkbox can also complete the next task, which moves up under the pointer. Read from the code, not tried. The fix is to ignore a second click just after the rows moved. ([report](reports/022.md))
 - `assistantModel.ts`: A model server wakes up in the few seconds while the app is still checking it, and you ask it something in that time. It answers, but then the older check gives up, and the app says for up to 30 seconds that the server cannot be reached. Nothing you wrote is lost, and the next check puts it right. The fix is to drop a check's result when a newer one has already come in (createServerWatch, shared with the iPhone). ([report](reports/023.md))
@@ -119,7 +120,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `LessonBanner.tsx`: In the Create lesson, after the phrases model's download failed and with the speech model never asked for, a double tap on Try Again can also press Download Speech Model, which comes up partly in the same place: 712 MB are then fetched, over Wi-Fi only. Turning the speech model off in Settings › Dictation stops it. The fix is to ignore a tap in that button's first half second, as #604 does for mobile data. ([report](reports/067.md))
 - `calendarNavigation.ts`: iPhone, week view, on another week than today's: swipe and press Today within about 0.2 s, while the swipe still settles. The calendar can go back to the week swiped to, and "+" then starts on a day that is not on screen. Pressing Today again helps. The fix is to keep the focused day and the week's first day in one state, and to drop a swipe's late page change, as noted for DayTimeline.tsx. ([report](reports/075.md))
 
-## Checked (156)
+## Checked (160)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -231,6 +232,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/CalendarPage.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/ios/src/ui/settings/DictationPage.tsx` | checked by its PR | | | [#601](https://github.com/nikgraf/calendar/pull/601) |
 | `apps/desktop/renderer/calendar/assistant/AssistantGuide.tsx` | [nothing to model](reports/048.md) | 2026-12-28 | `64f034b4` | [#584](https://github.com/nikgraf/calendar/pull/584) |
+| `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | [fixed](reports/076.md) | 2026-12-30 | `f87737fc` | [#612](https://github.com/nikgraf/calendar/pull/612) |
 | `apps/ios/src/ui/EventDetailSheet.tsx` | checked by its PR | | | [#598](https://github.com/nikgraf/calendar/pull/598) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
@@ -243,7 +245,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/settings/TimeZonePickerSheet.tsx` | [correct](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/TimeZonesPage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
 | `apps/ios/src/ui/settings/UnsyncedPage.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
+| `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | [rare bug](reports/076.md) | 2026-12-30 | `f87737fc` | [#612](https://github.com/nikgraf/calendar/pull/612) |
 | `apps/desktop/renderer/calendar/sidebar/SyncFooter.tsx` | checked by its PR | | | [#576](https://github.com/nikgraf/calendar/pull/576) |
+| `apps/desktop/renderer/calendar/TimedTaskBlock.tsx` | [fixed](reports/076.md) | 2026-12-30 | `f87737fc` | [#612](https://github.com/nikgraf/calendar/pull/612) |
+| `apps/desktop/renderer/calendar/usePinnedLane.ts` | [correct](reports/076.md) | 2026-12-30 | `f87737fc` | [#612](https://github.com/nikgraf/calendar/pull/612) |
 | `apps/desktop/renderer/EventNotificationsSection.tsx` | [fixed](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/LocationsSection.tsx` | [rare bug](reports/066.md) | 2026-12-29 | `950ce455` | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/desktop/renderer/notificationRefusal.ts` | checked by its PR | | | [#605](https://github.com/nikgraf/calendar/pull/605) |
@@ -280,11 +285,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (36), riskiest first
+## Still to check (32), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/calendar/InviteeCombobox.tsx` | 8 |  |
 | `apps/desktop/renderer/ui/Copyable.tsx` | 8 |  |
 | `apps/desktop/renderer/ui/useFlash.ts` | 8 |  |
 | `apps/ios/app/_layout.tsx` | 8 |  |
@@ -297,9 +301,6 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/assistant/SwitchCapsule.tsx` | 5 |  |
 | `apps/ios/src/ui/assistant/useKeyboardInset.ts` | 5 |  |
 | `apps/ios/src/ui/GroupedList.tsx` | 5 |  |
-| `apps/desktop/renderer/calendar/BirthdayDetail.tsx` | 4 | changed since 2026-12-27 |
-| `apps/desktop/renderer/calendar/TimedTaskBlock.tsx` | 4 |  |
-| `apps/desktop/renderer/calendar/usePinnedLane.ts` | 4 |  |
 | `apps/ios/app/editor.tsx` | 4 |  |
 | `apps/ios/src/ui/BirthdayDetail.tsx` | 4 |  |
 | `apps/ios/src/ui/FlashView.tsx` | 4 |  |
