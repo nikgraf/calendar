@@ -1,6 +1,6 @@
 # Hook checks
 
-**177 of 192 files with React state are checked at their current version.** Updated 2026-12-30 06:04 UTC.
+**180 of 192 files with React state are checked at their current version.** Updated 2026-12-30 06:20 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#614](https://github.com/nikgraf/calendar/pull/614) A second settings code pasted on the iPhone is the one that is read (draft)
 - [#613](https://github.com/nikgraf/calendar/pull/613) Times the Assistant gives an all-day event are highlighted in the Mac's form (draft)
 - [#612](https://github.com/nikgraf/calendar/pull/612) Sliding off a to-do's checkbox opens no new event, and a held Delete keeps the guests (draft)
 - [#610](https://github.com/nikgraf/calendar/pull/610) A failed Google sign-in no longer shows on the iPhone's Apple Calendar step (draft)
@@ -123,8 +124,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `Copyable.tsx`: Press Copy again while it says Copied, and the word goes away two seconds after the first press; if the text changes meanwhile, Copied stands over a text that was not copied. Nothing is lost. The fix is one timer that starts over, and a Copied that remembers its text. ([report](reports/077.md))
 - `GroupedList.tsx`: Open the app offline with no kept copy of the account's photo: the account button shows the initial until the app is started again, also once online. Nothing else is affected. The fix is to try the photo again when the app comes back to the front. ([report](reports/080.md))
 - `BirthdayDetail.tsx`: Leave a birthday's sheet open past midnight: its countdown ("In 3 days") can stay at yesterday's number until it is opened again. The fix is one line, the app's current day (`useToday`), as on the Mac. ([report](reports/080.md))
+- `CodeScanner.tsx`: With the camera on, paste a settings code and cancel or fail its import, then hold the same code before the camera: nothing happens, and there is no button to start over until the page is left and opened again. Pasting it again works. The fix is to stop the camera when a code from elsewhere is read, so Scan is a fresh start. ([report](reports/081.md))
+- `SettingsCodePanel.tsx`: If the iPhone cannot read its own settings, the page says "Reading these settings…" with no error and no way to try again. From reading the code; the Mac's card does the same. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts) and show it with Try again. ([report](reports/081.md))
 
-## Checked (177)
+## Checked (180)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -243,9 +246,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/assistant/MicHalo.tsx` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/CaptureBanner.tsx` | [correct](reports/080.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/EventDetailSheet.tsx` | checked by its PR | | | [#598](https://github.com/nikgraf/calendar/pull/598) |
+| `apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx` | [rare bug](reports/081.md) | 2026-12-30 | `0694612b` | [#614](https://github.com/nikgraf/calendar/pull/614) |
 | `apps/ios/src/ui/Toast.tsx` | checked by its PR | | | [#545](https://github.com/nikgraf/calendar/pull/545) |
 | `apps/desktop/renderer/ai/assistantSessions.ts` | [correct](reports/023.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/desktop/renderer/Dialog.tsx` | checked by its PR | | | [#596](https://github.com/nikgraf/calendar/pull/596) |
+| `apps/ios/src/ui/settingsCode/CodeScanner.tsx` | [rare bug](reports/081.md) | 2026-12-30 | `0694612b` | [#614](https://github.com/nikgraf/calendar/pull/614) |
 | `apps/desktop/renderer/calendar/TaskDoneToggle.tsx` | [fixed](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/ios/src/ui/settings/NewCalendarRow.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/calendar/gridAnchor.ts` | [correct](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
@@ -293,6 +298,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/src/ui/assistant/QuestionCard.tsx` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/LocationSheet.tsx` | [correct](reports/051.md) | 2026-12-28 | `ea258a40` | [#586](https://github.com/nikgraf/calendar/pull/586) |
 | `apps/ios/src/ui/settings/BirthdaysPage.tsx` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
+| `apps/ios/src/ui/settingsCode/CodePasteField.tsx` | [fixed](reports/081.md) | 2026-12-30 | `0694612b` | [#614](https://github.com/nikgraf/calendar/pull/614) |
 | `packages/app-state/src/editorUnsaved.ts` | [rare bug](reports/039.md) | 2026-12-28 | `e472b718` | [#577](https://github.com/nikgraf/calendar/pull/577) |
 | `apps/desktop/renderer/CalendarColorButton.tsx` | [fixed](reports/044.md) | 2026-12-28 | `3a6f0f4e` | [#581](https://github.com/nikgraf/calendar/pull/581) |
 | `apps/desktop/renderer/onboarding/LessonBanner.tsx` | [correct](reports/060.md) | 2026-12-29 | `8fee748d` |  |
@@ -306,17 +312,14 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (15), riskiest first
+## Still to check (12), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx` | 8 |  |
 | `apps/ios/src/ui/setup/SetupContext.tsx` | 8 | changed since 2026-12-28 |
-| `apps/ios/src/ui/settingsCode/CodeScanner.tsx` | 7 |  |
 | `apps/desktop/renderer/calendar/sidebar/CalendarList.tsx` | 6 |  |
 | `apps/ios/src/ui/invitation/invitationRequests.ts` | 4 |  |
 | `apps/desktop/renderer/calendar/sidebar/UpdateCard.tsx` | 3 |  |
-| `apps/ios/src/ui/settingsCode/CodePasteField.tsx` | 2 |  |
 | `apps/desktop/renderer/calendar/sidebar/GettingStartedCard.tsx` | 1 |  |
 | `apps/desktop/renderer/calendar/sidebar/MiniMonth.tsx` | 1 |  |
 | `apps/ios/app/(tabs)/tasks.tsx` | 1 |  |

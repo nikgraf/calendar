@@ -1793,6 +1793,45 @@
       "job": "080",
       "report": "reports/080.md",
       "verdict": "correct"
+    },
+    "apps/ios/src/ui/settingsCode/CodePasteField.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "0694612b0a416d15862d5d78eb597a18fa25fe50"
+      ],
+      "date": "2026-12-30",
+      "job": "081",
+      "pr": 614,
+      "report": "reports/081.md",
+      "verdict": "fixed"
+    },
+    "apps/ios/src/ui/settingsCode/CodeScanner.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "0694612b0a416d15862d5d78eb597a18fa25fe50"
+      ],
+      "date": "2026-12-30",
+      "job": "081",
+      "notes": [
+        "With the camera on, paste a settings code and cancel or fail its import, then hold the same code before the camera: nothing happens, and there is no button to start over until the page is left and opened again. Pasting it again works. The fix is to stop the camera when a code from elsewhere is read, so Scan is a fresh start."
+      ],
+      "pr": 614,
+      "report": "reports/081.md",
+      "verdict": "rare bug"
+    },
+    "apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx": {
+      "commits": [
+        "fe32306be663f12a6f767c4a938241eeec7d336f",
+        "0694612b0a416d15862d5d78eb597a18fa25fe50"
+      ],
+      "date": "2026-12-30",
+      "job": "081",
+      "notes": [
+        "If the iPhone cannot read its own settings, the page says \"Reading these settings…\" with no error and no way to try again. From reading the code; the Mac's card does the same. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts) and show it with Try again."
+      ],
+      "pr": 614,
+      "report": "reports/081.md",
+      "verdict": "rare bug"
     }
   },
   "last": 81,
@@ -1845,7 +1884,8 @@
     605,
     610,
     612,
-    613
+    613,
+    614
   ],
   "running": {
     "081": {
