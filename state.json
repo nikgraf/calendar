@@ -1832,7 +1832,7 @@
       "verdict": "rare bug"
     }
   },
-  "last": 83,
+  "last": 84,
   "prs": [
     522,
     531,
@@ -1894,6 +1894,12 @@
         "apps/desktop/renderer/calendar/sidebar/MiniMonth.tsx"
       ],
       "since": "2026-12-30T07:51:06.724Z"
+    },
+    "084": {
+      "files": [
+        "apps/ios/src/ui/invitation/invitationRequests.ts"
+      ],
+      "since": "2026-12-30T07:51:20.372Z"
     }
   },
   "stalled": [],
