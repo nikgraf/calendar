@@ -480,6 +480,10 @@ These choices still shape Maytide. For how they work, see the
   Today can leave the first day where it is, so the strip listens to the count
   of jumps, not only to its first day. Rejected: only resetting the position,
   which the next momentum event undoes. Open: only simulated swipes were tried.
+- **Going somewhere brings the Mac's small month back** (2026-12-30, #616).
+  Today, the arrows or a day gone to end browsing it, also within the month
+  the calendar is in; it goes by the count of jumps, like the strip. Rejected:
+  going back on every move, which takes the month away during a swipe.
 - **Screen sharing** (2026-11-13, #314, #317, #318). Hiding details is opt-in.
   A temporary pause ends on wake or restart so it can't silently carry into
   the next meeting.
