@@ -18,8 +18,10 @@ directly to Google and Apple. There is no Maytide backend. Start with the
 Use the [ship-pr skill](.agents/skills/ship-pr/SKILL.md) for every PR. Use one
 `todo/<slug>` branch per task from `origin/main`; a T3 Code thread keeps the
 branch it came with. Check every new or changed hook with the
-[verify-hook skill](.agents/skills/verify-hook/SKILL.md), run the review rounds
-(Claude Opus, then Codex), include screenshots and wait for green CI. Nik merges.
+[verify-hook skill](.agents/skills/verify-hook/SKILL.md). For changes where
+event order matters outside React, use the [verify-protocol pilot](.agents/skills/verify-protocol/SKILL.md)
+before review. Run the review rounds (Claude Opus, then Codex), include
+screenshots and wait for green CI. Nik merges.
 
 Remove shipped tasks from `todo.md`. In [decisions](docs/decisions.md), record
 what changed, why, rejected alternatives, open issues and the PR number in at
