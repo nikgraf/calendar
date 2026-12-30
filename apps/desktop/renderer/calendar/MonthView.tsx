@@ -28,9 +28,10 @@ import {
   taskRepeats,
   Temporal,
 } from '@calendar/core';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { ColorLookup } from './colors.ts';
 import { EnvelopeIcon } from '../ui/icons.tsx';
+import { isElement } from '../ui/domTargets.ts';
 import { DraftMonthChip } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
 import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
@@ -159,6 +160,15 @@ export function MonthView({
   const todayTasks = calendarTasks.overdue.concat(calendarTasks.undated);
   const overdueKeys = new Set(calendarTasks.overdue.map(calendarTaskKey));
   const birthdaysByDay = groupByDate(birthdays, (birthday) => birthday.date);
+
+  // Whether the press under way began on a chip or its checkbox: let go on
+  // the cell around it, it was given up and must not open the day.
+  const pressedChipRef = useRef(false);
+  const onCellPointerDown = (press: React.PointerEvent) => {
+    pressedChipRef.current =
+      isElement(press.target) &&
+      press.target.closest('button, [role="button"]') !== press.currentTarget;
+  };
 
   const chip = (item: CellItem) => {
     if (item.kind === 'draft') {
@@ -321,13 +331,19 @@ export function MonthView({
         data-day={iso}
         data-weekend={weekend ? 'true' : undefined}
         key={iso}
-        onClick={() => onSelectDay(date)}
+        onClick={(mouse) => {
+          // A click without a press (VoiceOver, a script) has no detail.
+          if (mouse.detail === 0 || !pressedChipRef.current) {
+            onSelectDay(date);
+          }
+        }}
         onKeyDown={(key) => {
           if (key.target === key.currentTarget && (key.key === 'Enter' || key.key === ' ')) {
             key.preventDefault();
             onSelectDay(date);
           }
         }}
+        onPointerDown={onCellPointerDown}
         role="button"
         tabIndex={0}
       >

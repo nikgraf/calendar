@@ -146,8 +146,16 @@ describe('Slot proposals in the create thread', () => {
     );
     expect(await cdp.evaluate(stepPosition)).toBe('2 of 2');
 
-    // A candidate block moves it too.
+    // A press that slides off a candidate is given up: no new event, no move.
     const early = await cdp.locate('[data-testid="slot-candidate"][data-draft-start="08:15"]');
+    await cdp.mouse('mousePressed', early.x, early.y);
+    await cdp.mouse('mouseMoved', early.x, early.y - 48);
+    await cdp.mouse('mouseReleased', early.x, early.y - 48);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(await cdp.evaluate(($) => $.has('[data-testid="discard-confirm"]'))).toBe(false);
+    expect(await cdp.evaluate(blockAt, '10:45')).toBe(true);
+
+    // A candidate block moves it too.
     await cdp.click(early.x, early.y);
     await cdp.waitUntil(blockAt, '08:15');
     expect(await cdp.evaluate(pressedChip)).toBe(2);

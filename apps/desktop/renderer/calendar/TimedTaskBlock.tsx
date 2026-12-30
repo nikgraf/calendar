@@ -104,7 +104,7 @@ export function TimedTaskBlock({
               drag.consumeSuppressedClick();
               onToggleTask(task);
             }}
-            onPointerDown={drag.onCheckPointerDown}
+            onPointerDown={drag.onStillPointerDown}
           />
         }
         lines={taskLines(clearPixels(box, pixelHeight, hourHeight, dragging !== null))}

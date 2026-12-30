@@ -225,6 +225,30 @@ describe('location picker and map', () => {
     await cdp.waitUntil(($, input: string) => !$.has(input), INPUT);
   });
 
+  it('leaves Return and Escape to an input method that is composing', async () => {
+    const { cdp } = app;
+    await openEvent('Lunch plan');
+    await cdp.evaluate(($, input: string) => $.el(input)!.focus(), INPUT);
+    await cdp.send('Input.imeSetComposition', { selectionEnd: 4, selectionStart: 4, text: 'blue' });
+    await cdp.waitUntil(($) => $.has('[role="option"][aria-selected="true"]'));
+    await cdp.pressEnter();
+    await cdp.pressEscape();
+    expect(await cdp.evaluate(($, input: string) => $.value(input), INPUT)).toBe('blue');
+    expect(await cdp.evaluate(($) => $.has('[role="option"]'))).toBe(true);
+    // Composed, Return picks the place.
+    await cdp.send('Input.insertText', { text: 'blue' });
+    await cdp.waitUntil(($) => $.has('[role="option"][aria-selected="true"]'));
+    await cdp.pressEnter();
+    await cdp.waitUntil(
+      ($, input: string, label: string) => $.value(input) === label,
+      INPUT,
+      PICKED_LABEL,
+    );
+    await cdp.clickButtonWithText('Cancel');
+    await cdp.answerDiscard(true);
+    await cdp.waitUntil(($, input: string) => !$.has(input), INPUT);
+  });
+
   it('maps stored coordinates on open and hides the map for a meeting link', async () => {
     const { cdp } = app;
     // The fixture cannot resolve this text: the map proves the stored

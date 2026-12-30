@@ -506,11 +506,11 @@ These choices still shape Maytide. For how they work, see the
 - **A held Delete and a composed word leave the guests alone** (2026-12-30,
   #612). On the Mac a Delete held to clear the Invitees field went on to the
   guests, and the Return that takes a Japanese word invited the highlighted
-  one. Only a new press removes a guest now. A press on a timed to-do's
-  checkbox that is let go beside it opens no new event either. Rejected:
+  one, or picked a place in Location. Only a new press removes a guest now. A
+  press let go beside a timed to-do's checkbox, a draft or an offered slot
+  opens no new event, and one that slides off a month chip no day. Rejected:
   holding the pointer on the checkbox, which ticks wherever it is let go.
-  Open: the iPhone's keyboard does not say a key is held, and the Location
-  field still takes that Return.
+  Open: the iPhone's keyboard does not say a key is held.
 - **A place filter is kept as typed, and compared on one line** (2026-12-27,
   #562). Whoever searches trims it; a line break in a saved place reads as a
   space, in the search and where it decides whether a place is already a
