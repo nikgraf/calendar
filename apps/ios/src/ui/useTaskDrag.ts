@@ -19,7 +19,7 @@ import {
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { HOUR_HEIGHT } from './timelineLayout.ts';
+import { HOLD_DRIFT_PX, HOUR_HEIGHT } from './timelineLayout.ts';
 import type { EdgeScroll } from './useEdgeScroll.ts';
 
 /** Where a task drag started: its chip in the all-day lane, or its block in the grid. */
@@ -64,7 +64,8 @@ const TIMED_TARGET = 2;
  * finger, while indicators in the lane and the grid show where a release
  * would land. The drop is judged on the UI thread from shared geometry
  * (`dropTargetAt`), and committed on the JS thread through the same rules
- * as desktop (`dropTaskChanges`). Held near the grid's top or bottom edge,
+ * as desktop (`dropTaskChanges`): on a day on screen, and nowhere while the
+ * finger is where it was held. Held near the grid's top or bottom edge,
  * the drag scrolls the grid (`useEdgeScroll`) and re-judges its drop as the
  * grid moves under the finger.
  */
@@ -87,6 +88,12 @@ export const useTaskDrag = (layout: TaskDragLayout) => {
   const active = useSharedValue(false);
   const lastX = useSharedValue(0);
   const lastY = useSharedValue(0);
+  // Where the finger was as the hold completed, whether over the grid, and
+  // where the grid's midnight was then.
+  const heldX = useSharedValue(0);
+  const heldY = useSharedValue(0);
+  const heldInGrid = useSharedValue(false);
+  const heldMidnight = useSharedValue(0);
   const {
     buffer,
     columnWidth,
@@ -103,16 +110,55 @@ export const useTaskDrag = (layout: TaskDragLayout) => {
   } = layout;
   const dayCount = strip.length;
 
+  const visibleWidth = (dayCount - 2 * buffer) * columnWidth;
+
+  /** The grid's top edge in the container, and where its midnight is, scrolled above it. */
+  const gridPlace = () => {
+    'worklet';
+    const top = laneTop.value + laneHeight;
+    return { midnight: top - scrollY.value, top };
+  };
+  /**
+   * Whether the finger is by the place it was held. A place in the grid
+   * goes with it as it scrolls; one in the lane stays. Once the grid has
+   * scrolled, what lies across their edge is another place.
+   */
+  const byHeldPlace = (windowX: number, windowY: number): boolean => {
+    'worklet';
+    const { midnight, top } = gridPlace();
+    const inGrid = windowY - containerY.value >= top;
+    const scrolled = midnight - heldMidnight.value;
+    if (scrolled !== 0 && inGrid !== heldInGrid.value) {
+      return false;
+    }
+    const moved = inGrid ? scrolled : 0;
+    return Math.hypot(windowX - heldX.value, windowY - heldY.value - moved) < HOLD_DRIFT_PX;
+  };
+
+  /**
+   * Where a release would land. None by the place it was held: a hold let
+   * go there asked for nothing, and the finger is seldom on the task's own
+   * time. Over the hour gutter or the right edge it is the nearest day on
+   * screen, a point inside it: the next column is off screen, where the
+   * task would be out of sight.
+   */
   const targetAt = (windowX: number, windowY: number): DropTarget | null => {
     'worklet';
-    const laneBottom = laneTop.value + laneHeight;
-    return dropTargetAt(windowX - containerX.value, windowY - containerY.value, {
+    if (byHeldPlace(windowX, windowY)) {
+      return null;
+    }
+    const x = Math.min(
+      Math.max(windowX - containerX.value, gutterWidth + 1),
+      gutterWidth + visibleWidth - 1,
+    );
+    const { midnight, top } = gridPlace();
+    return dropTargetAt(x, windowY - containerY.value, {
       columnWidth,
       dayCount,
-      grid: { bottom: containerHeight.value, top: laneBottom },
-      gridContentTop: laneBottom - scrollY.value,
+      grid: { bottom: containerHeight.value, top },
+      gridContentTop: midnight,
       hourHeight: HOUR_HEIGHT,
-      lane: { bottom: laneBottom, top: laneTop.value },
+      lane: { bottom: top, top: laneTop.value },
       stripLeft: gutterWidth - buffer * columnWidth + stripOffset.value,
     });
   };
@@ -146,6 +192,11 @@ export const useTaskDrag = (layout: TaskDragLayout) => {
   const lift = (windowX: number, windowY: number) => {
     'worklet';
     active.value = true;
+    heldX.value = windowX;
+    heldY.value = windowY;
+    const { midnight, top } = gridPlace();
+    heldInGrid.value = windowY - containerY.value >= top;
+    heldMidnight.value = midnight;
     ghostOpacity.value = withTiming(1, { duration: 120 });
     edge.begin();
     edge.follow(windowY);

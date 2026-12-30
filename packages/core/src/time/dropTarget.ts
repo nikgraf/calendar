@@ -48,7 +48,8 @@ const LAST_SLOT_MINUTE = DAY_MINUTES - DRAG_SNAP_MINUTES;
 /**
  * Maps a pointer position to a drop target: the day column under x (clamped
  * to the strip; its off-screen buffer columns are real days, reachable the
- * way a block dragged past the edge reaches them) and, in the grid, the
+ * way a block dragged past the edge reaches them; the iPhone's task drag
+ * keeps x over the days on screen) and, in the grid, the
  * minute under y snapped to the drag step. Outside both the lane and the
  * grid viewport there is no target. A worklet: iOS calls it from the
  * gesture's UI-thread callbacks.

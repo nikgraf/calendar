@@ -428,6 +428,13 @@ These choices still shape Maytide. For how they work, see the
   draw a multi-day event. On iOS a hold starts over other chips too. On Mac a
   chip keeps its press, so the lane leaves a strip free under the last one.
   Open: dragging a stored all-day event, a to-do draft or a draft out of focus.
+- **A task drag on iOS stays on the days on screen** (2026-12-30, #619). Past
+  the hours or the right edge it lands on the nearest visible day, like an
+  event; it used to land on the day off screen. A hold let go by the place it
+  began, which scrolls with the grid, changes nothing; it used to count as a
+  drop at the finger. Rejected: no drop beside the days, and taking any scroll
+  for a move. Open: a second finger tapping another task hides the drag's ghost
+  and stops its edge scroll. On Mac a task can still land off screen.
 - **A press given up on Mac changes and opens nothing** (2026-12-24, #527).
   Escape takes the click that follows, moved or not, on an event and on a free
   slot. Turning the page ends a block's drag, since its drop counts days from
