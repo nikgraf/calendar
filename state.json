@@ -1848,19 +1848,6 @@
     613
   ],
   "running": {
-    "080": {
-      "files": [
-        "apps/ios/src/ui/CaptureBanner.tsx",
-        "apps/ios/src/ui/GroupedList.tsx",
-        "apps/ios/src/ui/BirthdayDetail.tsx",
-        "apps/ios/src/ui/FlashView.tsx",
-        "apps/ios/src/ui/InviteeField.tsx",
-        "apps/ios/src/ui/LoadingOrb.tsx",
-        "apps/ios/src/ui/searchHandoff.ts",
-        "apps/ios/src/ui/StartupFailure.tsx"
-      ],
-      "since": "2026-12-30T05:51:10.356Z"
-    },
     "081": {
       "files": [
         "apps/ios/src/ui/settingsCode/SettingsCodePanel.tsx",
