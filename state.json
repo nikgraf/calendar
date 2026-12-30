@@ -1672,7 +1672,7 @@
       "verdict": "correct"
     }
   },
-  "last": 78,
+  "last": 79,
   "prs": [
     522,
     531,
@@ -1731,6 +1731,16 @@
         "apps/desktop/renderer/ui/useFlash.ts"
       ],
       "since": "2026-12-30T03:51:01.625Z"
+    },
+    "079": {
+      "files": [
+        "apps/ios/src/ui/assistant/MicHalo.tsx",
+        "apps/ios/src/ui/assistant/SwitchCapsule.tsx",
+        "apps/ios/src/ui/assistant/useKeyboardInset.ts",
+        "apps/ios/src/ui/assistant/QuestionCard.tsx",
+        "apps/ios/src/ui/assistant/PlaceMap.tsx"
+      ],
+      "since": "2026-12-30T04:51:05.005Z"
     }
   },
   "stalled": [],
