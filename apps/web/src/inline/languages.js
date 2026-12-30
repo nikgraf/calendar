@@ -81,7 +81,9 @@
     if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
       // Selecting a language focuses Back. Don't also activate it with this Enter.
       event.preventDefault();
-      list.querySelector('li:not([hidden]) button')?.click();
+      if (search.value.trim()) {
+        list.querySelector('li:not([hidden]) button')?.click();
+      }
     }
   });
   search.closest('label').hidden = false;

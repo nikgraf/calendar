@@ -78,6 +78,15 @@ function setup() {
 }
 
 describe('Assistant language search', () => {
+  it('keeps the list open when Enter is pressed without a search term', () => {
+    const { enter, filter, info } = setup();
+    enter();
+    expect(info.hidden).toBe(true);
+    filter('   ');
+    enter();
+    expect(info.hidden).toBe(true);
+  });
+
   it('matches local names and accents and selects a result only after composition', () => {
     const { back, enter, filter, first, index, info, other, sample, search } = setup();
     expect(filter('bokmal')).toEqual(['Norwegian Bokmål']);
