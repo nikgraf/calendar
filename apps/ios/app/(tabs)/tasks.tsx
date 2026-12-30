@@ -30,6 +30,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AccountButton } from '../../src/ui/AccountButton.tsx';
 import { AddButton } from '../../src/ui/AddButton.tsx';
 import { useEditorHost } from '../../src/ui/EditorHost.tsx';
+import { createSecondTap } from '../../src/ui/secondTap.ts';
 import { TaskCheck } from '../../src/ui/TaskCheck.tsx';
 import { taskListChips, taskListKey } from '../../src/ui/taskListChips.ts';
 import { type ThemeColors, useStyles } from '../../src/ui/theme.ts';
@@ -72,6 +73,7 @@ function TasksBody({ timeZone }: { timeZone: string }) {
   const { completeTask, reorderTask } = useGuardedMutations();
   const [listFilter, setListFilter] = useState<string | null>(null);
   const { active, chips } = taskListChips(taskLists, listFilter);
+  const [secondTap] = useState(createSecondTap);
 
   const keep = (task: TaskRecord) =>
     active === null || taskListKey(task.accountId, task.listId) === active;
@@ -137,7 +139,12 @@ function TasksBody({ timeZone }: { timeZone: string }) {
           accessibilityLabel={done ? `Reopen ${task.title}` : `Complete ${task.title}`}
           accessibilityRole="button"
           disabled={readOnly}
-          onPress={() => toggle(task)}
+          onPress={(event) => {
+            if (!secondTap.isSecond(event)) {
+              secondTap.acted(event);
+              toggle(task);
+            }
+          }}
           style={styles.check}
         >
           {({ pressed }) => (
@@ -160,7 +167,11 @@ function TasksBody({ timeZone }: { timeZone: string }) {
               action.run();
             }
           }}
-          onPress={() => host.openTask(task)}
+          onPress={(event) => {
+            if (!secondTap.isSecond(event)) {
+              host.openTask(task);
+            }
+          }}
           style={styles.rowBody}
         >
           <Text numberOfLines={1} style={[styles.rowTitle, done && styles.rowDone]}>
@@ -188,9 +199,12 @@ function TasksBody({ timeZone }: { timeZone: string }) {
         renderLeftActions={(_progress, _translation, swipeable) => (
           <SwipePressable
             accessibilityRole="button"
-            onPress={() => {
+            onPress={(event) => {
               swipeable.close();
-              action.run();
+              if (!secondTap.isSecond(event)) {
+                secondTap.acted(event);
+                action.run();
+              }
             }}
             style={styles.swipeAction}
             testID={`task-${action.name}-${task.id}`}
