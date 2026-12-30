@@ -17,6 +17,7 @@ import { type RefObject, useCallback, useState, useSyncExternalStore } from 'rea
 import { EnvelopeIcon, RepeatIcon, VideoIcon } from '../ui/icons.tsx';
 import {
   blockLeft,
+  blockWidth,
   clearPixels,
   headHold,
   headIsHeld,
@@ -531,8 +532,7 @@ export function TimedEventBlock({
         // Out of sight, not unmounted: it holds the pointer.
         opacity: resized.gone ? 0 : undefined,
         top: `${(topMinutes / dayMinutes) * 100}%`,
-        // A rail keeps a narrower gap to its neighbour than a block does.
-        width: `calc(${box.width * 100}% - ${rail ? 2 : 3}px)`,
+        width: blockWidth(box.width, rail),
         // A block lies in its layer, so a rail's head can lie between two
         // of them. A rail's line has no place of its own: its head's
         // counts in the column, not inside the line, and every head and

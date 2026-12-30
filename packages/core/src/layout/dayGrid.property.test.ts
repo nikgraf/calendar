@@ -98,7 +98,7 @@ it.prop(
         expect(entry.width * columnWidth).toBeGreaterThanOrEqual(48 - 1e-6);
         expect(entry.left * columnWidth).toBeGreaterThanOrEqual(68 - 1e-6);
       } else if (entry.kind === 'sliver') {
-        expect(entry.width * columnWidth).toBeLessThanOrEqual(12 + 1e-6);
+        // 12 points each, more where it spans the room of one that has ended.
         expect(entry.left).toBeGreaterThanOrEqual(0.6 - EPSILON);
       } else {
         // Under the others: to the right edge, with the time for a title

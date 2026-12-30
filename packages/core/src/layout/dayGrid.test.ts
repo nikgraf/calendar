@@ -753,6 +753,25 @@ describe('layoutDayColumn', () => {
       expect(phone.review?.left).toBeCloseTo(0.8);
     });
 
+    it('lets a sliver grow into the room a declined event beside it has left', () => {
+      const placed = layoutDayColumn(
+        [
+          at('workshop', '09:00', '12:00'),
+          declined('a', '09:00', '12:00'),
+          declined('b', '09:00', '10:00'),
+          declined('c', '09:00', '10:00'),
+          declined('d', '10:00', '12:00'),
+        ],
+        MAC_WEEK,
+      );
+      expect(points(placed, 'workshop', MAC_WEEK)).toEqual([0, 104]);
+      expect(points(placed, 'a', MAC_WEEK)).toEqual([104, 12]);
+      expect(points(placed, 'c', MAC_WEEK)).toEqual([128, 12]);
+      // Two of the three have ended: the fourth takes the room of both.
+      expect(byId(placed).d).toMatchObject({ kind: 'sliver' });
+      expect(points(placed, 'd', MAC_WEEK)).toEqual([116, 24]);
+    });
+
     it('keeps two declined events that run together slivers, though one starts first', () => {
       const placed = byId(
         layoutDayColumn(

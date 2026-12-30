@@ -289,7 +289,12 @@ export function DayColumn({
             secondaryZones={secondaryZones}
             timeZone={timeZone}
             top={box.top * 24 * HOUR_HEIGHT}
-            width={rail ? box.width * width - RAIL_GAP : (`${box.width * 100}%` as DimensionValue)}
+            // A point at least: many slivers can share a narrow column's room.
+            width={
+              rail
+                ? Math.max(box.width * width - RAIL_GAP, 1)
+                : (`${box.width * 100}%` as DimensionValue)
+            }
           />
         );
       })}
