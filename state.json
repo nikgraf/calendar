@@ -1906,49 +1906,59 @@
     },
     "apps/ios/src/ui/DayColumn.tsx": {
       "commits": [
-        "3ce99d14f3cf60eef6d1aef104d53f8dd16266b7"
+        "3ce99d14f3cf60eef6d1aef104d53f8dd16266b7",
+        "73812782e370e10ea53f572ab07930192986ce64"
       ],
       "date": "2026-12-30",
       "job": "087",
+      "pr": 619,
       "report": "reports/087.md",
       "verdict": "correct"
     },
     "apps/ios/src/ui/LocationField.tsx": {
       "commits": [
-        "3ce99d14f3cf60eef6d1aef104d53f8dd16266b7"
+        "3ce99d14f3cf60eef6d1aef104d53f8dd16266b7",
+        "73812782e370e10ea53f572ab07930192986ce64"
       ],
       "date": "2026-12-30",
       "job": "087",
+      "pr": 619,
       "report": "reports/087.md",
       "verdict": "nothing to model"
     },
     "apps/ios/src/ui/SearchFiltersSheet.tsx": {
       "commits": [
-        "3ce99d14f3cf60eef6d1aef104d53f8dd16266b7"
+        "3ce99d14f3cf60eef6d1aef104d53f8dd16266b7",
+        "73812782e370e10ea53f572ab07930192986ce64"
       ],
       "date": "2026-12-30",
       "job": "087",
+      "pr": 619,
       "report": "reports/087.md",
       "verdict": "correct"
     },
     "apps/ios/src/ui/useLaneDraft.ts": {
       "commits": [
-        "3ce99d14f3cf60eef6d1aef104d53f8dd16266b7"
+        "3ce99d14f3cf60eef6d1aef104d53f8dd16266b7",
+        "73812782e370e10ea53f572ab07930192986ce64"
       ],
       "date": "2026-12-30",
       "job": "087",
+      "pr": 619,
       "report": "reports/087.md",
       "verdict": "correct"
     },
     "apps/ios/src/ui/useTaskDrag.ts": {
       "commits": [
-        "3ce99d14f3cf60eef6d1aef104d53f8dd16266b7"
+        "3ce99d14f3cf60eef6d1aef104d53f8dd16266b7",
+        "73812782e370e10ea53f572ab07930192986ce64"
       ],
       "date": "2026-12-30",
       "job": "087",
       "notes": [
         "A second finger that taps another task during a drag hides the drag's ghost and stops the scrolling at the edge; the first drag still lands. The fix is for each pan to track whether the drag is its own, as useLaneDraft does."
       ],
+      "pr": 619,
       "report": "reports/087.md",
       "verdict": "fixed"
     }
@@ -2007,7 +2017,8 @@
     614,
     615,
     616,
-    617
+    617,
+    619
   ],
   "running": {
     "087": {

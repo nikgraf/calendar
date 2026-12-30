@@ -1,6 +1,6 @@
 # Hook checks
 
-**190 of 190 files with React state are checked at their current version.** Updated 2026-12-30 11:25 UTC.
+**190 of 190 files with React state are checked at their current version.** Updated 2026-12-30 11:29 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -10,6 +10,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 
 ## Pull requests waiting for you
 
+- [#619](https://github.com/nikgraf/calendar/pull/619) A task held on the iPhone and let go stays as it is, and lands only on days on screen (draft)
 - [#617](https://github.com/nikgraf/calendar/pull/617) A double tap in the task list counts once (draft)
 
 ## Rare bugs and open questions, your call
@@ -311,14 +312,14 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/ios/app/(tabs)/tasks.tsx` | [fixed](reports/085.md) | 2026-12-30 | `98951562` | [#617](https://github.com/nikgraf/calendar/pull/617) |
 | `apps/ios/src/ui/assistant/PlaceMap.tsx` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/BirthdayReminderRows.tsx` | checked by its PR | | | [#599](https://github.com/nikgraf/calendar/pull/599) |
-| `apps/ios/src/ui/DayColumn.tsx` | [correct](reports/087.md) | 2026-12-30 | `3ce99d14` |  |
+| `apps/ios/src/ui/DayColumn.tsx` | [correct](reports/087.md) | 2026-12-30 | `73812782` | [#619](https://github.com/nikgraf/calendar/pull/619) |
 | `apps/ios/src/ui/lesson/LessonBanner.tsx` | [rare bug](reports/067.md) | 2026-12-29 | `3d869da8` |  |
-| `apps/ios/src/ui/LocationField.tsx` | [nothing to model](reports/087.md) | 2026-12-30 | `3ce99d14` |  |
-| `apps/ios/src/ui/SearchFiltersSheet.tsx` | [correct](reports/087.md) | 2026-12-30 | `3ce99d14` |  |
+| `apps/ios/src/ui/LocationField.tsx` | [nothing to model](reports/087.md) | 2026-12-30 | `73812782` | [#619](https://github.com/nikgraf/calendar/pull/619) |
+| `apps/ios/src/ui/SearchFiltersSheet.tsx` | [correct](reports/087.md) | 2026-12-30 | `73812782` | [#619](https://github.com/nikgraf/calendar/pull/619) |
 | `apps/ios/src/ui/settings/MirrorsPage.tsx` | [rare bug](reports/026.md) | 2026-12-27 | `c12b7e90` |  |
 | `apps/ios/src/ui/settings/ReadCodePage.tsx` | [correct](reports/033.md) | 2026-12-28 | `9193e479` |  |
-| `apps/ios/src/ui/useLaneDraft.ts` | [correct](reports/087.md) | 2026-12-30 | `3ce99d14` |  |
-| `apps/ios/src/ui/useTaskDrag.ts` | [fixed](reports/087.md) | 2026-12-30 | `3ce99d14` |  |
+| `apps/ios/src/ui/useLaneDraft.ts` | [correct](reports/087.md) | 2026-12-30 | `73812782` | [#619](https://github.com/nikgraf/calendar/pull/619) |
+| `apps/ios/src/ui/useTaskDrag.ts` | [fixed](reports/087.md) | 2026-12-30 | `73812782` | [#619](https://github.com/nikgraf/calendar/pull/619) |
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
