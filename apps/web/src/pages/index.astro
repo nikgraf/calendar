@@ -3,6 +3,7 @@ import { HomePage } from '../components/Home.tsx';
 import betaScript from '../inline/beta.js?raw';
 import birthdayScript from '../inline/birthdays.js?raw';
 import heroScript from '../inline/hero.js?raw';
+import languageScript from '../inline/languages.js?raw';
 import Site from '../layouts/Site.astro';
 ---
 
@@ -14,4 +15,5 @@ import Site from '../layouts/Site.astro';
   <script is:inline set:html={betaScript}></script>
   <script is:inline set:html={heroScript}></script>
   <script is:inline set:html={birthdayScript}></script>
+  <script is:inline set:html={languageScript}></script>
 </Site>

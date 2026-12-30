@@ -912,11 +912,14 @@ These choices still shape Maytide. For how they work, see the
   choice of days added in #599. Let visitors pick any unused day up to
   eight weeks ahead for Mom. A native menu keeps the example usable without
   JavaScript and leaves contact search to the apps.
-- **Assistant languages on the homepage** (2026-12-29, #608). English and
-  German get first-class support because we fine-tune and test in both.
-  We expect other languages the model supports to work well for describing
-  events. A broader claim would include questions about dates and requests
-  for free time, which depend on English and German wording in the apps.
+- **Assistant languages** (2026-12-30, #608, #618). A short note beside
+  the demo replaces the separate section. English and German get first-class
+  support because we fine-tune and test in both. Visitors can look up any
+  of [Qwen3.5’s 201 languages and dialects](https://qwen.ai/blog?id=qwen3.5)
+  without scrolling past the list. We expect them to work well for event
+  descriptions. Schedule questions and finding a time still depend on
+  English or German wording. The 30 languages of the optional speech
+  models are already included. Apple decides what each device can dictate.
 - **maytide.app on Cloudflare** (2026-12-24, #533, #534). GitHub Actions
   builds the website and uploads static files,
   free at any traffic; Cloudflare gets no access to the repo, so PRs have no
