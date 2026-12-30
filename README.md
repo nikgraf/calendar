@@ -1,6 +1,6 @@
 # Hook checks
 
-**184 of 190 files with React state are checked at their current version.** Updated 2026-12-30 10:51 UTC.
+**185 of 190 files with React state are checked at their current version.** Updated 2026-12-30 11:08 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -18,6 +18,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `draftThread.ts`: With several drafts open, tell the Assistant to change one and press Save before it has answered: the draft is saved as it was, and the words are gone without a message. The fix is to answer in the field that the draft was already saved, so the words can be sent again. ([report](reports/003.md))
 - `draftThread.ts`: Have free slots offered in the Assistant view, then change the primary time zone: the slots keep their old clock times, and picking one can put the event over something else. The time is on show before Save. The fix is to let the slots go on a new zone, with a message of its own. ([report](reports/003.md))
 - `draftThread.ts`: Set a repeat or a place by hand in a new event, then say a first phrase with "just once" or "no location": what was set stays. The form shows it before Save. The fix is an answer from the Assistant that tells "none" from "not mentioned". ([report](reports/003.md))
+- `threadEditor.ts`: In a repeating event at “All events”, pick another calendar, choose “This event”, then step back and forward again: the form shows the other calendar, but Save leaves the event where it was and says nothing. Choosing “All events” again before Save moves it. #606, open now, ends this by making the choice a step of its own. ([report](reports/086.md))
 - `editorModel.ts`: The time zone changes while an event is open for editing (after a flight, or in Settings): the form keeps its hours and reads them in the new zone. Change only the end time and Save, and the start moves too; for all events the whole series moves. The fix is to keep the zone the form opened in until it closes, or to convert its hours when the zone changes. ([report](reports/068.md))
 - `editorModel.ts`: Pick a place from the suggestions and press Save, or page to another draft and back, before Apple Maps has answered: the event keeps the right location text but not the exact map pin, so the map later goes by the text. A fix would make Save wait briefly for the answer, with a limit for a slow or missing connection, and hand a late answer to the draft it was picked for. ([report](reports/068.md))
 - `editorModel.ts`: Answer an invitation when the app cannot store the answer: an error shows, but the reply you pressed stays marked as if it were given. Pressing it again retries. The fix is to go back to the stored reply when the last answer fails. ([report](reports/068.md))
@@ -126,10 +127,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `GettingStartedCard.tsx`: Leave the Getting started card's menu open, take the card away in the Settings window (or tick its last lesson) and bring it back there: the menu is open again by itself. A click beside it closes it. The fix is to keep the menu's state in the open card, so that it goes with it. ([report](reports/083.md))
 - `tasks.tsx`: Left open, elsewhere: in the all-day lane and the month view, a day's only late or undated task moves below the others when ticked, so a double tap can tick a second one. Read in the code, not tried. Unticking helps. The fix is the same guard on those checkboxes and titles. ([report](reports/085.md))
 
-## Checked (184)
+## Checked (185)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
+| `packages/app-state/src/threadEditor.ts` | [rare bug](reports/086.md) | 2026-12-30 | `3ce99d14` |  |
 | `apps/ios/src/ui/EditorHost.tsx` | [fixed](reports/027.md) | 2026-12-27 | `b71df0a1` | [#568](https://github.com/nikgraf/calendar/pull/568) |
 | `apps/desktop/renderer/calendar/useEventDrag.ts` | checked by its PR | | | [#612](https://github.com/nikgraf/calendar/pull/612) |
 | `packages/app-state/src/draftThread.ts` | checked by its PR | | | [#549](https://github.com/nikgraf/calendar/pull/549) |
@@ -315,11 +317,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (6), riskiest first
+## Still to check (5), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `packages/app-state/src/threadEditor.ts` | 179 | changed since 2026-12-25 |
 | `apps/ios/src/ui/DayColumn.tsx` | 1 |  |
 | `apps/ios/src/ui/LocationField.tsx` | 1 |  |
 | `apps/ios/src/ui/SearchFiltersSheet.tsx` | 1 |  |

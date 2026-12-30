@@ -18,14 +18,15 @@
     },
     "packages/app-state/src/threadEditor.ts": {
       "commits": [
-        "0f8600d973203b5746e2f0b02933cae9738465c9",
-        "3fe74fab40725d0c28a5d676b62b70af300290b6"
+        "3ce99d14f3cf60eef6d1aef104d53f8dd16266b7"
       ],
-      "date": "2026-12-25",
-      "job": "001",
-      "pr": 543,
-      "report": "reports/001.md",
-      "verdict": "fixed"
+      "date": "2026-12-30",
+      "job": "086",
+      "notes": [
+        "In a repeating event at “All events”, pick another calendar, choose “This event”, then step back and forward again: the form shows the other calendar, but Save leaves the event where it was and says nothing. Choosing “All events” again before Save moves it. #606, open now, ends this by making the choice a step of its own."
+      ],
+      "report": "reports/086.md",
+      "verdict": "rare bug"
     },
     "packages/app-state/src/editorModel.ts": {
       "commits": [
