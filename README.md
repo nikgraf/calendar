@@ -1,6 +1,6 @@
 # Hook checks
 
-**188 of 191 files with React state are checked at their current version.** Updated 2026-12-30 13:59 UTC.
+**191 of 191 files with React state are checked at their current version.** Updated 2026-12-30 14:13 UTC.
 
 Each is modelled with react-tla and the real code run against the model, within stated bounds ([how](https://github.com/nikgraf/calendar/blob/main/.agents/skills/verify-hook/SKILL.md)). A file whose code changes goes back in the queue, unless its pull request checked it.
 
@@ -112,8 +112,11 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `AssistantSessionsSection.tsx`: When Export and then Delete All both fail, only the export's reason shows, and it stays after a later deletion works. The fix is a line for each. ([report](reports/057.md))
 - `TimeZonesSection.tsx`: A double click on a zone in the list that adds one can press "Add time zone" again, which comes up near it: the list opens once more. Cancel closes it. From reading the code. The fix is to ignore the second click there too. ([report](reports/057.md))
 - `DictationPage.tsx`: While the speech model's download waits for Wi-Fi and the page stays open, a switch straight between Low Data Mode Wi-Fi and mobile data keeps the old wording. "Download Now" can then fetch 712 MB over mobile data without saying so; the other way round, the page says it waits for Wi-Fi while on Wi-Fi. Opening the page again puts it right. The fix is to read the network as a subscription, or to have the store announce such a change. ([report](reports/059.md))
-- `AllDayLane.tsx`: Left as it is: with a folded list of exactly two to-dos, tick one, untick it, then press Escape. Keyboard focus goes to the page instead of the chip; a Tab or a click goes on. The fix is to look the chip up again when the list closes. ([report](reports/058.md))
-- `TimedEventBlock.tsx`: Left as it is: on a crowded day, drag a long event over midnight that is drawn as a line. The title on the other day's piece leaves its place until the drag ends; nothing is lost. The fix is to share the press between the pieces. ([report](reports/058.md))
+- `AllDayLane.tsx`: A double click acted on what its first click had brought under the pointer: the next to-do was ticked too, or a new event was made on another day. ([report](reports/091.md))
+- `AllDayLane.tsx`: Rare: with a folded list of two to-dos, tick one, untick it, press Escape: the focus goes to the page, not the chip. ([report](reports/091.md))
+- `TimedEventBlock.tsx`: A double click acted on what its first click had brought under the pointer: in a narrow window another day's event opened. ([report](reports/091.md))
+- `TimedEventBlock.tsx`: Rare: a click without a press (as VoiceOver sends) on a timed event opens a new event instead of it; Return opens it. A fix gives the block a click handler for that case. ([report](reports/091.md))
+- `TimedEventBlock.tsx`: Rare: on a crowded day, dragging a long event over midnight leaves its title on the other day until it is let go; nothing is lost. ([report](reports/091.md))
 - `ReadCodePanel.tsx`: Paste a settings code that cannot be read, then a text that is no code, then the first code again: the message stays "That isn’t a Maytide code" instead of saying the code is damaged. In the same way, a good code whose preview failed for a passing reason is not tried again when pasted again, only after closing and opening the reader. Nothing is lost. The fix is to let a paste always read, and keep only the camera from trying the same code twice. ([report](reports/061.md))
 - `SettingsCodeCard.tsx`: If the app cannot read its own settings when Show Code is pressed, the card says "Reading these settings…" with no error and no way to try again, until a setting changes or the read is made anew. The fix is to hand the failure on from useSettingsCode (packages/app-state/src/settingsCode.ts, shared with the iPhone) and show it with Try again. ([report](reports/061.md))
 - `EventInspector.tsx`: A reply or a delete that could not be stored shows a message, and it stays after the next try worked, until the panel is closed. Nothing is lost. The fix is to clear the message when a new try starts, in editorModel.ts, two lines. ([report](reports/063.md))
@@ -128,8 +131,9 @@ Each is modelled with react-tla and the real code run against the model, within 
 - `GettingStartedCard.tsx`: Leave the Getting started card's menu open, take the card away in the Settings window (or tick its last lesson) and bring it back there: the menu is open again by itself. A click beside it closes it. The fix is to keep the menu's state in the open card, so that it goes with it. ([report](reports/083.md))
 - `tasks.tsx`: Left open, elsewhere: in the all-day lane and the month view, a day's only late or undated task moves below the others when ticked, so a double tap can tick a second one. Read in the code, not tried. Unticking helps. The fix is the same guard on those checkboxes and titles. ([report](reports/085.md))
 - `useTaskDrag.ts`: A second finger that taps another task during a drag hides the drag's ghost and stops the scrolling at the edge; the first drag still lands. The fix is for each pan to track whether the drag is its own, as useLaneDraft does. ([report](reports/087.md))
+- `MonthView.tsx`: A double click acted on what its first click had brought under the pointer: a double click on a day opened it and a new event with it, and one on a checkbox ticked the next to-do. ([report](reports/091.md))
 
-## Checked (188)
+## Checked (191)
 
 | File | Result | Checked | Code | PR |
 | --- | --- | --- | --- | --- |
@@ -213,8 +217,10 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/search.ts` | checked by its PR | | | [#550](https://github.com/nikgraf/calendar/pull/550) |
 | `apps/desktop/renderer/ai/parakeetModel.ts` | checked by its PR | | | [#594](https://github.com/nikgraf/calendar/pull/594) |
 | `apps/desktop/renderer/AssistantSessionsSection.tsx` | [rare bug](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
+| `apps/desktop/renderer/calendar/AllDayLane.tsx` | [fixed](reports/091.md) | 2026-12-30 | `cea56346` |  |
 | `apps/desktop/renderer/AccountsView.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/AppleCalendarSection.tsx` | [fixed](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
+| `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | [fixed](reports/091.md) | 2026-12-30 | `cea56346` |  |
 | `apps/desktop/renderer/RemindersSection.tsx` | [fixed](reports/057.md) | 2026-12-29 | `aa45f2c6` | [#595](https://github.com/nikgraf/calendar/pull/595) |
 | `apps/desktop/renderer/settingsCode/CodeImportDialog.tsx` | [rare bug](reports/035.md) | 2026-12-28 | `4ed22196` | [#575](https://github.com/nikgraf/calendar/pull/575) |
 | `apps/desktop/renderer/ui/FocusTrap.tsx` | [fixed](reports/045.md) | 2026-12-28 | `33ea2b8c` | [#582](https://github.com/nikgraf/calendar/pull/582) |
@@ -255,6 +261,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `apps/desktop/renderer/calendar/TaskDoneToggle.tsx` | [fixed](reports/049.md) | 2026-12-28 | `b20f97a1` | [#583](https://github.com/nikgraf/calendar/pull/583) |
 | `apps/ios/src/ui/settings/NewCalendarRow.tsx` | checked by its PR | | | [#565](https://github.com/nikgraf/calendar/pull/565) |
 | `apps/desktop/renderer/calendar/gridAnchor.ts` | [correct](reports/058.md) | 2026-12-29 | `2c88171e` | [#597](https://github.com/nikgraf/calendar/pull/597) |
+| `apps/desktop/renderer/calendar/MonthView.tsx` | [fixed](reports/091.md) | 2026-12-30 | `cea56346` |  |
 | `apps/desktop/renderer/TimeZonesSection.tsx` | checked by its PR | | | [#605](https://github.com/nikgraf/calendar/pull/605) |
 | `apps/ios/src/ui/assistant/SwitchCapsule.tsx` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |
 | `apps/ios/src/ui/assistant/useKeyboardInset.ts` | [correct](reports/079.md) | 2026-12-30 | `fe32306b` |  |
@@ -322,10 +329,7 @@ Each is modelled with react-tla and the real code run against the model, within 
 | `packages/app-state/src/latched.ts` | [correct](reports/036.md) | 2026-12-28 | `9193e479` |  |
 | `packages/app-state/src/searchField.ts` | checked by its PR | | | [#562](https://github.com/nikgraf/calendar/pull/562) |
 
-## Still to check (3), riskiest first
+## Still to check (0), riskiest first
 
 | File | Risk | |
 | --- | --- | --- |
-| `apps/desktop/renderer/calendar/AllDayLane.tsx` | 13 | changed since 2026-12-29 |
-| `apps/desktop/renderer/calendar/TimedEventBlock.tsx` | 12 | changed since 2026-12-29 |
-| `apps/desktop/renderer/calendar/MonthView.tsx` | 5 |  |

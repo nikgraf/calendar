@@ -1332,30 +1332,29 @@
     },
     "apps/desktop/renderer/calendar/AllDayLane.tsx": {
       "commits": [
-        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92",
-        "2c88171e45f6234401e9aba90cd92b863ea5113c"
+        "cea56346ffeeea5d6973aa2cfd09bdb423092d7f"
       ],
-      "date": "2026-12-29",
-      "job": "058",
+      "date": "2026-12-30",
+      "job": "091",
       "notes": [
-        "Left as it is: with a folded list of exactly two to-dos, tick one, untick it, then press Escape. Keyboard focus goes to the page instead of the chip; a Tab or a click goes on. The fix is to look the chip up again when the list closes."
+        "A double click acted on what its first click had brought under the pointer: the next to-do was ticked too, or a new event was made on another day.",
+        "Rare: with a folded list of two to-dos, tick one, untick it, press Escape: the focus goes to the page, not the chip."
       ],
-      "pr": 597,
-      "report": "reports/058.md",
+      "report": "reports/091.md",
       "verdict": "fixed"
     },
     "apps/desktop/renderer/calendar/TimedEventBlock.tsx": {
       "commits": [
-        "8fee748d094dc9ec53fbd1f4b06fc8923e7a2e92",
-        "2c88171e45f6234401e9aba90cd92b863ea5113c"
+        "cea56346ffeeea5d6973aa2cfd09bdb423092d7f"
       ],
-      "date": "2026-12-29",
-      "job": "058",
+      "date": "2026-12-30",
+      "job": "091",
       "notes": [
-        "Left as it is: on a crowded day, drag a long event over midnight that is drawn as a line. The title on the other day's piece leaves its place until the drag ends; nothing is lost. The fix is to share the press between the pieces."
+        "A double click acted on what its first click had brought under the pointer: in a narrow window another day's event opened.",
+        "Rare: a click without a press (as VoiceOver sends) on a timed event opens a new event instead of it; Return opens it. A fix gives the block a click handler for that case.",
+        "Rare: on a crowded day, dragging a long event over midnight leaves its title on the other day until it is let go; nothing is lost."
       ],
-      "pr": 597,
-      "report": "reports/058.md",
+      "report": "reports/091.md",
       "verdict": "fixed"
     },
     "apps/desktop/renderer/calendar/DeleteConfirm.tsx": {
@@ -1960,6 +1959,18 @@
       ],
       "pr": 619,
       "report": "reports/087.md",
+      "verdict": "fixed"
+    },
+    "apps/desktop/renderer/calendar/MonthView.tsx": {
+      "commits": [
+        "cea56346ffeeea5d6973aa2cfd09bdb423092d7f"
+      ],
+      "date": "2026-12-30",
+      "job": "091",
+      "notes": [
+        "A double click acted on what its first click had brought under the pointer: a double click on a day opened it and a new event with it, and one on a checkbox ticked the next to-do."
+      ],
+      "report": "reports/091.md",
       "verdict": "fixed"
     }
   },
