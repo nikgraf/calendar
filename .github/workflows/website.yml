@@ -12,6 +12,7 @@ on:
     paths:
       - .github/workflows/website.yml
       - PRIVACY.md
+      - TERMS.md
       - apps/ios/assets/icon.png
       - apps/web/**
       - brand/**

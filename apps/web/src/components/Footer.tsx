@@ -13,6 +13,9 @@ export function Footer({ lang }: { lang: Language }) {
           <a className="no-underline hover:text-ink" href={pages.privacy[lang]}>
             {t('footer.privacy')}
           </a>
+          <a className="no-underline hover:text-ink" href={pages.terms[lang]}>
+            {t('footer.terms')}
+          </a>
           <a className="no-underline hover:text-ink" href={pages.imprint[lang]}>
             {t('footer.imprint')}
           </a>

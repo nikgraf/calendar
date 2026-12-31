@@ -1,0 +1,14 @@
+---
+import { Content } from '../../../../TERMS.md';
+import Article from '../layouts/Article.astro';
+
+const frontmatter = {
+  description:
+    'How to use the free Maytide beta, what happens when testing ends and which licence applies to builds from source.',
+  title: 'Beta terms of use',
+};
+---
+
+<Article {frontmatter}>
+  <Content />
+</Article>

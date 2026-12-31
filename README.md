@@ -9,7 +9,9 @@ search your schedule offline. The optional Assistant runs on your device,
 or on a model server you choose. It can turn speech, text or a screenshot
 into events, find a time and answer questions about your calendar.
 
-[Privacy](PRIVACY.md) · [Licence](#licence) · [Credits](THIRD_PARTY_NOTICES.md) · [Brand assets](brand/README.md)
+[Privacy](PRIVACY.md) · [Beta terms](TERMS.md) · [Imprint](https://maytide.app/imprint) · [Source licence](#licence) · [Credits](THIRD_PARTY_NOTICES.md) · [Brand assets](brand/README.md)
+
+[Datenschutzerklärung](https://maytide.app/de/datenschutz) · [Nutzungsbedingungen](https://maytide.app/de/nutzungsbedingungen) · [Impressum](https://maytide.app/de/impressum)
 
 ## Run from source
 
@@ -73,12 +75,15 @@ To grant new scopes, choose **Add Google Account** again with the same address.
 - Before committing: `pnpm check && pnpm knip && pnpm typecheck && pnpm test`.
 - Desktop end-to-end tests: `pnpm --filter @calendar/desktop build && pnpm test:e2e`.
 - iOS end-to-end tests: [start Metro with test fixtures](docs/google-sync-and-testing.md#ios-e2e), then run `pnpm test:e2e:ios`.
-- Website: `pnpm --filter @calendar/web dev`. The English privacy page uses `PRIVACY.md` directly. Update the [German translation](apps/web/src/pages/de/datenschutz.md) alongside it.
+- Website: `pnpm --filter @calendar/web dev`. Follow the [distribution guide](docs/distribution.md#website) to keep both languages of the privacy policy and beta terms in sync.
 
 See the [contributor guide](AGENTS.md) for project rules and the
 [documentation index](AGENTS.md#deep-docs) for design, testing and releases.
 Pull requests from outside are not accepted for now. Report a bug as an
 [issue](https://github.com/nikgraf/calendar/issues).
+
+For private reports, including security issues, see [SECURITY.md](SECURITY.md).
+Keep real calendar data, screenshots and logs out of public issues.
 
 ### Reset local data
 

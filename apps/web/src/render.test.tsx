@@ -22,6 +22,8 @@ describe('built website', () => {
   let deImprint: string;
   let deNotFound: string;
   let dePrivacy: string;
+  let terms: string;
+  let deTerms: string;
 
   beforeAll(async () => {
     dist = await mkdtemp(join(tmpdir(), 'maytide-web-'));
@@ -29,7 +31,7 @@ describe('built website', () => {
       cwd: new URL('../', import.meta.url),
       env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
     });
-    [home, imprint, notFound, privacy, deHome, deImprint, deNotFound, dePrivacy] =
+    [home, imprint, notFound, privacy, deHome, deImprint, deNotFound, dePrivacy, terms, deTerms] =
       await Promise.all([
         readFile(join(dist, 'index.html'), 'utf8'),
         readFile(join(dist, 'imprint.html'), 'utf8'),
@@ -39,6 +41,8 @@ describe('built website', () => {
         readFile(join(dist, 'de/impressum.html'), 'utf8'),
         readFile(join(dist, 'de/404.html'), 'utf8'),
         readFile(join(dist, 'de/datenschutz.html'), 'utf8'),
+        readFile(join(dist, 'terms.html'), 'utf8'),
+        readFile(join(dist, 'de/nutzungsbedingungen.html'), 'utf8'),
       ]);
   }, 60_000);
 
@@ -53,6 +57,7 @@ describe('built website', () => {
       [home, deHome, '/', '/de'],
       [imprint, deImprint, '/imprint', '/de/impressum'],
       [privacy, dePrivacy, '/privacy', '/de/datenschutz'],
+      [terms, deTerms, '/terms', '/de/nutzungsbedingungen'],
     ] as const) {
       for (const html of [english, german]) {
         expect(html).toContain(
@@ -68,7 +73,7 @@ describe('built website', () => {
   });
 
   it('keeps German navigation, legal links and error recovery in German', () => {
-    for (const html of [deHome, deImprint, deNotFound, dePrivacy]) {
+    for (const html of [deHome, deImprint, deNotFound, dePrivacy, deTerms]) {
       expect(html).toContain('<html lang="de">');
       expect(html).toContain('Zum Inhalt');
       expect(html).toContain('aria-label="Hauptnavigation"');
@@ -78,6 +83,7 @@ describe('built website', () => {
       }
       expect(html).toContain('href="/de/datenschutz">Datenschutzerklärung</a>');
       expect(html).toContain('href="/de/impressum">Impressum</a>');
+      expect(html).toContain('href="/de/nutzungsbedingungen">Nutzungsbedingungen</a>');
       expect(html).toContain('aria-label="Farbschema"');
       expect(html).not.toMatch(/href="\/(?:#|privacy#|imprint#)/);
     }
@@ -146,8 +152,8 @@ describe('built website', () => {
   });
 
   it('inlines the theme script everywhere and the demos and beta download only on the homepage', () => {
-    const english = [home, imprint, notFound, privacy];
-    const german = [deHome, deImprint, deNotFound, dePrivacy];
+    const english = [home, imprint, notFound, privacy, terms];
+    const german = [deHome, deImprint, deNotFound, dePrivacy, deTerms];
     for (const html of [...english, ...german]) {
       expect(html).toMatch(
         german.includes(html)
@@ -170,7 +176,7 @@ describe('built website', () => {
   });
 
   it('preloads the same subset font that the page actually uses', async () => {
-    for (const html of [home, imprint, notFound, privacy]) {
+    for (const html of [home, imprint, notFound, privacy, terms]) {
       const font = html.match(/<link rel="preload" as="font"[^>]+href="([^"]+\.woff2)"/)?.[1];
       expect(font).toMatch(/^\/assets\/InterVariable-[\da-f]{8}\.woff2$/);
       expect(html).toContain(`url(${font})`);
@@ -345,7 +351,7 @@ describe('built website', () => {
   });
 
   it('has a scheme switch in the footer on every page', () => {
-    for (const html of [home, imprint, notFound, privacy]) {
+    for (const html of [home, imprint, notFound, privacy, terms]) {
       for (const choice of ['auto', 'light', 'dark']) {
         expect(html).toContain(`data-set-theme="${choice}"`);
       }
@@ -417,8 +423,10 @@ describe('built website', () => {
   });
 
   it('names the company in the footer of every page and links its imprint', () => {
-    for (const html of [home, imprint, notFound, privacy]) {
+    for (const html of [home, imprint, notFound, privacy, terms]) {
       const footer = html.slice(html.indexOf('<footer'), html.indexOf('</footer>'));
+      expect(footer).toContain('href="/terms">Terms of use</a>');
+      expect(footer).toContain('href="/privacy">Privacy policy</a>');
       expect(footer).toContain('a project of Naisho GmbH');
       expect(footer).toMatch(/<a [^>]*href="\/imprint"[^>]*>Imprint<\/a>/);
     }
@@ -446,6 +454,56 @@ describe('built website', () => {
         expect(article).toContain(detail);
       }
     }
+  });
+
+  it('links the beta terms at both download locations in each language', () => {
+    for (const [page, route] of [
+      [home, '/terms'],
+      [deHome, '/de/nutzungsbedingungen'],
+    ] as const) {
+      const lists = [...page.matchAll(/<ol\b[^>]*download-steps[^>]*>(.*?)<\/ol>/gs)];
+      expect(lists).toHaveLength(2);
+      for (const list of lists) {
+        expect(list[1]?.split('</li>')[0]).toContain(`href="${route}"`);
+      }
+    }
+  });
+
+  it('distinguishes official betas from source builds in both languages', async () => {
+    const revision = terms.match(/Version (\d+) · (\d+ \w+ \d{4})<\/em>/);
+    if (!revision) {
+      throw new Error('Missing beta terms version or date');
+    }
+    const germanDate = new Intl.DateTimeFormat('de', { dateStyle: 'long', timeZone: 'UTC' });
+    expect(deTerms).toContain(
+      `Version ${revision[1]} · ${germanDate.format(new Date(`${revision[2]} UTC`))}</em>`,
+    );
+    const source = await readFile(new URL('../../../TERMS.md', import.meta.url), 'utf8');
+    const headings = [...source.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
+    expect(headings.length).toBeGreaterThan(0);
+    expect([...terms.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map((match) => match[1])).toEqual(
+      headings,
+    );
+    expect(deTerms.match(/<h2 /g)).toHaveLength(headings.length);
+    for (const page of [terms, deTerms]) {
+      expect(page).toContain('PolyForm Free Trial');
+      expect(page).toContain(page === terms ? 'less than 32' : 'weniger als 32');
+      expect(page).toContain('mailto:maytide@naisho.org');
+      expect(page).toContain('TestFlight');
+    }
+    expect(terms).toContain('href="https://maytide.app/privacy"');
+    expect(deTerms).toContain('href="/de/datenschutz"');
+  });
+
+  it('explains support, legal bases and the right to complain in both languages', () => {
+    for (const page of [privacy, dePrivacy]) {
+      expect(page).toContain('https://dsb.gv.at/eingabe-an-die-dsb/beschwerde');
+      expect(page).toContain('maytide-theme');
+      expect(page).toContain('TestFlight');
+      expect(page).toContain('6(1)(f)');
+    }
+    expect(privacy).not.toContain('We do not collect, sell, share or transfer');
+    expect(dePrivacy).not.toContain('Wir erheben und verkaufen');
   });
 
   it('explains who receives a request for the Mac beta in the website privacy notice', () => {
