@@ -927,6 +927,13 @@ These choices still shape Maytide. For how they work, see the
 
 ## Brand and website
 
+- **Other accounts on the website** (2026-12-31, #629). A home page section
+  and a page in both languages say what works with Outlook, Exchange and
+  CalDAV through Apple Calendar, limits included, so nobody finds out about
+  invitations after the setup. The summary counts the table's rows so the
+  two agree. Rejected: only longer copy in the feature card, and drawn
+  images, which neither translate nor wrap on a phone. Open: no test covers
+  a real Exchange or CalDAV server that syncs.
 - **Legal notices in Settings** (2026-12-31, #628). Link both apps to
   the same English pages with German available on the site. Bundling the
   text would tie corrections to app updates. Keep the existing credits.

@@ -332,8 +332,30 @@ describe('built website', () => {
       expect(section).toContain('Answer in Calendar');
       expect(section).toContain('Respond…');
     }
-    expect(accounts).toContain('href="/#roadmap"');
-    expect(deAccounts).toContain('href="/de#roadmap"');
+  });
+
+  it('leads from the accounts page to the roadmap', () => {
+    for (const [html, href] of [
+      [accounts, '/#roadmap'],
+      [deAccounts, '/de#roadmap'],
+    ] as const) {
+      // Past the header, which has the same link on every page.
+      const next = html.slice(html.indexOf('id="next"'), html.indexOf('</main>'));
+      expect(next).toContain(`href="${href}"`);
+    }
+  });
+
+  it('says which details a move between Google and Apple drops without a warning', () => {
+    const table = accounts.slice(accounts.indexOf('id="moving"'), accounts.indexOf('id="setup"'));
+    const silent = [...table.matchAll(/<tr\b.*?<\/tr>/gs)]
+      .filter((row) => row[0].includes('without a warning'))
+      .map((row) => row[0].match(/scope="row">([^<]+)</)?.[1]);
+    expect(silent).toEqual([
+      'Booked rooms',
+      'Email reminders',
+      'Alerts at a fixed time or after the event starts',
+      'The “Private” mark',
+    ]);
   });
 
   it('shows both birthday schedules without JavaScript and lets Mom’s extra reminder go up to 8 weeks ahead', () => {

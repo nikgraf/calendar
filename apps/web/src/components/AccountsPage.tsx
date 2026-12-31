@@ -53,8 +53,12 @@ const rows = groups.flatMap((group): ReadonlyArray<{ readonly status: Status }> 
 
 const moves = [
   { apple: 'moveLost', google: 'moveLost', key: 'moveGuests' },
+  { apple: 'moveSilent', google: 'moveLost', key: 'moveRooms' },
   { apple: 'moveLost', google: 'moveLost', key: 'moveChanged' },
-  { apple: 'moveLost', google: 'moveNone', key: 'moveEmail' },
+  // Silent when the reminders are the Google calendar's defaults (`moveLoss`).
+  { apple: 'moveMaybeSilent', google: 'moveNone', key: 'moveEmail' },
+  // The bridge reads only alerts set before the start, so the app never sees these.
+  { apple: 'moveNone', google: 'moveSilent', key: 'moveAlerts' },
   { apple: 'moveLost', google: 'moveSilent', key: 'movePrivate' },
   { apple: 'moveSome', google: 'moveKept', key: 'moveFree' },
 ] as const;
@@ -62,6 +66,7 @@ const moves = [
 const moveStatus = {
   moveKept: 'works',
   moveLost: 'no',
+  moveMaybeSilent: 'no',
   moveNone: undefined,
   moveSilent: 'no',
   moveSome: 'limited',
@@ -126,7 +131,7 @@ function Summary({ lang }: { lang: Language }) {
 
 /* On a phone each row is a grid: what it is about on top, the two answers side by side. */
 const headCell = 'px-4 py-3 text-left text-sm font-semibold sm:px-5';
-const cell = 'px-4 pt-1 pb-4 align-top text-[15px] sm:px-5 sm:py-4';
+const cell = 'hyphens-auto wrap-anywhere px-4 pt-1 pb-4 align-top text-[15px] sm:px-5 sm:py-4';
 const rowHead =
   'px-4 pt-4 pb-2 text-left align-top font-medium max-sm:col-span-2 sm:w-[34%] sm:px-5 sm:pb-4';
 const rowGrid = 'border-t border-hairline max-sm:grid max-sm:grid-cols-2';
