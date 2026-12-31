@@ -194,6 +194,23 @@ These choices still shape Maytide. For how they work, see the
 
 ## Architecture and sync path
 
+- **Remember what a pull brought while a to-do was being made**
+  (2026-12-31, #633). Google picks a to-do's ID, so a retry can only look for
+  one that matches, and must not take one that was here before. The pull notes
+  its look-alikes on the queued create, in the database to survive a restart.
+  Rejected: the row's last sync time, which every pull renews. No backfill: a
+  create sent before the update may be made twice, where a guess lost one.
+- **Queue order never steps back with the clock** (2026-12-31, #633). A to-do
+  change gets at least the time of the last one queued, and a new to-do waits
+  for a drag ahead of it. Rejected: a sequence number, which needs every queued
+  change migrated. Open: a clock that stays ahead misses changes for a day.
+- **An organizer's answer replaces the guest list** (2026-12-31, #633). Send it
+  over Google's current guests, with `If-Match`. Sent from this device's copy, it
+  removed guests added elsewhere. Rejected: refusing the answer.
+- **A split-off series stands alone once Google has the cut** (2026-12-31, #633).
+  Tied to the first half for longer, it went when a later change of that was
+  given up. Open: a change discarded during its first request still loses it.
+
 - **Moves into an account being removed** (2026-12-30, #624).
   Refuse incoming copies throughout removal. Checking only at the start
   let a move arrive after recovery ran and lose its original. Keeping
@@ -277,16 +294,17 @@ These choices still shape Maytide. For how they work, see the
   change was sent, a lost response doesn't mean it failed. If the user gives
   up while offline, wait for Google before restoring anything it may have
   removed. Otherwise users could edit an item that no longer exists.
-- **Moves to Google** (2026-11-16, #338, #481, #483, #489). Keep enough to
-  recover the source until Google confirms the copy. Delay Google source
+- **Moves to Google** (2026-11-16, #338, #481, #483, #489, #633). Keep enough
+  to recover the source until Google confirms the copy. Delay Google source
   deletes. Save an Apple snapshot before removal; a failed copy recreates it
-  with a new ID. If Apple refuses, the copy stays queued and retries; a discard
-  or account removal fails. If its calendar or list can no longer be found, they
-  ask, then let it go. A 409 confirms a copy only when Google holds it live at
-  its ID; a task insert's 409 is a refusal. Rejected: deleting the Apple
-  original only after the copy lands (queued Apple deletes); recreating in the
-  default calendar or one matched by title (it may be shared, the item private).
-  Open: 409 frequency; a lost restore answer can recreate twice.
+  with a new ID, unless Apple still has it. If Apple refuses, the copy stays
+  queued and retries; a discard or account removal fails. If its calendar or
+  list can no longer be found, they ask, then let it go. A 409 confirms a copy
+  only when Google holds it live at its ID; a task insert's 409 is a refusal.
+  Rejected: deleting the Apple original only after the copy lands (queued Apple
+  deletes); recreating in the default calendar or one matched by title (it may
+  be shared, the item private). Open: 409 frequency; a lost restore answer can
+  recreate twice.
 - **A private event made again** (2026-12-22, #508). An insert without a
   visibility gets the calendar's default, so a copy for another Google account,
   a split's new half and an edit kept after Google's delete send the event's
