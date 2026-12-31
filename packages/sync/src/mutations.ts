@@ -79,6 +79,7 @@ import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { type AppleCopySource, isPulledCopy, makeApplyOp, retargetOp } from './applyOp.ts';
 import { makeHeldEvents } from './heldEvents.ts';
+import { makeHeldTasks } from './heldTasks.ts';
 import { AppleCalendarEvents, deviceTimeZone } from './appleCalendarEvents.ts';
 import { makeAppleEventMutations } from './appleEventMutations.ts';
 import {
@@ -913,10 +914,9 @@ const make: Effect.Effect<
    * until the copy lands (applyOp copyGate); an Apple source is deleted
    * from EventKit once the copy is queued and kept on it as it was, to be
    * made again (applyOp releaseCopySource) — unless it is still there: a
-   * reminder whose delete failed is let go at once, an event is looked for
-   * when its copy is given up (`restoreSource`), since a delete that failed
-   * may have landed all the same. A Google source that is itself a copy
-   * not yet sent hands what it came from on to the new copy.
+   * delete that failed may have landed all the same, so EventKit is asked
+   * when the copy is given up (`restoreSource`). A Google source that is
+   * itself a copy not yet sent hands what it came from on to the new copy.
    */
   const crossStore = <A, E1, E2, R1, R2>(
     route: { readonly source: 'apple' | 'google'; readonly target: 'apple' | 'google' },
@@ -973,7 +973,7 @@ const make: Effect.Effect<
     return gate
       .withPermits(1)(
         Effect.gen(function* () {
-          const { copy, created } = yield* sql.withTransaction(
+          const created = yield* sql.withTransaction(
             Effect.gen(function* () {
               const before = yield* queuedIds;
               const created = yield* queueCopy;
@@ -982,18 +982,13 @@ const make: Effect.Effect<
               if (copy && from.kept) {
                 yield* pendingOpRepo.setCopySource([copy.id], from.kept);
               }
-              return { copy, created };
+              return created;
             }),
           );
-          // A reminder whose delete failed is still there, and no longer
-          // held. An Apple event stays held: its delete may have landed with
-          // the answer lost (the helper timed out or exited), and one that is
-          // still there is not made again (`restoreSource`).
-          yield* Effect.tapError(remove, () =>
-            copy && from.kept?.kind !== 'appleEvent'
-              ? Effect.ignore(pendingOpRepo.setCopySource([copy.id], undefined))
-              : Effect.void,
-          );
+          // Failed, the delete may have landed all the same (the helper timed
+          // out or exited): the copy stays holding its source, and one that
+          // is still there is not made again (`restoreSource`).
+          yield* remove;
           return created;
         }),
       )
@@ -1090,6 +1085,7 @@ const make: Effect.Effect<
       return { deletes, taken };
     });
 
+  const heldTasks = makeHeldTasks({ pendingOpRepo, taskRepo });
   const {
     acknowledge,
     acknowledgeTasks,
@@ -1424,7 +1420,7 @@ const make: Effect.Effect<
   const discard = (opId: string, forgetGone = false) =>
     sql.withTransaction(
       Effect.gen(function* () {
-        let op = yield* pendingOpRepo.getById(opId);
+        const op = yield* pendingOpRepo.getById(opId);
         // A move (an event's or a task's) is released while still queued:
         // what goes back with it is what was queued behind it. One that
         // was sent may have landed: it stays queued for the caller to ask.
@@ -1442,30 +1438,37 @@ const make: Effect.Effect<
         }
         yield* pendingOpRepo.remove(opId);
         const given = op;
-        while (op) {
+        const released = given ? [given] : [];
+        for (const next of released) {
           // A subtask kept is a parent kept: Google deletes a parent's
-          // subtasks with it, so the parent's queued delete goes too. The
-          // parent Google has it under, read before its copy is released.
-          const parentId =
-            op.kind === 'deleteTask'
-              ? (yield* taskRepo.findCopy(op.accountId, op.eventId))?.parentId
-              : undefined;
+          // subtasks with it, so the parent's queued delete goes too: the
+          // parent Google has it under, read before its copy is released,
+          // and the one a reorder still queued puts it under on Google
+          // before that delete goes.
+          const { accountId } = next;
+          const parents =
+            next.kind === 'deleteTask'
+              ? [
+                  (yield* taskRepo.findCopy(accountId, next.eventId))?.parentId,
+                  (yield* heldTasks.placeOf(accountId, next.eventId, next.id))?.parentId,
+                ]
+              : [];
           // A copy's source first: one EventKit will not make again fails
           // the discard, and the transaction keeps the copy queued.
-          yield* releaseCopy(op, forgetGone);
-          yield* releaseRow(op);
+          yield* releaseCopy(next, forgetGone);
+          yield* releaseRow(next);
           // The parent's delete, in whatever list it waits: moved since
           // the subtask was deleted, it is queued in the destination, and
           // left there it took the subtask the user kept along on Google.
-          const { accountId } = op;
-          op =
-            parentId === undefined
-              ? undefined
-              : (yield* pendingOpRepo.listForTask(accountId, parentId)).find(
-                  (queued) => queued.kind === 'deleteTask',
-                );
-          if (op) {
-            yield* pendingOpRepo.remove(op.id);
+          for (const queued of yield* pendingOpRepo.listAll) {
+            if (
+              queued.kind === 'deleteTask' &&
+              queued.accountId === accountId &&
+              parents.includes(queued.eventId)
+            ) {
+              yield* pendingOpRepo.remove(queued.id);
+              released.push(queued);
+            }
           }
         }
         if (given) {
@@ -3249,7 +3252,7 @@ const make: Effect.Effect<
       );
     }
     const { task } = source;
-    return reminders
+    const make = reminders
       .createTask({
         accountId: task.accountId,
         alarms: task.alarms,
@@ -3264,7 +3267,6 @@ const make: Effect.Effect<
         url: task.url,
       })
       .pipe(
-        Effect.catchCause((cause) => Effect.fail(notRestored(cause))),
         Effect.flatMap((created) =>
           completedLike('apple', created, task).pipe(
             Effect.asVoid,
@@ -3276,6 +3278,13 @@ const make: Effect.Effect<
           ),
         ),
       );
+    // Still there, as an event above. The bridge names every reminder
+    // whatever the time asked for; the changed ones are not needed.
+    return Clock.currentTimeMillis.pipe(
+      Effect.flatMap((now) => remindersClient.snapshot({ changedSince: now })),
+      Effect.flatMap(({ ids }) => (ids.some((entry) => entry.id === task.id) ? Effect.void : make)),
+      Effect.catchCause((cause) => Effect.fail(notRestored(cause))),
+    );
   };
 
   /** A created task completed like its source, if that was done. */

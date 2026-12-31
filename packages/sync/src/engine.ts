@@ -1533,7 +1533,11 @@ const make: Effect.Effect<
           });
           return result;
         });
-      const changedSince = state?.lastSyncAt ?? undefined;
+      // A last pass later than now: the clock was set back since, and what
+      // changed before it is asked for in full.
+      const lastSyncAt = state?.lastSyncAt ?? undefined;
+      const changedSince =
+        lastSyncAt !== undefined && lastSyncAt > passStartedAt ? undefined : lastSyncAt;
       let full = changedSince === undefined;
       const result = yield* pass(changedSince);
       if (result.skipped) {

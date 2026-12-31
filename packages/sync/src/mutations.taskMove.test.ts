@@ -1245,6 +1245,33 @@ const listGone = (calls: Array<string>): GoogleTasksClientShape => ({
   },
 });
 
+/** A reminder moved to Google whose delete got no answer, and whose copy Google turns down: what Reminders has. */
+const givenUpAfterFailedDelete = (landed: boolean) => {
+  const fake = fakeWith();
+  const unanswered: RemindersClientShape = {
+    ...fake.client,
+    delete: (params) =>
+      (landed ? fake.client.delete(params) : Effect.void).pipe(
+        Effect.andThen(
+          Effect.fail(RemindersRequestError.make({ answer: 'helper timed out', method: 'delete' })),
+        ),
+      ),
+  };
+  return Effect.gen(function* () {
+    yield* seed;
+    yield* Effect.flip(
+      move([APPLE, 'list-a', 'rem-timed'], ['acc-1', 'list-1'], {
+        dueDate: tomorrow,
+        title: 'Call mom',
+      }),
+    );
+    expect(fake.state.reminders.has('rem-timed')).toBe(!landed);
+    yield* (yield* EventMutations).processPendingOps;
+    expect(yield* queued).toEqual([]);
+    return [...fake.state.reminders.values()].filter((entry) => entry.title === 'Call mom');
+  }).pipe(noYield, Effect.provide(testLayer(unanswered, listGone([]))));
+};
+
 describe('a task copy toward Google that does not land', () => {
   it.effect('makes the reminder again, with what Reminders held', () => {
     const fake = fakeWith();
@@ -1272,6 +1299,18 @@ describe('a task copy toward Google that does not land', () => {
       });
     }).pipe(noYield, Effect.provide(testLayer(fake.client, listGone(calls))));
   });
+
+  it.effect('makes the reminder again when its delete landed unanswered', () =>
+    Effect.map(givenUpAfterFailedDelete(true), (found) => {
+      expect(found).toHaveLength(1);
+    }),
+  );
+
+  it.effect('does not make a reminder twice when its delete never ran', () =>
+    Effect.map(givenUpAfterFailedDelete(false), (found) => {
+      expect(found.map((entry) => entry.id)).toEqual(['rem-timed']);
+    }),
+  );
 
   it.effect('makes the reminder again with its alert at a place', () => {
     const fake = fakeWith();

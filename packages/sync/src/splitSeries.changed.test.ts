@@ -361,6 +361,52 @@ describe('a this-and-following edit whose old series is changed before it synced
     );
   });
 
+  it.effect('keeps it when a second change is given up after the first one landed', () => {
+    // The second change took the first one's place while that was out.
+    // Given up, Google was asked, and drew the evenings of the first.
+    const google = newFake();
+    const network = writesDown(google);
+    const hold: Hold = { afterPatch: Effect.void };
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* splitCamp(mutations);
+        yield* campTurnsTimed(mutations);
+        network.down = false;
+        const reached = yield* Deferred.make<void>();
+        const go = yield* Deferred.make<void>();
+        hold.afterPatch = Effect.suspend(() => {
+          hold.afterPatch = Effect.void;
+          return Effect.andThen(Deferred.succeed(reached, undefined), Deferred.await(go));
+        });
+        yield* mutations.retryPendingOps;
+        const drain = yield* Effect.forkChild(mutations.processPendingOps);
+        yield* Deferred.await(reached);
+        // An hour later, every evening.
+        yield* mutations.updateRecurring({
+          ...CAMP,
+          changes: { endUtc: sep(2, '05:00:00'), startUtc: sep(2, '04:00:00') },
+          originalStartUtc: sep(2, '03:00:00'),
+          scope: 'series',
+        });
+        const second = (yield* (yield* PendingOpRepo).listAll).find((op) => op.kind === 'update');
+        expect(second?.dropsFrom).toBeDefined();
+        network.down = true;
+        yield* Deferred.succeed(go, undefined);
+        yield* Fiber.join(drain);
+        yield* mutations.discardPendingOp(second?.id ?? '');
+        network.down = false;
+        yield* drainAll(mutations);
+        expect(yield* queuedCount).toBe(0);
+        expect([onGoogle(google, 'camp'), ...splitOff(google)]).toEqual([CAMP_TIMED, HIKE]);
+        expect(yield* shown('Camp', 'Hike')).toEqual(['Camp synced', 'Hike synced']);
+      }),
+      hold,
+    );
+  });
+
   it.effect('keeps it when that change is given up after it had landed', () => {
     const google = newFake();
     const network = writesDown(google);

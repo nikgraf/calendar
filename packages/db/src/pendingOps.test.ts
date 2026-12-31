@@ -817,6 +817,20 @@ describe('PendingOpRepo', () => {
       yield* repo.setSplitCheck('split', false);
       expect((yield* repo.getById('split'))?.splitCheck).toBeUndefined();
 
+      yield* repo.enqueue(
+        op('landed', { eventId: 'm4', kind: 'create', splitAt: 1, splitIn: 'c1', splitOf: 'm9' }),
+      );
+      yield* repo.setSplitCheck('landed', true);
+      yield* repo.forgetSplit('landed');
+      const landed = yield* repo.getById('landed');
+      expect([landed?.splitOf, landed?.splitIn, landed?.splitAt, landed?.splitCheck]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      expect((yield* repo.getById('split'))?.splitOf).toBe('m1');
+
       yield* repo.moveSplits('acc-1', 'm1', 'c1', 'c2');
       expect((yield* repo.getById('split'))?.splitIn).toBe('c2');
       yield* repo.moveSplits('acc-1', 'm1', 'c1', 'c3');

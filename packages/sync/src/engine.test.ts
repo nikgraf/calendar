@@ -4613,8 +4613,7 @@ describe('a full list while a change is made', () => {
   });
 
   it.effect('an event Google deleted stays gone when an edit made meanwhile is given up', () => {
-    // Found with the protocol model pull.tla.ts. Only the changes queued
-    // when the pass began lost their copy of an event the full list no
+    // Audit: only the changes queued when the pass began lost their copy of an event the full list no
     // longer names. One made while the list was out kept it. Given up with
     // Google out of reach, it was put back as never sent: that copy, as
     // Google's, under a token that never reports the event gone.

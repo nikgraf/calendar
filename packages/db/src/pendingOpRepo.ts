@@ -141,6 +141,11 @@ export interface PendingOpRepoShape {
     calendarId: string,
     masterId: string,
   ) => Effect.Effect<void, SqlError>;
+  /**
+   * The cut a split-off series' create waited for is on Google: a create
+   * like any other from here on (`splitOf`, `splitIn` and `splitAt` go).
+   */
+  readonly forgetSplit: (opId: string) => Effect.Effect<void, SqlError>;
   readonly getById: (opId: string) => Effect.Effect<PendingOp | undefined, SqlError>;
   /**
    * The user changed an event, or an occurrence of a series, whose change
@@ -944,6 +949,13 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
       // no-ops through the NotFound path after a delete. A queued move is
       // never coalesced away either: a later edit targets the destination
       // calendar and must land after the move, not replace it.
+      forgetSplit: (opId) =>
+        invalidating(
+          Effect.asVoid(
+            sql`UPDATE pending_ops SET split_of = NULL, split_in = NULL, split_at = NULL,
+              split_check = 0 WHERE id = ${opId}`,
+          ),
+        ),
       removeForEvent: (accountId, calendarId, eventId) =>
         invalidating(
           Effect.andThen(

@@ -253,8 +253,12 @@ export const askSplits = (deps: TakenDeps, change: PendingOp): Effect.Effect<voi
  * change of the series waits, which replaced `change` while that was out,
  * and what it holds is Google's copy. With none (a rejection whose revert
  * failed) the split asks Google first. Not while such a change still holds
- * the split back: the split is settled when that one is done, and asking
- * Google by then found only that change's own series.
+ * the split back: the split is settled when that one is done.
+ *
+ * With the cut on Google the split is a create like any other: it waits for
+ * no change of the old series made since, and stays when that is given up.
+ * Asked then, Google answered with what `change` had drawn there, and the
+ * split went.
  */
 export const releaseSplits = (deps: TakenDeps, change: PendingOp): Effect.Effect<void, SqlError> =>
   Effect.gen(function* () {
@@ -271,14 +275,17 @@ export const releaseSplits = (deps: TakenDeps, change: PendingOp): Effect.Effect
         ? master
         : newer.find((op) => op.beforePayload != null)?.beforePayload;
     for (const create of yield* splitsOf(deps, change)) {
-      if (
-        create.splitCheck !== true &&
-        master !== null &&
-        !(held && master.syncStatus !== 'synced') &&
-        (google == null ||
-          (create.splitAt !== undefined && drawsBeyond(google, create.splitAt, ownSeries(change))))
-      ) {
-        yield* deps.pendingOpRepo.setSplitCheck(create.id, true);
+      if (create.splitCheck !== true && master !== null) {
+        const { splitAt } = create;
+        if (
+          google != null &&
+          splitAt !== undefined &&
+          !drawsBeyond(google, splitAt, ownSeries(change))
+        ) {
+          yield* deps.pendingOpRepo.forgetSplit(create.id);
+        } else if (master.syncStatus === 'synced' || !held) {
+          yield* deps.pendingOpRepo.setSplitCheck(create.id, true);
+        }
       }
       yield* deps.pendingOpRepo.makeDue(create.id);
     }

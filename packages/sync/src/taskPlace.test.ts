@@ -562,6 +562,63 @@ describe('a to-do deleted while its own reorder waits', () => {
   });
 });
 
+describe('a to-do put under one that is deleted after it', () => {
+  it.effect('takes the parent back with it when its own delete is given up', () => {
+    // Its reorder is still queued ahead of the parent's delete: sent, it
+    // put Milk under Trip on Google, and Trip's delete took it along.
+    const google = newGoogle();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* place(mutations, 'milk', { parentId: 'trip' });
+        yield* deleted(mutations, 'trip');
+        const remove = (yield* (yield* PendingOpRepo).listAll).find(
+          (op) => op.kind === 'deleteTask' && op.eventId === 'milk',
+        );
+        yield* mutations.discardPendingOp(remove?.id ?? '');
+        network.down = false;
+        yield* drainAll(mutations);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+        expect(yield* rejected).toEqual([]);
+        expect(held(google)).toEqual(['Pears', 'Oats', 'Trip']);
+        expect(held(google, 'trip')).toEqual(['Milk']);
+        expect(yield* shown()).toEqual(['Pears', 'Oats', 'Trip']);
+        expect(yield* shown('trip')).toEqual(['Milk']);
+      }),
+    );
+  });
+});
+
+describe('a subtask taken from one deleted parent to another', () => {
+  it.effect('takes both parents back when its own delete is given up', () => {
+    const google = newGoogle();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* place(mutations, 'pack', { parentId: 'oats' });
+        yield* deleted(mutations, 'pack');
+        yield* deleted(mutations, 'trip');
+        yield* deleted(mutations, 'oats');
+        const remove = (yield* (yield* PendingOpRepo).listAll).find(
+          (op) => op.kind === 'deleteTask' && op.eventId === 'pack',
+        );
+        yield* mutations.discardPendingOp(remove?.id ?? '');
+        network.down = false;
+        yield* drainAll(mutations);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+        expect(held(google, 'oats')).toEqual(['Pack']);
+        expect(held(google)).toEqual(['Pears', 'Oats', 'Milk', 'Trip']);
+      }),
+    );
+  });
+});
+
 describe('a to-do moved to another list after the clock was set back', () => {
   it.effect('is found there when the answer was lost, and keeps its new name', () => {
     // The move stands behind a change stamped a day ahead, and takes that
