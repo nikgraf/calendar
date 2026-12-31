@@ -932,6 +932,12 @@ These choices still shape Maytide. For how they work, see the
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
   this repo. Use the root privacy notice so the published copy can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.
+- **Website languages** (2026-12-31, #625). Keep existing English links and
+  give German pages their own URLs under `/de`. An explicit switch keeps
+  shared links predictable and works without scripts, so we skipped browser
+  detection and a saved preference. Use informal German and keep the app's
+  actual menu names and captures. The German privacy policy is a translation
+  that needs updating alongside the English original.
 - **Mac beta on the website** (2026-12-29, #589). Offer the current ZIP
   from the rolling release. Pinned builds disappear after two updates and
   the site deploys independently. Look up the ZIP only on click so a
