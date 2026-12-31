@@ -3,6 +3,7 @@ import {
   expandRecurringEvent,
   type PendingOp,
   recurrenceEndUtc,
+  type RecurrenceMaster,
   recurrenceMasterOf,
 } from '@calendar/core';
 import { Effect } from 'effect';
@@ -31,6 +32,12 @@ import type { TakenDeps } from './takenExceptions.ts';
  * A split of a series whose create is unsent took the cut into that
  * create, which nothing undoes without the series: it names what that one
  * was split from, at the same occurrence, or nothing.
+ *
+ * A later change of every event of the old series takes the queued cut's
+ * place and carries it. It may draw on or after the split again itself (a
+ * new rule, or a switch to timed in a zone behind UTC, whose evenings are
+ * the next day's slots). That is the user's own series, not a cut undone:
+ * what Google has is measured against it (`drawsBeyond`).
  */
 
 /**
@@ -96,6 +103,65 @@ export const drawsFrom = (master: EventRecord, from: number): boolean => {
     return false;
   }
 };
+
+/** The original starts `rule` draws from `from` to `until`. */
+const startsFrom = (rule: RecurrenceMaster, from: number, until: number): ReadonlySet<number> =>
+  new Set(
+    expandRecurringEvent(rule, from - 1, until + 1)
+      .map((instance) => instance.originalStartUtc)
+      .filter((start) => start >= from),
+  );
+
+/**
+ * Whether `series` (Google's copy) draws from `from` on, and not just what
+ * `own` draws there: `own` is the old series as the queued change that
+ * carried the cut sent it. Where that draws nothing from there, any
+ * occurrence counts (`drawsFrom`). Where it does, the same occurrences on
+ * Google are that change landed, no sign that the cut was undone: read so,
+ * the series split off was dropped and its days were on neither. Any other
+ * set is not that change (it drew more and never landed, or another device
+ * changed the series), and neither is a series of another kind (all-day
+ * against timed). Rules too long to compare to their ends are the same as
+ * far as they were compared: two series are less of a loss than none.
+ */
+export const drawsBeyond = (
+  series: EventRecord,
+  from: number,
+  own: EventRecord | undefined,
+): boolean => {
+  if (!drawsFrom(series, from)) {
+    return false;
+  }
+  if (!own || series.isAllDay !== own.isAllDay || !drawsFrom(own, from)) {
+    return true;
+  }
+  const rule = recurrenceMasterOf(series);
+  const mine = recurrenceMasterOf(own);
+  try {
+    const ruleEnd = recurrenceEndUtc(rule);
+    const mineEnd = recurrenceEndUtc(mine);
+    const end =
+      ruleEnd === undefined || mineEnd === undefined ? undefined : Math.max(ruleEnd, mineEnd);
+    for (const span of SEARCH_MS) {
+      const until = end === undefined ? from + span : Math.min(end, from + span);
+      const theirs = startsFrom(rule, from, until);
+      const ours = startsFrom(mine, from, until);
+      if (theirs.size !== ours.size || [...theirs].some((start) => !ours.has(start))) {
+        return true;
+      }
+      if (until === end) {
+        return false;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+};
+
+/** The old series as `change` sent it, for a change that carried the cut in an update. */
+const ownSeries = (change: PendingOp): EventRecord | undefined =>
+  change.kind === 'update' ? change.payload : undefined;
 
 /** An occurrence's id is the master's, `_` and its original start. */
 const inSeries = (masterId: string, eventId: string) =>
@@ -181,20 +247,29 @@ export const askSplits = (deps: TakenDeps, change: PendingOp): Effect.Effect<voi
  * The drain is done with `change`: it landed, Google refused it, or the
  * series is gone there. The series split off it are due at once. The
  * master on the table says whether the cut is on Google when it is
- * Google's copy (synced: a landing wrote it; none: gone) and ends before a
- * split starts; otherwise (the user's own, pending: a rejection whose
- * revert failed) the split asks Google first.
+ * Google's copy (synced: a landing wrote it; none: gone) and draws nothing
+ * from where a split starts, or just what `change` itself sent there
+ * (`drawsBeyond`); otherwise (the user's own, pending: a rejection whose
+ * revert failed) the split asks Google first. Not while a newer change
+ * that carries the cut still holds the split back (it replaced `change`
+ * while that was out, and the pending master is its own): the split is
+ * settled when that one is done, and asking Google by then found only
+ * that change's own series.
  */
 export const releaseSplits = (deps: TakenDeps, change: PendingOp): Effect.Effect<void, SqlError> =>
   Effect.gen(function* () {
     const { accountId, calendarId, eventId } = change;
     const master = yield* deps.eventRepo.getById(accountId, calendarId, eventId);
+    const held = (yield* deps.pendingOpRepo.listForEvent({ accountId, calendarId, eventId })).some(
+      (op) => op.id !== change.id && holdsSplit(op),
+    );
     for (const create of yield* splitsOf(deps, change)) {
       if (
         create.splitCheck !== true &&
         master !== null &&
-        (master.syncStatus !== 'synced' ||
-          (create.splitAt !== undefined && drawsFrom(master, create.splitAt)))
+        (master.syncStatus !== 'synced'
+          ? !held
+          : create.splitAt !== undefined && drawsBeyond(master, create.splitAt, ownSeries(change)))
       ) {
         yield* deps.pendingOpRepo.setSplitCheck(create.id, true);
       }
@@ -205,7 +280,9 @@ export const releaseSplits = (deps: TakenDeps, change: PendingOp): Effect.Effect
 /**
  * Keep-theirs took `change` back, with Google's copy of the series
  * (`series`; null: gone there): a series split off it goes with it where
- * that still draws from where it starts, and is due at once otherwise.
+ * that still draws from where it starts, and is due at once otherwise —
+ * also where all it draws there is what `change` itself sent (it had
+ * landed, its answer lost: `drawsBeyond`).
  */
 export const dropSplitSeries = (
   deps: TakenDeps,
@@ -214,7 +291,11 @@ export const dropSplitSeries = (
 ): Effect.Effect<void, SqlError> =>
   Effect.gen(function* () {
     for (const create of yield* splitsOf(deps, change)) {
-      if (series && create.splitAt !== undefined && drawsFrom(series, create.splitAt)) {
+      if (
+        series &&
+        create.splitAt !== undefined &&
+        drawsBeyond(series, create.splitAt, ownSeries(change))
+      ) {
         yield* dropSeries(deps, create);
       } else {
         yield* deps.pendingOpRepo.makeDue(create.id);

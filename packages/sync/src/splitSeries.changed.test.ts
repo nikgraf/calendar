@@ -1,0 +1,377 @@
+import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
+import { Account } from '@calendar/core';
+import {
+  AccountRepo,
+  PendingOpRepo,
+  RejectedChangeRepo,
+  reposLayer,
+  rowsOf,
+  runMigrations,
+} from '@calendar/db';
+import { GoogleCalendarClient, GooglePeopleClient, GoogleTasksClient } from '@calendar/google';
+import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
+import { SqliteClient } from '@effect/sql-sqlite-node';
+import { expect, it } from '@effect/vitest';
+import { Deferred, Effect, Fiber, Layer, Scheduler, Schema } from 'effect';
+import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
+import { SqlClient } from 'effect/sql/SqlClient';
+import { TestClock } from 'effect/testing';
+import { describe } from 'vite-plus/test';
+import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
+import { SyncEngine } from './engine.ts';
+import type { EventMutationsShape } from './mutationTypes.ts';
+import { EventMutations } from './mutations.ts';
+import { FakeGoogle } from './testing/fakeGoogle.ts';
+
+/**
+ * A this-and-following edit still queued (offline, or its cut on the way)
+ * when every event of the old series is changed again: that change takes
+ * the cut's place and carries it, and may itself draw on or after the
+ * split. Landed, it read as the cut undone, and the series split off was
+ * dropped: its days were on neither series (splitSeries.ts, `drawsBeyond`).
+ */
+
+const ACCOUNT_ID = 'acc-1';
+const EMAIL = 'split@example.com';
+const START = Date.parse('2026-08-24T10:00:00.000Z');
+const WINDOW_FROM = Date.parse('2026-08-01T00:00:00.000Z');
+const WINDOW_TO = Date.parse('2026-10-01T00:00:00.000Z');
+
+/** `yoga`: daily at 15:00 UTC, August 26 to 31. */
+const YOGA = { accountId: ACCOUNT_ID, calendarId: 'cal-1', masterId: 'yoga' };
+/** `camp`: all-day, September 1 to 6. */
+const CAMP = { accountId: ACCOUNT_ID, calendarId: 'cal-1', masterId: 'camp' };
+const aug = (day: number): number => Date.parse(`2026-08-${day}T15:00:00Z`);
+const sep = (day: number, time = '00:00:00'): number => Date.parse(`2026-09-0${day}T${time}Z`);
+
+const newFake = (): FakeGoogle => {
+  const google = new FakeGoogle({
+    calendars: [{ accessRole: 'owner', id: 'cal-1', primary: true, summary: 'Personal' }],
+    organizerEmail: EMAIL,
+    taskLists: [{ id: 'list-1', title: 'My Tasks' }],
+  });
+  google.putEvent('cal-1', {
+    end: { dateTime: '2026-08-26T16:00:00Z', timeZone: 'UTC' },
+    id: 'yoga',
+    organizer: { email: EMAIL, self: true },
+    recurrence: ['RRULE:FREQ=DAILY;COUNT=6'],
+    start: { dateTime: '2026-08-26T15:00:00Z', timeZone: 'UTC' },
+    status: 'confirmed',
+    summary: 'Yoga',
+  });
+  google.putEvent('cal-1', {
+    end: { date: '2026-09-02' },
+    id: 'camp',
+    organizer: { email: EMAIL, self: true },
+    recurrence: ['RRULE:FREQ=DAILY;COUNT=6'],
+    start: { date: '2026-09-01' },
+    status: 'confirmed',
+    summary: 'Camp',
+  });
+  return google;
+};
+
+/** Run once a PATCH was answered, before the drain reads the answer. */
+interface Hold {
+  afterPatch: Effect.Effect<void>;
+}
+
+const holdingClient = (hold: Hold) =>
+  Layer.effect(GoogleCalendarClient)(
+    Effect.gen(function* () {
+      const client = yield* GoogleCalendarClient;
+      return {
+        ...client,
+        patchEvent: (params: Parameters<typeof client.patchEvent>[0]) =>
+          Effect.tap(client.patchEvent(params), () => Effect.suspend(() => hold.afterPatch)),
+      };
+    }),
+  );
+
+const layerFor = (google: FakeGoogle, hold: Hold) =>
+  SyncEngine.layer.pipe(
+    Layer.provideMerge(EventMutations.layer),
+    Layer.provideMerge(appleCalendarServicesLayer(unavailableAppleCalendarClient('test'))),
+    Layer.provideMerge(reposLayer),
+    Layer.provideMerge(Layer.effectDiscard(runMigrations)),
+    Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
+    Layer.provideMerge(reactivityLayer),
+    Layer.provideMerge(Layer.succeed(RemindersClient, unavailableRemindersClient('test'))),
+    Layer.provideMerge(holdingClient(hold)),
+    Layer.provideMerge(GoogleCalendarClient.layer),
+    Layer.provideMerge(GoogleTasksClient.layer),
+    Layer.provideMerge(GooglePeopleClient.layer),
+    Layer.provideMerge(google.layer),
+  );
+
+/** The account signed in and a first pass done; a kicked drain runs only when the body lets it. */
+const scripted = <A, E>(
+  google: FakeGoogle,
+  body: Effect.Effect<
+    A,
+    E,
+    EventMutations | PendingOpRepo | RejectedChangeRepo | SqlClient | SyncEngine
+  >,
+  hold: Hold = { afterPatch: Effect.void },
+) =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(START);
+    yield* (yield* AccountRepo).upsert(
+      Account.make({
+        contactsEnabled: false,
+        createdAt: 1,
+        email: EMAIL,
+        id: ACCOUNT_ID,
+        provider: 'google',
+        status: 'ok',
+        tasksEnabled: true,
+      }),
+    );
+    yield* (yield* SyncEngine).syncAll;
+    return yield* body;
+  }).pipe(
+    Effect.provideService(Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER),
+    Effect.provide(layerFor(google, hold)),
+  );
+
+/** Writes fail (503) while `down`; reads always answer. */
+const writesDown = (google: FakeGoogle) => {
+  const state = { down: false };
+  google.fault = (call) => (state.down && call.method !== 'GET' ? 'refused' : undefined);
+  return state;
+};
+
+const drainAll = (mutations: EventMutationsShape) =>
+  Effect.gen(function* () {
+    for (let round = 0; round < 4; round += 1) {
+      yield* mutations.retryPendingOps;
+      yield* mutations.processPendingOps;
+    }
+  });
+
+/** One series on Google: its title and the hours its occurrences start at. */
+const onGoogle = (google: FakeGoogle, id: string): [string | undefined, Array<string>] => [
+  google.eventOf('cal-1', id)?.summary,
+  google
+    .instancesOf('cal-1', id, WINDOW_FROM, WINDOW_TO)
+    .map((instance) =>
+      new Date(Date.parse(instance.start?.dateTime ?? instance.start?.date ?? ''))
+        .toISOString()
+        .slice(5, 13),
+    ),
+];
+
+/** The series Google has that the fixtures did not put there: the ones split off. */
+const splitOff = (google: FakeGoogle) =>
+  google
+    .eventsOf('cal-1')
+    .filter(
+      (event) =>
+        event.status !== 'cancelled' &&
+        event.recurringEventId === undefined &&
+        event.id !== 'yoga' &&
+        event.id !== 'camp',
+    )
+    .map((event) => onGoogle(google, event.id));
+
+/** The series the client shows of `titles`: title and sync status, by start. */
+const shown = (...titles: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient;
+    const rows = yield* sql`SELECT title, sync_status FROM events
+      WHERE recurring_event_id IS NULL AND status != 'cancelled' AND title IN ${sql.in(titles)}
+      ORDER BY start_utc`.pipe(
+      rowsOf(Schema.Struct({ sync_status: Schema.String, title: Schema.String })),
+    );
+    return rows.map((row) => `${row.title} ${row.sync_status}`);
+  });
+
+const queuedCount = Effect.gen(function* () {
+  return (yield* (yield* PendingOpRepo).listAll).length;
+});
+
+/** August 29, 30 and 31 of "Yoga" become "Pilates". */
+const splitYoga = (mutations: EventMutationsShape) =>
+  mutations.updateRecurring({
+    ...YOGA,
+    changes: { title: 'Pilates' },
+    originalStartUtc: aug(29),
+    scope: 'following',
+  });
+
+const yogaGetsRule = (mutations: EventMutationsShape, rule: string) =>
+  mutations.updateRecurring({
+    ...YOGA,
+    changes: { recurrence: [rule] },
+    originalStartUtc: aug(26),
+    scope: 'series',
+  });
+
+/** September 4, 5 and 6 of "Camp" become "Hike". */
+const splitCamp = (mutations: EventMutationsShape) =>
+  mutations.updateRecurring({
+    ...CAMP,
+    changes: { title: 'Hike' },
+    originalStartUtc: sep(4),
+    scope: 'following',
+  });
+
+/**
+ * Every event of what is left of "Camp" turns timed, 20:00 in Los Angeles:
+ * 03:00 UTC the next day, so September 3's starts on the UTC day the split
+ * starts at.
+ */
+const campTurnsTimed = (mutations: EventMutationsShape) =>
+  mutations.updateRecurring({
+    ...CAMP,
+    changes: {
+      endUtc: sep(3, '04:00:00'),
+      isAllDay: false,
+      startTimeZone: 'America/Los_Angeles',
+      startUtc: sep(3, '03:00:00'),
+    },
+    originalStartUtc: sep(2),
+    scope: 'series',
+  });
+
+const YOGA_WHOLE = ['08-26T15', '08-27T15', '08-28T15', '08-29T15', '08-30T15', '08-31T15'];
+const PILATES = ['Pilates', ['08-29T15', '08-30T15', '08-31T15']];
+const CAMP_TIMED = ['Camp', ['09-02T03', '09-03T03', '09-04T03']];
+const HIKE = ['Hike', ['09-04T00', '09-05T00', '09-06T00']];
+
+describe('a this-and-following edit whose old series is changed before it synced', () => {
+  it.effect('keeps the half split off an all-day series when the old half turns timed', () => {
+    const google = newFake();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* splitCamp(mutations);
+        yield* campTurnsTimed(mutations);
+        network.down = false;
+        yield* drainAll(mutations);
+        expect(yield* queuedCount).toBe(0);
+        expect(yield* (yield* RejectedChangeRepo).list).toEqual([]);
+        expect([onGoogle(google, 'camp'), ...splitOff(google)]).toEqual([CAMP_TIMED, HIKE]);
+        expect(yield* shown('Camp', 'Hike')).toEqual(['Camp synced', 'Hike synced']);
+      }),
+    );
+  });
+
+  it.effect('keeps it when the old half gets a rule that draws past the split again', () => {
+    const google = newFake();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* splitYoga(mutations);
+        yield* yogaGetsRule(mutations, 'RRULE:FREQ=DAILY;COUNT=5');
+        network.down = false;
+        yield* drainAll(mutations);
+        expect(yield* queuedCount).toBe(0);
+        // What the same two edits leave when each lands before the next.
+        expect([onGoogle(google, 'yoga'), ...splitOff(google)]).toEqual([
+          ['Yoga', YOGA_WHOLE.slice(0, 5)],
+          PILATES,
+        ]);
+        expect(yield* shown('Yoga', 'Pilates')).toEqual(['Yoga synced', 'Pilates synced']);
+      }),
+    );
+  });
+
+  it.effect('keeps it when that change is made while the cut is on its way', () => {
+    const google = newFake();
+    const network = writesDown(google);
+    const hold: Hold = { afterPatch: Effect.void };
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* splitCamp(mutations);
+        network.down = false;
+        // The cut's PATCH is answered; the drain has not read the answer.
+        const reached = yield* Deferred.make<void>();
+        const go = yield* Deferred.make<void>();
+        hold.afterPatch = Effect.suspend(() => {
+          hold.afterPatch = Effect.void;
+          return Effect.andThen(Deferred.succeed(reached, undefined), Deferred.await(go));
+        });
+        yield* mutations.retryPendingOps;
+        const drain = yield* Effect.forkChild(mutations.processPendingOps);
+        yield* Deferred.await(reached);
+        yield* campTurnsTimed(mutations);
+        yield* Deferred.succeed(go, undefined);
+        yield* Fiber.join(drain);
+        yield* drainAll(mutations);
+        expect(yield* queuedCount).toBe(0);
+        expect([onGoogle(google, 'camp'), ...splitOff(google)]).toEqual([CAMP_TIMED, HIKE]);
+        expect(yield* shown('Camp', 'Hike')).toEqual(['Camp synced', 'Hike synced']);
+      }),
+      hold,
+    );
+  });
+
+  it.effect('keeps it when that change is given up after it had landed', () => {
+    const google = newFake();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* splitCamp(mutations);
+        yield* campTurnsTimed(mutations);
+        // The change lands with its answer lost; nothing else gets through.
+        let lose = true;
+        google.fault = (call) => {
+          if (call.method === 'GET') {
+            return undefined;
+          }
+          const fault = lose && call.method === 'PATCH' ? 'lost' : 'refused';
+          lose = false;
+          return fault;
+        };
+        yield* mutations.processPendingOps;
+        expect(onGoogle(google, 'camp')).toEqual(CAMP_TIMED);
+        google.fault = undefined;
+        const [change] = yield* (yield* PendingOpRepo).listAll;
+        expect(change?.attempts).toBe(1);
+        yield* mutations.discardPendingOp(change?.id ?? '');
+        yield* drainAll(mutations);
+        expect(yield* queuedCount).toBe(0);
+        expect([onGoogle(google, 'camp'), ...splitOff(google)]).toEqual([CAMP_TIMED, HIKE]);
+        expect(yield* shown('Camp', 'Hike')).toEqual(['Camp synced', 'Hike synced']);
+      }),
+    );
+  });
+
+  it.effect('drops it with that change given up before it landed, whatever the change drew', () => {
+    // The series as Google still has it draws part of what the change
+    // drew from the split on, and is not the change: the cut is not there.
+    const google = newFake();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* splitYoga(mutations);
+        yield* yogaGetsRule(mutations, 'RRULE:FREQ=DAILY;COUNT=10');
+        yield* mutations.processPendingOps;
+        network.down = false;
+        const [change] = yield* (yield* PendingOpRepo).listAll;
+        expect(change?.attempts).toBe(1);
+        yield* mutations.discardPendingOp(change?.id ?? '');
+        yield* drainAll(mutations);
+        expect(yield* queuedCount).toBe(0);
+        expect([onGoogle(google, 'yoga'), ...splitOff(google)]).toEqual([['Yoga', YOGA_WHOLE]]);
+        expect(yield* shown('Yoga', 'Pilates')).toEqual(['Yoga synced']);
+      }),
+    );
+  });
+});
