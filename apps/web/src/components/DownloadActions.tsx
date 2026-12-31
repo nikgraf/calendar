@@ -120,6 +120,7 @@ export function DownloadActions({
           {de ? 'In der Beta kostenlos' : 'Free during beta'}
         </strong>
         {actions}
+        {de && <p className={`m-0 text-sm ${muted}`}>Die App-Oberfläche ist auf Englisch.</p>}
       </li>
       <li className="relative pl-7">
         <strong className="font-semibold">

@@ -930,14 +930,14 @@ These choices still shape Maytide. For how they work, see the
   way, the icon's ivory paper, a Join button in the calendar's color. Open:
   iOS has no such card.
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
-  this repo. Use the root privacy notice so the published copy can't drift.
+  this repo. Use the root privacy notice for the English page so it can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.
 - **Website languages** (2026-12-31, #625). Keep existing English links and
   give German pages their own URLs under `/de`. An explicit switch keeps
   shared links predictable and works without scripts, so we skipped browser
-  detection and a saved preference. Use informal German and keep the app's
-  actual menu names and captures. The German privacy policy is a translation
-  that needs updating alongside the English original.
+  detection and a saved preference. Translate the demos using informal German.
+  Keep the actual captures and settings paths and say by the downloads that
+  the app is in English. Update the German privacy policy with the English one.
 - **Mac beta on the website** (2026-12-29, #589). Offer the current ZIP
   from the rolling release. Pinned builds disappear after two updates and
   the site deploys independently. Look up the ZIP only on click so a

@@ -342,7 +342,7 @@ Web Analytics is switched on for the domain in Cloudflare, not in the code: the
 **Enable** setting makes Cloudflare add its script to every page. To check, look
 for `static.cloudflareinsights.com` in the live page in a browser; a plain `curl`
 gets the page without it. If it is ever switched off or replaced, change
-[PRIVACY.md](../PRIVACY.md) too.
+[PRIVACY.md](../PRIVACY.md) and [the German translation](../apps/web/src/pages/de/datenschutz.md) too.
 
 Leave browser caching at Cloudflare's default. A long-lived `Cache-Control` for
 `/assets/*` in a `_headers` file also covers files missing there, so a browser

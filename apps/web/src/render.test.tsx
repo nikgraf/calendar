@@ -92,6 +92,20 @@ describe('built website', () => {
     expect(dePrivacy.match(/<h2 /g)).toHaveLength(privacy.match(/<h2 /g)?.length ?? 0);
   });
 
+  it('keeps the German privacy notice on the same revision date as the English original', () => {
+    const updated = privacy.match(/Last updated: ([^<]+)<\/em>/)?.[1];
+    expect(updated).toBeDefined();
+    const date = new Date(`${updated} UTC`);
+    const german = new Intl.DateTimeFormat('de', { dateStyle: 'long', timeZone: 'UTC' });
+    expect(dePrivacy).toContain(`Stand ${german.format(date)}</em>`);
+  });
+
+  it('identifies the app interface language beside both German downloads', () => {
+    for (const section of [deHome.split('id="ai"')[0], deHome.split('id="download"')[1]]) {
+      expect(section).toContain('Die App-Oberfläche ist auf Englisch.');
+    }
+  });
+
   it('localizes pricing, demos and the entire Assistant directory', () => {
     expect(deHome).toContain('<title>Maytide – ein moderner Kalender mit integrierter KI</title>');
     expect(deHome).toContain('aria-label="Animation wiederholen"');
