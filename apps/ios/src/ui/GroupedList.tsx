@@ -457,7 +457,7 @@ export function Row({
   );
 }
 
-/** The disclosure chevron of a row that pushes a page. */
+/** The disclosure chevron for a row that opens another view or a link. */
 export function Chevron() {
   const { colors } = useTheme();
   return (
@@ -465,7 +465,7 @@ export function Chevron() {
   );
 }
 
-/** A row that pushes another Settings page. */
+/** Opens a Settings page in the app or an HTTPS link in the browser. */
 export function NavRow({
   badge,
   href,
