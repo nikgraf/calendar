@@ -18,7 +18,13 @@ import {
   type SyncStateRepo,
   TaskRepo,
 } from '@calendar/db';
-import { BIRTHDAYS_KEY, EVENTS_KEY, TASKLISTS_KEY, TASKS_KEY } from '@calendar/db/keys';
+import {
+  BIRTHDAYS_KEY,
+  CALENDARS_KEY,
+  EVENTS_KEY,
+  TASKLISTS_KEY,
+  TASKS_KEY,
+} from '@calendar/db/keys';
 import {
   Clock,
   Context,
@@ -455,9 +461,10 @@ const make = (options: {
     );
 
     // An edit, a sync pass, a contact change or a task checked off re-plans
-    // right away (debounced); a list shown or hidden too.
+    // right away (debounced); a list shown or hidden too, and a calendar
+    // whose default reminders or zone a pull changed: no event row says so.
     const onChange = reactivity
-      .stream([BIRTHDAYS_KEY, EVENTS_KEY, TASKLISTS_KEY, TASKS_KEY], Effect.void)
+      .stream([BIRTHDAYS_KEY, CALENDARS_KEY, EVENTS_KEY, TASKLISTS_KEY, TASKS_KEY], Effect.void)
       .pipe(
         Stream.drop(1),
         Stream.debounce(CHANGE_DEBOUNCE),

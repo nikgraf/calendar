@@ -486,6 +486,78 @@ describe('LocalNotifications', () => {
     }).pipe(Effect.provide(testLayer(sink)));
   });
 
+  it.effect(
+    'an occurrence edited elsewhere before its reminder and pulled after it fired is not shown again',
+    () => {
+      const immediate = immediateSink();
+      const start = Date.parse('2026-03-03T09:00:00Z');
+      const series = EventRecord.make({
+        ...standup,
+        endUtc: Date.parse('2026-03-02T09:30:00Z'),
+        recurrence: ['RRULE:FREQ=DAILY'],
+        startUtc: Date.parse('2026-03-02T09:00:00Z'),
+      });
+      return Effect.gen(function* () {
+        yield* seedGoogle(series);
+        const notifications = yield* LocalNotifications;
+        yield* setClock('2026-03-03T08:40:00Z');
+        yield* notifications.run;
+        yield* TestClock.adjust('11 minutes');
+        yield* notifications.run;
+        expect(immediate.shown).toHaveLength(1);
+        // 08:52: the pull brings the exception another device made at 08:45,
+        // under Google's instance id in place of the drawn occurrence's.
+        yield* (yield* EventRepo).upsertMany([
+          EventRecord.make({
+            ...standup,
+            endUtc: start + 30 * 60_000,
+            id: 'standup_20260303T090000Z',
+            location: 'Room B',
+            originalStartUtc: start,
+            recurringEventId: 'standup',
+            startUtc: start,
+            updatedAt: Date.parse('2026-03-03T08:45:00Z'),
+          }),
+        ]);
+        yield* TestClock.adjust('1 minute');
+        yield* notifications.run;
+        expect(immediate.shown).toHaveLength(1);
+      }).pipe(Effect.provide(testLayer(immediate.sink)));
+    },
+  );
+
+  it.effect("a pull that changes a calendar's default reminders re-plans on its own", () => {
+    const scheduled = scheduledSink();
+    const plain = EventRecord.make({ ...standup, reminders: undefined });
+    return Effect.gen(function* () {
+      yield* seedGoogle(plain);
+      yield* setClock('2026-03-01T12:00:00Z');
+      const notifications = yield* LocalNotifications;
+      yield* notifications.start;
+      yield* TestClock.adjust('1 second');
+      // No event row changes: only the calendar list says 10 minutes now.
+      yield* (yield* CalendarRepo).upsertMany([
+        CalendarInfo.make({
+          accessRole: 'owner',
+          accountId: 'acc-1',
+          colorHex: '#3b82f6',
+          defaultReminders: [popup(10)],
+          id: 'cal-1',
+          isPrimary: true,
+          isVisible: true,
+          provider: 'google',
+          summary: 'Work',
+          timeZone: 'UTC',
+        }),
+      ]);
+      yield* TestClock.adjust('3 seconds');
+      expect(scheduled.schedules.map((plans) => plans.map((plan) => plan.fireAt))).toEqual([
+        [plain.startUtc - 30 * 60_000],
+        [plain.startUtc - 10 * 60_000],
+      ]);
+    }).pipe(Effect.provide(testLayer(scheduled.sink)));
+  });
+
   it.effect('an event without its own reminders takes the calendar default', () => {
     const { shown, sink } = immediateSink();
     return Effect.gen(function* () {

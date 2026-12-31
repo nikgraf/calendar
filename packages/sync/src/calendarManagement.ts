@@ -18,7 +18,7 @@ import { Clock, Effect, Schema } from 'effect';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { readNewEventSettings, writeNewEventSettings } from './deviceSettings.ts';
 import { SyncEngine } from './engine.ts';
-import { readMirrors, withCalendarRenamed, writeMirrors } from './mirrorSettings.ts';
+import { readMirrors, renameMirrorCalendar, withCalendarRenamed } from './mirrorSettings.ts';
 import { EventMutations } from './mutations.ts';
 import {
   CalendarChangeError,
@@ -160,8 +160,7 @@ export const renameCalendar = (target: CalendarTarget & { readonly title: string
       // calendar may have been set to this one meanwhile.
       const current = yield* usesOf(from);
       if (current.byMirror && follows.byMirror) {
-        const mirrors = yield* readMirrors;
-        yield* writeMirrors(withCalendarRenamed(mirrors, from, to, now));
+        yield* renameMirrorCalendar(from, to, now);
       }
       if (current.byDefault && follows.byDefault) {
         yield* writeNewEventSettings({ calendar: to });

@@ -85,8 +85,12 @@ export interface TokenManagerShape {
   readonly getAccessToken: (
     accountId: string,
   ) => Effect.Effect<string, ReauthRequiredError | TokenRefreshError>;
-  /** Drops the cached expiry so the next call refreshes (after a 401). */
-  readonly invalidateAccessToken: (accountId: string) => Effect.Effect<void>;
+  /**
+   * Drops the cached expiry so the next call refreshes, after Google
+   * answered `accessToken` with 401. A token stored since (another
+   * request's refresh, a sign-in) is kept: it is not the one refused.
+   */
+  readonly invalidateAccessToken: (accountId: string, accessToken: string) => Effect.Effect<void>;
   /**
    * Deletes the account's tokens (on account removal). Waits for a refresh
    * in flight, so its write cannot bring the tokens back afterwards.
@@ -277,11 +281,11 @@ const make: Effect.Effect<
     // Every read-then-write of an account's tokens holds its lock, as do
     // the removal and a sign-in's write: a write that read before them
     // would restore the removed or the older tokens.
-    invalidateAccessToken: (accountId) =>
+    invalidateAccessToken: (accountId, accessToken) =>
       lockFor(accountId).withPermits(1)(
         Effect.gen(function* () {
           const tokens = yield* store.get(accountId);
-          if (tokens) {
+          if (tokens?.accessToken === accessToken) {
             yield* store.set(accountId, TokenSet.make({ ...tokens, expiresAt: 0 }));
           }
         }),

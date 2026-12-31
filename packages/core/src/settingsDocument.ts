@@ -336,8 +336,9 @@ export const mergeSettingsDocument = (text: string, document: SettingsDocument):
 };
 
 /**
- * What an import would do (preview) or did (import): the same summary from
- * the same plan, so the confirmation never disagrees with the outcome.
+ * What an import would do (preview) or did (import), from the same plan.
+ * An import can wait a minute on a permission prompt: an account or a
+ * mirror the person changed meanwhile is left out of what it says it did.
  */
 export const SettingsImportSummary = Schema.Struct({
   /** Apple accounts the file lists that are not connected here; their prefs wait for the connect. */

@@ -98,6 +98,21 @@ const eventListeners = new Map<string, Set<EventListener>>();
 /** Subscribers to the helper's exit: state it held (a running watch) is gone with it. */
 const exitListeners = new Set<() => void>();
 
+/**
+ * Subscribers to a helper started in place of one that exited. Nothing
+ * observed Apple's stores between the two, so a change made meanwhile was
+ * never announced.
+ */
+const restartListeners = new Set<() => void>();
+let startedBefore = false;
+
+export const onHelperRestart = (listener: () => void): (() => void) => {
+  restartListeners.add(listener);
+  return () => {
+    restartListeners.delete(listener);
+  };
+};
+
 export const onHelperExit = (listener: () => void): (() => void) => {
   exitListeners.add(listener);
   return () => {
@@ -169,6 +184,12 @@ const ensureHelper = (): HelperRequests | null => {
   };
   spawned.on('exit', () => ended('model helper exited'));
   spawned.on('error', () => ended('model helper failed to start'));
+  if (startedBefore) {
+    for (const listener of restartListeners) {
+      listener();
+    }
+  }
+  startedBefore = true;
   return requests;
 };
 

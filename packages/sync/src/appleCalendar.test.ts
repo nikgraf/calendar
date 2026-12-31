@@ -381,6 +381,193 @@ describe('Apple Calendar mirror and read-through', () => {
     },
   );
 
+  // The helper exited, a read timed out, or the restart backoff refused the
+  // call: the grid was drawn without the Apple events. Nothing in EventKit
+  // changed, so no store notification follows; the read has to be asked again.
+  it.effect('repaints once EventKit answers again after a read that failed', () => {
+    const fake = fakeWith();
+    let failing = false;
+    const client: AppleCalendarClientShape = {
+      ...fake.client,
+      events: (params) =>
+        failing
+          ? Effect.fail(
+              AppleCalendarRequestError.make({ answer: 'model helper exited', method: 'events' }),
+            )
+          : fake.client.events(params),
+    };
+    return Effect.gen(function* () {
+      yield* connected;
+      const reactivity = yield* Reactivity;
+      let repaints = 0;
+      reactivity.registerUnsafe([EVENTS_KEY], () => {
+        repaints += 1;
+      });
+      // No failure, no repaint: the pass every 90 s must not re-read every view.
+      expect((yield* eventsInWindow).length).toBeGreaterThan(0);
+      yield* TestClock.adjust('10 minutes');
+      yield* (yield* SyncEngine).syncAll;
+      yield* settle;
+      expect(repaints).toBe(0);
+
+      failing = true;
+      expect(yield* eventsInWindow).toEqual([]);
+      failing = false;
+      // The helper is back (its restart backoff is 5 s); the regular pass runs too.
+      yield* TestClock.adjust('30 seconds');
+      yield* (yield* SyncEngine).syncAll;
+      yield* settle;
+      expect(repaints).toBe(1);
+      expect((yield* eventsInWindow).length).toBeGreaterThan(0);
+
+      // Answering again, it is left alone.
+      yield* TestClock.adjust('10 minutes');
+      yield* settle;
+      expect(repaints).toBe(1);
+    }).pipe(Effect.provide(testLayer({ ...fake, client })));
+  });
+
+  it.effect('asks less and less often while EventKit does not answer, and repaints once', () => {
+    const fake = fakeWith();
+    let failing = true;
+    let reads = 0;
+    const client: AppleCalendarClientShape = {
+      ...fake.client,
+      events: (params) => {
+        reads += 1;
+        return failing
+          ? Effect.fail(
+              AppleCalendarRequestError.make({
+                answer: 'model helper timed out',
+                method: 'events',
+              }),
+            )
+          : fake.client.events(params);
+      },
+    };
+    return Effect.gen(function* () {
+      yield* connected;
+      const reactivity = yield* Reactivity;
+      const apple = yield* AppleCalendarEvents;
+      const context = yield* Effect.context();
+      let repaints = 0;
+      // A mounted view: every repaint reads its range again.
+      reactivity.registerUnsafe([EVENTS_KEY], () => {
+        repaints += 1;
+        Effect.runForkWith(context)(apple.eventsInRange(window.start, window.end));
+      });
+      // Two views fail at once: one of them does the asking.
+      expect(yield* eventsInWindow).toEqual([]);
+      expect(yield* eventsInWindow).toEqual([]);
+      reads = 0;
+      yield* TestClock.adjust('1 minute');
+      yield* settle;
+      expect(reads).toBe(3); // After 6, 18 and 42 seconds.
+      yield* TestClock.adjust('1 hour');
+      yield* settle;
+      expect(reads).toBeLessThan(20);
+      // A repaint would start a mirror pass and a notification pass, for nothing.
+      expect(repaints).toBe(0);
+
+      failing = false;
+      yield* TestClock.adjust('5 minutes');
+      yield* settle;
+      expect(repaints).toBe(1);
+      const answeredAt = reads;
+      yield* TestClock.adjust('1 hour');
+      yield* settle;
+      expect([reads, repaints]).toEqual([answeredAt, 1]);
+    }).pipe(Effect.provide(testLayer({ ...fake, client })));
+  });
+
+  it.effect('a read that fails in the repaint is asked for again', () => {
+    const fake = fakeWith();
+    // The first read, then the repaint's: the ask between them is answered.
+    const failingReads = new Set([1, 3]);
+    let reads = 0;
+    const client: AppleCalendarClientShape = {
+      ...fake.client,
+      events: (params) => {
+        reads += 1;
+        return failingReads.has(reads)
+          ? Effect.fail(
+              AppleCalendarRequestError.make({ answer: 'model helper exited', method: 'events' }),
+            )
+          : fake.client.events(params);
+      },
+    };
+    return Effect.gen(function* () {
+      yield* connected;
+      const reactivity = yield* Reactivity;
+      const apple = yield* AppleCalendarEvents;
+      const context = yield* Effect.context();
+      let shown = -1;
+      reactivity.registerUnsafe([EVENTS_KEY], () => {
+        Effect.runForkWith(context)(
+          Effect.map(apple.eventsInRange(window.start, window.end), (events) => {
+            shown = events.length;
+          }),
+        );
+      });
+      expect(yield* eventsInWindow).toEqual([]);
+      yield* TestClock.adjust('1 minute');
+      yield* settle;
+      expect(shown).toBeGreaterThan(0);
+    }).pipe(Effect.provide(testLayer({ ...fake, client })));
+  });
+
+  it.effect('stops asking once calendar access is gone', () => {
+    const fake = fakeWith();
+    let reads = 0;
+    let failing = true;
+    const client: AppleCalendarClientShape = {
+      ...fake.client,
+      events: (params) => {
+        reads += 1;
+        return failing
+          ? Effect.fail(
+              AppleCalendarRequestError.make({ answer: 'model helper exited', method: 'events' }),
+            )
+          : fake.client.events(params);
+      },
+    };
+    return Effect.gen(function* () {
+      yield* connected;
+      expect(yield* eventsInWindow).toEqual([]);
+      failing = false;
+      fake.state.authorization = 'denied';
+      yield* TestClock.adjust('10 seconds');
+      yield* settle;
+      expect(yield* accountStatus).toBe('reauth_required');
+      const asked = reads;
+      yield* TestClock.adjust('1 day');
+      yield* settle;
+      expect(reads).toBe(asked);
+    }).pipe(Effect.provide(testLayer({ ...fake, client })));
+  });
+
+  it.effect('repaints when access comes back and the account is fine again', () => {
+    const fake = fakeWith();
+    return Effect.gen(function* () {
+      yield* connected;
+      fake.state.authorization = 'denied';
+      yield* (yield* SyncEngine).syncAll;
+      expect(yield* accountStatus).toBe('reauth_required');
+      expect(yield* eventsInWindow).toEqual([]);
+      const reactivity = yield* Reactivity;
+      let repaints = 0;
+      reactivity.registerUnsafe([EVENTS_KEY], () => {
+        repaints += 1;
+      });
+      // Given back in System Settings: the next pass finds the account fine.
+      fake.state.authorization = 'fullAccess';
+      yield* (yield* SyncEngine).syncAll;
+      yield* settle;
+      expect(yield* accountStatus).toBe('ok');
+      expect(repaints).toBeGreaterThan(0);
+    }).pipe(Effect.provide(testLayer(fake)));
+  });
+
   it.effect('skips a pass without flagging the account when there is no bridge', () => {
     const fake = fakeWith();
     fake.state.authorization = 'unavailable';

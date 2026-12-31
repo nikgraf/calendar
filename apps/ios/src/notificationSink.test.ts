@@ -1,6 +1,7 @@
 import type { PlannedNotification } from '@calendar/core';
 import type { DeliveredNotification } from '@calendar/sync';
 import { Effect, Exit } from 'effect';
+import { TestClock } from 'effect/testing';
 import type {
   NotificationAction,
   NotificationRequestInput,
@@ -19,7 +20,18 @@ const presented = (identifier: string, data?: Record<string, unknown>): Presente
 });
 
 const fakeNotifications = (
-  options: { presented?: ReadonlyArray<PresentedNotification>; presentedFails?: boolean } = {},
+  options: {
+    /**
+     * The OS's clock. With one, a dated request is refused unless its whole
+     * second is still ahead: expo-notifications hands iOS the seconds left
+     * as a time interval, which must be greater than zero.
+     */
+    clock?: () => number;
+    presented?: ReadonlyArray<PresentedNotification>;
+    presentedFails?: boolean;
+    /** An identifier the OS refuses whatever its time. */
+    refuses?: string;
+  } = {},
 ) => {
   const dismissed: Array<string> = [];
   const scheduled: Array<NotificationRequestInput> = [];
@@ -42,6 +54,18 @@ const fakeNotifications = (
     requestPermissionsAsync: () => Promise.resolve({ granted: true }),
     SchedulableTriggerInputTypes: { DATE: 'date' as SchedulableTriggerInputTypes.DATE },
     scheduleNotificationAsync: (request) => {
+      const { trigger } = request;
+      const date =
+        trigger !== null && typeof trigger === 'object' && 'date' in trigger
+          ? new Date(trigger.date).getTime()
+          : undefined;
+      const now = options.clock?.();
+      if (
+        request.identifier === options.refuses ||
+        (date !== undefined && now !== undefined && Math.floor(date / 1000) * 1000 <= now)
+      ) {
+        return Promise.reject(new Error('ERR_NOTIFICATIONS_FAILED_TO_SCHEDULE'));
+      }
       scheduled.push(request);
       return Promise.resolve(request.identifier ?? '');
     },
@@ -88,14 +112,86 @@ const birthday: PlannedNotification = {
   title: '🎂 Alice',
 };
 
+const lunch: PlannedNotification = {
+  body: 'In 10 minutes · 12:00 PM',
+  expiresAt: Date.parse('2026-03-04T12:05:00Z'),
+  fireAt: Date.parse('2026-03-04T11:50:00Z'),
+  key: 'event:acc/cal/lunch:1:10',
+  title: 'Lunch',
+};
+
+/** Runs `effect` with the clock at `time`: the OS's clock and the sink's are the same one. */
+const at = <A, E>(time: number, effect: Effect.Effect<A, E>) =>
+  Effect.runPromiseExit(
+    Effect.andThen(TestClock.setTime(time), effect).pipe(Effect.provide(TestClock.layer())),
+  );
+
+/** What the fake OS was handed, as `[identifier, 'now' | 'later']`. */
+const handed = (fake: ReturnType<typeof fakeNotifications>) =>
+  fake.scheduled.map((request) => [request.identifier, request.trigger === null ? 'now' : 'later']);
+
 describe('makeIosNotificationSink', () => {
+  it('a reminder whose moment came during the hand-over is shown, and the later ones still scheduled', async () => {
+    // The pass planned the meeting's reminder as still ahead; by the time the
+    // old set is cancelled and this one is handed over, its moment is here.
+    const now = meeting.fireAt;
+    const fake = fakeNotifications({ clock: () => now });
+    const exit = await at(now, scheduledSink(fake.module).replaceSchedule([meeting, lunch]));
+    expect(handed(fake)).toEqual([
+      [meeting.key, 'now'],
+      [lunch.key, 'later'],
+    ]);
+    expect(Exit.isSuccess(exit)).toBe(true);
+  });
+
+  it('a reminder the OS delivered just before the hand-over is not shown a second time', async () => {
+    const now = meeting.fireAt;
+    const fake = fakeNotifications({
+      clock: () => now,
+      presented: [presented(meeting.key, { fireAt: meeting.fireAt })],
+    });
+    const exit = await at(now, scheduledSink(fake.module).replaceSchedule([meeting, lunch]));
+    expect(handed(fake)).toEqual([[lunch.key, 'later']]);
+    expect(Exit.isSuccess(exit)).toBe(true);
+  });
+
+  it('a reminder is shown when the OS will not say whether it was delivered', async () => {
+    const now = meeting.fireAt;
+    const fake = fakeNotifications({ clock: () => now, presentedFails: true });
+    const exit = await at(now, scheduledSink(fake.module).replaceSchedule([meeting, lunch]));
+    expect(handed(fake)).toEqual([
+      [meeting.key, 'now'],
+      [lunch.key, 'later'],
+    ]);
+    expect(Exit.isSuccess(exit)).toBe(true);
+  });
+
+  it('a hand-over resumed hours later shows nothing that is over', async () => {
+    const now = meeting.expiresAt;
+    const fake = fakeNotifications({ clock: () => now });
+    const exit = await at(now, scheduledSink(fake.module).replaceSchedule([meeting, lunch]));
+    expect(handed(fake)).toEqual([[lunch.key, 'later']]);
+    expect(Exit.isSuccess(exit)).toBe(true);
+  });
+
+  it('one reminder the OS refuses does not cost the ones after it, and the hand-over still fails', async () => {
+    const now = meeting.fireAt - 60 * 60_000;
+    const fake = fakeNotifications({ clock: () => now, refuses: meeting.key });
+    const exit = await at(now, scheduledSink(fake.module).replaceSchedule([meeting, lunch]));
+    expect(handed(fake)).toEqual([[lunch.key, 'later']]);
+    expect(Exit.isFailure(exit)).toBe(true);
+  });
+
   it('schedules each plan under its key with the dismissal and the target in the payload', async () => {
     const fake = fakeNotifications();
-    await Effect.runPromise(scheduledSink(fake.module).replaceSchedule([meeting, birthday]));
+    await at(
+      birthday.fireAt - 60 * 60_000,
+      scheduledSink(fake.module).replaceSchedule([meeting, birthday]),
+    );
     expect(fake.cancelled()).toBe(1);
     expect(fake.scheduled.map((request) => [request.identifier, request.content.data])).toEqual([
-      [meeting.key, { dismissAt: meeting.dismissAt, target }],
-      [birthday.key, {}],
+      [meeting.key, { dismissAt: meeting.dismissAt, fireAt: meeting.fireAt, target }],
+      [birthday.key, { fireAt: birthday.fireAt }],
     ]);
     expect(fake.scheduled[0]!.trigger).toEqual({ date: new Date(meeting.fireAt), type: 'date' });
   });
@@ -188,7 +284,11 @@ describe('makeIosNotificationSink', () => {
         content: {
           body: 'Design sync',
           categoryIdentifier: INVITATION_CATEGORY,
-          data: { dismissAt: invitation.dismissAt, target: invitation.target },
+          data: {
+            dismissAt: invitation.dismissAt,
+            fireAt: invitation.fireAt,
+            target: invitation.target,
+          },
           title: 'Anna Lee invited you',
         },
         identifier: 'invitation:acc/cal/ev',

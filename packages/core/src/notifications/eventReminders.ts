@@ -1,4 +1,5 @@
 import { formatClockTime } from '../format.ts';
+import { drawnOccurrenceId } from '../recurrence/window.ts';
 import { Temporal } from '../time/temporal.ts';
 import { runtimeZoneId, zoneCity } from '../time/zones.ts';
 import {
@@ -204,6 +205,18 @@ const allDayEndDay = (startDate: string, endDate: string | undefined): Temporal.
     : start.add({ days: 1 });
 };
 
+/**
+ * The id a reminder's key names. An occurrence of a series goes by its
+ * slot, which is also the drawn occurrence's id: edited on its own, a
+ * Google occurrence is stored under an instance id, and a key naming that
+ * would be a new one — a reminder an immediate sink had shown before the
+ * pull brought the edit would be shown again.
+ */
+const keyId = (event: Pick<EventRecord, 'id' | 'originalStartUtc' | 'recurringEventId'>): string =>
+  event.recurringEventId === undefined || event.originalStartUtc === undefined
+    ? event.id
+    : drawnOccurrenceId(event.recurringEventId, event.originalStartUtc);
+
 /** A timed reminder stops being worth showing five minutes into the event. */
 const TIMED_GRACE_MS = 5 * MINUTE;
 /** An all-day one stays useful through the morning. */
@@ -296,7 +309,7 @@ export const planEventReminders = (
           dismissAt,
           expiresAt,
           fireAt,
-          key: `event:${event.accountId}/${event.calendarId}/${event.id}:${String(event.startUtc)}:${String(minutes)}`,
+          key: `event:${event.accountId}/${event.calendarId}/${keyId(event)}:${String(event.startUtc)}:${String(minutes)}`,
           since: event.updatedAt,
           target: eventNotificationTarget(event),
           title: event.title,

@@ -174,7 +174,7 @@ export const makeRequestCore = (
           return response;
         }
         // Stale access token: force a refresh and retry exactly once.
-        yield* tokens.invalidateAccessToken(accountId);
+        yield* tokens.invalidateAccessToken(accountId, token);
         const freshToken = yield* tokens.getAccessToken(accountId);
         const retried = yield* send(freshToken);
         if (retried.status === 401) {

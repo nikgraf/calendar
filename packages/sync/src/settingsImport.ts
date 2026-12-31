@@ -10,6 +10,7 @@ import {
   isAppleRemindersAccount,
   mergeEventNotificationSettings,
   mergeTaskNotificationSettings,
+  type MirrorDefinition,
   type NewEventSettings,
   portableViewPreferences,
   sameEventNotificationSettings,
@@ -56,11 +57,10 @@ import {
 } from './importedVisibility.ts';
 import { LocalNotifications } from './localNotifications.ts';
 import {
+  importMirrors,
+  type MirrorImport,
   planMirrorImport,
-  readMirrorLocals,
   readMirrors,
-  writeMirrorLocals,
-  writeMirrors,
 } from './mirrorSettings.ts';
 import {
   applyBirthdayReminderSettings,
@@ -80,6 +80,13 @@ interface AccountFlips {
   readonly taskLists: ReadonlyArray<VisibilityFlip>;
 }
 
+/** The file's mirrors, the ones stored when the plan was made, and what they change. */
+interface PlannedMirrors {
+  readonly before: ReadonlyArray<MirrorDefinition>;
+  readonly incoming: ReadonlyArray<MirrorDefinition>;
+  readonly outcome: MirrorImport;
+}
+
 /** Everything an import would do, computed once; preview reports it, import executes it. */
 interface ImportPlan {
   /** The file's per-person entries, joined into what is stored when the import runs. */
@@ -88,7 +95,7 @@ interface ImportPlan {
   readonly eventNotifications?: EventNotificationSettings | undefined;
   readonly flips: ReadonlyArray<AccountFlips>;
   readonly googleAccountsToAdd: ReadonlyArray<string>;
-  readonly mirrors?: ReturnType<typeof planMirrorImport> | undefined;
+  readonly mirrors?: PlannedMirrors | undefined;
   readonly newEvents?: NewEventSettings | undefined;
   readonly pending: PendingVisibility;
   readonly screenPrivacy?: ScreenPrivacy | undefined;
@@ -125,6 +132,8 @@ const joinOverrides = (
   current: BirthdayReminderOverrides,
   incoming: BirthdayReminderOverrides,
 ): BirthdayReminderOverrides => canonicalBirthdayOverrides([...current, ...incoming]);
+
+const mirrorNote = (issue: string): string => `A mirror was not imported: ${issue}`;
 
 const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
@@ -226,18 +235,16 @@ const planSettingsSections = (document: SettingsDocument) =>
       settingsChanged.push('newEvents');
     }
     // Mirrors: added or updated, never removed; an imported one is off here.
-    let mirrors: ReturnType<typeof planMirrorImport> | undefined;
+    let mirrors: PlannedMirrors | undefined;
     if (document.mirrors !== undefined && document.mirrors.length > 0) {
       const stored = yield* readMirrors;
       const now = yield* Clock.currentTimeMillis;
-      const planned = planMirrorImport(stored, document.mirrors, now);
-      if (planned.added.length + planned.updated.length > 0) {
-        mirrors = planned;
+      const outcome = planMirrorImport(stored, document.mirrors, now);
+      if (outcome.added.length + outcome.updated.length > 0) {
+        mirrors = { before: stored, incoming: document.mirrors, outcome };
         settingsChanged.push('mirrors');
       }
-      for (const issue of planned.skipped) {
-        notes.push(`A mirror was not imported: ${issue}`);
-      }
+      notes.push(...outcome.skipped.map(mirrorNote));
     }
     let screenPrivacy: ScreenPrivacy | undefined;
     if (document.desktop?.screenPrivacy !== undefined) {
@@ -420,6 +427,25 @@ export const previewSettingsImport = (
 ): Effect.Effect<SettingsImportSummary, SqlError, PlanServices> =>
   withPendingVisibilityLock(Effect.map(planSettingsImport(document), (plan) => plan.summary));
 
+/** The summary's words on mirrors, from what the import did instead of what it planned. */
+const mirrorSummary = (
+  summary: SettingsImportSummary,
+  planned: MirrorImport,
+  done: MirrorImport,
+): Pick<SettingsImportSummary, 'notes' | 'settingsChanged'> => {
+  const plannedNotes = new Set(planned.skipped.map(mirrorNote));
+  return {
+    notes: [
+      ...summary.notes.filter((note) => !plannedNotes.has(note)),
+      ...done.skipped.map(mirrorNote),
+    ],
+    settingsChanged:
+      done.added.length + done.updated.length > 0
+        ? summary.settingsChanged
+        : summary.settingsChanged.filter((section) => section !== 'mirrors'),
+  };
+};
+
 /**
  * Applies a document. Settings go through the same paths as the settings
  * rpcs (notification toggles prompt and reschedule). A Google account the
@@ -467,21 +493,20 @@ export const importSettings = (
       if (plan.screenPrivacy) {
         yield* platform.apply({ screenPrivacy: plan.screenPrivacy });
       }
-      if (plan.mirrors) {
-        yield* writeMirrors(plan.mirrors.next);
-        // Each new mirror gets an explicit "off" here, so a later edit on
-        // this device does not read as "made here" and switch it on.
-        const locals = yield* readMirrorLocals;
-        yield* writeMirrorLocals({
-          ...Object.fromEntries(
-            plan.mirrors.added.map((mirror) => [mirror.id, { enabled: false }]),
-          ),
-          ...locals,
-        });
-      }
-
+      // The plan is as old as the permission prompts above took. Mirrors
+      // and accounts go by what is stored now, and the summary says what
+      // came of them.
       const now = yield* Clock.currentTimeMillis;
-      for (const email of plan.googleAccountsToAdd) {
+      const mirrors =
+        plan.mirrors && (yield* importMirrors(plan.mirrors.incoming, plan.mirrors.before, now));
+      // An account signed in meanwhile is here already, and would be listed twice.
+      const here = new Set(
+        (yield* accountRepo.list)
+          .filter((account) => account.provider === 'google')
+          .map((account) => account.email.toLowerCase()),
+      );
+      const googleAccountsToAdd = plan.googleAccountsToAdd.filter((email) => !here.has(email));
+      for (const email of googleAccountsToAdd) {
         const prefs = plan.pending.google?.[email];
         const id = yield* secureRandom.uuidV4();
         yield* accountRepo.upsert(
@@ -502,6 +527,12 @@ export const importSettings = (
         yield* flipTaskLists(entry.accountId, entry.taskLists);
       }
       yield* writePendingVisibility(plan.pending);
-      return plan.summary;
+      return {
+        ...plan.summary,
+        ...(plan.mirrors && mirrors
+          ? mirrorSummary(plan.summary, plan.mirrors.outcome, mirrors)
+          : {}),
+        googleAccountsToAdd,
+      };
     }),
   );

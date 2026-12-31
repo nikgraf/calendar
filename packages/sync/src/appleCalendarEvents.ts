@@ -7,12 +7,29 @@ import {
 import { APPLE_CALENDAR_ACCOUNT_ID, type EventRecord, isMirrorUrl, Temporal } from '@calendar/core';
 import { AccountRepo, CalendarRepo } from '@calendar/db';
 import { EVENTS_KEY } from '@calendar/db/keys';
-import { Clock, Context, Effect, Layer, type Scope, Stream } from 'effect';
+import {
+  Clock,
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  type Scope,
+  Semaphore,
+  Stream,
+} from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import type { SqlError } from 'effect/sql/SqlError';
 
 /** EKEventStoreChanged arrives in bursts (iCloud sync, our own writes). */
 const CHANGE_DEBOUNCE = '1 second';
+/**
+ * How long after a read that failed EventKit is asked again: first once
+ * the Mac helper's restart backoff (5 s) is over, then twice as long each
+ * time it fails in a row.
+ */
+const ASK_AGAIN_FIRST_MS = 6000;
+const ASK_AGAIN_MAX_MS = 5 * 60_000;
 
 export interface AppleCalendarEventsShape {
   /**
@@ -63,6 +80,7 @@ const make: Effect.Effect<
   const calendarRepo = yield* CalendarRepo;
   const reactivity = yield* Reactivity;
   const invalidate = Effect.ignore(reactivity.invalidate([EVENTS_KEY]));
+  const scope = yield* Effect.scope;
 
   // The read itself: fails when EventKit (or the calendar list) cannot be
   // read, and lost access flags the account.
@@ -96,17 +114,51 @@ const make: Effect.Effect<
       ),
     );
 
-  const eventsInRange = (rangeStartUtc: number, rangeEndUtc: number) =>
+  // What the views show: no events without an account or without access.
+  // An account flagged here is repainted by the pass that finds access
+  // back (engine.ts).
+  const readShown = (rangeStartUtc: number, rangeEndUtc: number) =>
     Effect.gen(function* () {
       const account = yield* accountRepo.get(APPLE_CALENDAR_ACCOUNT_ID);
-      if (account?.status !== 'ok') {
-        return [];
-      }
-      return yield* readRange(rangeStartUtc, rangeEndUtc);
-    }).pipe(
-      Effect.catchTag('AppleCalendarAccessError', () => Effect.succeed([])),
+      return account?.status === 'ok' ? yield* readRange(rangeStartUtc, rangeEndUtc) : [];
+    }).pipe(Effect.catchTag('AppleCalendarAccessError', () => Effect.succeed([])));
+
+  // A read that failed (the helper exited, timed out or is in its restart
+  // backoff) drew the views without the Apple events, and nothing says
+  // when EventKit answers again: the store did not change, and a helper
+  // that exited only comes back with the next call. So the same range is
+  // asked for until it is answered, and the views are repainted once:
+  // repainting to find out would start a mirror pass and a notification
+  // pass each time. It also ends once the account is gone or flagged.
+  const answered = (
+    rangeStartUtc: number,
+    rangeEndUtc: number,
+    waitMs = ASK_AGAIN_FIRST_MS,
+  ): Effect.Effect<void> =>
+    Effect.sleep(Duration.millis(waitMs)).pipe(
+      Effect.andThen(readShown(rangeStartUtc, rangeEndUtc)),
+      Effect.matchEffect({
+        onFailure: () =>
+          answered(rangeStartUtc, rangeEndUtc, Math.min(waitMs * 2, ASK_AGAIN_MAX_MS)),
+        onSuccess: () => Effect.void,
+      }),
+    );
+  // One such wait at a time, however many reads failed: its repaint reads
+  // them all again. The turn is over before the repaint, so a read that
+  // fails in it starts the next wait.
+  const waiting = Semaphore.makeUnsafe(1);
+  const repaintOnceAnswered = (rangeStartUtc: number, rangeEndUtc: number) =>
+    waiting
+      .withPermitsIfAvailable(1)(answered(rangeStartUtc, rangeEndUtc))
+      .pipe(Effect.flatMap((waited) => (Option.isSome(waited) ? invalidate : Effect.void)));
+
+  const eventsInRange = (rangeStartUtc: number, rangeEndUtc: number) =>
+    readShown(rangeStartUtc, rangeEndUtc).pipe(
       Effect.catchCause((cause) =>
-        Effect.as(Effect.logWarning('apple calendar events unavailable', { cause }), []),
+        Effect.logWarning('apple calendar events unavailable', { cause }).pipe(
+          Effect.andThen(Effect.forkIn(repaintOnceAnswered(rangeStartUtc, rangeEndUtc), scope)),
+          Effect.as([]),
+        ),
       ),
     );
 

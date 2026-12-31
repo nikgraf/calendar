@@ -201,7 +201,7 @@ iPhone show them, read when opened.
 - **Create, rename, delete, unsubscribe:** [direct provider calls](../packages/sync/src/calendarManagement.ts), never queued, so a refusal shows where the person asked. `CalendarInfo.removal` says what a calendar allows. After a removal the engine leaves the calendar out of Google’s list for 15 minutes, also across a restart, since Google goes on naming it. An item still being moved in or out blocks the removal.
 - **Tasks:** refresh lists, pull changes since the last watermark with a 60-second overlap and run a daily full pass. Read [task order](../packages/sync/src/taskOrder.ts) separately when the list timestamp changes. Replay queued moves and reorders. Only drop missing synced tasks if the list stayed unchanged throughout pagination.
 - **Contacts:** sync saved and other contacts separately when both scopes are available. Combine them with device contacts and past invitees for suggestions. Birthdays are derived items, not editable calendar events.
-- **Apple:** refresh the calendar list and reminder snapshots on store changes and periodic passes. Check access every time. Keep the synthetic `apple-calendar` and `apple-reminders` accounts distinct.
+- **Apple:** refresh the calendar list and reminder snapshots on store changes and periodic passes. Check access every time. Keep the synthetic `apple-calendar` and `apple-reminders` accounts distinct. Events are [read live](../packages/sync/src/appleCalendarEvents.ts), so nothing repaints a view that a failed read left without them: ask EventKit again with growing waits and repaint once it answers. A restarted Mac helper counts as a change, since nothing watched the store while it was down.
 
 ## Recurring events
 
@@ -349,8 +349,12 @@ so two windows cannot overwrite one another's progress.
 
 [LocalNotifications](../packages/sync/src/localNotifications.ts) runs separately
 from sync. Merge event, birthday and task plans into one schedule, sorted by
-time and deduplicated by key. Recompute after data, settings or time-zone
-changes. One disabled source must not clear another's reminders.
+time and deduplicated by key. An occurrence's key names its series and slot, so
+an edit pulled later is the same reminder. Recompute after data, calendar,
+settings or time-zone changes. One disabled source must not clear another's
+reminders. On iOS a reminder that comes due while the schedule is replaced is
+shown at once: the installed expo-notifications hands iOS the time left, which
+Apple requires to be above zero (from their source and docs, not tried on a device).
 
 Use calendar defaults for event popups, personal overrides for birthdays and
 the device clock for due tasks. Skip temporary task IDs. On iOS, a later pass

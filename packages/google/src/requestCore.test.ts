@@ -1,9 +1,11 @@
 import type { GoogleApi } from '@calendar/core';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer, Schema } from 'effect';
+import { TokenSet } from '@calendar/core/types';
+import { Deferred, Effect, Layer, Schema } from 'effect';
 import { HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 import { describe } from 'vite-plus/test';
-import { TokenManager, type TokenManagerShape } from './oauth/tokenManager.ts';
+import { GoogleOAuthConfig, TokenManager, type TokenManagerShape } from './oauth/tokenManager.ts';
+import { TokenStore } from './oauth/tokenStore.ts';
 import { GoogleRequestCounter, makeRequestCore } from './requestCore.ts';
 
 const stubTokenManager: TokenManagerShape = {
@@ -96,4 +98,70 @@ describe('the request counter', () => {
       expect(answer).toEqual({});
     }).pipe(Effect.provide(wire([200]))),
   );
+});
+
+describe('an access token Google refuses', () => {
+  const TOKEN_ENDPOINT = 'https://token.test/exchange';
+
+  it.effect('is renewed once for two requests refused at the same time', () => {
+    const renewals: Array<string> = [];
+    const sent: Array<string> = [];
+    return Effect.gen(function* () {
+      // Both requests are on their way before Google answers either.
+      const both = yield* Deferred.make<void>();
+      const http = HttpClient.make((request) =>
+        Effect.gen(function* () {
+          const answer = (status: number, body: unknown) =>
+            HttpClientResponse.fromWeb(request, Response.json(body, { status }));
+          if (request.url === TOKEN_ENDPOINT) {
+            renewals.push(`renewed-${String(renewals.length + 1)}`);
+            return answer(200, { access_token: renewals.at(-1), expires_in: 3600 });
+          }
+          const token = request.headers['authorization'] ?? '';
+          sent.push(token);
+          if (token !== 'Bearer stale') {
+            return answer(200, {});
+          }
+          yield* sent.length === 2 ? Deferred.succeed(both, undefined) : Deferred.await(both);
+          return answer(401, {});
+        }),
+      );
+      yield* Effect.gen(function* () {
+        // Expired at Google, fresh by this device's clock (set back, say).
+        yield* (yield* TokenStore).set(
+          'acc',
+          TokenSet.make({
+            accessToken: 'stale',
+            expiresAt: Number.MAX_SAFE_INTEGER,
+            refreshToken: 'refresh-1',
+            scopes: [],
+          }),
+        );
+        const core = yield* makeRequestCore('calendar');
+        const ask = core.requestJson(
+          'acc',
+          HttpClientRequest.get('https://example.com/thing'),
+          Schema.Unknown,
+        );
+        yield* Effect.all([ask, ask], { concurrency: 2 });
+        expect(renewals).toEqual(['renewed-1']);
+        expect(sent).toEqual([
+          'Bearer stale',
+          'Bearer stale',
+          'Bearer renewed-1',
+          'Bearer renewed-1',
+        ]);
+      }).pipe(
+        Effect.provide(
+          TokenManager.layer.pipe(
+            Layer.provideMerge(TokenStore.layerMemory),
+            Layer.provideMerge(Layer.succeed(HttpClient.HttpClient, http)),
+            Layer.provide(
+              GoogleOAuthConfig.layer({ clientId: 'test-client', tokenEndpoint: TOKEN_ENDPOINT }),
+            ),
+          ),
+        ),
+      );
+    });
+  });
 });
