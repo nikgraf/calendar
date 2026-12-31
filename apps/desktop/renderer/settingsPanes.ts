@@ -1,4 +1,5 @@
 import { EXPERIMENTAL_COPY } from '@calendar/core';
+import { LEGAL_PAGES } from '@calendar/core/legal';
 
 /**
  * The settings window's panes, in sidebar order: Accounts first, Advanced
@@ -79,7 +80,18 @@ export const SETTINGS_PANES = [
   },
   {
     id: 'advanced',
-    keywords: ['location', 'map', 'cache', 'places', 'google', 'requests', 'limits', 'diagnostics'],
+    keywords: [
+      'location',
+      'map',
+      'cache',
+      'places',
+      'google',
+      'requests',
+      'limits',
+      'diagnostics',
+      'legal',
+      ...LEGAL_PAGES.map(({ title }) => title),
+    ],
     label: 'Advanced',
   },
   {

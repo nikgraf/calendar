@@ -1,4 +1,5 @@
 import { EXPERIMENTAL_COPY } from '@calendar/core';
+import { LEGAL_PAGES } from '@calendar/core/legal';
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { AccountsView } from './AccountsView.tsx';
 import { AgentsSection } from './agents/AgentsSection.tsx';
@@ -29,6 +30,7 @@ import {
   type SettingsPaneId,
 } from './settingsPanes.ts';
 import { TimeZonesSection } from './TimeZonesSection.tsx';
+import { CONTROL_CLASS } from './ui/buttonStyles.ts';
 import { PaneIcon, SearchIcon } from './ui/icons.tsx';
 import { WeekendsSection } from './WeekendsSection.tsx';
 
@@ -56,6 +58,22 @@ const PANE_CONTENT: Record<SettingsPaneId, ReactNode> = {
     <>
       <LocationsSection />
       <GoogleRequestsSection />
+      <section className="rounded-popover bg-surface-subtle p-4" data-testid="settings-legal">
+        <h2 className="font-medium">Legal</h2>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {LEGAL_PAGES.map(({ id, title, url }) => (
+            <a
+              className={`inline-flex h-6 items-center rounded-md px-2 text-xs font-medium text-ink ${CONTROL_CLASS}`}
+              href={url}
+              key={id}
+              rel="noreferrer"
+              target="_blank"
+            >
+              {title}
+            </a>
+          ))}
+        </div>
+      </section>
     </>
   ),
   agents: <AgentsSection />,
