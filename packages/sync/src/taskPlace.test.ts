@@ -592,6 +592,84 @@ describe('a to-do put under one that is deleted after it', () => {
   });
 });
 
+describe('a subtask another device took out of its parent', () => {
+  it.effect('is a to-do of its own once an edit of it lands here', () => {
+    // The edit's answer is what says so first. Kept at the place this
+    // device knew, the to-do moved along with its old parent here alone,
+    // and the next edit of it met a 404 in a list it never was in.
+    const google = newGoogle();
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        const pack = google.tasksIn(LIST).find((task) => task.id === 'pack')!;
+        const { parent: _parent, ...alone } = pack;
+        google.putTask(LIST, { ...alone, position: at(9) });
+        yield* mutations.updateTask({
+          accountId: ACCOUNT_ID,
+          changes: { title: 'Pack bags' },
+          taskId: 'pack',
+          taskListId: LIST,
+        });
+        yield* mutations.processPendingOps;
+        expect(yield* shown('trip')).toEqual(['Book']);
+        expect(yield* shown()).toEqual(['Pears', 'Oats', 'Milk', 'Trip', 'Pack bags']);
+      }),
+    );
+  });
+});
+
+describe('a to-do ticked after the clock was set back', () => {
+  it.effect('keeps the time it was ticked at through a pull', () => {
+    // Its tick stands in the queue behind a change stamped a day ahead,
+    // and takes that time there. Rebuilt from it, the to-do was done
+    // tomorrow.
+    const google = newGoogle();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* TestClock.setTime(START + 24 * HOUR);
+        yield* mutations.updateTask({
+          accountId: ACCOUNT_ID,
+          changes: { title: 'Oats!' },
+          taskId: 'oats',
+          taskListId: LIST,
+        });
+        yield* TestClock.setTime(START);
+        yield* mutations.completeTask({
+          accountId: ACCOUNT_ID,
+          status: 'completed',
+          taskId: 'milk',
+          taskListId: LIST,
+        });
+        yield* (yield* SyncEngine).syncAll;
+        const milk = yield* (yield* TaskRepo).get(ACCOUNT_ID, LIST, 'milk');
+        expect([milk?.status, milk?.completedAt]).toEqual(['completed', START]);
+        // One Google has not got yet: its row is rebuilt when an edit is given up.
+        const { id } = yield* mutations.createTask({
+          accountId: ACCOUNT_ID,
+          taskListId: LIST,
+          title: 'Rent',
+        });
+        const rent = { accountId: ACCOUNT_ID, taskId: id, taskListId: LIST };
+        yield* mutations.completeTask({ ...rent, status: 'completed' });
+        // Sent once, so an edit is a change of its own.
+        yield* mutations.processPendingOps;
+        yield* mutations.updateTask({ ...rent, changes: { title: 'Rent!' } });
+        const edit = (yield* (yield* PendingOpRepo).listAll).find(
+          (op) => op.kind === 'updateTask' && op.eventId === id,
+        );
+        yield* mutations.discardPendingOp(edit?.id ?? '');
+        const made = yield* (yield* TaskRepo).get(ACCOUNT_ID, LIST, id);
+        expect([made?.title, made?.completedAt]).toEqual(['Rent', START]);
+      }),
+    );
+  });
+});
+
 describe('a subtask taken from one deleted parent to another', () => {
   it.effect('takes both parents back when its own delete is given up', () => {
     const google = newGoogle();

@@ -2912,11 +2912,14 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * still hold the old numbers until the next pass reads the order. Taken
    * as it came, the task tied with a neighbour or passed it — a to-do
    * just made dropped under the old first one, a ticked one swapped with
-   * the next — and a drag made on that picture went nowhere.
+   * the next — and a drag made on that picture went nowhere. An answer that
+   * names another parent is another device's move: that place is Google's.
    */
   const whereKnown = (op: PendingOp, synced: TaskRecord) =>
     Effect.map(held.copyOf(op.accountId, synced.id), (copy) =>
-      copy && copy.listId === synced.listId ? placedTask(synced, copy) : synced,
+      copy && copy.listId === synced.listId && copy.parentId === synced.parentId
+        ? placedTask(synced, copy)
+        : synced,
     );
 
   /** A task done or not done: patches its status and settles the row with Google's copy. */
