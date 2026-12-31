@@ -32,6 +32,13 @@ These choices still shape Maytide. For how they work, see the
   Shield, which lets anyone keep a self-built copy unpaid; a licence written
   for us. Open: the terms of sale, and Nik confirming Naisho GmbH as the
   copyright holder.
+- **Official beta builds** (2026-12-31, #627). Cover the free testing
+  period separately from PolyForm's source evaluation period. Show the
+  terms beside the download because a click can go directly to the ZIP.
+  Keep sale terms for the actual checkout. Explain website requests,
+  email and TestFlight separately from sync so readers know which data
+  reaches Naisho. Review the outstanding provider and licence decisions
+  in the [release checklist](legal.md).
 - **The apps are called Maytide** (2026-12-26, #561). They take the website's
   name with the bundle IDs `app.maytide` and `app.maytide.desktop`, a new Expo
   project and new Google clients. A clean break: nothing the test builds
