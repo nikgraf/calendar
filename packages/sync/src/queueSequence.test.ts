@@ -8143,6 +8143,61 @@ describe('pending-op queue: guests another device changed meanwhile', () => {
     );
   });
 
+  it.effect(
+    "the organizer's answer goes over a list that changes once more while it is asked",
+    () => {
+      // Carol is invited before the answer goes, and Bob accepts between the
+      // read of Google's list and the answer sent over it.
+      const google = newFake();
+      hosting(google);
+      let patches = 0;
+      google.fault = (call) => {
+        if (call.method === 'PATCH') {
+          patches += 1;
+          if (patches === 2) {
+            google.patchEventServerSide('cal-1', 'party', {
+              attendees: (google.eventOf('cal-1', 'party')?.attendees ?? []).map((guest) =>
+                guest.email === 'bob@example.com'
+                  ? { ...guest, responseStatus: 'accepted' }
+                  : guest,
+              ),
+            });
+          }
+        }
+        return undefined;
+      };
+      return scripted(
+        google,
+        Effect.gen(function* () {
+          const mutations = yield* EventMutations;
+          google.patchEventServerSide('cal-1', 'party', {
+            attendees: [
+              { email: EMAIL, organizer: true, responseStatus: 'accepted', self: true },
+              { email: 'bob@example.com', responseStatus: 'needsAction' },
+              { email: 'carol@example.com', responseStatus: 'needsAction' },
+            ],
+          });
+          yield* mutations.respondToEvent({
+            accountId: ACCOUNT_ID,
+            calendarId: 'cal-1',
+            eventId: 'party',
+            response: 'tentative',
+          });
+          yield* mutations.processPendingOps;
+          const [waiting] = yield* (yield* PendingOpRepo).listAll;
+          expect([waiting?.attempts, waiting?.conflictAt]).toEqual([1, undefined]);
+          yield* drainAll(mutations);
+          expect(guests(google)).toEqual([
+            'bob@example.com accepted',
+            'carol@example.com needsAction',
+            `${EMAIL} tentative`,
+          ]);
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+        }),
+      );
+    },
+  );
+
   it.effect("the organizer's answer does not fill a guest list emptied since", () => {
     const google = newFake();
     hosting(google);

@@ -3475,17 +3475,6 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         return retry('given up; asking Google what it has');
       }
       const sentEtag = theirs.etag ?? undefined;
-      // Nothing left to say: Google has the answer (an earlier attempt
-      // landed), or whoever it is of is on the list no more. Sent all the
-      // same, an emptied list was filled again with the guests of old.
-      if (
-        withAnswers(theirs, answer, theirs).attendees?.every(
-          ({ email, responseStatus }) => responseOf(theirs.attendees, email) === responseStatus,
-        ) !== false
-      ) {
-        yield* settle(answer, theirs, { sentEtag });
-        return 'done' as const;
-      }
       const synced = yield* Effect.flatMap(send(answer, sentEtag), read);
       yield* settle(answer, synced, { sentEtag });
       return 'done' as const;

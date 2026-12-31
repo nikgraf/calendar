@@ -103,7 +103,7 @@ An etag identifies a server version. A mismatch alone does not mean two people
 edited the same field. Apply the same comparison on a pull and after a `412`.
 
 - If Google already has the requested change, finish. A delete of an already missing or cancelled item is done too.
-- If edits affect different fields, reapply the local changes and retry with the new etag. Send an RSVP again over the guests Google has now, on the new etag: an organizer's answer replaces the whole list. Send nothing when the list already holds the answer or lost the guest. Never send again what the person discarded while its request was out.
+- If edits affect different fields, reapply the local changes and retry with the new etag. Send an RSVP again over the guests Google has now, on the new etag: an organizer's answer replaces the whole list. Never send again what the person discarded while its request was out.
 - Pause an update when both sides changed the same field differently, or a guest-list replacement could overwrite a newer version. Pause a delete of a changed item because it may contain data the app does not model.
 - Keep the user's version visible. A further edit to a paused change stays paused. Never turn a second edit into silent consent to overwrite Google.
 
