@@ -28,6 +28,8 @@ const fakeNotifications = (
     clock?: () => number;
     /** Runs while the old schedule is cancelled: time passes, the app is suspended. */
     onCancel?: () => void;
+    /** Runs while the delivered list is read, as `onCancel` does for the cancel. */
+    onListing?: () => void;
     presented?: ReadonlyArray<PresentedNotification>;
     presentedFails?: boolean;
     /** An identifier the OS refuses whatever its time. */
@@ -49,10 +51,12 @@ const fakeNotifications = (
       return Promise.resolve();
     },
     getPermissionsAsync: () => Promise.resolve({ canAskAgain: true, granted: true }),
-    getPresentedNotificationsAsync: () =>
-      options.presentedFails
+    getPresentedNotificationsAsync: () => {
+      options.onListing?.();
+      return options.presentedFails
         ? Promise.reject(new Error('no presenter'))
-        : Promise.resolve(options.presented ?? []),
+        : Promise.resolve(options.presented ?? []);
+    },
     requestPermissionsAsync: () => Promise.resolve({ granted: true }),
     SchedulableTriggerInputTypes: { DATE: 'date' as SchedulableTriggerInputTypes.DATE },
     scheduleNotificationAsync: (request) => {
@@ -123,13 +127,17 @@ const lunch: PlannedNotification = {
 };
 
 /**
- * Hands `planned` over from `start`, the cancel ending at `end`: the OS's
- * clock and the sink's are the same one.
+ * Hands `planned` over from `start`, the cancel ending at `end` and the
+ * look at the delivered list at `listed`: the OS's clock and the sink's
+ * are the same one.
  */
 const handOver = async (
-  time: { readonly end?: number; readonly start: number },
+  time: { readonly end?: number; readonly listed?: number; readonly start: number },
   planned: ReadonlyArray<PlannedNotification>,
-  options: Omit<NonNullable<Parameters<typeof fakeNotifications>[0]>, 'clock' | 'onCancel'> = {},
+  options: Omit<
+    NonNullable<Parameters<typeof fakeNotifications>[0]>,
+    'clock' | 'onCancel' | 'onListing'
+  > = {},
 ) => {
   let now = time.start;
   const fake = fakeNotifications({
@@ -137,6 +145,9 @@ const handOver = async (
     clock: () => now,
     onCancel: () => {
       now = time.end ?? now;
+    },
+    onListing: () => {
+      now = time.listed ?? now;
     },
   });
   const exit = await Effect.runPromiseExit(
@@ -209,14 +220,19 @@ describe('makeIosNotificationSink', () => {
     expect(Exit.isSuccess(exit)).toBe(true);
   });
 
-  it('a hand-over resumed hours later shows nothing that is over', async () => {
-    const { exit, fake } = await handOver({ end: meeting.expiresAt, start: meeting.fireAt - 1 }, [
-      meeting,
-      lunch,
-    ]);
-    expect(handed(fake)).toEqual([[lunch.key, 'later']]);
-    expect(Exit.isSuccess(exit)).toBe(true);
-  });
+  for (const { time, when } of [
+    { time: { end: meeting.expiresAt }, when: 'the cancel' },
+    { time: { end: meeting.fireAt, listed: meeting.expiresAt }, when: 'the look at the list' },
+  ]) {
+    it(`a hand-over suspended during ${when} and resumed hours later shows nothing that is over`, async () => {
+      const { exit, fake } = await handOver({ ...time, start: meeting.fireAt - 1 }, [
+        meeting,
+        lunch,
+      ]);
+      expect(handed(fake)).toEqual([[lunch.key, 'later']]);
+      expect(Exit.isSuccess(exit)).toBe(true);
+    });
+  }
 
   it('one reminder the OS refuses does not cost the ones after it, and the hand-over still fails', async () => {
     const { exit, fake } = await handOver(

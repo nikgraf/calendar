@@ -187,18 +187,16 @@ export const makeIosNotificationSink = (
         let failure: NotificationSinkError | undefined;
         for (const item of planned) {
           const handOver = Effect.gen(function* () {
-            const now = yield* Clock.currentTimeMillis;
-            if (item.fireAt - now >= DUE_NOW_MS) {
+            if (item.fireAt - (yield* Clock.currentTimeMillis) >= DUE_NOW_MS) {
               return yield* schedule(item, {
                 date: DateTime.toDateUtc(DateTime.makeUnsafe(item.fireAt)),
                 type: notifications.SchedulableTriggerInputTypes.DATE,
               });
             }
-            // iOS can suspend the app halfway through and let it go on hours
-            // later. What came due before the cancel was the old schedule's
-            // to deliver, and may have been cleared since; what is over is
-            // not worth showing.
-            if (item.fireAt <= cancelledAt || now >= item.expiresAt) {
+            // iOS can suspend the app at any await here and let it go on
+            // hours later. What came due before the cancel was the old
+            // schedule's to deliver, and may have been cleared since.
+            if (item.fireAt <= cancelledAt) {
               return;
             }
             // Its moment came during the hand-over. The cancelled request
@@ -213,7 +211,9 @@ export const makeIosNotificationSink = (
               ({ request }) =>
                 request.identifier === item.key && request.content.data?.['fireAt'] === item.fireAt,
             );
-            if (!delivered) {
+            // Over by now (read after the wait for iOS): not worth showing.
+            const over = (yield* Clock.currentTimeMillis) >= item.expiresAt;
+            if (!delivered && !over) {
               yield* schedule(item, null);
             }
           });
