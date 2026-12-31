@@ -316,6 +316,51 @@ describe('a this-and-following edit whose old series is changed before it synced
     );
   });
 
+  it.effect('keeps it when the old half is renamed while that change is on its way', () => {
+    // The rename takes the change's place, and the landing clears what it
+    // had inherited of the cut: nothing holds the new series back any more,
+    // and the pending master is the rename's. Asked then, Google answered
+    // with the change's own evenings.
+    const google = newFake();
+    const network = writesDown(google);
+    const hold: Hold = { afterPatch: Effect.void };
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* splitCamp(mutations);
+        yield* campTurnsTimed(mutations);
+        network.down = false;
+        const reached = yield* Deferred.make<void>();
+        const go = yield* Deferred.make<void>();
+        hold.afterPatch = Effect.suspend(() => {
+          hold.afterPatch = Effect.void;
+          return Effect.andThen(Deferred.succeed(reached, undefined), Deferred.await(go));
+        });
+        yield* mutations.retryPendingOps;
+        const drain = yield* Effect.forkChild(mutations.processPendingOps);
+        yield* Deferred.await(reached);
+        yield* mutations.updateRecurring({
+          ...CAMP,
+          changes: { title: 'Camp 2' },
+          originalStartUtc: sep(2, '03:00:00'),
+          scope: 'series',
+        });
+        yield* Deferred.succeed(go, undefined);
+        yield* Fiber.join(drain);
+        yield* drainAll(mutations);
+        expect(yield* queuedCount).toBe(0);
+        expect([onGoogle(google, 'camp'), ...splitOff(google)]).toEqual([
+          ['Camp 2', CAMP_TIMED[1]],
+          HIKE,
+        ]);
+        expect(yield* shown('Camp 2', 'Hike')).toEqual(['Camp 2 synced', 'Hike synced']);
+      }),
+      hold,
+    );
+  });
+
   it.effect('keeps it when that change is given up after it had landed', () => {
     const google = newFake();
     const network = writesDown(google);

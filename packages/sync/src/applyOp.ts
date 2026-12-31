@@ -708,6 +708,16 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       });
     });
 
+  /** The reorders of the task still queued in the list, but for `op`, shown in queue order. */
+  const showReorders = (op: PendingOp, listId: string) =>
+    Effect.gen(function* () {
+      for (const other of yield* held.holders(op.accountId, op.eventId, op.id)) {
+        if (other.kind === 'reorderTask' && other.calendarId === listId) {
+          yield* showReorder(other, listId);
+        }
+      }
+    });
+
   /**
    * An abandoned reorder: the task goes back under the parent and to the
    * position Google has it at, and the reorders still queued for it are
@@ -723,12 +733,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         }
         const placedAt = yield* Clock.currentTimeMillis;
         yield* taskRepo.upsertTasks([placedTask(current, copy)], placedAt);
-        const rest = (yield* held.holders(op.accountId, op.eventId, op.id)).filter(
-          (other) => other.kind === 'reorderTask' && other.calendarId === listId,
-        );
-        for (const reorder of rest) {
-          yield* showReorder(reorder, listId);
-        }
+        yield* showReorders(op, listId);
         yield* held.refresh(op.accountId, op.eventId, op.id);
         // Where it is now, with the reorders still queued replayed: an
         // earlier one may have put it back under a parent too.
@@ -1044,8 +1049,11 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     Effect.gen(function* () {
       const destination = op.targetTaskListId;
       if (destination !== undefined) {
-        // Every page touched since the move was queued; an unanswered
+        // Every page touched since the move was sent; an unanswered
         // lookup decides nothing — the move stays queued and asks again.
+        // Not since it was queued alone: that stamp can lie ahead of the
+        // clock (mutations.ts `enqueueTaskOp`), and nothing changed since.
+        const since = Math.min(op.createdAt, op.dispatchedAt ?? op.createdAt);
         let landed: GcalTask | undefined;
         let deletedThere = false;
         let pageToken: string | undefined;
@@ -1055,7 +1063,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
               accountId: op.accountId,
               params: {
                 pageToken,
-                updatedMin: DateTime.formatIso(DateTime.makeUnsafe(op.createdAt - 60_000)),
+                updatedMin: DateTime.formatIso(DateTime.makeUnsafe(since - 60_000)),
               },
               taskListId: destination,
             }),
@@ -1412,13 +1420,19 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
                 : landedUnseen(op, op.taskListId),
             )
           : Effect.void;
-      // An abandoned delete: Google's copy comes back as the row. One that
-      // landed leaves nothing to hold.
+      // An abandoned delete: Google's copy comes back as the row, where the
+      // reorders queued before the delete put it. One that landed leaves
+      // nothing to hold.
       case 'deleteTask':
         return op.taskListId
           ? Effect.ignore(
               revert
-                ? transaction(held.refresh(op.accountId, op.eventId, op.id, true))
+                ? transaction(
+                    Effect.andThen(
+                      held.refresh(op.accountId, op.eventId, op.id, true),
+                      showReorders(op, op.taskListId),
+                    ),
+                  )
                 : forgetCopy(op),
             )
           : Effect.void;
@@ -2057,8 +2071,15 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       }
       // Not told: a write that landed, and a change the person gave up
       // while this request was out — discarded, or a new item they moved
-      // on or deleted since (`theirs`) — which is theirs to forget.
-      const told = givenUp && queued.discarded !== true && copy?.theirs !== true;
+      // on or deleted since (`theirs`), a reorder of a task they deleted
+      // since — which is theirs to forget.
+      const deleted =
+        op.kind === 'reorderTask' &&
+        (yield* Effect.orElseSucceed(
+          pendingOpRepo.listForTask(op.accountId, op.eventId),
+          () => [],
+        )).some((other) => other.kind === 'deleteTask');
+      const told = givenUp && !deleted && queued.discarded !== true && copy?.theirs !== true;
       const described = told ? yield* describeOp(queued) : undefined;
       yield* releaseRow(op, options);
       if (givenUp) {
@@ -3086,9 +3107,9 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * again. Remove-then-upsert rather than UPDATE ... SET id: a poll may
    * already have upserted the server row, and a PK conflict here would
    * retry the op — re-running an insert the Tasks API cannot deduplicate
-   * (ids are server-assigned, unlike events). The same non-idempotency
-   * means a crash between the insert response and op removal can
-   * duplicate a task; that window is accepted, this one is not.
+   * (ids are server-assigned, unlike events). Stopped before the swap, the
+   * retry looks for what it made (`landedFor`); stopped after it, the
+   * create is done (`sendCreateTask`).
    */
   const swapInTask = (
     op: PendingOp,

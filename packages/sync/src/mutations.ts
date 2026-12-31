@@ -2472,8 +2472,9 @@ const make: Effect.Effect<
           PendingOp.make({
             accountId,
             attempts: 0,
-            // Sent as If-Match, retried without on a 412 (applyOp): when it
-            // holds, the edits queued on this etag can follow the RSVP.
+            // Sent as If-Match, and on a 412 again over Google's version
+            // (applyOp `answerAgain`): when it holds, the edits queued on
+            // this etag can follow the RSVP.
             baseEtag: existing.etag ?? undefined,
             // Google's copy at a waiting delete's id (isPulledCopy), else the
             // one the answer it replaces read.

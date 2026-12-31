@@ -249,27 +249,34 @@ export const askSplits = (deps: TakenDeps, change: PendingOp): Effect.Effect<voi
  * master on the table says whether the cut is on Google when it is
  * Google's copy (synced: a landing wrote it; none: gone) and draws nothing
  * from where a split starts, or just what `change` itself sent there
- * (`drawsBeyond`); otherwise (the user's own, pending: a rejection whose
- * revert failed) the split asks Google first. Not while a newer change
- * that carries the cut still holds the split back (it replaced `change`
- * while that was out, and the pending master is its own): the split is
- * settled when that one is done, and asking Google by then found only
- * that change's own series.
+ * (`drawsBeyond`). Where the master is the user's own (pending), a newer
+ * change of the series waits, which replaced `change` while that was out,
+ * and what it holds is Google's copy. With none (a rejection whose revert
+ * failed) the split asks Google first. Not while such a change still holds
+ * the split back: the split is settled when that one is done, and asking
+ * Google by then found only that change's own series.
  */
 export const releaseSplits = (deps: TakenDeps, change: PendingOp): Effect.Effect<void, SqlError> =>
   Effect.gen(function* () {
     const { accountId, calendarId, eventId } = change;
     const master = yield* deps.eventRepo.getById(accountId, calendarId, eventId);
-    const held = (yield* deps.pendingOpRepo.listForEvent({ accountId, calendarId, eventId })).some(
-      (op) => op.id !== change.id && holdsSplit(op),
-    );
+    const newer = (yield* deps.pendingOpRepo.listForEvent({
+      accountId,
+      calendarId,
+      eventId,
+    })).filter((op) => op.id !== change.id);
+    const held = newer.some(holdsSplit);
+    const google =
+      master?.syncStatus === 'synced'
+        ? master
+        : newer.find((op) => op.beforePayload != null)?.beforePayload;
     for (const create of yield* splitsOf(deps, change)) {
       if (
         create.splitCheck !== true &&
         master !== null &&
-        (master.syncStatus !== 'synced'
-          ? !held
-          : create.splitAt !== undefined && drawsBeyond(master, create.splitAt, ownSeries(change)))
+        !(held && master.syncStatus !== 'synced') &&
+        (google == null ||
+          (create.splitAt !== undefined && drawsBeyond(google, create.splitAt, ownSeries(change))))
       ) {
         yield* deps.pendingOpRepo.setSplitCheck(create.id, true);
       }

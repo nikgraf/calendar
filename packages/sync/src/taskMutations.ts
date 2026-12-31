@@ -283,13 +283,20 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
         // A reorder that nests a task under it, takes one out or places it
         // or a subtask: which tasks go along is not settled until Google
         // has it, and undoing it once the rows moved could not reach them.
+        // Not one of a task deleted since: that has no row to go along.
         if (
           all.some(
             (op) =>
               op.kind === 'reorderTask' &&
               op.accountId === accountId &&
               op.calendarId === taskListId &&
-              (ids.has(op.eventId) || op.taskParent === taskId || nested.has(op.eventId)),
+              (ids.has(op.eventId) || op.taskParent === taskId || nested.has(op.eventId)) &&
+              !all.some(
+                (other) =>
+                  other.kind === 'deleteTask' &&
+                  other.accountId === accountId &&
+                  other.eventId === op.eventId,
+              ),
           )
         ) {
           return yield* TaskCreatePendingError.make({

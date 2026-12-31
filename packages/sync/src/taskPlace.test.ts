@@ -481,3 +481,128 @@ describe('the clock stepping back between two changes of a list', () => {
     );
   });
 });
+
+const deleted = (mutations: EventMutationsShape, taskId: string) =>
+  mutations.deleteTask({ accountId: ACCOUNT_ID, taskId, taskListId: LIST });
+
+describe('a to-do deleted while its own reorder waits', () => {
+  it.effect('is not reported when Google turns that reorder down', () => {
+    const google = newGoogle();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* place(mutations, 'milk', { previousId: 'pears' });
+        yield* deleted(mutations, 'milk');
+        // Another device deleted Pears: Google cannot place Milk after it.
+        google.deleteTaskServerSide(LIST, 'pears');
+        network.down = false;
+        yield* drainAll(mutations);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+        expect(yield* rejected).toEqual([]);
+        expect(held(google)).toEqual(['Oats', 'Trip']);
+      }),
+    );
+  });
+
+  it.effect('does not keep the parent it was put under from moving to another list', () => {
+    const google = newGoogle();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* place(mutations, 'milk', { parentId: 'trip' });
+        yield* deleted(mutations, 'milk');
+        yield* mutations.moveTask({
+          accountId: ACCOUNT_ID,
+          draft: { dueDate: DUE_DAY, title: 'Trip' },
+          target: { accountId: ACCOUNT_ID, taskListId: 'list-2' },
+          taskId: 'trip',
+          taskListId: LIST,
+        });
+        network.down = false;
+        yield* drainAll(mutations);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+        expect(yield* rejected).toEqual([]);
+        expect(held(google)).toEqual(['Pears', 'Oats']);
+        expect(
+          google
+            .tasksIn('list-2')
+            .map((task) => task.title)
+            .toSorted(),
+        ).toEqual(['Book', 'Pack', 'Trip']);
+      }),
+    );
+  });
+
+  it.effect('comes back where it was dropped when the delete is given up', () => {
+    const google = newGoogle();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* place(mutations, 'milk', {});
+        yield* deleted(mutations, 'milk');
+        const remove = (yield* (yield* PendingOpRepo).listAll).find(
+          (op) => op.kind === 'deleteTask',
+        );
+        yield* mutations.discardPendingOp(remove?.id ?? '');
+        expect(yield* shown()).toEqual(['Milk', 'Pears', 'Oats', 'Trip']);
+        network.down = false;
+        yield* drainAll(mutations);
+        expect(held(google)).toEqual(['Milk', 'Pears', 'Oats', 'Trip']);
+      }),
+    );
+  });
+});
+
+describe('a to-do moved to another list after the clock was set back', () => {
+  it.effect('is found there when the answer was lost, and keeps its new name', () => {
+    // The move stands behind a change stamped a day ahead, and takes that
+    // time. Asked what changed since then, the list named nothing.
+    const google = newGoogle();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        const rename = (taskId: string, taskListId: string, title: string) =>
+          mutations.updateTask({ accountId: ACCOUNT_ID, changes: { title }, taskId, taskListId });
+        network.down = true;
+        yield* TestClock.setTime(START + 24 * HOUR);
+        yield* rename('oats', LIST, 'Oats!');
+        // The fake stamps its tasks at this time.
+        yield* TestClock.setTime(START);
+        yield* mutations.moveTask({
+          accountId: ACCOUNT_ID,
+          draft: { dueDate: DUE_DAY, title: 'Milk' },
+          target: { accountId: ACCOUNT_ID, taskListId: 'list-2' },
+          taskId: 'milk',
+          taskListId: LIST,
+        });
+        yield* rename('milk', 'list-2', 'Oat milk');
+        let lose = true;
+        google.fault = (call) => {
+          if (!lose || !call.url.includes('/move')) {
+            return undefined;
+          }
+          lose = false;
+          return 'lost';
+        };
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        expect(google.tasksIn('list-2').map((task) => task.title)).toEqual(['Milk']);
+        yield* drainAll(mutations);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+        expect(yield* rejected).toEqual([]);
+        expect(google.tasksIn('list-2').map((task) => task.title)).toEqual(['Oat milk']);
+      }),
+    );
+  });
+});
