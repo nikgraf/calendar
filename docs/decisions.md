@@ -927,6 +927,10 @@ These choices still shape Maytide. For how they work, see the
 
 ## Brand and website
 
+- **Legal notices in Settings** (2026-12-31, #628). Link both apps to
+  the same English pages with German available on the site. Bundling the
+  text would tie corrections to app updates. Keep the existing credits.
+  The terms page from #627 must be live before shipping these links.
 - **App icons** (2026-12-09, #427, #439). Tuck the 24 behind the fold. Give
   Beta an ultramarine corner instead of a label that disappears at Dock size.
 - **The logo in the setup** (2026-12-27, #566). The welcome screen shows the

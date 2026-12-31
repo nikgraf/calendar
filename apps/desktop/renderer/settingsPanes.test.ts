@@ -14,7 +14,10 @@ describe('filterPanes', () => {
     expect(filterPanes('ollama').map((pane) => pane.id)).toEqual(['model']);
     expect(filterPanes('microphone').map((pane) => pane.id)).toEqual(['dictation']);
     expect(filterPanes('noise').map((pane) => pane.id)).toEqual(['dictation']);
-    expect(filterPanes('privacy').map((pane) => pane.id)).toEqual(['sharing']);
+    expect(filterPanes('privacy').map((pane) => pane.id)).toEqual(['sharing', 'advanced']);
+    for (const query of ['privacy policy', 'terms of use', 'imprint', 'legal']) {
+      expect(filterPanes(query).map((pane) => pane.id)).toEqual(['advanced']);
+    }
     expect(filterPanes('location').map((pane) => pane.id)).toEqual(['advanced']);
     expect(filterPanes('settings file').map((pane) => pane.id)).toEqual(['file']);
     expect(filterPanes('lessons').map((pane) => pane.id)).toEqual(['gettingstarted']);
