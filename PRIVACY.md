@@ -1,11 +1,14 @@
 # Privacy Policy
 
-_Last updated: December 29, 2026_
+_Last updated: December 31, 2026_
 
-Maytide has no server of its own. The app talks directly from your device to Google and Apple.
-We do not collect, sell, share or transfer your personal data. The app has no
-analytics, crash reporting or ads. The website counts visits without cookies, as
-described under [The website](#the-website).
+Maytide syncs directly with your accounts. Your calendar, tasks and contacts
+do not pass through a Naisho server during sync. The app has no built-in
+analytics, crash reporting or ads. We do not sell personal data.
+
+Naisho GmbH runs [the website](#the-website) and handles [support and beta feedback](#support-and-beta-feedback).
+Below we explain what stays on your device, what other services receive and
+[your rights](#your-rights).
 
 ## What Maytide can access
 
@@ -67,10 +70,10 @@ your time zone:
 
 If you choose a remote server, this information leaves your device. An API key
 stays encrypted on the device (the Keychain on iPhone) and goes only to that
-server. Dictation and text recognition never use it. While the server cannot
-answer and the Assistant's own model is on the device, the own model answers
-instead, on the device, and what you say, type or share is not sent to the
-server.
+server. Dictation and text recognition run locally. Their results can become
+part of a request to the server. If the Assistant falls back to its own model,
+it processes that request locally. A server may already have received an
+earlier request even if it did not reply.
 
 ### Optional session history
 
@@ -102,8 +105,9 @@ address, not your calendar, contacts, audio, images or pasted text.
 
 ## The website
 
-Cloudflare hosts maytide.app and sees the network information that comes with
-every request, such as your IP address.
+Cloudflare hosts and protects maytide.app. It receives your IP address,
+the requested page, the time and browser information to deliver the site
+and detect abuse.
 
 When you click Download Mac beta, your browser contacts GitHub for the current
 release and GitHub sees your IP address.
@@ -114,8 +118,46 @@ how fast the page loaded. It sets no cookies, stores nothing in your browser and
 does not fingerprint you. We see totals, not individual visitors, and nothing
 connects a visit to the app.
 
-If you pick a color scheme in the footer, your browser remembers it. That
-choice is not sent to us.
+The page reads browser and device information locally to show the appropriate
+download buttons. If you choose a light or dark theme, your browser stores
+it in local storage under `maytide-theme`. Select Auto or clear site data to
+remove it. The site does not send us your choice.
+
+## Support and beta feedback
+
+If you email us, we and our email provider receive your address, message
+and any attachments so we can respond. You decide what to send. We may
+need details to investigate a problem. Remove private calendar entries,
+guest addresses and credentials from screenshots and logs. A public GitHub
+issue is visible to anyone. Use email for private reports.
+
+If you test through [Apple TestFlight](https://developer.apple.com/testflight/testers/),
+Apple shares information with us to improve the beta. This can include
+your name and email address, device and app versions, usage information,
+crash logs and feedback or screenshots you send through TestFlight.
+
+## Why we process data and for how long
+
+- **Website.** Our legitimate interests are to deliver and secure the site
+  and understand which pages people use and how quickly they load (GDPR
+  Article 6(1)(f)). Request data is needed to serve the page. We use
+  aggregate statistics to evaluate performance. Security records are needed
+  for as long as it takes to detect and investigate abuse.
+- **Support and testing.** We process requests needed to provide the beta
+  or take steps you ask for before a contract under Article 6(1)(b).
+  For other enquiries and beta diagnostics we rely on our legitimate
+  interests in answering questions and fixing defects (Article 6(1)(f)).
+  We keep correspondence and reports while needed to resolve the issue
+  and follow up. A legal obligation (Article 6(1)(c)) or a need to establish
+  or defend legal claims (Article 6(1)(f)) may require keeping relevant
+  records longer.
+
+Service providers may process information outside the European Economic
+Area, including in the US. For transfers we arrange, safeguards depend on
+the recipient and include European Commission adequacy decisions or standard
+contractual clauses. See [Cloudflare's processing terms](https://www.cloudflare.com/cloudflare-customer-dpa/).
+Contact us for details or a copy of the safeguards. Services you connect
+directly apply their own privacy policies and retention periods.
 
 ## Google API data
 
@@ -133,6 +175,18 @@ Disconnecting does not delete items already saved to your calendars or copies
 in exports or backups. Delete those separately. It also leaves the Mac's log
 as it is: older lines go as newer ones fill it. On Mac, deleting the app alone
 leaves its data folder in `~/Library/Application Support/`.
+
+## Your rights
+
+For data Naisho processes, you can request access, correction, erasure,
+restriction and, where applicable, a portable copy. **You can object to
+processing based on legitimate interests for reasons relating to your
+particular situation.** Where processing relies on consent, you can withdraw
+it at any time without affecting earlier lawful processing.
+
+Write to us below. You may also complain to a supervisory authority, such
+as the [Austrian Data Protection Authority](https://dsb.gv.at/eingabe-an-die-dsb/beschwerde)
+or the authority where you live or work in the EU.
 
 ## Contact
 

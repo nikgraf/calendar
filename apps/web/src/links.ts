@@ -9,4 +9,5 @@ export const pages = {
   home: { de: '/de', en: '/' },
   imprint: { de: '/de/impressum', en: '/imprint' },
   privacy: { de: '/de/datenschutz', en: '/privacy' },
+  terms: { de: '/de/nutzungsbedingungen', en: '/terms' },
 } as const;

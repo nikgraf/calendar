@@ -117,7 +117,15 @@ export function DownloadActions({
       className={`download-steps @container m-0 w-full list-none p-0 ${inverted ? 'max-w-[390px]' : ''}`}
     >
       <li className="relative flex flex-col gap-3 pb-[22px] pl-7">
-        <strong className="font-semibold">{t('download.free')}</strong>
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <strong className="font-semibold">{t('download.free')}</strong>
+          <a
+            className={`text-sm underline underline-offset-[3px] ${muted}`}
+            href={pages.terms[lang]}
+          >
+            {t('footer.terms')}
+          </a>
+        </div>
         {actions}
         {lang !== 'en' && (
           <p className={`m-0 text-sm ${muted}`}>{t('download.interfaceLanguage')}</p>

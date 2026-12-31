@@ -274,13 +274,17 @@ date.
 ## Website
 
 [apps/web](../apps/web/) builds static HTML. Edit [PRIVACY.md](../PRIVACY.md)
-for `/privacy`, [links.ts](../apps/web/src/links.ts) for downloads and the
+for `/privacy`, [TERMS.md](../TERMS.md) for `/terms`,
+[links.ts](../apps/web/src/links.ts) for downloads and the
 [brand sources](../brand/README.md) for shared styles.
 
 English stays at `/` and German starts at `/de`. The header links to the
 matching page using [the route pairs](../apps/web/src/links.ts). Keep
 [the German policy](../apps/web/src/pages/de/datenschutz.md) in sync with
-`PRIVACY.md`.
+`PRIVACY.md` and [the German terms](../apps/web/src/pages/de/nutzungsbedingungen.md)
+with `TERMS.md`. Change each pair together, including its revision date.
+Record the terms version and Git revision with each release. See the
+[release checklist](legal.md) before changing providers or offering purchases.
 
 Edit website copy and labels in [en.json](../apps/web/src/locales/en.json)
 and [de.json](../apps/web/src/locales/de.json). Components call
