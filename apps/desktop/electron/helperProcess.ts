@@ -120,8 +120,8 @@ export const onHelperEvent = (name: string, listener: EventListener): (() => voi
 /**
  * A store's change event, for its client. A helper started again counts as
  * one: what changed in Calendar, Reminders or Contacts while no helper ran
- * was announced to nobody, and Apple events and contacts are read again
- * only on a change.
+ * was announced to nobody. Apple events are read again only on a change,
+ * and contacts no sooner than the next lookup after five minutes.
  */
 const onStoreChange = (name: string, listener: () => void): (() => void) => {
   const offEvent = onHelperEvent(name, listener);

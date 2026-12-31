@@ -237,7 +237,8 @@ const make = (options: {
         const lastPass = yield* settingsRepo.get(LAST_PASS_KEY);
         const since = typeof lastPass === 'number' ? lastPass : now;
         const due = plans.filter((plan) => {
-          const firedAt = fired[plan.key];
+          const firedAt =
+            fired[plan.key] ?? (plan.formerKey === undefined ? undefined : fired[plan.formerKey]);
           return (
             (plan.fireAt > since || (plan.since !== undefined && plan.since < plan.fireAt)) &&
             plan.fireAt <= now &&

@@ -108,6 +108,12 @@ export interface PlannedNotification {
   readonly expiresAt: number;
   /** Epoch ms of delivery. */
   readonly fireAt: number;
+  /**
+   * The key earlier versions gave this plan, when it differs (an
+   * occurrence edited on its own went by Google's instance id): what an
+   * immediate sink fired under it stays fired across the update.
+   */
+  readonly formerKey?: string | undefined;
   /** Stable across runs and unique per producer, so a sink can dedupe. */
   readonly key: string;
   /**

@@ -48,8 +48,7 @@ describe('the transport the store clients share', () => {
 
   // Nothing observes Apple's stores between a helper's exit and the next
   // one's start (the next call, up to a sync interval later): an edit made
-  // in Calendar or Contacts meanwhile was announced to nobody, and both are
-  // only read again on a change.
+  // in Calendar or Contacts meanwhile was announced to nobody.
   it('counts a helper started again as a change of every store', async () => {
     const { helperTransport } = await import('./helperProcess.ts');
     const transport = helperTransport('CALENDAR_TEST_SWITCH');

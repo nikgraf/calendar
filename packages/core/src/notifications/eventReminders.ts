@@ -304,12 +304,17 @@ export const planEventReminders = (
         if (fireAt < options.from || fireAt >= options.until) {
           continue;
         }
+        const keyOf = (id: string) =>
+          `event:${event.accountId}/${event.calendarId}/${id}:${String(event.startUtc)}:${String(minutes)}`;
+        const key = keyOf(keyId(event));
+        const formerKey = keyOf(event.id);
         out.push({
           body: eventReminderBody(event, minutes, fireAt, options.deviceTimeZone, primaryZone),
           dismissAt,
           expiresAt,
           fireAt,
-          key: `event:${event.accountId}/${event.calendarId}/${keyId(event)}:${String(event.startUtc)}:${String(minutes)}`,
+          ...(key === formerKey ? {} : { formerKey }),
+          key,
           since: event.updatedAt,
           target: eventNotificationTarget(event),
           title: event.title,

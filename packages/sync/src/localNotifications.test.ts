@@ -526,6 +526,30 @@ describe('LocalNotifications', () => {
     },
   );
 
+  it.effect('a reminder the previous version fired under its own key is not shown again', () => {
+    const immediate = immediateSink();
+    const start = Date.parse('2026-03-03T09:00:00Z');
+    return Effect.gen(function* () {
+      // An occurrence edited on its own, stored under Google's instance id.
+      yield* seedGoogle(
+        EventRecord.make({
+          ...standup,
+          endUtc: start + 30 * 60_000,
+          id: 'standup_20260303T090000Z',
+          originalStartUtc: start,
+          recurringEventId: 'standup',
+          startUtc: start,
+        }),
+      );
+      yield* (yield* DeviceSettingsRepo).set('localNotifications.fired', {
+        [`event:acc-1/cal-1/standup_20260303T090000Z:${String(start)}:10`]: start - 10 * 60_000,
+      });
+      yield* setClock('2026-03-03T08:52:00Z');
+      yield* (yield* LocalNotifications).run;
+      expect(immediate.shown).toEqual([]);
+    }).pipe(Effect.provide(testLayer(immediate.sink)));
+  });
+
   it.effect("a pull that changes a calendar's default reminders re-plans on its own", () => {
     const scheduled = scheduledSink();
     const plain = EventRecord.make({ ...standup, reminders: undefined });
