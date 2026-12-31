@@ -2697,6 +2697,15 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       ) {
         return retry('waiting for the move ahead of it');
       }
+      // Google inserts a to-do first among its siblings, so it lands above
+      // whatever is there: a reorder queued before it, waiting out a
+      // backoff, would put its to-do above the new one once it followed.
+      if (
+        op.kind === 'createTask' &&
+        earlier.some((other) => other.kind === 'reorderTask' && other.calendarId === op.calendarId)
+      ) {
+        return retry('waiting for the reorder ahead of it');
+      }
       // Google inserts a subtask first among its siblings: they are
       // queued last to first, and each waits for the one before it so a
       // retry cannot swap them.
@@ -2849,6 +2858,21 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       return 'done' as const;
     });
 
+  /**
+   * Google's answer to an edit or a tick, at the place this device knows
+   * for the task (its copy's, held for the op). Neither moves a task, and
+   * the answer's `position` is Google's numbering as it is now: an insert
+   * since the order was last read renumbered the siblings, whose rows
+   * still hold the old numbers until the next pass reads the order. Taken
+   * as it came, the task tied with a neighbour or passed it — a to-do
+   * just made dropped under the old first one, a ticked one swapped with
+   * the next — and a drag made on that picture went nowhere.
+   */
+  const whereKnown = (op: PendingOp, synced: TaskRecord) =>
+    Effect.map(held.copyOf(op.accountId, synced.id), (copy) =>
+      copy && copy.listId === synced.listId ? placedTask(synced, copy) : synced,
+    );
+
   /** A task done or not done: patches its status and settles the row with Google's copy. */
   const sendCompleteTask = (op: PendingOp) =>
     Effect.gen(function* () {
@@ -2870,7 +2894,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         taskListId: op.taskListId,
       });
       if (synced) {
-        yield* settleTask(op, synced);
+        const placed = yield* whereKnown(op, synced);
+        yield* settleTask(op, placed);
       }
       return 'done' as const;
     });
@@ -2922,6 +2947,21 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     });
 
   /**
+   * Whether a task is one this device showed apart from the create: it has
+   * a row in the create's list that no pull brought while the create was
+   * out (`PendingOp.taskPulled`). That row was here before the create
+   * went, or another change of this device wrote it, so the task is not
+   * what the create made, whatever its fields: a to-do made again after
+   * ticking the old one took the ticked one for its own lost attempt and
+   * was gone, and one that did land beside another just like it decided
+   * nothing and was made a second time.
+   */
+  const shownApart = (op: PendingOp, taskListId: string, taskId: string) =>
+    op.taskPulled?.includes(taskId) === true
+      ? Effect.succeed(false)
+      : Effect.map(taskRepo.get(op.accountId, taskListId, taskId), (row) => row !== undefined);
+
+  /**
    * Whether a match is the task this create's lost attempt made, as far
    * as Google can tell: what is adopted for a delete is deleted next, so a
    * twin of the user's must not pass. Open as Google made it (an insert
@@ -2950,9 +2990,10 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
 
   /**
    * The tasks a sent create may have made, of every page of its list
-   * (`findLanded`): none this device knows already (`knownHere`), and
-   * with a delete queued behind the create only one the create itself
-   * made (`madeBy`). One of them is the create's; two decide nothing.
+   * (`findLanded`): none this device knows already (`knownHere`) or
+   * showed apart from the create (`shownApart`), and with a delete queued
+   * behind the create only one the create itself made (`madeBy`). One of
+   * them is the create's; two decide nothing.
    */
   const landedFor = (op: PendingOp, taskListId: string, dispatchedAt: number) =>
     Effect.gen(function* () {
@@ -2961,6 +3002,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       for (const match of yield* findLanded(op, taskListId, dispatchedAt)) {
         if (
           !(yield* knownHere(op.accountId, match.id)) &&
+          !(yield* shownApart(op, taskListId, match.id)) &&
           (!deleted || (yield* madeBy(op, dispatchedAt, taskListId, match)))
         ) {
           matches.push(match);
@@ -3027,7 +3069,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     op: PendingOp,
     taskListId: string,
     task: GcalTask,
-    show: (record: TaskRecord) => Effect.Effect<void, SqlError>,
+    place: (record: TaskRecord) => Effect.Effect<TaskRecord, SqlError> = Effect.succeed,
   ) =>
     transaction(
       Effect.gen(function* () {
@@ -3035,7 +3077,12 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         yield* taskRepo.replaceParent(op.accountId, op.eventId, task.id);
         const record = mapGcalTask(task, { accountId: op.accountId, taskListId });
         if (record) {
-          yield* settleCreatedTask(op, taskListId, record, show(record));
+          // Where it is shown is where its copy has it too: changes queued
+          // behind the create rebuild the row from the copy, and their
+          // answers keep its place (`whereKnown`).
+          const placed = yield* place(record);
+          const now = yield* Clock.currentTimeMillis;
+          yield* settleCreatedTask(op, taskListId, placed, taskRepo.upsertTasks([placed], now));
         } else {
           // Unreachable in practice (a task Google just made is never a
           // tombstone) — keep the row addressable under the server id.
@@ -3058,6 +3105,13 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (!taskListId || taskTitle === undefined) {
         return 'done' as const;
       }
+      // Google's id already: the swap committed (`swapInTask` gives the op
+      // the id with the row, in one transaction) and the app stopped
+      // before the op left the queue. Sent again, it found the task it
+      // had made "known here" — by this very op — and inserted another.
+      if (!op.eventId.startsWith('local-')) {
+        return 'done' as const;
+      }
       // A set dispatch stamp means an earlier attempt's insert may
       // have landed without us seeing the response (crash, dropped
       // connection). tasks.insert is not idempotent — ids are
@@ -3070,10 +3124,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         const matches = yield* landedFor(op, taskListId, op.dispatchedAt);
         const adopted = matches.length === 1 ? matches[0] : undefined;
         if (adopted) {
-          const now = yield* Clock.currentTimeMillis;
-          yield* swapInTask(op, taskListId, adopted, (record) =>
-            taskRepo.upsertTasks([record], now),
-          );
+          yield* swapInTask(op, taskListId, adopted);
           return 'done' as const;
         }
         // Deleted meanwhile, and it never landed: the delete behind it has
@@ -3127,16 +3178,10 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
             taskListId,
             record.parentId,
           )).filter((sibling) => sibling.id !== record.id);
-          const placedAt = yield* Clock.currentTimeMillis;
-          yield* taskRepo.upsertTasks(
-            [
-              placedTask(record, {
-                ...(record.parentId === undefined ? {} : { parentId: record.parentId }),
-                position: provisionalPosition(siblings, undefined),
-              }),
-            ],
-            placedAt,
-          );
+          return placedTask(record, {
+            ...(record.parentId === undefined ? {} : { parentId: record.parentId }),
+            position: provisionalPosition(siblings, undefined),
+          });
         }),
       );
       return 'done' as const;
@@ -3255,10 +3300,30 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       // Checked again as sent: a change undone since it was queued (a
       // subtask put back under the task, the new parent nested itself)
       // would make Google nest it two levels deep, which it accepts.
+      // Read as Google has them now — its copy of a task a queued change
+      // holds, the row of any other: everything queued before this reorder
+      // has landed (`taskOrderGate`), and the rows also show what is
+      // queued behind it. A subtask the task was given since, once it had
+      // come out again, had this one dropped and a rejected change shown
+      // for an order that was fine.
       if (op.taskParent !== undefined) {
-        const parent = yield* taskRepo.get(op.accountId, op.taskListId, op.taskParent);
-        const subtasks = yield* taskRepo.listSubtasks(op.accountId, op.taskListId, op.eventId);
-        if (parent?.parentId !== undefined || subtasks.length > 0) {
+        const copies = (yield* taskRepo.listCopies(op.accountId)).filter(
+          (copy) => copy.listId === op.taskListId,
+        );
+        const held = new Map(copies.map((copy) => [copy.id, copy]));
+        const parent =
+          held.get(op.taskParent) ??
+          (yield* taskRepo.get(op.accountId, op.taskListId, op.taskParent));
+        const subtasks = (yield* taskRepo.listSubtasks(
+          op.accountId,
+          op.taskListId,
+          op.eventId,
+        )).filter((row) => !held.has(row.id));
+        if (
+          parent?.parentId !== undefined ||
+          subtasks.length > 0 ||
+          copies.some((copy) => copy.parentId === op.eventId)
+        ) {
           return yield* drop(op, { cause: 'nested' });
         }
       }
@@ -3447,7 +3512,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         taskListId: op.taskListId,
       });
       if (patchedRecord) {
-        yield* settleTask(op, patchedRecord);
+        const placed = yield* whereKnown(op, patchedRecord);
+        yield* settleTask(op, placed);
       }
       return 'done' as const;
     });
@@ -3592,7 +3658,9 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           queued.kind === 'createTask' &&
           queued.accountId === accountId &&
           queued.taskListId === taskListId &&
-          queued.dispatchedAt !== undefined
+          queued.dispatchedAt !== undefined &&
+          // One with Google's id is settled, and only waits to leave.
+          queued.eventId.startsWith('local-')
         ) {
           // Each on its own: one that fails leaves the ones before it settled.
           const op = yield* Effect.orElseSucceed(
@@ -3623,14 +3691,34 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (!op || stamp === undefined || !items.some((item) => sameAsSent(op, item))) {
         return undefined;
       }
-      // Whether a row is here does not count: an earlier page of this
-      // same pull wrote one of two alike, and the other then looked like
-      // the only one.
+      // The look-alikes this page brings that have no row yet are noted
+      // on the create before the page writes them (`PendingOp.taskPulled`),
+      // and before Google is asked again: from here on a row alone no
+      // longer says the task was here before the create went.
+      const fresh: Array<string> = [];
+      for (const item of items) {
+        if (
+          sameAsSent(op, item) &&
+          !(yield* knownHere(op.accountId, item.id)) &&
+          (yield* taskRepo.get(op.accountId, taskListId, item.id)) === undefined
+        ) {
+          fresh.push(item.id);
+        }
+      }
+      yield* pendingOpRepo.notePulled(op.id, fresh);
+      const noted: PendingOp = PendingOp.make({
+        ...op,
+        taskPulled: [...(op.taskPulled ?? []), ...fresh],
+      });
+      // A row a pull wrote while the create was out does not count against
+      // a match: an earlier page of this same pull wrote one of two alike,
+      // and the other then looked like the only one.
       const deleted = (yield* deletesBehind(op.accountId, taskListId, op.eventId)).length > 0;
       const matches: Array<GcalTask> = [];
       for (const match of yield* findLanded(op, taskListId, stamp)) {
         if (
           !(yield* knownHere(op.accountId, match.id)) &&
+          !(yield* shownApart(noted, taskListId, match.id)) &&
           (!deleted || madeInWindow(stamp, match))
         ) {
           matches.push(match);
@@ -3645,8 +3733,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       ) {
         return undefined;
       }
-      const now = yield* Clock.currentTimeMillis;
-      yield* swapInTask(op, taskListId, adopted, (record) => taskRepo.upsertTasks([record], now));
+      yield* swapInTask(op, taskListId, adopted);
       return op;
     });
 

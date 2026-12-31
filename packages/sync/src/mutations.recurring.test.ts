@@ -2699,7 +2699,7 @@ describe('EventMutations recurrence rule edits', () => {
         'synced',
       ]);
       expect(yield* listOps).toEqual([]);
-    }).pipe(Effect.provide(testLayer)),
+    }).pipe(noYield, Effect.provide(testLayer)),
   );
 
   it.effect('a new rule keeps the exceptions whose slots it still draws, as Google does', () =>

@@ -1620,8 +1620,34 @@ const make: Effect.Effect<
       yield* wake(op);
     });
 
+  /**
+   * A task change made now, queued behind every change of its account
+   * that waits. The queue's order is `createdAt`, the device's clock, and
+   * what a task op waits for is what stands before it there (applyOp
+   * taskOrderGate). After the clock stepped back, a delete was stamped
+   * before the reorder that named its task and went out first, and an
+   * edit before the move that took its task to its list: the one was
+   * refused and put back, the other met a 404.
+   */
+  const enqueueTaskOp = (op: PendingOp, replaces?: string) =>
+    replaces === undefined
+      ? Effect.flatMap(pendingOpRepo.listAll, (queued) =>
+          pendingOpRepo.enqueue(
+            PendingOp.make({
+              ...op,
+              createdAt: Math.max(
+                op.createdAt,
+                ...queued
+                  .filter((other) => other.accountId === op.accountId)
+                  .map((other) => other.createdAt),
+              ),
+            }),
+          ),
+        )
+      : pendingOpRepo.enqueue(op, replaces);
+
   const googleTasks = makeTaskMutations({
-    enqueue,
+    enqueue: enqueueTaskOp,
     opsForEvent,
     pendingOpRepo,
     taskRepo,
@@ -3314,29 +3340,51 @@ const make: Effect.Effect<
           : [];
       const createParams = { ...draft, accountId: target.accountId, taskListId: target.taskListId };
       const createIn = (provider: 'apple' | 'google') =>
-        Effect.gen(function* () {
-          const fresh = yield* createTaskIn(provider, createParams);
-          const created = yield* completedLike(provider, fresh, source);
-          // Its subtasks follow. Google inserts a subtask first among its
-          // siblings, so they go in last to first and keep their order.
-          const ordered = provider === 'google' ? [...subtasks].reverse() : subtasks;
-          for (const subtask of ordered) {
-            const fields = {
-              accountId: target.accountId,
-              ...(subtask.dueDate === undefined ? {} : { dueDate: subtask.dueDate }),
-              ...(subtask.notes === undefined ? {} : { notes: subtask.notes }),
-              taskListId: target.taskListId,
-              title: subtask.title,
-            };
-            yield* completedLike(
-              provider,
-              provider === 'google'
-                ? yield* googleTasks.createSubtask({ ...fields, parentId: created.id })
-                : yield* reminders.createTask(fields),
-              subtask,
-            );
-          }
-          return created;
+        Effect.suspend(() => {
+          // EventKit commits each reminder as it is written, and no
+          // transaction takes them back: when a later one is refused, the
+          // ones made so far go again, or the next try of the move would
+          // put a second set beside them. (Google's are only queued here,
+          // and leave with the transaction.)
+          const made: Array<TaskRecord> = [];
+          const takeBack = Effect.suspend(() =>
+            Effect.forEach(
+              provider === 'apple' ? made : [],
+              (task) =>
+                Effect.ignore(
+                  reminders.deleteTask({
+                    accountId: task.accountId,
+                    taskId: task.id,
+                    taskListId: task.listId,
+                  }),
+                ),
+              { concurrency: 1, discard: true },
+            ),
+          );
+          return Effect.gen(function* () {
+            const fresh = yield* createTaskIn(provider, createParams);
+            made.push(fresh);
+            const created = yield* completedLike(provider, fresh, source);
+            // Its subtasks follow. Google inserts a subtask first among its
+            // siblings, so they go in last to first and keep their order.
+            const ordered = provider === 'google' ? [...subtasks].reverse() : subtasks;
+            for (const subtask of ordered) {
+              const fields = {
+                accountId: target.accountId,
+                ...(subtask.dueDate === undefined ? {} : { dueDate: subtask.dueDate }),
+                ...(subtask.notes === undefined ? {} : { notes: subtask.notes }),
+                taskListId: target.taskListId,
+                title: subtask.title,
+              };
+              const copy =
+                provider === 'google'
+                  ? yield* googleTasks.createSubtask({ ...fields, parentId: created.id })
+                  : yield* reminders.createTask(fields);
+              made.push(copy);
+              yield* completedLike(provider, copy, subtask);
+            }
+            return created;
+          }).pipe(Effect.tapError(() => takeBack));
         });
       // The delete takes the subtasks first, as Google would with their parent.
       return yield* crossStore(

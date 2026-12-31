@@ -540,6 +540,8 @@ export const PendingOpRow = Schema.Struct({
   task_notes: Schema.NullOr(Schema.String),
   task_parent: Schema.NullOr(Schema.String),
   task_previous: Schema.NullOr(Schema.String),
+  /** The look-alikes a pull brought while a sent create was out (a JSON array of task ids). */
+  task_pulled: Schema.NullOr(Schema.String),
   task_status: Schema.NullOr(Schema.String),
   task_title: Schema.NullOr(Schema.String),
 });
@@ -871,6 +873,12 @@ export const priorOf = (
     : base;
 };
 
+const taskIdsSchema = Schema.Array(Schema.String);
+
+/** The task ids a `task_pulled` column holds; none for an empty or unreadable one. */
+export const pulledFrom = (text: string | null): ReadonlyArray<string> =>
+  decodeOr(taskIdsSchema, parseJson(text)) ?? [];
+
 const changedOf = (row: PendingOpRow): ReadonlyArray<string> | undefined => {
   const changes = eventChangesFrom(row.changes);
   const names = row.kind === 'rsvp' ? Object.keys(changes?.answers ?? {}) : namesOf(changes);
@@ -932,6 +940,7 @@ export const pendingOpFromRow = (
         taskNotes: row.task_notes ?? undefined,
         taskParent: row.task_parent ?? undefined,
         taskPrevious: row.task_previous ?? undefined,
+        taskPulled: row.task_pulled === null ? undefined : pulledFrom(row.task_pulled),
         taskStatus: isOneOf(TASK_STATUSES, row.task_status) ? row.task_status : undefined,
         taskTitle: row.task_title ?? undefined,
       })

@@ -18,8 +18,12 @@ import {
  * the temp-id/adopt protocol in applyOp.ts).
  */
 export interface TaskMutationDeps {
-  /** Enqueue a pending op; the caller's transaction wrapper kicks the drain after commit. */
-  readonly enqueue: (op: PendingOp) => Effect.Effect<void, SqlError>;
+  /**
+   * Enqueue a pending op; the caller's transaction wrapper kicks the drain
+   * after commit. `replaces` names a queued op it takes the place of
+   * (`PendingOpRepo.enqueue`).
+   */
+  readonly enqueue: (op: PendingOp, replaces?: string) => Effect.Effect<void, SqlError>;
   /** Queued ops addressed to (opaque containerId, itemId). */
   readonly opsForEvent: (
     accountId: string,
@@ -145,8 +149,17 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
       for (const queuedOp of queued) {
         // An earlier move out of this list (the task left and came back,
         // that move still queued) stays, as an event delete spares a move:
-        // without it the move back met a 404.
-        if (queuedOp.accountId !== accountId || queuedOp.kind === 'moveTask') {
+        // without it the move back met a 404. So does a reorder of the
+        // task: a reorder queued after it may name the task as the one it
+        // goes after, where that reorder put it. Without it Google still
+        // had the task at its old place — the other landed there, or was
+        // refused when that place is under another parent — and the
+        // delete waits behind both (applyOp taskOrderGate).
+        if (
+          queuedOp.accountId !== accountId ||
+          queuedOp.kind === 'moveTask' ||
+          queuedOp.kind === 'reorderTask'
+        ) {
           continue;
         }
         if (queuedOp.kind === 'createTask') {
@@ -491,7 +504,10 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           // The create hasn't pushed: fold the edit into it instead of
           // patching a task Google has never seen. Fresh attempt counters:
           // an edit is a reason to try again now, not to inherit backoff.
-          yield* pendingOpRepo.remove(pendingCreate.id);
+          // In the create's place in the queue: the subtasks a move
+          // carries along are queued last to first, often within one
+          // millisecond, and one put at the back was inserted last and
+          // ended up first among them on Google.
           yield* enqueue(
             PendingOp.make({
               ...pendingCreate,
@@ -503,6 +519,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
               ...(changes.notes === undefined ? {} : { taskNotes: changes.notes }),
               ...(changes.title === undefined ? {} : { taskTitle: changes.title }),
             }),
+            pendingCreate.id,
           );
           return;
         }

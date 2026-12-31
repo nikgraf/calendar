@@ -526,6 +526,46 @@ describe('moveTask across providers', () => {
     }).pipe(noYield, Effect.provide(testLayer(fake.client, recordingTasks(calls))));
   });
 
+  it.effect('Google → Apple leaves no reminder behind when Reminders refuses a subtask', () => {
+    // Audit: EventKit commits each reminder as it is written. The second
+    // subtask was refused, the move failed with the to-do and its first
+    // subtask already in Reminders, and making the move again put a second
+    // "Pay rent" and a second "First step" beside them.
+    const fake = fakeWith();
+    const refusal = { at: 3, creates: 0 };
+    const flaky: RemindersClientShape = {
+      ...fake.client,
+      create: (args) => {
+        refusal.creates += 1;
+        return refusal.creates === refusal.at
+          ? Effect.fail(
+              RemindersRequestError.make({ answer: 'EventKit refused', method: 'create' }),
+            )
+          : fake.client.create(args);
+      },
+    };
+    const inB = () =>
+      [...fake.state.reminders.values()]
+        .filter((entry) => entry.listId === 'list-b')
+        .map((entry) => entry.title)
+        .sort();
+    const moved = move(['acc-1', 'list-1', 't1'], [APPLE, 'list-b'], {
+      dueDate: tomorrow,
+      title: 'Pay rent',
+    });
+    return Effect.gen(function* () {
+      yield* seed;
+      yield* withSubtasks;
+      const error = yield* Effect.flip(moved);
+      expect(error._tag).toBe('RemindersRequestError');
+      expect(inB()).toEqual([]);
+      expect(yield* queued).toEqual([]);
+      expect(yield* rowAt('acc-1', 'list-1', 't1')).toBeDefined();
+      yield* moved;
+      expect(inB()).toEqual(['First step', 'Pay rent', 'Second step']);
+    }).pipe(noYield, Effect.provide(testLayer(flaky, recordingTasks([]))));
+  });
+
   it.effect(
     'the preview names a subtask leaving its parent and subtasks Reminders flattens',
     () => {

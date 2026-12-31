@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
 import {
   Account,
@@ -7581,4 +7584,400 @@ describe('pending-op queue: gaps the sequences found in series, closed since', (
       }),
     );
   });
+});
+
+/** The to-dos of this title Google has in list-1. */
+const titles = (google: FakeGoogle, title: string) =>
+  google.tasksIn('list-1').filter((task) => task.title === title);
+
+describe('pending-op queue: a create tried before and a to-do just like it', () => {
+  it.effect('a second to-do of the same name is made although the first one just landed', () => {
+    // Audit: "Milk" made and landed, then "Milk" made again with Google
+    // out of reach. The second create's retry took the first one's task
+    // for what its own failed attempt had made (same fields, changed since
+    // the stamp, nothing waiting for it here), and the second to-do was gone.
+    const google = newFake();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        const milk = { accountId: ACCOUNT_ID, taskListId: 'list-1', title: 'Milk' };
+        yield* mutations.createTask(milk);
+        yield* drainAll(mutations);
+        expect(titles(google, 'Milk')).toHaveLength(1);
+        network.down = true;
+        yield* mutations.createTask(milk);
+        yield* mutations.processPendingOps;
+        network.down = false;
+        yield* drainAll(mutations);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
+        expect(titles(google, 'Milk')).toHaveLength(2);
+        expect(yield* (yield* SqlClient)`SELECT id FROM tasks WHERE title = 'Milk'`).toHaveLength(
+          2,
+        );
+      }),
+    );
+  });
+
+  it.effect('a to-do made again after ticking the old one stays a to-do of its own', () => {
+    // Audit: "Rent" ticked, then made again for the same day with Google
+    // out of reach. The retry adopted the ticked one: the new to-do showed
+    // done, and Google never got it.
+    const google = newFake();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        yield* mutations.completeTask({
+          accountId: ACCOUNT_ID,
+          status: 'completed',
+          taskId: 't1',
+          taskListId: 'list-1',
+        });
+        yield* drainAll(mutations);
+        network.down = true;
+        yield* mutations.createTask({
+          accountId: ACCOUNT_ID,
+          dueDate: due(6).slice(0, 10),
+          taskListId: 'list-1',
+          title: 'Rent',
+        });
+        yield* mutations.processPendingOps;
+        network.down = false;
+        yield* drainAll(mutations);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
+        expect(titles(google, 'Rent').map((task) => task.status ?? 'needsAction')).toEqual(
+          expect.arrayContaining(['completed', 'needsAction']),
+        );
+        expect(
+          yield* (yield* SqlClient)`SELECT status FROM tasks WHERE title = 'Rent' ORDER BY status`,
+        ).toEqual([{ status: 'completed' }, { status: 'needsAction' }]);
+      }),
+    );
+  });
+
+  it.effect('a note added to the new to-do meanwhile does not go to the old one', () => {
+    // Audit: as above, with a note written on the new "Rent" while its
+    // create waited. The retry adopted the ticked one, the note took its
+    // id with the create, and Google's old to-do got the note.
+    const google = newFake();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        yield* mutations.completeTask({
+          accountId: ACCOUNT_ID,
+          status: 'completed',
+          taskId: 't1',
+          taskListId: 'list-1',
+        });
+        yield* drainAll(mutations);
+        network.down = true;
+        const created = yield* mutations.createTask({
+          accountId: ACCOUNT_ID,
+          dueDate: due(6).slice(0, 10),
+          taskListId: 'list-1',
+          title: 'Rent',
+        });
+        yield* mutations.processPendingOps;
+        yield* mutations.updateTask({
+          accountId: ACCOUNT_ID,
+          changes: { notes: 'January' },
+          taskId: created.id,
+          taskListId: 'list-1',
+        });
+        network.down = false;
+        yield* drainAll(mutations);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
+        expect(google.taskOf('list-1', 't1')).toMatchObject({ status: 'completed' });
+        expect(google.taskOf('list-1', 't1')?.notes).toBeUndefined();
+        expect(
+          titles(google, 'Rent')
+            .filter((task) => task.id !== 't1')
+            .map((task) => [task.status ?? 'needsAction', task.notes]),
+        ).toEqual([['needsAction', 'January']]);
+      }),
+    );
+  });
+
+  it.effect('a create that landed unseen is not sent again for a to-do just like it', () => {
+    // Audit: "Milk" made and landed, then made again, landing with its
+    // answer lost. Two alike decided nothing, and the retry made a third.
+    const google = newFake();
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        const milk = { accountId: ACCOUNT_ID, taskListId: 'list-1', title: 'Milk' };
+        yield* mutations.createTask(milk);
+        yield* drainAll(mutations);
+        lostThenRefused(google, (call) => call.method !== 'GET');
+        yield* mutations.createTask(milk);
+        yield* mutations.processPendingOps;
+        expect(titles(google, 'Milk')).toHaveLength(2);
+        google.fault = undefined;
+        yield* drainAll(mutations);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
+        expect(titles(google, 'Milk')).toHaveLength(2);
+      }),
+    );
+  });
+
+  it.effect('a pull settles a create that landed unseen beside a to-do just like it', () => {
+    // Audit: the first "Milk" has its row; the second landed with its
+    // answer lost. The pull found two alike, settled nothing and wrote the
+    // second beside the temporary row; the retry then made a third.
+    const google = newFake();
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        const milk = { accountId: ACCOUNT_ID, taskListId: 'list-1', title: 'Milk' };
+        yield* mutations.createTask(milk);
+        yield* drainAll(mutations);
+        lostThenRefused(google, (call) => call.method !== 'GET');
+        yield* mutations.createTask(milk);
+        yield* mutations.processPendingOps;
+        google.fault = undefined;
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
+        yield* drainAll(mutations);
+        expect(titles(google, 'Milk')).toHaveLength(2);
+        expect(
+          yield* (yield* SqlClient)`SELECT sync_status FROM tasks WHERE title = 'Milk'`,
+        ).toEqual([{ sync_status: 'synced' }, { sync_status: 'synced' }]);
+      }),
+    );
+  });
+
+  it.effect('two alike made while Google was out of reach stay two', () => {
+    // Audit: both creates were tried and refused. Then the first landed
+    // with its answer lost and the second landed. The first one's retry
+    // found two alike (its own, and the one the second had just made and
+    // written a row of) and made a third.
+    const google = newFake();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        const milk = { accountId: ACCOUNT_ID, taskListId: 'list-1', title: 'Milk' };
+        network.down = true;
+        yield* mutations.whileQueueHeld(
+          Effect.andThen(mutations.createTask(milk), mutations.createTask(milk)),
+        );
+        yield* mutations.processPendingOps;
+        expect((yield* (yield* PendingOpRepo).listAll).map((op) => op.dispatchedAt)).toEqual([
+          START,
+          START,
+        ]);
+        let lose = true;
+        google.fault = (call) => {
+          if (call.method === 'GET' || !lose) {
+            return undefined;
+          }
+          lose = false;
+          return 'lost';
+        };
+        yield* drainAll(mutations);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
+        expect(titles(google, 'Milk')).toHaveLength(2);
+        yield* (yield* SyncEngine).syncAll;
+        expect(yield* (yield* SqlClient)`SELECT id FROM tasks WHERE title = 'Milk'`).toHaveLength(
+          2,
+        );
+      }),
+    );
+  });
+});
+
+// ---- the app stopped and started again, over the same database ----
+
+/** Where a launch stops for good: the first `remove` of an op of this kind never returns. */
+interface Stop {
+  readonly kind: PendingOp['kind'];
+  readonly reached: Deferred.Deferred<void>;
+}
+
+const stoppingAt = (stop: Stop | undefined) =>
+  Layer.effect(PendingOpRepo)(
+    Effect.gen(function* () {
+      const repo = yield* PendingOpRepo;
+      if (!stop) {
+        return repo;
+      }
+      return {
+        ...repo,
+        remove: (opId: string) =>
+          Effect.flatMap(repo.getById(opId), (op) =>
+            op?.kind === stop.kind
+              ? Effect.andThen(Deferred.succeed(stop.reached, undefined), Effect.never)
+              : repo.remove(opId),
+          ),
+      };
+    }),
+  );
+
+/** One launch of the app over the database at `filename`; `stop` ends it mid-drain. */
+const launchOn = (google: FakeGoogle, filename: string, stop?: Stop) =>
+  SyncEngine.layer.pipe(
+    Layer.provideMerge(EventMutations.layer),
+    Layer.provideMerge(appleCalendarServicesLayer(unavailableAppleCalendarClient('test'))),
+    Layer.provideMerge(stoppingAt(stop)),
+    Layer.provideMerge(reposLayer),
+    Layer.provideMerge(Layer.effectDiscard(runMigrations)),
+    Layer.provideMerge(SqliteClient.layer({ filename })),
+    Layer.provideMerge(reactivityLayer),
+    Layer.provideMerge(Layer.succeed(RemindersClient, unavailableRemindersClient('test'))),
+    Layer.provideMerge(GoogleCalendarClient.layer),
+    Layer.provideMerge(GoogleTasksClient.layer),
+    Layer.provideMerge(GooglePeopleClient.layer),
+    Layer.provideMerge(google.layer),
+  );
+
+/** A database file of its own for one test, removed after it. */
+const withDatabaseFile = <A, E, R>(use: (filename: string) => Effect.Effect<A, E, R>) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => mkdtempSync(join(tmpdir(), 'queue-restart-'))),
+    (directory) => use(join(directory, 'calendar.db')),
+    (directory) => Effect.sync(() => rmSync(directory, { force: true, recursive: true })),
+  );
+
+const signedIn = Effect.gen(function* () {
+  yield* (yield* AccountRepo).upsert(
+    Account.make({
+      contactsEnabled: false,
+      createdAt: 1,
+      email: EMAIL,
+      id: ACCOUNT_ID,
+      provider: 'google',
+      status: 'ok',
+      tasksEnabled: true,
+    }),
+  );
+});
+
+describe('pending-op queue: the app stops between Google\u2019s answer and the op leaving', () => {
+  it.effect('a new to-do whose id was swapped in is not made again after a restart', () => {
+    // Audit: Google answered the insert and the swap of the temporary id
+    // committed; the app stopped before the create left the queue. Started
+    // again, the create — keyed to Google's id by its own swap — counted as
+    // a change waiting for that task, so the task was "known here" and not
+    // its own lost attempt: it was inserted again.
+    const google = newFake();
+    return withDatabaseFile((filename) =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(START);
+        const reached = yield* Deferred.make<void>();
+        yield* Effect.gen(function* () {
+          yield* signedIn;
+          yield* (yield* SyncEngine).syncAll;
+          yield* (yield* EventMutations).createTask({
+            accountId: ACCOUNT_ID,
+            taskListId: 'list-1',
+            title: 'Groceries',
+          });
+          // The drain the write asked for: stopped at the create's removal.
+          yield* Deferred.await(reached);
+        }).pipe(Effect.provide(launchOn(google, filename, { kind: 'createTask', reached })));
+        const made = google.tasksIn('list-1').filter((task) => task.title === 'Groceries');
+        expect(made).toHaveLength(1);
+        yield* Effect.gen(function* () {
+          const mutations = yield* EventMutations;
+          const sql = yield* SqlClient;
+          // What the stop left: Google's row, and the create still queued.
+          expect(yield* sql`SELECT id, sync_status FROM tasks WHERE title = 'Groceries'`).toEqual([
+            { id: made[0]?.id, sync_status: 'synced' },
+          ]);
+          expect((yield* (yield* PendingOpRepo).listAll).map((op) => op.kind)).toEqual([
+            'createTask',
+          ]);
+          yield* tick({ google } as World, MINUTE);
+          yield* drainAll(mutations);
+          yield* (yield* SyncEngine).syncAll;
+          expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
+          expect(
+            google.tasksIn('list-1').filter((task) => task.title === 'Groceries'),
+          ).toHaveLength(1);
+          expect(yield* sql`SELECT id FROM tasks WHERE title = 'Groceries'`).toEqual([
+            { id: made[0]?.id },
+          ]);
+        }).pipe(Effect.provide(launchOn(google, filename)));
+      }).pipe(noYield),
+    );
+  });
+
+  it.effect(
+    'a to-do a pull wrote while its create was out is still that create\u2019s after a restart',
+    () => {
+      // The create landed with its answer lost. The pull that brought the
+      // task could not ask Google again (its second listing failed), so the
+      // page wrote the task beside the temporary row. What the create notes
+      // of such a row is kept with it: the retry after a restart takes the
+      // task, instead of counting it as one that was here before.
+      const google = newFake();
+      return withDatabaseFile((filename) =>
+        Effect.gen(function* () {
+          yield* TestClock.setTime(START);
+          yield* Effect.gen(function* () {
+            yield* signedIn;
+            yield* (yield* SyncEngine).syncAll;
+            const mutations = yield* EventMutations;
+            lostThenRefused(google, (call) => call.method !== 'GET');
+            // Stamped five seconds on, so its own listing (from a minute
+            // before the stamp) can be told from the pass's.
+            yield* tick({ google } as World, 5000);
+            yield* mutations.whileQueueHeld(
+              mutations.createTask({
+                accountId: ACCOUNT_ID,
+                taskListId: 'list-1',
+                title: 'Groceries',
+              }),
+            );
+            yield* mutations.processPendingOps;
+            let listings = 0;
+            google.fault = (call) => {
+              if (call.method !== 'GET') {
+                return 'refused';
+              }
+              const url = new URL(call.url);
+              if (
+                url.pathname.endsWith('/lists/list-1/tasks') &&
+                url.searchParams.get('updatedMin') ===
+                  iso(START + 5000 - MINUTE).replace('Z', '.000Z')
+              ) {
+                listings += 1;
+                return 'refused';
+              }
+              return undefined;
+            };
+            yield* tick({ google } as World, MINUTE);
+            yield* (yield* SyncEngine).syncAll;
+            // Asked twice, in vain: by the create's retry, then by the pull's page.
+            expect(listings).toBe(2);
+            expect(
+              yield* (yield* SqlClient)`SELECT sync_status FROM tasks WHERE title = 'Groceries'
+              ORDER BY sync_status`,
+            ).toEqual([{ sync_status: 'pending' }, { sync_status: 'synced' }]);
+          }).pipe(Effect.provide(launchOn(google, filename)));
+          google.fault = undefined;
+          yield* Effect.gen(function* () {
+            const mutations = yield* EventMutations;
+            yield* tick({ google } as World, MINUTE);
+            yield* drainAll(mutations);
+            expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
+            expect(
+              google.tasksIn('list-1').filter((task) => task.title === 'Groceries'),
+            ).toHaveLength(1);
+            expect(
+              yield* (yield* SqlClient)`SELECT sync_status FROM tasks WHERE title = 'Groceries'`,
+            ).toEqual([{ sync_status: 'synced' }]);
+          }).pipe(Effect.provide(launchOn(google, filename)));
+        }).pipe(noYield),
+      );
+    },
+  );
 });

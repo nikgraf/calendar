@@ -652,6 +652,13 @@ export class PendingOp extends Schema.Class<PendingOp, { readonly brand: unique 
   taskParent: Schema.optional(Schema.String),
   /** Kind 'reorderTask': the sibling it goes right after; absent, first among them. */
   taskPrevious: Schema.optional(Schema.String),
+  /**
+   * Kind 'createTask', once sent: the tasks a pull brought while the
+   * create was out that hold what it sent and had no row here yet. Only
+   * one of these, or a task with no row at all, can be what the create
+   * made: every other row was here before, or is another change's.
+   */
+  taskPulled: Schema.optional(Schema.Array(Schema.String)),
   /** Desired task status for kind 'completeTask'. */
   taskStatus: Schema.optional(TaskStatus),
   /** Title for kind 'createTask'/'updateTask'. */

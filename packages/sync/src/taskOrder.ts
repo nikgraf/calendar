@@ -1,4 +1,4 @@
-import { placedTask, provisionalPosition } from '@calendar/core';
+import { placedTask, provisionalPosition, type TaskRecord } from '@calendar/core';
 import type { PendingOpRepoShape, TaskRepoShape } from '@calendar/db';
 import type { GcalTask, GoogleRequestError, GoogleTasksClientShape } from '@calendar/google';
 import { Effect } from 'effect';
@@ -68,10 +68,19 @@ export const makeApplyTaskOrder =
       const { pendingOpRepo, taskRepo } = deps;
       yield* taskRepo.refreshHierarchy(accountId, listId, entries);
       const google = new Map(entries.map((entry) => [entry.id, entry]));
+      // The tasks of this list deleted here whose delete still waits, where
+      // Google has them and then where the reorders queued for them put
+      // them: a reorder queued before the delete may go right after one.
+      // Left out, that reorder found no such sibling and was drawn last.
+      const deleted = new Map<string, TaskRecord>();
       for (const copy of yield* taskRepo.listCopies(accountId)) {
         const entry = copy.listId === listId ? google.get(copy.id) : undefined;
+        const placed = entry ? placedTask(copy, entry) : copy;
         if (entry && (entry.parentId !== copy.parentId || entry.position !== copy.position)) {
-          yield* taskRepo.putCopy(placedTask(copy, entry));
+          yield* taskRepo.putCopy(placed);
+        }
+        if (copy.listId === listId && !(yield* taskRepo.get(accountId, listId, copy.id))) {
+          deleted.set(copy.id, placed);
         }
       }
       for (const queued of yield* pendingOpRepo.listAll) {
@@ -101,26 +110,34 @@ export const makeApplyTaskOrder =
         if (queued.calendarId !== listId) {
           continue;
         }
-        const row =
-          queued.kind === 'reorderTask'
-            ? yield* taskRepo.get(accountId, listId, queued.eventId)
-            : undefined;
-        if (row === undefined) {
+        if (queued.kind !== 'reorderTask') {
           continue;
         }
-        const siblings = (yield* taskRepo.listSiblings(
-          accountId,
-          listId,
-          queued.taskParent,
-        )).filter((sibling) => sibling.id !== row.id);
+        const row = yield* taskRepo.get(accountId, listId, queued.eventId);
+        const gone = row ? undefined : deleted.get(queued.eventId);
+        if (row === undefined && gone === undefined) {
+          continue;
+        }
+        const siblings = [
+          ...(yield* taskRepo.listSiblings(accountId, listId, queued.taskParent)),
+          ...[...deleted.values()].filter((task) => task.parentId === queued.taskParent),
+        ].filter((sibling) => sibling.id !== queued.eventId);
+        const position = provisionalPosition(siblings, queued.taskPrevious);
+        if (gone) {
+          deleted.set(
+            gone.id,
+            placedTask(gone, {
+              ...(queued.taskParent === undefined ? {} : { parentId: queued.taskParent }),
+              position,
+            }),
+          );
+          continue;
+        }
         yield* taskRepo.updateLocal({
           accountId,
-          changes: {
-            parentId: queued.taskParent ?? null,
-            position: provisionalPosition(siblings, queued.taskPrevious),
-          },
+          changes: { parentId: queued.taskParent ?? null, position },
           listId,
-          taskId: row.id,
+          taskId: queued.eventId,
         });
       }
     });
