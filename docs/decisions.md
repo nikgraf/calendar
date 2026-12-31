@@ -13,8 +13,8 @@ These choices still shape Maytide. For how they work, see the
   timing clearer than a caption beneath the buttons. Final prices and
   the duration of the published beta remain open.
 - **Pay once, per platform** (2026-12-27, #569). Everything is in the app
-  for a trial, then it is read-only until bought: once for the Mac (about
-  €35), once for the iPhone (about €15). A purchase is kept for good and
+  for a trial, then it is read-only until bought, once for the Mac
+  and once for the iPhone. A purchase is kept for good and
   covers every update to version 1; a new platform is a new purchase.
   Support is not part of the price. Rejected: a free tier with paid extras
   (more accounts and mirrors are too little to pay for, and the Assistant and
