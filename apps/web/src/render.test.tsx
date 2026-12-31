@@ -24,6 +24,8 @@ describe('built website', () => {
   let dePrivacy: string;
   let terms: string;
   let deTerms: string;
+  let accounts: string;
+  let deAccounts: string;
 
   beforeAll(async () => {
     dist = await mkdtemp(join(tmpdir(), 'maytide-web-'));
@@ -31,19 +33,33 @@ describe('built website', () => {
       cwd: new URL('../', import.meta.url),
       env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
     });
-    [home, imprint, notFound, privacy, deHome, deImprint, deNotFound, dePrivacy, terms, deTerms] =
-      await Promise.all([
-        readFile(join(dist, 'index.html'), 'utf8'),
-        readFile(join(dist, 'imprint.html'), 'utf8'),
-        readFile(join(dist, '404.html'), 'utf8'),
-        readFile(join(dist, 'privacy.html'), 'utf8'),
-        readFile(join(dist, 'de.html'), 'utf8'),
-        readFile(join(dist, 'de/impressum.html'), 'utf8'),
-        readFile(join(dist, 'de/404.html'), 'utf8'),
-        readFile(join(dist, 'de/datenschutz.html'), 'utf8'),
-        readFile(join(dist, 'terms.html'), 'utf8'),
-        readFile(join(dist, 'de/nutzungsbedingungen.html'), 'utf8'),
-      ]);
+    [
+      home,
+      imprint,
+      notFound,
+      privacy,
+      deHome,
+      deImprint,
+      deNotFound,
+      dePrivacy,
+      terms,
+      deTerms,
+      accounts,
+      deAccounts,
+    ] = await Promise.all([
+      readFile(join(dist, 'index.html'), 'utf8'),
+      readFile(join(dist, 'imprint.html'), 'utf8'),
+      readFile(join(dist, '404.html'), 'utf8'),
+      readFile(join(dist, 'privacy.html'), 'utf8'),
+      readFile(join(dist, 'de.html'), 'utf8'),
+      readFile(join(dist, 'de/impressum.html'), 'utf8'),
+      readFile(join(dist, 'de/404.html'), 'utf8'),
+      readFile(join(dist, 'de/datenschutz.html'), 'utf8'),
+      readFile(join(dist, 'terms.html'), 'utf8'),
+      readFile(join(dist, 'de/nutzungsbedingungen.html'), 'utf8'),
+      readFile(join(dist, 'outlook-exchange-caldav.html'), 'utf8'),
+      readFile(join(dist, 'de/outlook-exchange-caldav.html'), 'utf8'),
+    ]);
   }, 60_000);
 
   afterAll(async () => {
@@ -58,6 +74,7 @@ describe('built website', () => {
       [imprint, deImprint, '/imprint', '/de/impressum'],
       [privacy, dePrivacy, '/privacy', '/de/datenschutz'],
       [terms, deTerms, '/terms', '/de/nutzungsbedingungen'],
+      [accounts, deAccounts, '/outlook-exchange-caldav', '/de/outlook-exchange-caldav'],
     ] as const) {
       for (const html of [english, german]) {
         expect(html).toContain(
@@ -73,7 +90,7 @@ describe('built website', () => {
   });
 
   it('keeps German navigation, legal links and error recovery in German', () => {
-    for (const html of [deHome, deImprint, deNotFound, dePrivacy, deTerms]) {
+    for (const html of [deHome, deImprint, deNotFound, dePrivacy, deTerms, deAccounts]) {
       expect(html).toContain('<html lang="de">');
       expect(html).toContain('Zum Inhalt');
       expect(html).toContain('aria-label="Hauptnavigation"');
@@ -152,8 +169,8 @@ describe('built website', () => {
   });
 
   it('inlines the theme script everywhere and the demos and beta download only on the homepage', () => {
-    const english = [home, imprint, notFound, privacy, terms];
-    const german = [deHome, deImprint, deNotFound, dePrivacy, deTerms];
+    const english = [home, imprint, notFound, privacy, terms, accounts];
+    const german = [deHome, deImprint, deNotFound, dePrivacy, deTerms, deAccounts];
     for (const html of [...english, ...german]) {
       expect(html).toMatch(
         german.includes(html)
@@ -176,7 +193,7 @@ describe('built website', () => {
   });
 
   it('preloads the same subset font that the page actually uses', async () => {
-    for (const html of [home, imprint, notFound, privacy, terms]) {
+    for (const html of [home, imprint, notFound, privacy, terms, accounts]) {
       const font = html.match(/<link rel="preload" as="font"[^>]+href="([^"]+\.woff2)"/)?.[1];
       expect(font).toMatch(/^\/assets\/InterVariable-[\da-f]{8}\.woff2$/);
       expect(html).toContain(`url(${font})`);
@@ -269,14 +286,54 @@ describe('built website', () => {
     expect(ai).toMatch(/unless[^.]*model server/i);
   });
 
-  it('says Outlook and CalDAV work through Apple Calendar, and native support is on the roadmap', () => {
-    expect(home).toContain('Outlook and CalDAV via Apple Calendar');
-    expect(home).toContain('Outlook, Exchange and CalDAV accounts that Apple Calendar syncs');
-    expect(home).toContain('invitations stay in Apple Calendar');
-    expect(home).toContain('href="#roadmap"');
+  it('explains on the front page that Outlook, Exchange and CalDAV work through Apple Calendar', () => {
+    for (const [html, path] of [
+      [home, '/outlook-exchange-caldav'],
+      [deHome, '/de/outlook-exchange-caldav'],
+    ] as const) {
+      // The hero's list, the feature card, the section and the footer lead to the page.
+      expect(html.match(new RegExp(`href="${path}"`, 'g'))).toHaveLength(4);
+    }
+    const section = home.slice(home.indexOf('id="accounts"'), home.indexOf('id="birthdays"'));
+    expect(section).toContain('Connect through Apple Calendar.');
+    expect(section).toContain('Outlook, Microsoft 365, Exchange, iCloud, CalDAV');
+    expect(section).toContain('Accept or decline invitations.');
     // Six feature cards: the three account sources, then three more.
-    const features = home.slice(home.indexOf('id="features"'), home.indexOf('id="birthdays"'));
+    const features = home.slice(home.indexOf('id="features"'), home.indexOf('id="accounts"'));
     expect(features.match(/<li /g)).toHaveLength(6);
+  });
+
+  it('counts the rows of the accounts table in the summary above it', () => {
+    for (const [html, labels] of [
+      [accounts, ['Works', 'With limits', 'In Apple Calendar', 'Not possible']],
+      [deAccounts, ['Geht', 'Eingeschränkt', 'In Apple Kalender', 'Geht nicht']],
+    ] as const) {
+      const summary = html
+        .slice(html.indexOf('id="summary"'), html.indexOf('id="table"'))
+        // React's marks between two pieces of text.
+        .replaceAll('<!-- -->', '');
+      const table = html.slice(html.indexOf('id="table"'), html.indexOf('id="invitations"'));
+      const answers = [...table.matchAll(/<tr\b.*?<\/tr>/gs)]
+        .map((row) => [...row[0].matchAll(/<span class="font-medium">([^<]+)<\/span>/g)])
+        .filter((cells) => cells.length === 2)
+        .map((cells) => cells[1]?.[1]);
+      expect(summary).toContain(` ${answers.length} `);
+      for (const label of labels) {
+        const count = answers.filter((answer) => answer === label).length;
+        expect(count).toBeGreaterThan(0);
+        expect(summary).toContain(`>${count}</strong> ${label}<`);
+      }
+    }
+  });
+
+  it('says where invitations are answered, in the words on the buttons', () => {
+    for (const html of [accounts, deAccounts]) {
+      const section = html.slice(html.indexOf('id="invitations"'), html.indexOf('id="compare"'));
+      expect(section).toContain('Answer in Calendar');
+      expect(section).toContain('Respond…');
+    }
+    expect(accounts).toContain('href="/#roadmap"');
+    expect(deAccounts).toContain('href="/de#roadmap"');
   });
 
   it('shows both birthday schedules without JavaScript and lets Mom’s extra reminder go up to 8 weeks ahead', () => {
@@ -351,7 +408,7 @@ describe('built website', () => {
   });
 
   it('has a scheme switch in the footer on every page', () => {
-    for (const html of [home, imprint, notFound, privacy, terms]) {
+    for (const html of [home, imprint, notFound, privacy, terms, accounts]) {
       for (const choice of ['auto', 'light', 'dark']) {
         expect(html).toContain(`data-set-theme="${choice}"`);
       }
@@ -423,7 +480,7 @@ describe('built website', () => {
   });
 
   it('names the company in the footer of every page and links its imprint', () => {
-    for (const html of [home, imprint, notFound, privacy, terms]) {
+    for (const html of [home, imprint, notFound, privacy, terms, accounts]) {
       const footer = html.slice(html.indexOf('<footer'), html.indexOf('</footer>'));
       expect(footer).toContain('href="/terms">Terms of use</a>');
       expect(footer).toContain('href="/privacy">Privacy policy</a>');

@@ -291,6 +291,10 @@ and [de.json](../apps/web/src/locales/de.json). Components call
 [`translator(lang)`](../apps/web/src/i18n.ts) to get a typed i18next
 translator. Pass `count` to select the matching plural form. The Assistant
 directory uses English language names as keys so searches and examples agree.
+The page on Outlook, Exchange and CalDAV
+([AccountsPage.tsx](../apps/web/src/components/AccountsPage.tsx)) says what works
+through Apple Calendar. Change its rows with the app: when EventKit support, the
+search window, the invitation horizon or what a move drops changes.
 Astro renders the translations at build time. Visitors download neither the
 catalogs nor i18next.
 
