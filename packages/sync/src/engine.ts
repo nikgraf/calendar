@@ -236,9 +236,8 @@ export interface SyncEngineShape {
    * mirror asks before it removes its copies. Like a pass's pull of that
    * calendar it waits for a running pass, holds the queue's drain, sends
    * what was queued meanwhile, flags a signed-out account and has the
-   * calendars listed again after a 404. One the app just removed
-   * (`calendarRemoved`) fails as not found and is not read. Never call it
-   * from inside `exclusive`.
+   * calendars listed again after a 404. One that is no longer stored fails
+   * as not found and is not read. Never call it from inside `exclusive`.
    */
   readonly pullCalendar: (
     account: Account,
@@ -1922,12 +1921,13 @@ const make: Effect.Effect<
           paces.calendars,
           holdingQueue(
             Effect.gen(function* () {
-              // Removed while the caller waited: read now, its events would
-              // be stored again under a calendar that is not there.
-              const wasRemoved = yield* removedLately;
-              return wasRemoved(account.id, calendar.id)
-                ? yield* NotFoundError.make({ resource: `calendar ${calendar.id}` })
-                : yield* syncEvents(account, calendar.id, calendar.timeZone);
+              // Gone while the caller waited, removed here or found missing
+              // from the list by a pass: read now, its events would be
+              // stored again under a calendar that is not there.
+              const stored = yield* calendarRepo.list(account.id);
+              return stored.some((entry) => entry.id === calendar.id)
+                ? yield* syncEvents(account, calendar.id, calendar.timeZone)
+                : yield* NotFoundError.make({ resource: `calendar ${calendar.id}` });
             }),
           ),
         ).pipe(

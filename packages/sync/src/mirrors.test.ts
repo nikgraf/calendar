@@ -1227,7 +1227,10 @@ describe('calendar mirrors', () => {
     ),
   );
 
-  it.effect('a calendar deleted while its copies are being removed is not read back in', () =>
+  it.effect.each([
+    ['here', removeCalendar({ accountId: 'acc-1', calendarId: DEST, mode: 'delete' })],
+    ['elsewhere', sync],
+  ] as const)('a calendar removed %s while its copies go is not read back in', ([where, gone]) =>
     scenario((world) =>
       Effect.gen(function* () {
         world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR));
@@ -1248,9 +1251,18 @@ describe('calendar mirrors', () => {
         yield* Effect.repeat(Effect.yieldNow, {
           until: () => world.google.eventsOf(DEST).length === 1,
         });
-        yield* mac(removeCalendar({ accountId: 'acc-1', calendarId: DEST, mode: 'delete' }));
+        // The app deletes the calendar, or a sync pass learns that it left the list.
+        if (where === 'elsewhere') {
+          world.google.removeCalendar(DEST);
+        }
+        const leaving = yield* mac(gone).pipe(Effect.forkChild);
         yield* TestClock.adjust('5 minutes');
-        yield* Fiber.join(removal);
+        yield* Fiber.join(leaving);
+        // It cannot know whether every copy went, so the mirror stays.
+        expect(yield* Fiber.join(removal)).toMatchObject({
+          failure: { message: expect.stringContaining('could not be removed') },
+        });
+        expect(yield* mirrors.list).toHaveLength(1);
         yield* mac(sync);
         // Nothing of the calendar came back: no event, no sync state.
         expect(yield* (yield* mac(EventRepo)).getById('acc-1', DEST, 'theirs')).toBeNull();
