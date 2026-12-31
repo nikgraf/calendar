@@ -3,10 +3,13 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import script from './hero.js?raw';
 
 // Run the homepage's actual inline script with the browser events under test control.
-function setup(reduce = false) {
+function setup(reduce = false, playLabel = 'Play') {
   const reduced = Object.assign(new EventTarget(), { matches: reduce });
   const root = { dataset: { theme: 'light' } };
-  const toggle = Object.assign(new EventTarget(), { querySelector: () => label });
+  const toggle = Object.assign(new EventTarget(), {
+    dataset: { pause: 'Pause', play: playLabel },
+    querySelector: () => label,
+  });
   const replay = new EventTarget();
   const label = { textContent: '' };
   const controls = {
@@ -91,6 +94,14 @@ function setup(reduce = false) {
 }
 
 describe('homepage demo', () => {
+  it('restores the German play label after pausing', () => {
+    const { label, toggle } = setup(true, 'Abspielen');
+    toggle.dispatchEvent(new Event('click'));
+    expect(label.textContent).toBe('Pause');
+    toggle.dispatchEvent(new Event('click'));
+    expect(label.textContent).toBe('Abspielen');
+  });
+
   it('waits for visibility and explicit play under reduced motion, then respects pause offscreen', async () => {
     const page = setup(true);
     page.dark();

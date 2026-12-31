@@ -1,4 +1,5 @@
-import { links, releases as published } from '../links.ts';
+import { translator } from '../i18n.ts';
+import { type Language, pages, releases as published } from '../links.ts';
 import { ButtonLink } from './Button.tsx';
 
 type Platform = 'android' | 'ios' | 'linux' | 'mac' | 'windows';
@@ -13,6 +14,7 @@ type Target = { href: string | undefined; label: string };
  */
 const groupsFor = (
   releases: Releases,
+  lang: Language,
 ): ReadonlyArray<{
   platform: Platform;
   primary: Target;
@@ -20,10 +22,13 @@ const groupsFor = (
   /** A platform on the roadmap, not served yet: named in a note above the buttons. */
   upcoming?: string;
 }> => {
-  const mac = { href: releases.mac, label: 'Download Mac beta' };
+  const t = translator(lang);
+  const mac = { href: releases.mac, label: t('download.mac') };
+  const iphoneLabel = t('download.iphone');
+  const details = t('download.details');
   const iphone = {
     href: releases.iphone,
-    label: releases.iphone ? 'Get it for iPhone' : 'iPhone details',
+    label: releases.iphone ? iphoneLabel : details,
   };
   return [
     { platform: 'mac', primary: mac, secondary: iphone },
@@ -55,16 +60,20 @@ const groupsFor = (
  * would lead to the section itself.
  */
 export function DownloadActions({
+  lang,
   releases = published,
   tone = 'default',
 }: {
+  lang: Language;
   releases?: Releases;
   tone?: 'default' | 'inverted';
 }) {
   const inverted = tone === 'inverted';
   const primary = inverted ? 'inverted' : 'primary';
   const muted = inverted ? 'text-on-primary/70' : 'text-ink-secondary';
-  const actions = groupsFor(releases).map((group) => (
+  const t = translator(lang);
+  const home = pages.home[lang];
+  const actions = groupsFor(releases, lang).map((group) => (
     <div
       className="cta-group flex-col items-start gap-3"
       data-for={group.platform}
@@ -72,16 +81,16 @@ export function DownloadActions({
     >
       {group.upcoming ? (
         <p className={`m-0 text-[15px] ${muted}`}>
-          {`${group.upcoming} is `}
+          {t('download.upcoming', { platform: group.upcoming })}
           <a
             className={
               inverted
                 ? 'text-on-primary underline decoration-on-primary/40 underline-offset-[3px] hover:decoration-on-primary'
                 : 'text-ink underline decoration-hairline-strong underline-offset-[3px] hover:decoration-ink'
             }
-            href="/#roadmap"
+            href={home + '#roadmap'}
           >
-            on the roadmap
+            {t('download.roadmap')}
           </a>
           .
         </p>
@@ -91,7 +100,7 @@ export function DownloadActions({
           .filter((target) => target.href || !inverted)
           .map((target, index) => (
             <ButtonLink
-              href={target.href ?? links.download}
+              href={target.href ?? home + '#download'}
               key={target.label}
               variant={index === 0 ? primary : 'secondary'}
             >
@@ -104,17 +113,20 @@ export function DownloadActions({
 
   return (
     <ol
-      aria-label="Pricing"
+      aria-label={t('download.pricing')}
       className={`download-steps @container m-0 w-full list-none p-0 ${inverted ? 'max-w-[390px]' : ''}`}
     >
       <li className="relative flex flex-col gap-3 pb-[22px] pl-7">
-        <strong className="font-semibold">Free during beta</strong>
+        <strong className="font-semibold">{t('download.free')}</strong>
         {actions}
+        {lang !== 'en' && (
+          <p className={`m-0 text-sm ${muted}`}>{t('download.interfaceLanguage')}</p>
+        )}
       </li>
       <li className="relative pl-7">
-        <strong className="font-semibold">Pay once per app after beta</strong>
+        <strong className="font-semibold">{t('download.payOnce')}</strong>
         <p className={`m-0 mt-[3px] text-sm @max-[375px]:text-[13px] ${muted}`}>
-          About €35 for Mac and €15 for iPhone.
+          {t('download.estimates')}
         </p>
       </li>
     </ol>

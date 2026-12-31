@@ -5,6 +5,7 @@
   const extra = demo.querySelector('#mom-extra');
   const shared = demo.querySelector('p');
   const button = demo.querySelector('button');
+  const resetLabel = button.textContent;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let observer;
   let timer;
@@ -13,7 +14,7 @@
     extra.hidden = !custom;
     shared.hidden = custom;
     button.setAttribute('aria-expanded', String(custom));
-    button.textContent = custom ? 'Use defaults' : 'Add reminder';
+    button.textContent = custom ? resetLabel : button.dataset.add;
   }
 
   function stop() {

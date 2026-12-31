@@ -73,7 +73,7 @@ To grant new scopes, choose **Add Google Account** again with the same address.
 - Before committing: `pnpm check && pnpm knip && pnpm typecheck && pnpm test`.
 - Desktop end-to-end tests: `pnpm --filter @calendar/desktop build && pnpm test:e2e`.
 - iOS end-to-end tests: [start Metro with test fixtures](docs/google-sync-and-testing.md#ios-e2e), then run `pnpm test:e2e:ios`.
-- Website: `pnpm --filter @calendar/web dev`. The privacy page uses `PRIVACY.md` directly.
+- Website: `pnpm --filter @calendar/web dev`. The English privacy page uses `PRIVACY.md` directly. Update the [German translation](apps/web/src/pages/de/datenschutz.md) alongside it.
 
 See the [contributor guide](AGENTS.md) for project rules and the
 [documentation index](AGENTS.md#deep-docs) for design, testing and releases.

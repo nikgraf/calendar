@@ -10,13 +10,17 @@ Maytide is a project of Naisho GmbH.
 
 Naisho GmbH\
 Zollergasse 2/18\
-1070 - Vienna\
+1070 Vienna\
 Austria
 
-VAT-ID: ATU77917747\
-Firmenbuch: FN 575621 b\
-Firmenbuchgericht: Handelsgericht Wien
+VAT ID ATU77917747\
+Company registration number FN 575621 b\
+Commercial register court (<span lang="de">Firmenbuchgericht: Handelsgericht Wien</span>)
 
-**Unternehmensgegenstand (purpose of the company):** <span lang="de">Erbringung von IT Dienstleistungen und Beratung, Entwicklung, Handel und Betrieb von Software und Hardware zur sicheren Verwaltung und Bearbeitung von Dokumenten, Formularen, Dateien und sonstigen Daten</span>
+**Purpose of the company**
 
-**Gewerbe (business):** <span lang="de">Dienstleistungen in der automatischen Datenverarbeitung und Informationstechnik</span>
+IT services and consulting, and the development, sale and operation of software and hardware for securely managing and processing documents, forms, files and other data.
+
+**Business activity**
+
+Automated data processing and information technology services.

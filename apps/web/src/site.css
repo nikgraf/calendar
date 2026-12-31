@@ -99,6 +99,8 @@ body {
 #language-index li {
   border-top: 1px solid var(--border);
   line-height: 1.4;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 #language-index li button {
@@ -351,6 +353,10 @@ body {
   min-width: 84px;
   justify-content: start;
 }
+/* Reserve space for “Abspielen” while the button says “Pause”. */
+.hero-controls [data-play]:lang(de) {
+  min-width: 104px;
+}
 .hero-controls[data-paused='true'] [data-pause-icon],
 .hero-controls[data-paused='false'] [data-play-icon] {
   display: none;
@@ -386,24 +392,30 @@ body {
     margin: 40px auto 44px;
   }
 }
-@media (max-width: 640px) {
-  /* Keep the demo in view on phones. Download fits beside the wordmark. */
-  header:has(+ main .hero) > div {
-    position: relative;
-    row-gap: 10px;
+@media (max-width: 800px) {
+  header > div {
+    column-gap: 14px;
     padding-bottom: 8px;
   }
-  header:has(+ main .hero) nav {
+  header nav {
+    order: 1;
     width: 100%;
     justify-content: space-between;
     column-gap: 7px;
-    font-size: clamp(12px, 3vw, 13px);
+    font-size: clamp(12px, 3vw, 14px);
   }
-  header:has(+ main .hero) nav a:last-child {
-    position: absolute;
-    right: 24px;
-    top: 14px;
+}
+@media (max-width: 380px) {
+  header > div {
+    column-gap: 8px;
+    padding-inline: 14px;
+    font-size: 13px;
   }
+  header img {
+    height: 24px;
+  }
+}
+@media (max-width: 640px) {
   .hero-demo {
     margin-top: 0;
     aspect-ratio: 100/116;
@@ -873,6 +885,10 @@ body {
 }
 
 /* Markdown articles, including the privacy policy. */
+.prose:lang(de) {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
 .prose {
   font-size: 16px;
   line-height: 1.6;
@@ -883,6 +899,11 @@ body {
   line-height: 1.1;
   font-weight: 600;
   letter-spacing: -0.02em;
+}
+@media (max-width: 390px) {
+  .prose:lang(de) h1 {
+    font-size: 8vw;
+  }
 }
 .prose h2 {
   margin: 48px 0 12px;

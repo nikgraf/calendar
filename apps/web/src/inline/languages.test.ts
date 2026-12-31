@@ -1,7 +1,8 @@
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import script from './languages.js?raw';
-import { aliases } from '../assistantLanguages.ts';
+import { aliases, languages } from '../assistantLanguages.ts';
+import type { Language } from '../links.ts';
 
 function button() {
   const target = new EventTarget();
@@ -12,15 +13,15 @@ function button() {
   });
 }
 
-function setup() {
-  const children = ['English', 'French', 'German', 'Norwegian Bokmål'].map((name) => ({
+function setup(lang: Language = 'en') {
+  const children = languages(lang).map(({ label, name }) => ({
     button: button(),
-    dataset: { alias: aliases[name] },
+    dataset: { alias: aliases[name], language: name },
     hidden: false,
     replaceChildren(child: ReturnType<typeof button>) {
       this.button = child;
     },
-    textContent: name,
+    textContent: label,
   }));
   const list = { children, querySelector: () => children.find((row) => !row.hidden)?.button };
   const search = Object.assign(new EventTarget(), {
@@ -28,7 +29,13 @@ function setup() {
     focus: vi.fn(),
     value: '',
   });
-  const status = { textContent: 'All languages' };
+  const status = {
+    dataset:
+      lang === 'de'
+        ? { empty: 'Keine Treffer', many: 'Treffer', one: 'Treffer' }
+        : { empty: 'No match', many: 'matches', one: 'match' },
+    textContent: 'All languages',
+  };
   const index = {
     hidden: false,
     querySelector: (selector: string) => {
@@ -78,6 +85,30 @@ function setup() {
 }
 
 describe('Assistant language search', () => {
+  it('finds all three Chinese varieties by the German or English name', () => {
+    const { filter } = setup('de');
+    const names = ['Chinesisch (traditionell)', 'Chinesisch (vereinfacht)', 'Kantonesisch'];
+    expect(filter('Chinesisch')).toEqual(names);
+    expect(filter('Chinese')).toEqual(names);
+  });
+
+  it('uses the language key for examples and support while showing German labels', () => {
+    const { back, enter, filter, first, sample, status } = setup('de');
+    expect(filter('franzosisch')).toEqual(['Französisch']);
+    expect(status.textContent).toBe('1 Treffer');
+    enter();
+    expect(first.hidden).toBe(true);
+    expect(sample.hidden).toBe(false);
+    back.onclick();
+    expect(filter('German')).toEqual(['Deutsch']);
+    enter();
+    expect(first.hidden).toBe(false);
+    expect(sample.hidden).toBe(true);
+    back.onclick();
+    expect(filter('zzz')).toEqual([]);
+    expect(status.textContent).toBe('Keine Treffer');
+  });
+
   it('keeps the list open when Enter is pressed without a search term', () => {
     const { enter, filter, info } = setup();
     enter();

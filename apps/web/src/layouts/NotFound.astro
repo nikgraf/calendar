@@ -1,0 +1,23 @@
+---
+import { translator } from '../i18n.ts';
+import { type Language, pages } from '../links.ts';
+import Article from './Article.astro';
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+const t = translator(lang);
+const frontmatter = {
+  description: t('notFound.description'),
+  title: t('notFound.title'),
+};
+---
+
+<Article {frontmatter}>
+  <h1>{frontmatter.title}</h1>
+  <p>
+    {t('notFound.message')} <a href={pages.home[lang]}>{t('notFound.home')}</a>.
+  </p>
+</Article>

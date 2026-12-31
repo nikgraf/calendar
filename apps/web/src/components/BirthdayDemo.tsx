@@ -1,42 +1,39 @@
+import { demoTime, translator } from '../i18n.ts';
 import { CakeIcon, PeopleIcon } from './icons.tsx';
+import type { Language } from '../links.ts';
 
 // One reminder per day. Both schedules already cover the birthday and the day before.
 const extraDays = Array.from({ length: 8 * 7 - 1 }, (_, index) => index + 2);
 
-function reminderLabel(days: number) {
-  if (days % 7 === 0) {
-    return days === 7 ? '1 week before' : `${days / 7} weeks before`;
-  }
-  return `${days} days before`;
-}
-
-function SharedReminders() {
+function SharedReminders({ lang }: { lang: Language }) {
+  const t = translator(lang);
   return (
     <>
       <li>
-        <span>On the day</span>
-        <time dateTime="09:00">9:00 AM</time>
+        <span>{t('birthday.onDay')}</span>
+        <time dateTime="09:00">{demoTime(lang, 9)}</time>
       </li>
       <li>
-        <span>1 day before</span>
-        <time dateTime="18:00">6:00 PM</time>
+        <span>{t('birthday.days', { count: 1 })}</span>
+        <time dateTime="18:00">{demoTime(lang, 18)}</time>
       </li>
     </>
   );
 }
 
-export function BirthdayDemo() {
+export function BirthdayDemo({ lang }: { lang: Language }) {
+  const t = translator(lang);
   return (
-    <div aria-label="Example birthday reminders" className="birthday-demo" role="group">
+    <div aria-label={t('birthday.description')} className="birthday-demo" role="group">
       <div className="birthday-card">
         <h3>
           <span className="bg-event-mint text-on-event-mint">
             <PeopleIcon size={22} />
           </span>
-          Everyone
+          {t('birthday.everyone')}
         </h3>
         <ul>
-          <SharedReminders />
+          <SharedReminders lang={lang} />
         </ul>
       </div>
       <div className="birthday-card">
@@ -44,24 +41,32 @@ export function BirthdayDemo() {
           <span className="bg-event-blush text-on-event-blush">
             <CakeIcon size={22} />
           </span>
-          Mom’s birthday
+          {t('birthday.mom')}
         </h3>
         <ul>
-          <SharedReminders />
+          <SharedReminders lang={lang} />
           <li id="mom-extra">
-            <select aria-label="Extra reminder for Mom’s birthday" defaultValue={10}>
+            <select aria-label={t('birthday.extra')} defaultValue={10}>
               {extraDays.map((days) => (
                 <option key={days} value={days}>
-                  {reminderLabel(days)}
+                  {days % 7 === 0
+                    ? t('birthday.weeks', { count: days / 7 })
+                    : t('birthday.days', { count: days })}
                 </option>
               ))}
             </select>
-            <time dateTime="18:00">6:00 PM</time>
+            <time dateTime="18:00">{demoTime(lang, 18)}</time>
           </li>
         </ul>
-        <p hidden>Same as everyone</p>
-        <button aria-controls="mom-extra" aria-expanded="true" hidden type="button">
-          Use defaults
+        <p hidden>{t('birthday.same')}</p>
+        <button
+          aria-controls="mom-extra"
+          aria-expanded="true"
+          data-add={t('birthday.add')}
+          hidden
+          type="button"
+        >
+          {t('birthday.reset')}
         </button>
       </div>
     </div>

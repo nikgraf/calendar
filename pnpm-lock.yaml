@@ -562,6 +562,9 @@ importers:
       astro:
         specifier: ^7.5.3
         version: 7.5.3(@types/node@26.6.12)(@typescript-eslint/types@8.70.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.48.0)(typescript@7.1.2)(yaml@2.9.1)
+      i18next:
+        specifier: ^27.2.17
+        version: 27.2.17(typescript@7.1.2)
       subset-font:
         specifier: ^2.10.0
         version: 2.10.0
@@ -6102,6 +6105,15 @@ packages:
   hyperlinker@1.0.0:
     resolution: {integrity: sha512-Ty8UblRWFEcfSuIaajM34LdPXIhbs1ajEX/BBPv24J+enSVaEVY63xQ6lTO9VRYS5LAoghIG0IDJ+p+IPzKUQQ==}
     engines: {node: '>=4'}
+
+  i18next@27.2.17:
+    resolution: {integrity: sha512-VZAEDI25uGsPVmOAeYk8a29XSGmTrJEP83ajqUNXWO301xSAV7/tWMcobE3nkPnI74dZtyo+f7qBLxHCQJYF1w==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      typescript: ^5 || ^6 || ^7
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   iconv-lite@0.6.3:
     resolution: {integrity: sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==}
@@ -14035,6 +14047,10 @@ snapshots:
       - supports-color
 
   hyperlinker@1.0.0: {}
+
+  i18next@27.2.17(typescript@7.1.2):
+    optionalDependencies:
+      typescript: 7.1.2
 
   iconv-lite@0.6.3:
     dependencies:

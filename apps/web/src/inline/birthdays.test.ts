@@ -2,14 +2,15 @@ import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import script from './birthdays.js?raw';
 
-function setup(reduce = false) {
+function setup(reduce = false, lang = 'en') {
   const reduced = Object.assign(new EventTarget(), { matches: reduce });
   const extra = { hidden: false };
   const shared = { hidden: true };
   const button = Object.assign(new EventTarget(), {
+    dataset: { add: lang === 'de' ? 'Erinnerung hinzufügen' : 'Add reminder' },
     hidden: true,
     setAttribute: vi.fn(),
-    textContent: 'Use defaults',
+    textContent: lang === 'de' ? 'Standard verwenden' : 'Use defaults',
   });
   const demo = {
     dataset: {},
@@ -64,6 +65,14 @@ describe('birthday reminder demo', () => {
     click();
     expect(button.setAttribute).toHaveBeenLastCalledWith('aria-expanded', 'true');
     expect(extra.hidden).toBe(false);
+  });
+
+  it('keeps the German labels when toggling the extra reminder', () => {
+    const { button, click } = setup(true, 'de');
+    click();
+    expect(button.textContent).toBe('Erinnerung hinzufügen');
+    click();
+    expect(button.textContent).toBe('Standard verwenden');
   });
 
   it('keeps a manual reset even with an automatic addition pending', () => {

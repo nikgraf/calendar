@@ -17,13 +17,12 @@
       .replaceAll('’', "'");
   }
 
-  function show(button) {
-    const name = button.textContent;
+  function show(button, name) {
     const first = name === 'English' || name === 'German';
-    info.querySelector('h4').textContent = name;
+    info.querySelector('h4').textContent = button.textContent;
     info.querySelector('#language-first').hidden = !first;
     info.querySelector('#language-others').hidden = first;
-    info.querySelector('span').textContent = name;
+    info.querySelector('span').textContent = button.textContent;
     for (const example of info.querySelectorAll('blockquote')) {
       example.hidden = example.dataset.language !== name;
     }
@@ -49,9 +48,10 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = item.textContent;
-    button.addEventListener('click', () => show(button));
+    const name = item.dataset.language;
+    button.addEventListener('click', () => show(button, name));
     item.replaceChildren(button);
-    return { item, words: normalize(button.textContent + ' ' + (item.dataset.alias ?? '')) };
+    return { item, words: normalize([button.textContent, name, item.dataset.alias].join(' ')) };
   });
 
   function filter() {
@@ -67,9 +67,9 @@
     if (!query) {
       status.textContent = total;
     } else if (!count) {
-      status.textContent = 'No match. Try another spelling or the English name.';
+      status.textContent = status.dataset.empty;
     } else {
-      status.textContent = count === 1 ? '1 match' : count + ' matches';
+      status.textContent = count + ' ' + (count === 1 ? status.dataset.one : status.dataset.many);
     }
   }
 

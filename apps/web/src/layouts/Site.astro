@@ -5,7 +5,9 @@ import font from '../../../../brand/fonts/InterVariable.woff2?url';
 import favicon from '../../../../brand/icons/maytide.svg?url';
 import { Footer } from '../components/Footer.tsx';
 import { Nav } from '../components/Nav.tsx';
+import { translator } from '../i18n.ts';
 import themeScript from '../inline/theme.js?raw';
+import { pages } from '../links.ts';
 import '../site.css';
 
 interface Props {
@@ -17,10 +19,13 @@ const { description, title } = Astro.props;
 // With file-format output Astro.url includes the generated .html extension during prerendering.
 const pathname = Astro.url.pathname.replace(/\/index\.html$|\.html$|\/$/, '') || '/';
 const canonical = new URL(pathname, Astro.site);
+const lang = pathname === pages.home.de || pathname.startsWith('/de/') ? 'de' : 'en';
+const pair = Object.values(pages).find((page) => page[lang] === pathname);
+const t = translator(lang);
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -29,6 +34,13 @@ const canonical = new URL(pathname, Astro.site);
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {pair && (
+      <>
+        <link rel="alternate" hreflang="en" href={new URL(pair.en, Astro.site)} />
+        <link rel="alternate" hreflang="de" href={new URL(pair.de, Astro.site)} />
+        <link rel="alternate" hreflang="x-default" href={new URL(pair.en, Astro.site)} />
+      </>
+    )}
     <meta property="og:site_name" content="Maytide" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
@@ -43,13 +55,13 @@ const canonical = new URL(pathname, Astro.site);
   <body>
     <div class="flex min-h-dvh flex-col bg-canvas text-base leading-normal text-ink">
       <a class="skip-link" href="#main">
-        Skip to content
+        {t('nav.skip')}
       </a>
-      <Nav />
+      <Nav lang={lang} paths={pair ?? pages.home} />
       <main class="flex-1" id="main">
         <slot />
       </main>
-      <Footer />
+      <Footer lang={lang} />
     </div>
   </body>
 </html>

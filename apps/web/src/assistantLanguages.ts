@@ -1,42 +1,35 @@
+import { translator } from './i18n.ts';
+import type { Language } from './links.ts';
+
 // Qwen3.5, “Multilingual Support” at https://qwen.ai/blog?id=qwen3.5.
 // One entry per variety, including the 12 under Arabic and 3 under Chinese.
-export const languages = [
-  'Afrikaans, Ahirani, Akan, Algerian Arabic, Amharic, Armenian, Assamese, Asturian, Awadhi, Ayacucho Quechua',
-  'Bagheli, Bagri, Balinese, Bambara, Banjar, Bashkir, Basque, Belarusian, Bengali, Bhojpuri, Bosnian, Braj, Buginese, Bulgarian, Bundeli, Burmese',
-  'Cantonese, Catalan, Cebuano, Central Aymara, Central Kurdish, Chhattisgarhi, Chokwe, Crimean Tatar, Croatian, Czech',
-  'Danish, Dari, Dhundari, Dutch',
-  'Eastern Yiddish, Egyptian Arabic, English, Estonian, Ewe',
-  'Faroese, Fijian, Finnish, Fon, French, Friulian',
-  'Galician, Georgian, German, Greek, Guarani, Gujarati, Gulf Arabic',
-  'Haitian, Halh Mongolian, Hausa, Hawaiian, Hebrew, Hindi, Hungarian',
-  'Icelandic, Igbo, Iloko, Indonesian, Irish, Italian',
-  'Japanese, Javanese',
-  'Kabiyè, Kabuverdianu, Kabyle, Kannada, Kashmiri, Kazakh, Khmer, Kikuyu, Kinyarwanda, Kongo, Korean, Kumaoni, Kyrgyz',
-  'Lao, Latgalian, Latvian, Levantine Arabic, Libyan Arabic, Ligurian, Limburgish, Lingala, Lithuanian, Lombard, Luba-Kasai, Luganda, Luxembourgish',
-  'Macedonian, Magahi, Maithili, Malagasy, Malay, Malayalam, Maltese, Maori, Marathi, Marwari, Mauritian Creole, Meadow Mari, Meitei, Mesopotamian Arabic, Minangkabau, Moroccan Arabic, Mossi',
-  'Nagamese, Najdi Arabic, Nepali, Nigerian Fulfulde, Nigerian Pidgin, North Azerbaijani, Northern Kurdish, Northern Sotho, Northern Uzbek, Norwegian Bokmål, Norwegian Nynorsk, Nuer, Nyanja',
-  'Occitan, Oriya',
-  'Pangasinan, Papiamento, Persian, Plateau Malagasy, Polish, Portuguese, Punjabi',
-  'Romanian, Rundi, Russian',
-  'Samoan, Sango, Sanskrit, Sardinian, Scottish Gaelic, Serbian, Shan, Shona, Sicilian, Silesian, Simplified Chinese, Sindhi, Sinhala, Slovak, Slovenian, Somali, Southern Pashto, Southern Sotho, Southwestern Dinka, Spanish, Standard Arabic, Standard Tibetan, Sudanese Arabic, Sundanese, Swahili, Swati, Swedish',
-  'Ta’izzi-Adeni Arabic, Tagalog, Tajik, Tamil, Tatar, Telugu, Thai, Tigrinya, Tok Pisin, Tosk Albanian, Traditional Chinese, Tsonga, Tswana, Tulu, Tumbuka, Tunisian Arabic, Turkish, Turkmen, Twi',
-  'Ukrainian, Umbundu, Urdu, Uyghur',
-  'Venda, Venetian, Vietnamese',
-  'Waray (Philippines), Welsh, West Central Oromo, Wolof',
-  'Xhosa',
-  'Yoruba',
-  'Zulu',
-].flatMap((group) => group.split(', '));
+// Keep the English name as the key for search aliases, examples and support levels.
+export function languages(lang: Language) {
+  const t = translator(lang);
+  return Object.entries(t('languageNames', { returnObjects: true }))
+    .map(([name, label]) => ({ label, name }))
+    .toSorted((a, b) => a.label.localeCompare(b.label, lang));
+}
 
 // Together the two optional speech models cover a subset of the list above.
 // The website test compares this with packages/ai/src/parakeetModel.ts.
-export const speechLanguages =
-  'Arabic, Bulgarian, Chinese, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Japanese, Korean, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Ukrainian, Vietnamese';
+const speechCodes =
+  'ar bg cs da de el en es et fi fr hr hu it ja ko lt lv mt nl pl pt ro ru sk sl sv uk vi zh'.split(
+    ' ',
+  );
+
+export function speechLanguages(lang: Language) {
+  const names = new Intl.DisplayNames(lang, { type: 'language' });
+  return speechCodes
+    .map((code) => names.of(code) ?? code)
+    .toSorted((a, b) => a.localeCompare(b, lang))
+    .join(', ');
+}
 
 export const aliases: Readonly<Record<string, string>> = {
   Basque: 'Euskara',
   Bengali: 'Bangla বাংলা',
-  Cantonese: '粵語 粤语 Chinese 中文 廣東話',
+  Cantonese: '粵語 粤语 Chinese Chinesisch 中文 廣東話',
   Catalan: 'Català',
   Croatian: 'Hrvatski',
   Czech: 'Čeština',

@@ -93,7 +93,7 @@
       return;
     }
     controls.dataset.paused = String(paused);
-    label.textContent = paused ? 'Play' : 'Pause';
+    label.textContent = paused ? toggle.dataset.play : toggle.dataset.pause;
     const src = root.dataset.theme === 'dark' ? video.dataset.dark : video.dataset.light;
     const play = visible && !document.hidden && !paused;
     if (!play || clip?.src !== src) {

@@ -7,12 +7,21 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { DownloadActions } from './components/DownloadActions.tsx';
 
+const policyLinks = (page: string) =>
+  page
+    .slice(page.indexOf('<article'), page.indexOf('</article>'))
+    .match(/href="(?:https:|mailto:)[^"]+"/g);
+
 describe('built website', () => {
   let dist: string;
   let home: string;
   let imprint: string;
   let notFound: string;
   let privacy: string;
+  let deHome: string;
+  let deImprint: string;
+  let deNotFound: string;
+  let dePrivacy: string;
 
   beforeAll(async () => {
     dist = await mkdtemp(join(tmpdir(), 'maytide-web-'));
@@ -20,12 +29,17 @@ describe('built website', () => {
       cwd: new URL('../', import.meta.url),
       env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
     });
-    [home, imprint, notFound, privacy] = await Promise.all([
-      readFile(join(dist, 'index.html'), 'utf8'),
-      readFile(join(dist, 'imprint.html'), 'utf8'),
-      readFile(join(dist, '404.html'), 'utf8'),
-      readFile(join(dist, 'privacy.html'), 'utf8'),
-    ]);
+    [home, imprint, notFound, privacy, deHome, deImprint, deNotFound, dePrivacy] =
+      await Promise.all([
+        readFile(join(dist, 'index.html'), 'utf8'),
+        readFile(join(dist, 'imprint.html'), 'utf8'),
+        readFile(join(dist, '404.html'), 'utf8'),
+        readFile(join(dist, 'privacy.html'), 'utf8'),
+        readFile(join(dist, 'de.html'), 'utf8'),
+        readFile(join(dist, 'de/impressum.html'), 'utf8'),
+        readFile(join(dist, 'de/404.html'), 'utf8'),
+        readFile(join(dist, 'de/datenschutz.html'), 'utf8'),
+      ]);
   }, 60_000);
 
   afterAll(async () => {
@@ -34,12 +48,116 @@ describe('built website', () => {
     }
   });
 
+  it('links each language to the same page in the other language without a script', () => {
+    for (const [english, german, enPath, dePath] of [
+      [home, deHome, '/', '/de'],
+      [imprint, deImprint, '/imprint', '/de/impressum'],
+      [privacy, dePrivacy, '/privacy', '/de/datenschutz'],
+    ] as const) {
+      for (const html of [english, german]) {
+        expect(html).toContain(
+          `rel="canonical" href="https://maytide.app${html === english ? enPath : dePath}"`,
+        );
+        expect(html).toContain(`hreflang="en" href="https://maytide.app${enPath}"`);
+        expect(html).toContain(`hreflang="de" href="https://maytide.app${dePath}"`);
+        expect(html).toContain(`hreflang="x-default" href="https://maytide.app${enPath}"`);
+      }
+      expect(english).toContain(`href="${dePath}" hrefLang="de" lang="de"`);
+      expect(german).toContain(`href="${enPath}" hrefLang="en" lang="en"`);
+    }
+  });
+
+  it('keeps German navigation, legal links and error recovery in German', () => {
+    for (const html of [deHome, deImprint, deNotFound, dePrivacy]) {
+      expect(html).toContain('<html lang="de">');
+      expect(html).toContain('Zum Inhalt');
+      expect(html).toContain('aria-label="Hauptnavigation"');
+      for (const section of ['ai', 'features', 'privacy', 'roadmap', 'download']) {
+        expect(html).toContain(`href="/de#${section}"`);
+        expect(deHome).toContain(`id="${section}"`);
+      }
+      expect(html).toContain('href="/de/datenschutz">Datenschutzerklärung</a>');
+      expect(html).toContain('href="/de/impressum">Impressum</a>');
+      expect(html).toContain('aria-label="Farbschema"');
+      expect(html).not.toMatch(/href="\/(?:#|privacy#|imprint#)/);
+    }
+    expect(deNotFound).toContain('Seite nicht gefunden');
+    expect(deNotFound).toContain('href="/de">Zur Startseite</a>');
+    expect(deImprint).toContain('ATU77917747');
+    expect(deImprint).toContain('FN 575621 b');
+    expect(dePrivacy).toContain('href="#die-website"');
+    expect(dePrivacy).toContain('id="die-website"');
+    expect(dePrivacy).toContain('Naisho GmbH, Zollergasse 2/18');
+    expect(policyLinks(dePrivacy)).toEqual(policyLinks(privacy));
+    expect(dePrivacy.match(/<h2 /g)).toHaveLength(privacy.match(/<h2 /g)?.length ?? 0);
+  });
+
+  it('keeps the German privacy notice on the same revision date as the English original', () => {
+    const updated = privacy.match(/Last updated: ([^<]+)<\/em>/)?.[1];
+    expect(updated).toBeDefined();
+    const date = new Date(`${updated} UTC`);
+    const german = new Intl.DateTimeFormat('de', { dateStyle: 'long', timeZone: 'UTC' });
+    expect(dePrivacy).toContain(`Stand ${german.format(date)}</em>`);
+  });
+
+  it('identifies the app interface language beside both German downloads', () => {
+    for (const section of [deHome.split('id="ai"')[0], deHome.split('id="download"')[1]]) {
+      expect(section).toContain('Die App-Oberfläche ist auf Englisch.');
+    }
+  });
+
+  it('localizes pricing, demos and the entire Assistant directory', () => {
+    expect(deHome).toContain('<title>Maytide – ein moderner Kalender mit integrierter KI</title>');
+    expect(deHome).toContain('aria-label="Animation wiederholen"');
+    expect(deHome).toContain('data-play="Abspielen"');
+    expect(deHome).toContain('data-pause="Pause"');
+    expect(deHome).toContain('Abendessen mit Jane');
+    expect(deHome).toContain('>09:00</time>');
+    expect(deHome).toContain('1 Woche vorher');
+    expect(deHome).toContain('8 Wochen vorher');
+    expect(deHome).toContain('data-add="Erinnerung hinzufügen"');
+    expect(deHome).toContain('href="/de#download">Infos zum iPhone</a>');
+    expect(deHome.match(/In der Beta kostenlos/g)).toHaveLength(2);
+    expect(deHome.match(/35\s€ für den Mac und 15\s€ fürs iPhone/g)).toHaveLength(2);
+    expect(deHome).toContain(
+      'href="https://github.com/nikgraf/calendar/releases/tag/beta">Mac-Beta laden</a>',
+    );
+    const names = [...deHome.matchAll(/<li [^>]*data-language="([^"]+)">([^<]+)<\/li>/g)];
+    expect(names).toHaveLength(201);
+    const labels = names.map((match) => match[2] ?? '');
+    expect(labels).toEqual([...new Set(labels)].toSorted((a, b) => a.localeCompare(b, 'de')));
+    expect(labels).toEqual(
+      expect.arrayContaining(['Afrikaans', 'Deutsch', 'Englisch', 'Französisch', 'Kantonesisch']),
+    );
+    expect(deHome).toContain('data-language="German">Deutsch</li>');
+    expect(deHome).toContain('aria-label="Sprachen suchen"');
+    expect(deHome).toContain('data-empty="Keine Treffer.');
+  });
+
+  it('uses the German language name as the subject so adjectives keep their listed ending', () => {
+    const other = deHome.match(/id="language-others">([^]*?)<\/p>/)?.[1];
+    expect(other).toContain(
+      'Für Terminbeschreibungen sollte <span>jede der anderen hier aufgeführten Sprachen</span> gut funktionieren.',
+    );
+    const egyptian = deHome.match(/data-language="Egyptian Arabic">([^<]+)<\/li>/)?.[1];
+    expect(other?.replace(/<span>[^<]+<\/span>/, String(egyptian))).toContain(
+      'Für Terminbeschreibungen sollte Ägyptisches Arabisch gut funktionieren.',
+    );
+  });
+
   it('inlines the theme script everywhere and the demos and beta download only on the homepage', () => {
-    for (const html of [home, imprint, notFound, privacy]) {
-      expect(html).toMatch(/^<!doctype html><html lang="en">/i);
+    const english = [home, imprint, notFound, privacy];
+    const german = [deHome, deImprint, deNotFound, dePrivacy];
+    for (const html of [...english, ...german]) {
+      expect(html).toMatch(
+        german.includes(html)
+          ? /^<!doctype html><html lang="de">/i
+          : /^<!doctype html><html lang="en">/i,
+      );
+      expect(html).not.toMatch(/{{|i18next|<astro-island/);
       expect(html).toMatch(/<link rel="stylesheet" href="\/assets\/[^"]+\.css">/);
       expect(html).toContain('name="viewport"');
-      expect(html.match(/<script/g)).toHaveLength(html === home ? 5 : 1);
+      expect(html.match(/<script/g)).toHaveLength(html === home || html === deHome ? 5 : 1);
       expect(html).not.toMatch(/<script[^>]*\ssrc=/);
       const script = html.indexOf('maytide-theme');
       expect(script).toBeGreaterThan(-1);
@@ -271,7 +389,9 @@ describe('built website', () => {
 
   it('gives an app without a public link no button in the download band once the other has one', () => {
     const mac = 'https://example.com/Maytide.zip';
-    const band = renderToStaticMarkup(<DownloadActions releases={{ mac }} tone="inverted" />);
+    const band = renderToStaticMarkup(
+      <DownloadActions lang="en" releases={{ mac }} tone="inverted" />,
+    );
     expect(band).toContain(`href="${mac}"`);
     expect(band).not.toContain('href="/#download"');
     expect(band).not.toContain('Get it for iPhone');
@@ -285,7 +405,7 @@ describe('built website', () => {
     expect(band).not.toContain('text-ink-secondary');
 
     // Above the band, the iPhone button still leads down to it.
-    const hero = renderToStaticMarkup(<DownloadActions releases={{ mac }} />);
+    const hero = renderToStaticMarkup(<DownloadActions lang="en" releases={{ mac }} />);
     expect(hero).toContain('href="/#download"');
     expect(hero).toContain('iPhone details');
   });

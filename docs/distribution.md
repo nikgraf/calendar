@@ -277,6 +277,19 @@ date.
 for `/privacy`, [links.ts](../apps/web/src/links.ts) for downloads and the
 [brand sources](../brand/README.md) for shared styles.
 
+English stays at `/` and German starts at `/de`. The header links to the
+matching page using [the route pairs](../apps/web/src/links.ts). Keep
+[the German policy](../apps/web/src/pages/de/datenschutz.md) in sync with
+`PRIVACY.md`.
+
+Edit website copy and labels in [en.json](../apps/web/src/locales/en.json)
+and [de.json](../apps/web/src/locales/de.json). Components call
+[`translator(lang)`](../apps/web/src/i18n.ts) to get a typed i18next
+translator. Pass `count` to select the matching plural form. The Assistant
+directory uses English language names as keys so searches and examples agree.
+Astro renders the translations at build time. Visitors download neither the
+catalogs nor i18next.
+
 The Mac beta buttons link to the rolling GitHub release. On a regular click,
 [beta.js](../apps/web/src/inline/beta.js) checks GitHub for the newest uploaded
 Apple silicon beta ZIP and starts the download. With JavaScript off or if the
@@ -334,7 +347,7 @@ Web Analytics is switched on for the domain in Cloudflare, not in the code: the
 **Enable** setting makes Cloudflare add its script to every page. To check, look
 for `static.cloudflareinsights.com` in the live page in a browser; a plain `curl`
 gets the page without it. If it is ever switched off or replaced, change
-[PRIVACY.md](../PRIVACY.md) too.
+[PRIVACY.md](../PRIVACY.md) and [the German translation](../apps/web/src/pages/de/datenschutz.md) too.
 
 Leave browser caching at Cloudflare's default. A long-lived `Cache-Control` for
 `/assets/*` in a `_headers` file also covers files missing there, so a browser
@@ -344,7 +357,9 @@ could keep a 404 for a year.
 
 Create `apps/web/src/pages/help/<slug>.md` for the route `/help/<slug>`.
 Set `layout` to `../../layouts/Article.astro` in the frontmatter and add
-`title` and `description`. Include the visible heading in the body.
+`title` and `description`. Include the visible heading in the body. Put the
+German page under `apps/web/src/pages/de/`, adjust the layout path and
+add the route pair to `pages` in `links.ts`.
 
 ### Screenshots on the page
 
