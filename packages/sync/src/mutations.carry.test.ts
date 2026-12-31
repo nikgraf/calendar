@@ -562,7 +562,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
       google.sent = [];
       yield* mutations.processPendingOps;
       expect(google.sent).toEqual([`${plain.id}: description`]);
-    }).pipe(Effect.provide(layer(google)));
+    }).pipe(noYield, Effect.provide(layer(google)));
   });
 
   it.effect("under two queued edits of its series, an exception's copy holds its own text", () =>
