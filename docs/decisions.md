@@ -299,12 +299,11 @@ These choices still shape Maytide. For how they work, see the
   deletes. Save an Apple snapshot before removal; a failed copy recreates it
   with a new ID, unless Apple still has it. If Apple refuses, the copy stays
   queued and retries; a discard or account removal fails. If its calendar or
-  list can no longer be found, they ask, then let it go. A 409 confirms a copy
-  only when Google holds it live at its ID; a task insert's 409 is a refusal.
-  Rejected: deleting the Apple original only after the copy lands (queued Apple
-  deletes); recreating in the default calendar or one matched by title (it may
-  be shared, the item private). Open: 409 frequency; a lost restore answer can
-  recreate twice.
+  list is gone, they ask, then let it go. A 409 confirms a copy only when
+  Google holds it live at its ID; a task insert's 409 is a refusal. Rejected:
+  deleting the Apple original only after the copy lands (queued Apple deletes);
+  recreating in the default calendar or one matched by title (it may be
+  shared). Open: 409 frequency; a lost restore answer can recreate twice.
 - **A private event made again** (2026-12-22, #508). An insert without a
   visibility gets the calendar's default, so a copy for another Google account,
   a split's new half and an edit kept after Google's delete send the event's
