@@ -35,13 +35,15 @@ import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
+import { removeCalendar } from './calendarManagement.ts';
 import { SyncEngine } from './engine.ts';
 import { appleMirrorDestination, MirrorWritePace } from './mirrorDestination.ts';
 import { MIRROR_FRESHNESS_MS } from './mirrorResolve.ts';
 import { Mirrors } from './mirrors.ts';
 import { readMirrorLocals, updateMirrorLocal, writeMirrors } from './mirrorSettings.ts';
 import { EventMutations } from './mutations.ts';
-import { FakeGoogle } from './testing/fakeGoogle.ts';
+import { CALENDAR_LIST_SCOPE } from './pacing.ts';
+import { type FakeFault, FakeGoogle } from './testing/fakeGoogle.ts';
 
 /**
  * Calendar mirrors end to end below the UI: the real engine, clients and
@@ -1162,7 +1164,7 @@ describe('calendar mirrors', () => {
         expect(yield* Fiber.join(removal)).toMatchObject({
           failure: {
             message:
-              'The copies in shared@group.calendar.google.com could not be removed: Maytide could not check that calendar with Google just now. Try again when you are online.',
+              "The copies in shared@group.calendar.google.com could not be removed. Google isn't working right now (503).",
           },
         });
         // Nothing was deleted on the strength of rows that may not be all.
@@ -1174,7 +1176,7 @@ describe('calendar mirrors', () => {
           .pipe(Effect.result, Effect.forkChild);
         yield* pass(120);
         expect(yield* Fiber.join(move)).toMatchObject({
-          failure: { message: expect.stringContaining('could not check that calendar') },
+          failure: { message: expect.stringContaining('could not be removed') },
         });
         expect((yield* mirrors.list)[0]?.definition.destination).toMatchObject({ kind: 'google' });
 
@@ -1183,6 +1185,76 @@ describe('calendar mirrors', () => {
         yield* mirrors.remove('mirror-1', true);
         expect(yield* mirrors.list).toEqual([]);
         expect(world.google.eventsOf(DEST)).toHaveLength(0);
+      }),
+    ),
+  );
+
+  it.effect('a removal Google signs out or cannot find the calendar for says so', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR));
+        const mac = yield* makeDevice(world);
+        const mirrors = yield* mac(Mirrors);
+        const states = yield* mac(SyncStateRepo);
+        yield* mac(adopt(mirror()));
+        yield* mirrors.run();
+        const answerEventsWith = (fault: FakeFault) => {
+          world.google.fault = (call) =>
+            call.method === 'GET' && call.url.includes(`${encodeURIComponent(DEST)}/events`)
+              ? fault
+              : undefined;
+        };
+
+        // A 404 is no proof the calendar is gone: the next pass lists them again.
+        answerEventsWith('missing');
+        expect(yield* Effect.flip(mirrors.remove('mirror-1', true))).toMatchObject({
+          message:
+            "The copies in shared@group.calendar.google.com could not be removed. Google can't find this item.",
+        });
+        expect(yield* states.get('acc-1', CALENDAR_LIST_SCOPE)).toBeNull();
+
+        // Signed out: the message says what helps, and the account asks for it.
+        answerEventsWith('signedOut');
+        expect(yield* Effect.flip(mirrors.remove('mirror-1', true))).toMatchObject({
+          message:
+            'The copies in shared@group.calendar.google.com could not be removed. This Google account is signed out. Sign in again in Settings.',
+        });
+        const accounts = yield* (yield* mac(AccountRepo)).list;
+        expect(accounts.find((entry) => entry.id === 'acc-1')?.status).toBe('reauth_required');
+        expect(yield* mirrors.list).toHaveLength(1);
+        expect(world.google.eventsOf(DEST)).toHaveLength(1);
+      }),
+    ),
+  );
+
+  it.effect('a calendar deleted while its copies are being removed is not read back in', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR));
+        world.google.putEvent(DEST, meeting('theirs', NOW + 3 * HOUR));
+        const mac = yield* makeDevice(world).pipe(
+          Effect.provideService(MirrorWritePace, '1 minute'),
+        );
+        const mirrors = yield* mac(Mirrors);
+        yield* mac(adopt(mirror()));
+        const run = yield* mirrors.run().pipe(Effect.forkChild);
+        yield* TestClock.adjust('5 minutes');
+        yield* Fiber.join(run);
+        expect(world.google.eventsOf(DEST)).toHaveLength(2);
+        const removal = yield* mirrors
+          .remove('mirror-1', true)
+          .pipe(Effect.result, Effect.forkChild);
+        // The copy is gone, and the removal waits before it reads again.
+        yield* Effect.repeat(Effect.yieldNow, {
+          until: () => world.google.eventsOf(DEST).length === 1,
+        });
+        yield* mac(removeCalendar({ accountId: 'acc-1', calendarId: DEST, mode: 'delete' }));
+        yield* TestClock.adjust('5 minutes');
+        yield* Fiber.join(removal);
+        yield* mac(sync);
+        // Nothing of the calendar came back: no event, no sync state.
+        expect(yield* (yield* mac(EventRepo)).getById('acc-1', DEST, 'theirs')).toBeNull();
+        expect(yield* (yield* mac(SyncStateRepo)).get('acc-1', eventsScope(DEST))).toBeNull();
       }),
     ),
   );

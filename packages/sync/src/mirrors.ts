@@ -2,6 +2,7 @@ import { AppleCalendarClient, type AppleCalendarClientShape } from '@calendar/ap
 import {
   buildMirrorCopies,
   errorMessage,
+  failureText,
   MIRROR_MAX_MONTHS,
   type MirrorCalendarRef,
   type MirrorDefinition,
@@ -530,14 +531,15 @@ const make: Effect.Effect<MirrorsShape, never, MakeServices> = Effect.gen(functi
       const google = resolved.value.provider === 'google';
       for (;;) {
         yield* destination.refresh.pipe(
-          Effect.catchCause((cause) =>
+          Effect.catch((error) =>
             Effect.andThen(
               Effect.logWarning('mirror: could not read the destination before removing', {
-                cause: String(cause).slice(0, 300),
+                cause: failureText(error).slice(0, 300),
                 mirror: tag,
               }),
+              // What Google answered says what helps: a connection, a sign-in, a while.
               MirrorSaveError.make({
-                message: `The copies in ${refName(definition.destination)} could not be removed: Maytide could not check that calendar with Google just now. Try again when you are online.`,
+                message: `The copies in ${refName(definition.destination)} could not be removed. ${errorMessage(error)}`,
               }),
             ),
           ),
