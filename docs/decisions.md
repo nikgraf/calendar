@@ -938,6 +938,8 @@ These choices still shape Maytide. For how they work, see the
   detection and a saved preference. Translate the demos using informal German.
   Keep the actual captures and settings paths and say by the downloads that
   the app is in English. Update the German privacy policy with the English one.
+  Use i18next at build time for typed keys, placeholders and plurals. This
+  keeps copy together by language without adding a browser dependency.
 - **Mac beta on the website** (2026-12-29, #589). Offer the current ZIP
   from the rolling release. Pinned builds disappear after two updates and
   the site deploys independently. Look up the ZIP only on click so a

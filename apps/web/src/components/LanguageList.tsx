@@ -1,3 +1,4 @@
+import { translator } from '../i18n.ts';
 import { GlobeIcon } from './icons.tsx';
 import { aliases, examples, languages, speechLanguages } from '../assistantLanguages.ts';
 import type { Language } from '../links.ts';
@@ -5,9 +6,9 @@ import type { Language } from '../links.ts';
 const control = 'size-11 shrink-0 cursor-pointer rounded-full bg-fill text-ink hover:bg-selection';
 
 export function LanguageList({ lang }: { lang: Language }) {
-  const de = lang === 'de';
+  const t = translator(lang);
   const entries = languages(lang);
-  const search = de ? 'Sprachen suchen' : 'Search languages';
+  const search = t('languages.search');
   return (
     <div
       className="flex items-center gap-3 border-t border-hairline pt-5 text-[15px] text-ink-secondary"
@@ -15,17 +16,17 @@ export function LanguageList({ lang }: { lang: Language }) {
     >
       <GlobeIcon className="shrink-0" size={20} />
       <div>
-        {de ? 'Funktioniert am besten auf ' : 'Works best in '}
-        <strong className="font-medium text-ink">{de ? 'Deutsch' : 'English'}</strong>
-        {de ? ' und ' : ' and '}
-        <strong className="font-medium text-ink">{de ? 'Englisch' : 'German'}</strong>.
+        {t('languages.worksBest')}
+        <strong className="font-medium text-ink">{t('languages.primary')}</strong>
+        {t('languages.and')}
+        <strong className="font-medium text-ink">{t('languages.secondary')}</strong>.
         <br />
         <button
           className="inline-flex cursor-pointer items-center gap-1.5 py-1 text-left font-medium text-ink underline decoration-hairline-strong underline-offset-[3px] hover:decoration-ink"
           popoverTarget="language-guide"
           type="button"
         >
-          {de ? 'Welche Sprachen gibt es noch?' : 'What about other languages?'}
+          {t('languages.more')}
           <svg aria-hidden="true" fill="none" height="14" viewBox="0 0 16 16" width="14">
             <path
               d="M4 12 12 4M4 4h8v8"
@@ -46,7 +47,7 @@ export function LanguageList({ lang }: { lang: Language }) {
       >
         <div className="flex items-center gap-3 py-4">
           <button
-            aria-label={de ? 'Zurück zur Sprachliste' : 'Back to languages'}
+            aria-label={t('languages.back')}
             className={control}
             hidden
             id="language-back"
@@ -55,10 +56,10 @@ export function LanguageList({ lang }: { lang: Language }) {
             ←
           </button>
           <h3 className="flex-1 text-lg font-semibold tracking-tight" id="language-title">
-            {de ? 'Sprachen des Assistenten' : 'Assistant languages'}
+            {t('languages.title')}
           </h3>
           <button
-            aria-label={de ? 'Sprachliste schließen' : 'Close languages'}
+            aria-label={t('languages.close')}
             className={control}
             popoverTarget="language-guide"
             popoverTargetAction="hide"
@@ -104,18 +105,12 @@ export function LanguageList({ lang }: { lang: Language }) {
           </label>
           <p
             className="mb-3 text-sm text-ink-secondary"
-            data-empty={
-              de
-                ? 'Keine Treffer. Versuche eine andere Schreibweise oder den englischen Namen.'
-                : 'No match. Try another spelling or the English name.'
-            }
-            data-many={de ? 'Treffer' : 'matches'}
-            data-one={de ? 'Treffer' : 'match'}
+            data-empty={t('languages.empty')}
+            data-many={t('languages.match', { count: 2 })}
+            data-one={t('languages.match', { count: 1 })}
             role="status"
           >
-            {de
-              ? `${entries.length} Sprachen und Dialekte für Terminbeschreibungen`
-              : `${entries.length} languages and dialects for describing events`}
+            {t('languages.total', { count: entries.length })}
           </p>
           <ul className="grid content-start gap-x-6 text-sm sm:grid-cols-3">
             {entries.map(({ label, name }) => (
@@ -127,24 +122,16 @@ export function LanguageList({ lang }: { lang: Language }) {
         </div>
         <div className="pb-6" id="language-info">
           <h4 className="mb-3 text-2xl font-semibold tracking-tight">
-            {de ? 'Was du erwarten kannst' : 'What to expect'}
+            {t('languages.expectations')}
           </h4>
           <p className="mb-3 text-ink-secondary" id="language-first">
-            <strong className="font-medium text-ink">
-              {de ? 'Volle Unterstützung.' : 'First-class support.'}
-            </strong>
-            {de
-              ? ' Wir trainieren und testen Maytide gezielt auf Deutsch und Englisch. Du kannst Termine beschreiben, Fragen zu deinem Kalender stellen und einen gemeinsamen Termin finden.'
-              : ' We fine-tune and test Maytide in English and German. You can describe events, ask about your schedule and find a time to meet.'}
+            <strong className="font-medium text-ink">{t('languages.firstTitle')}</strong>
+            {t('languages.firstBody')}
           </p>
           <p className="mb-3 text-ink-secondary" id="language-others">
-            {de ? 'Terminbeschreibungen auf ' : 'Describing events in '}
-            <span>
-              {de ? 'den anderen hier aufgeführten Sprachen' : 'the other languages listed here'}
-            </span>
-            {de
-              ? ' sollten gut funktionieren. Für Fragen zu deinem Kalender und die Suche nach einem gemeinsamen Termin verwende Deutsch oder Englisch.'
-              : ' should work well. Use English or German to ask about your schedule or find a time to meet.'}
+            {t('languages.otherStart')}
+            <span>{t('languages.otherLanguages')}</span>
+            {t('languages.otherEnd')}
           </p>
           {Object.entries(examples).map(([name, [code, phrase]]) => (
             <blockquote
@@ -159,18 +146,10 @@ export function LanguageList({ lang }: { lang: Language }) {
           ))}
           <details className="mt-4 text-sm">
             <summary className="cursor-pointer py-3 font-medium">
-              {de ? 'In welchen Sprachen kann ich diktieren?' : 'What about dictation?'}
+              {t('languages.dictation')}
             </summary>
-            <p className="mb-3 text-ink-secondary">
-              {de
-                ? 'Schau in Maytide unter „Settings › Dictation › Language“ nach. Apples Spracherkennung bestimmt, in welchen Sprachen du auf deinem Gerät diktieren kannst. Optionale Sprachmodelle können das Diktat überprüfen, fügen aber keine Sprachen hinzu.'
-                : 'Check Settings › Dictation › Language in Maytide. Apple’s speech recognition determines what you can dictate on your device. Optional speech models can double-check phrases, but they don’t add languages.'}
-            </p>
-            <p className="mb-2 font-medium">
-              {de
-                ? 'Unter macOS 27.2 kannst du zum Beispiel nur in 9 der 30 Sprachen diktieren, die diese Modelle unterstützen.'
-                : 'On macOS 27.2, for example, you can dictate in only 9 of the 30 languages these models cover.'}
-            </p>
+            <p className="mb-3 text-ink-secondary">{t('languages.dictationBody')}</p>
+            <p className="mb-2 font-medium">{t('languages.dictationExample')}</p>
             <p className="text-ink-secondary">{speechLanguages(lang)}</p>
           </details>
         </div>

@@ -1,3 +1,4 @@
+import { translator } from '../i18n.ts';
 import clipDark from '../screenshots/add-event-dark.mp4?url';
 import clipLight from '../screenshots/add-event-light.mp4?url';
 import desktopDark from '../screenshots/desktop-dark.webp?url';
@@ -11,18 +12,10 @@ import type { Language } from '../links.ts';
 
 /** The stills are the opening frame, including when playback is unavailable. */
 export function HeroShots({ lang }: { lang: Language }) {
-  const de = lang === 'de';
+  const t = translator(lang);
   return (
     <div className="hero-demo">
-      <div
-        aria-label={
-          de
-            ? 'Maytide erstellt auf dem iPhone einen Termin fürs Abendessen mit Jamie am Freitag um 19 Uhr im Neni. Nach dem Speichern erscheint der Termin in beiden Kalendern.'
-            : 'Maytide on iPhone turns “Dinner with Jamie Friday at 7 at Neni” into an event. After you save it, dinner appears on both calendars.'
-        }
-        className="hero-shots"
-        role="img"
-      >
+      <div aria-label={t('hero.description')} className="hero-shots" role="img">
         <div className="hero-mac">
           <ThemePicture
             alt=""
@@ -58,9 +51,9 @@ export function HeroShots({ lang }: { lang: Language }) {
       </div>
       <div className="hero-controls" hidden>
         <button
-          aria-label={de ? 'Animation wiederholen' : 'Replay animation'}
+          aria-label={t('hero.replayLabel')}
           data-replay=""
-          title={de ? 'Wiederholen' : 'Replay'}
+          title={t('hero.replay')}
           type="button"
         >
           <svg
@@ -77,12 +70,12 @@ export function HeroShots({ lang }: { lang: Language }) {
             <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" />
           </svg>
         </button>
-        <button data-play="" type="button">
+        <button data-pause={t('hero.pause')} data-play={t('hero.play')} type="button">
           <svg aria-hidden="true" fill="currentColor" height="14" viewBox="0 0 24 24" width="14">
             <path d="M4 3h6v18H4zM14 3h6v18h-6z" data-pause-icon="" />
             <path d="M5 3l15 9-15 9z" data-play-icon="" />
           </svg>
-          <span>{de ? 'Abspielen' : 'Play'}</span>
+          <span>{t('hero.play')}</span>
         </button>
       </div>
     </div>

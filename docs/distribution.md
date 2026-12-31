@@ -280,10 +280,15 @@ for `/privacy`, [links.ts](../apps/web/src/links.ts) for downloads and the
 English stays at `/` and German starts at `/de`. The header links to the
 matching page using [the route pairs](../apps/web/src/links.ts). Keep
 [the German policy](../apps/web/src/pages/de/datenschutz.md) in sync with
-`PRIVACY.md`. Both homepages share the same components. Edit
-[homeCopy.ts](../apps/web/src/homeCopy.ts) for the main copy and the
-components for their labels. The Assistant directory uses the English
-language name as its key in both languages so searches and examples agree.
+`PRIVACY.md`.
+
+Edit website copy and labels in [en.json](../apps/web/src/locales/en.json)
+and [de.json](../apps/web/src/locales/de.json). Components call
+[`translator(lang)`](../apps/web/src/i18n.ts) to get a typed i18next
+translator. Pass `count` to select the matching plural form. The Assistant
+directory uses English language names as keys so searches and examples agree.
+Astro renders the translations at build time. Visitors download neither the
+catalogs nor i18next.
 
 The Mac beta buttons link to the rolling GitHub release. On a regular click,
 [beta.js](../apps/web/src/inline/beta.js) checks GitHub for the newest uploaded

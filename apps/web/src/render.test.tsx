@@ -109,8 +109,11 @@ describe('built website', () => {
   it('localizes pricing, demos and the entire Assistant directory', () => {
     expect(deHome).toContain('<title>Maytide – ein moderner Kalender mit integrierter KI</title>');
     expect(deHome).toContain('aria-label="Animation wiederholen"');
-    expect(deHome).toContain('Abspielen');
+    expect(deHome).toContain('data-play="Abspielen"');
+    expect(deHome).toContain('data-pause="Pause"');
     expect(deHome).toContain('Abendessen mit Jane');
+    expect(deHome).toContain('>09:00</time>');
+    expect(deHome).toContain('1 Woche vorher');
     expect(deHome).toContain('8 Wochen vorher');
     expect(deHome).toContain('data-add="Erinnerung hinzufügen"');
     expect(deHome).toContain('href="/de#download">Infos zum iPhone</a>');
@@ -132,11 +135,18 @@ describe('built website', () => {
   });
 
   it('inlines the theme script everywhere and the demos and beta download only on the homepage', () => {
-    for (const html of [home, imprint, notFound, privacy]) {
-      expect(html).toMatch(/^<!doctype html><html lang="en">/i);
+    const english = [home, imprint, notFound, privacy];
+    const german = [deHome, deImprint, deNotFound, dePrivacy];
+    for (const html of [...english, ...german]) {
+      expect(html).toMatch(
+        german.includes(html)
+          ? /^<!doctype html><html lang="de">/i
+          : /^<!doctype html><html lang="en">/i,
+      );
+      expect(html).not.toMatch(/{{|i18next|<astro-island/);
       expect(html).toMatch(/<link rel="stylesheet" href="\/assets\/[^"]+\.css">/);
       expect(html).toContain('name="viewport"');
-      expect(html.match(/<script/g)).toHaveLength(html === home ? 5 : 1);
+      expect(html.match(/<script/g)).toHaveLength(html === home || html === deHome ? 5 : 1);
       expect(html).not.toMatch(/<script[^>]*\ssrc=/);
       const script = html.indexOf('maytide-theme');
       expect(script).toBeGreaterThan(-1);

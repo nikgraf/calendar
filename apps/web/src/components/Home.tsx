@@ -8,7 +8,7 @@ import { AppleIcon, CakeIcon, CloudOffIcon, GlobeIcon, GoogleIcon, LayersIcon } 
 import { LanguageList } from './LanguageList.tsx';
 import { Sources } from './Sources.tsx';
 import { ThemePicture } from './ThemePicture.tsx';
-import { homeCopy } from '../homeCopy.ts';
+import { translator } from '../i18n.ts';
 import { type Language, pages, releases } from '../links.ts';
 
 const container = 'mx-auto max-w-[1200px] px-6 sm:px-8';
@@ -19,39 +19,39 @@ const inlineLink =
   'text-ink underline decoration-hairline-strong underline-offset-[3px] hover:decoration-ink';
 
 export function HomePage({ lang }: { lang: Language }) {
-  const copy = homeCopy[lang];
+  const t = translator(lang);
   const features = [
     {
-      body: copy.appleBody,
+      body: t('home.appleBody'),
       icon: AppleIcon,
-      title: copy.appleTitle,
+      title: t('home.appleTitle'),
     },
     {
-      body: copy.googleBody,
+      body: t('home.googleBody'),
       icon: GoogleIcon,
-      title: copy.googleTitle,
+      title: t('home.googleTitle'),
     },
     {
-      body: copy.otherBody,
+      body: t('home.otherBody'),
       icon: LayersIcon,
-      link: { href: '#roadmap', label: copy.otherLink },
-      title: copy.otherTitle,
+      link: { href: '#roadmap', label: t('home.otherLink') },
+      title: t('home.otherTitle'),
     },
     {
-      body: copy.offlineBody,
+      body: t('home.offlineBody'),
       icon: CloudOffIcon,
-      title: copy.offlineTitle,
+      title: t('home.offlineTitle'),
     },
     {
-      body: copy.zonesBody,
+      body: t('home.zonesBody'),
       icon: GlobeIcon,
-      title: copy.zonesTitle,
+      title: t('home.zonesTitle'),
     },
     {
-      body: copy.birthdayBody,
+      body: t('home.birthdayBody'),
       icon: CakeIcon,
-      link: { href: '#birthdays', label: copy.birthdayLink },
-      title: copy.birthdayTitle,
+      link: { href: '#birthdays', label: t('home.birthdayLink') },
+      title: t('home.birthdayTitle'),
     },
   ];
 
@@ -60,53 +60,53 @@ export function HomePage({ lang }: { lang: Language }) {
     {
       items: [
         {
-          body: copy.outlookBody,
-          title: copy.outlookTitle,
+          body: t('home.outlookBody'),
+          title: t('home.outlookTitle'),
         },
         {
-          body: copy.jmapBody,
-          title: copy.jmapTitle,
+          body: t('home.jmapBody'),
+          title: t('home.jmapTitle'),
         },
       ],
-      title: copy.accountsTitle,
+      title: t('home.accountsTitle'),
     },
     {
       items: [
-        { body: copy.androidBody, title: 'Android' },
-        { body: copy.windowsBody, title: 'Windows' },
-        { body: copy.linuxBody, title: 'Linux' },
+        { body: t('home.androidBody'), title: 'Android' },
+        { body: t('home.windowsBody'), title: 'Windows' },
+        { body: t('home.linuxBody'), title: 'Linux' },
       ],
-      title: copy.platformsTitle,
+      title: t('home.platformsTitle'),
     },
   ];
 
   const aiPoints = [
     {
-      body: copy.eventBody,
-      title: copy.eventTitle,
+      body: t('home.eventBody'),
+      title: t('home.eventTitle'),
     },
     {
-      body: copy.editBody,
-      title: copy.editTitle,
+      body: t('home.editBody'),
+      title: t('home.editTitle'),
     },
     {
-      body: copy.captureBody,
-      title: copy.captureTitle,
+      body: t('home.captureBody'),
+      title: t('home.captureTitle'),
     },
   ];
 
   const privacyPoints = [
     {
-      body: copy.localBody,
-      title: copy.localTitle,
+      body: t('home.localBody'),
+      title: t('home.localTitle'),
     },
     {
-      body: copy.sharingBody,
-      title: copy.sharingTitle,
+      body: t('home.sharingBody'),
+      title: t('home.sharingTitle'),
     },
     {
-      body: copy.modelBody,
-      title: copy.modelTitle,
+      body: t('home.modelBody'),
+      title: t('home.modelTitle'),
     },
   ];
 
@@ -117,9 +117,11 @@ export function HomePage({ lang }: { lang: Language }) {
       >
         <div className="flex max-w-[760px] min-w-0 flex-[1_1_380px] flex-col gap-6">
           <h1 className="m-0 text-[clamp(40px,4vw,52px)] leading-[1.04] font-semibold tracking-[-0.03em] text-balance">
-            {copy.headline}
+            {t('home.headline')}
           </h1>
-          <p className="m-0 max-w-[640px] text-lg text-ink-secondary text-pretty">{copy.intro}</p>
+          <p className="m-0 max-w-[640px] text-lg text-ink-secondary text-pretty">
+            {t('home.intro')}
+          </p>
           <DownloadActions lang={lang} />
           <Sources lang={lang} />
         </div>
@@ -129,9 +131,9 @@ export function HomePage({ lang }: { lang: Language }) {
       <section className="border-y border-hairline bg-surface-subtle" id="ai">
         <div className={`${container} flex flex-wrap items-center gap-x-20 gap-y-12 py-24`}>
           <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-6">
-            <p className={eyebrow}>{copy.aiLabel}</p>
-            <h2 className={`${h2} text-balance`}>{copy.aiTitle}</h2>
-            <p className={lead}>{copy.aiIntro}</p>
+            <p className={eyebrow}>{t('home.aiLabel')}</p>
+            <h2 className={`${h2} text-balance`}>{t('home.aiTitle')}</h2>
+            <p className={lead}>{t('home.aiIntro')}</p>
             <LanguageList lang={lang} />
             <ul className="m-0 flex list-none flex-col gap-4 p-0">
               {aiPoints.map((point) => (
@@ -141,7 +143,7 @@ export function HomePage({ lang }: { lang: Language }) {
                 </li>
               ))}
             </ul>
-            <p className="m-0 text-sm text-ink-secondary">{copy.aiNote}</p>
+            <p className="m-0 text-sm text-ink-secondary">{t('home.aiNote')}</p>
           </div>
           <div className="flex min-w-0 flex-[1_1_380px] justify-center">
             <AiDemo lang={lang} />
@@ -151,8 +153,8 @@ export function HomePage({ lang }: { lang: Language }) {
 
       <section className={`${container} flex flex-col gap-10 py-24`} id="features">
         <div className="flex max-w-[640px] flex-col gap-3">
-          <h2 className={h2}>{copy.featuresTitle}</h2>
-          <p className={lead}>{copy.featuresIntro}</p>
+          <h2 className={h2}>{t('home.featuresTitle')}</h2>
+          <p className={lead}>{t('home.featuresIntro')}</p>
         </div>
         <ul className="features m-0 grid list-none gap-4 p-0">
           {features.map((feature) => (
@@ -182,12 +184,12 @@ export function HomePage({ lang }: { lang: Language }) {
       <section aria-labelledby="birthdays-title" className={container} id="birthdays">
         <div className="flex flex-wrap items-center gap-x-12 gap-y-8 border-t border-hairline py-12 sm:py-20">
           <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-5">
-            <p className={eyebrow}>{copy.birthdaysLabel}</p>
+            <p className={eyebrow}>{t('home.birthdaysLabel')}</p>
             <h2 className={`${h2} text-balance`} id="birthdays-title">
-              {copy.birthdaysTitle}
+              {t('home.birthdaysTitle')}
             </h2>
-            <p className={lead}>{copy.birthdaysIntro}</p>
-            <p className={lead}>{copy.birthdaysExample}</p>
+            <p className={lead}>{t('home.birthdaysIntro')}</p>
+            <p className={lead}>{t('home.birthdaysExample')}</p>
           </div>
           <BirthdayDemo lang={lang} />
         </div>
@@ -196,8 +198,8 @@ export function HomePage({ lang }: { lang: Language }) {
       <section className="border-y border-hairline bg-surface-subtle" id="privacy">
         <div className={`${container} flex flex-col gap-10 py-24`}>
           <div className="flex max-w-[640px] flex-col gap-3">
-            <h2 className={h2}>{copy.privacyTitle}</h2>
-            <p className={lead}>{copy.privacyIntro}</p>
+            <h2 className={h2}>{t('home.privacyTitle')}</h2>
+            <p className={lead}>{t('home.privacyIntro')}</p>
           </div>
           <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-x-10 gap-y-8 p-0">
             {privacyPoints.map((point) => (
@@ -211,15 +213,15 @@ export function HomePage({ lang }: { lang: Language }) {
             className="self-start font-medium underline decoration-hairline-strong underline-offset-[3px] hover:decoration-ink"
             href={pages.privacy[lang]}
           >
-            {copy.privacyLink}
+            {t('home.privacyLink')}
           </a>
         </div>
       </section>
 
       <section className={`${container} flex flex-col gap-10 py-24`} id="roadmap">
         <div className="flex max-w-[640px] flex-col gap-3">
-          <h2 className={h2}>{copy.roadmapTitle}</h2>
-          <p className={lead}>{copy.roadmapIntro}</p>
+          <h2 className={h2}>{t('home.roadmapTitle')}</h2>
+          <p className={lead}>{t('home.roadmapIntro')}</p>
         </div>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] gap-10">
           {roadmap.map((group) => (
@@ -239,7 +241,7 @@ export function HomePage({ lang }: { lang: Language }) {
             </div>
           ))}
         </div>
-        <p className="m-0 text-sm text-ink-secondary">{copy.roadmapNote}</p>
+        <p className="m-0 text-sm text-ink-secondary">{t('home.roadmapNote')}</p>
       </section>
 
       <section className="bg-primary text-on-primary" id="download">
@@ -256,11 +258,11 @@ export function HomePage({ lang }: { lang: Language }) {
               width={153}
             />
             <h2 className="m-0 text-[clamp(26px,2.8vw,34px)] leading-[1.15] font-semibold tracking-[-0.02em]">
-              {copy.downloadTitle}
+              {t('home.downloadTitle')}
             </h2>
-            <p className="m-0 text-on-primary/70">{copy.requirements}</p>
-            <p className="m-0 text-on-primary/70">{copy.verification}</p>
-            {!releases.iphone && <p className="m-0 text-on-primary/70">{copy.iphone}</p>}
+            <p className="m-0 text-on-primary/70">{t('home.requirements')}</p>
+            <p className="m-0 text-on-primary/70">{t('home.verification')}</p>
+            {!releases.iphone && <p className="m-0 text-on-primary/70">{t('home.iphone')}</p>}
           </div>
           <DownloadActions lang={lang} tone="inverted" />
         </div>

@@ -1,3 +1,4 @@
+import { translator } from '../i18n.ts';
 import { type Language, pages, releases as published } from '../links.ts';
 import { ButtonLink } from './Button.tsx';
 
@@ -21,10 +22,10 @@ const groupsFor = (
   /** A platform on the roadmap, not served yet: named in a note above the buttons. */
   upcoming?: string;
 }> => {
-  const de = lang === 'de';
-  const mac = { href: releases.mac, label: de ? 'Mac-Beta laden' : 'Download Mac beta' };
-  const iphoneLabel = de ? 'Für iPhone laden' : 'Get it for iPhone';
-  const details = de ? 'Infos zum iPhone' : 'iPhone details';
+  const t = translator(lang);
+  const mac = { href: releases.mac, label: t('download.mac') };
+  const iphoneLabel = t('download.iphone');
+  const details = t('download.details');
   const iphone = {
     href: releases.iphone,
     label: releases.iphone ? iphoneLabel : details,
@@ -70,7 +71,7 @@ export function DownloadActions({
   const inverted = tone === 'inverted';
   const primary = inverted ? 'inverted' : 'primary';
   const muted = inverted ? 'text-on-primary/70' : 'text-ink-secondary';
-  const de = lang === 'de';
+  const t = translator(lang);
   const home = pages.home[lang];
   const actions = groupsFor(releases, lang).map((group) => (
     <div
@@ -80,7 +81,7 @@ export function DownloadActions({
     >
       {group.upcoming ? (
         <p className={`m-0 text-[15px] ${muted}`}>
-          {de ? `${group.upcoming} ist ` : `${group.upcoming} is `}
+          {t('download.upcoming', { platform: group.upcoming })}
           <a
             className={
               inverted
@@ -89,7 +90,7 @@ export function DownloadActions({
             }
             href={home + '#roadmap'}
           >
-            {de ? 'geplant' : 'on the roadmap'}
+            {t('download.roadmap')}
           </a>
           .
         </p>
@@ -112,24 +113,20 @@ export function DownloadActions({
 
   return (
     <ol
-      aria-label={de ? 'Preise' : 'Pricing'}
+      aria-label={t('download.pricing')}
       className={`download-steps @container m-0 w-full list-none p-0 ${inverted ? 'max-w-[390px]' : ''}`}
     >
       <li className="relative flex flex-col gap-3 pb-[22px] pl-7">
-        <strong className="font-semibold">
-          {de ? 'In der Beta kostenlos' : 'Free during beta'}
-        </strong>
+        <strong className="font-semibold">{t('download.free')}</strong>
         {actions}
-        {de && <p className={`m-0 text-sm ${muted}`}>Die App-Oberfläche ist auf Englisch.</p>}
+        {lang !== 'en' && (
+          <p className={`m-0 text-sm ${muted}`}>{t('download.interfaceLanguage')}</p>
+        )}
       </li>
       <li className="relative pl-7">
-        <strong className="font-semibold">
-          {de ? 'Nach der Beta einmal pro App zahlen' : 'Pay once per app after beta'}
-        </strong>
+        <strong className="font-semibold">{t('download.payOnce')}</strong>
         <p className={`m-0 mt-[3px] text-sm @max-[375px]:text-[13px] ${muted}`}>
-          {de
-            ? 'Ca. 35 € für den Mac und 15 € fürs iPhone.'
-            : 'About €35 for Mac and €15 for iPhone.'}
+          {t('download.estimates')}
         </p>
       </li>
     </ol>

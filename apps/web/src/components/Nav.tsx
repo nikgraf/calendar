@@ -1,27 +1,20 @@
+import { translator } from '../i18n.ts';
 import lockupDark from '../../../../brand/logos/lockup-horizontal-dark.svg?url';
 import lockupLight from '../../../../brand/logos/lockup-horizontal-light.svg?url';
 import { GlobeIcon } from './icons.tsx';
 import { ThemePicture } from './ThemePicture.tsx';
 import { type Language, pages } from '../links.ts';
 
-const items = [
-  { de: 'Lokale KI', en: 'On-device AI', href: '#ai' },
-  { de: 'Funktionen', en: 'Features', href: '#features' },
-  { de: 'Datenschutz', en: 'Privacy', href: '#privacy' },
-  { de: 'Ausblick', en: 'Roadmap', href: '#roadmap' },
-];
+const sections = ['ai', 'features', 'privacy', 'roadmap'] as const;
 
 export function Nav({ lang, paths }: { lang: Language; paths: Record<Language, string> }) {
+  const t = translator(lang);
   const home = pages.home[lang];
   const other = lang === 'de' ? 'en' : 'de';
   return (
     <header className="border-b border-hairline">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-6 gap-y-2 px-6 py-4 text-sm font-medium sm:px-8">
-        <a
-          aria-label={lang === 'de' ? 'Maytide Startseite' : 'Maytide home'}
-          className="mr-auto inline-flex items-center"
-          href={home}
-        >
+        <a aria-label={t('nav.home')} className="mr-auto inline-flex items-center" href={home}>
           <ThemePicture
             alt=""
             className="block h-[30px] w-auto"
@@ -31,17 +24,14 @@ export function Nav({ lang, paths }: { lang: Language; paths: Record<Language, s
             width={128}
           />
         </a>
-        <nav
-          aria-label={lang === 'de' ? 'Hauptnavigation' : 'Primary'}
-          className="flex flex-wrap items-center gap-x-6 gap-y-2"
-        >
-          {items.map((item) => (
+        <nav aria-label={t('nav.primary')} className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {sections.map((section) => (
             <a
               className="py-2 no-underline hover:text-ink-secondary"
-              href={home + item.href}
-              key={item.href}
+              href={home + '#' + section}
+              key={section}
             >
-              {item[lang]}
+              {t(`nav.${section}`)}
             </a>
           ))}
         </nav>
@@ -52,13 +42,13 @@ export function Nav({ lang, paths }: { lang: Language; paths: Record<Language, s
           lang={other}
         >
           <GlobeIcon size={16} />
-          {other === 'de' ? 'Deutsch' : 'English'}
+          {translator(other)('nav.language')}
         </a>
         <a
           className="rounded-control bg-primary px-3.5 py-2 text-on-primary no-underline hover:bg-primary-hover"
           href={home + '#download'}
         >
-          Download
+          {t('nav.download')}
         </a>
       </div>
     </header>

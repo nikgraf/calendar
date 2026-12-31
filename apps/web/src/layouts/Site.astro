@@ -5,6 +5,7 @@ import font from '../../../../brand/fonts/InterVariable.woff2?url';
 import favicon from '../../../../brand/icons/maytide.svg?url';
 import { Footer } from '../components/Footer.tsx';
 import { Nav } from '../components/Nav.tsx';
+import { translator } from '../i18n.ts';
 import themeScript from '../inline/theme.js?raw';
 import { pages } from '../links.ts';
 import '../site.css';
@@ -20,6 +21,7 @@ const pathname = Astro.url.pathname.replace(/\/index\.html$|\.html$|\/$/, '') ||
 const canonical = new URL(pathname, Astro.site);
 const lang = pathname === pages.home.de || pathname.startsWith('/de/') ? 'de' : 'en';
 const pair = Object.values(pages).find((page) => page[lang] === pathname);
+const t = translator(lang);
 ---
 
 <!doctype html>
@@ -53,7 +55,7 @@ const pair = Object.values(pages).find((page) => page[lang] === pathname);
   <body>
     <div class="flex min-h-dvh flex-col bg-canvas text-base leading-normal text-ink">
       <a class="skip-link" href="#main">
-        {lang === 'de' ? 'Zum Inhalt' : 'Skip to content'}
+        {t('nav.skip')}
       </a>
       <Nav lang={lang} paths={pair ?? pages.home} />
       <main class="flex-1" id="main">

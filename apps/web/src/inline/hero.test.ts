@@ -6,9 +6,12 @@ import script from './hero.js?raw';
 function setup(reduce = false, playLabel = 'Play') {
   const reduced = Object.assign(new EventTarget(), { matches: reduce });
   const root = { dataset: { theme: 'light' } };
-  const toggle = Object.assign(new EventTarget(), { querySelector: () => label });
+  const toggle = Object.assign(new EventTarget(), {
+    dataset: { pause: 'Pause', play: playLabel },
+    querySelector: () => label,
+  });
   const replay = new EventTarget();
-  const label = { textContent: playLabel };
+  const label = { textContent: '' };
   const controls = {
     dataset: {},
     hidden: true,
