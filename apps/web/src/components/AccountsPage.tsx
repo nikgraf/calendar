@@ -54,13 +54,16 @@ const rows = groups.flatMap((group): ReadonlyArray<{ readonly status: Status }> 
 const moves = [
   { apple: 'moveLost', google: 'moveLost', key: 'moveGuests' },
   { apple: 'moveSilent', google: 'moveLost', key: 'moveRooms' },
-  { apple: 'moveLost', google: 'moveLost', key: 'moveChanged' },
+  { apple: 'moveSilent', google: 'moveSilent', key: 'moveAttachments' },
+  // Deleted dates and those changed years ahead are not counted (`countAppleChangedOccurrences`).
+  { apple: 'moveLost', google: 'moveMaybeSilent', key: 'moveChanged' },
   // Silent when the reminders are the Google calendar's defaults (`moveLoss`).
   { apple: 'moveMaybeSilent', google: 'moveNone', key: 'moveEmail' },
-  // The bridge reads only alerts set before the start, so the app never sees these.
+  // The bridge reads only alerts at or before the start, so the app never sees the others.
   { apple: 'moveNone', google: 'moveSilent', key: 'moveAlerts' },
   { apple: 'moveLost', google: 'moveSilent', key: 'movePrivate' },
   { apple: 'moveSome', google: 'moveKept', key: 'moveFree' },
+  { apple: 'moveSilent', google: 'moveNone', key: 'moveColor' },
 ] as const;
 
 const moveStatus = {

@@ -352,9 +352,12 @@ describe('built website', () => {
       .map((row) => row[0].match(/scope="row">([^<]+)</)?.[1]);
     expect(silent).toEqual([
       'Booked rooms',
+      'Attachments',
+      'Changes to single dates of a repeating event',
       'Email reminders',
       'Alerts at a fixed time or after the event starts',
       'The “Private” mark',
+      'A color set for just this event',
     ]);
   });
 
