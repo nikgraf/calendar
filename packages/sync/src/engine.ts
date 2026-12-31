@@ -100,13 +100,6 @@ const REMOVED_CALENDAR_MS = 15 * 60_000;
 const TASKS_FULL_PASS_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Until when a full pass that began at `passStartedAt` may have stamped the
- * rows it touched: now, or its own start when the clock went back meanwhile
- * (see `deleteStale`).
- */
-const sweepEnd = (passStartedAt: number): Effect.Effect<number> =>
-  Effect.map(Clock.currentTimeMillis, (now) => Math.max(passStartedAt, now));
-/**
  * sync_state scope holding, as its sync_token, the list's own `updated`
  * at the last read of its order.
  */
@@ -298,6 +291,21 @@ const make: Effect.Effect<
   // The layer's: the loops `start` forks stop when it closes.
   const scope = yield* Effect.scope;
   const sql = yield* SqlClient;
+
+  /**
+   * Deletes the rows a full pass that began at `passStartedAt` did not
+   * touch. It may have stamped them until now, or its own start when the
+   * clock went back meanwhile (see `deleteStale`). One transaction: a row a
+   * discard handed back between the clock and the delete counted as stamped
+   * in the future, and went.
+   */
+  const sweep = (
+    passStartedAt: number,
+    deleteStale: (until: number) => Effect.Effect<void, SqlError>,
+  ) =>
+    sql.withTransaction(
+      Effect.flatMap(Clock.currentTimeMillis, (now) => deleteStale(Math.max(passStartedAt, now))),
+    );
   const mutations = yield* EventMutations;
   const client = yield* GoogleCalendarClient;
   const tasksClient = yield* GoogleTasksClient;
@@ -913,8 +921,9 @@ const make: Effect.Effect<
       if (fullPass) {
         // Rows not touched by this pass no longer exist upstream; local
         // pending edits are preserved.
-        const sweptUntil = yield* sweepEnd(passStartedAt);
-        yield* eventRepo.deleteStale(account.id, calendarId, passStartedAt, sweptUntil);
+        yield* sweep(passStartedAt, (until) =>
+          eventRepo.deleteStale(account.id, calendarId, passStartedAt, until),
+        );
         // An event a queued move takes out of here that the full list no
         // longer names is gone from here too. A move queued while the list
         // paged may follow the page that named its event, so it is told
@@ -1199,8 +1208,9 @@ const make: Effect.Effect<
       if (fullPass) {
         // Rows not touched by this pass no longer exist upstream; pending
         // local completions were just re-upserted, so nothing is lost.
-        const sweptUntil = yield* sweepEnd(passStartedAt);
-        yield* taskRepo.deleteStale(account.id, taskListId, passStartedAt, sweptUntil);
+        yield* sweep(passStartedAt, (until) =>
+          taskRepo.deleteStale(account.id, taskListId, passStartedAt, until),
+        );
       }
 
       yield* syncStateRepo.set(

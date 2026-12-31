@@ -507,34 +507,45 @@ describe('a to-do deleted while its own reorder waits', () => {
     );
   });
 
-  it.effect('does not keep the parent it was put under from moving to another list', () => {
+  it.effect('keeps the parent it was put under in its list until that reorder is settled', () => {
+    // Moved meanwhile, the parent took the to-do along on Google alone.
+    // Its delete given up, the to-do stayed in this list here, and the
+    // next edit of it met a 404 and was gone.
     const google = newGoogle();
     const network = writesDown(google);
     return scripted(
       google,
       Effect.gen(function* () {
         const mutations = yield* EventMutations;
-        network.down = true;
-        yield* place(mutations, 'milk', { parentId: 'trip' });
-        yield* deleted(mutations, 'milk');
-        yield* mutations.moveTask({
+        const moveTrip = mutations.moveTask({
           accountId: ACCOUNT_ID,
           draft: { dueDate: DUE_DAY, title: 'Trip' },
           target: { accountId: ACCOUNT_ID, taskListId: 'list-2' },
           taskId: 'trip',
           taskListId: LIST,
         });
+        network.down = true;
+        yield* place(mutations, 'milk', { parentId: 'trip' });
+        yield* deleted(mutations, 'milk');
+        expect((yield* Effect.flip(moveTrip))._tag).toBe('TaskCreatePendingError');
+        const remove = (yield* (yield* PendingOpRepo).listAll).find(
+          (op) => op.kind === 'deleteTask',
+        );
+        yield* mutations.discardPendingOp(remove?.id ?? '');
+        yield* mutations.updateTask({
+          accountId: ACCOUNT_ID,
+          changes: { title: 'Oat milk' },
+          taskId: 'milk',
+          taskListId: LIST,
+        });
         network.down = false;
         yield* drainAll(mutations);
-        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(yield* rejected).toEqual([]);
-        expect(held(google)).toEqual(['Pears', 'Oats']);
-        expect(
-          google
-            .tasksIn('list-2')
-            .map((task) => task.title)
-            .toSorted(),
-        ).toEqual(['Book', 'Pack', 'Trip']);
+        expect(held(google, 'trip')).toContain('Oat milk');
+        yield* moveTrip;
+        yield* drainAll(mutations);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+        expect(google.tasksIn('list-2').map((task) => task.title)).toContain('Oat milk');
       }),
     );
   });

@@ -3,6 +3,7 @@ import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
 import {
   Account,
   assembleWindow,
+  EventRecord,
   eventsScope,
   GEO_PROPERTY_KEYS,
   GeoLocation,
@@ -28,7 +29,7 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Fiber, Layer, Scheduler } from 'effect';
+import { Clock, Deferred, Effect, Fiber, Layer, Scheduler } from 'effect';
 import { HttpClient, HttpClientRequest } from 'effect/http';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
@@ -50,6 +51,8 @@ const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R
 /** What runs once Google answered a read of one event, before the caller has the answer. */
 interface Held {
   afterGet: Effect.Effect<void>;
+  /** Runs right before a full pass deletes the rows it did not touch. */
+  beforeSweep?: Effect.Effect<void>;
 }
 
 const heldReads = (held: Held) =>
@@ -64,10 +67,31 @@ const heldReads = (held: Held) =>
     }),
   );
 
+const heldSweeps = (held: Held) => {
+  const before = Effect.suspend(() => held.beforeSweep ?? Effect.void);
+  return Layer.mergeAll(
+    Layer.effect(EventRepo)(
+      Effect.map(EventRepo, (repo) => ({
+        ...repo,
+        deleteStale: (...args: Parameters<typeof repo.deleteStale>) =>
+          Effect.andThen(before, repo.deleteStale(...args)),
+      })),
+    ),
+    Layer.effect(TaskRepo)(
+      Effect.map(TaskRepo, (repo) => ({
+        ...repo,
+        deleteStale: (...args: Parameters<typeof repo.deleteStale>) =>
+          Effect.andThen(before, repo.deleteStale(...args)),
+      })),
+    ),
+  );
+};
+
 const engineLayer = (google: FakeGoogle, held: Held = { afterGet: Effect.void }) =>
   SyncEngine.layer.pipe(
     Layer.provideMerge(EventMutations.layer),
     Layer.provideMerge(appleCalendarServicesLayer(unavailableAppleCalendarClient('test'))),
+    Layer.provideMerge(heldSweeps(held)),
     Layer.provideMerge(reposLayer),
     Layer.provideMerge(Layer.effectDiscard(runMigrations)),
     Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
@@ -1524,6 +1548,48 @@ describe('a device clock that ran ahead, then was set right', () => {
       yield* (yield* SyncEngine).syncAll;
       expect(yield* eventTitles).toEqual(['a:Event a']);
     }).pipe(noYield, Effect.provide(engineLayer(google)));
+  });
+});
+
+describe('a row put back while a full pass sweeps', () => {
+  it.effect('stays, though it is stamped later than the sweep began', () => {
+    // A discard hands the row back to sync with the time it is then. The
+    // sweep takes synced rows from its own future, and read the clock
+    // before that.
+    const google = newFake();
+    google.putEvent('cal-1', timed('a', 9));
+    google.putTask('list-1', { due: '2026-08-30T00:00:00.000Z', id: 't1', title: 'Pay rent' });
+    const held: Held = { afterGet: Effect.void };
+    return Effect.gen(function* () {
+      yield* seedAccount(true);
+      yield* TestClock.setTime(google.now);
+      yield* (yield* SyncEngine).syncAll;
+      const tasks = yield* TaskRepo;
+      const events = yield* EventRepo;
+      const reached = yield* Deferred.make<void>();
+      // A fiber of its own: not inside whatever transaction the sweep runs in.
+      const putBack = yield* Effect.forkChild(
+        Effect.gen(function* () {
+          yield* Deferred.await(reached);
+          yield* TestClock.adjust(1000);
+          const now = yield* Clock.currentTimeMillis;
+          const task = yield* tasks.get('acc-1', 'list-1', 't1');
+          const event = yield* events.getById('acc-1', 'cal-1', 'a');
+          yield* tasks.upsertTasks(task ? [task] : [], now);
+          yield* events.upsertMany(event ? [EventRecord.make({ ...event, syncedAt: now })] : []);
+        }),
+      );
+      held.beforeSweep = Effect.andThen(
+        Deferred.succeed(reached, undefined),
+        Effect.repeat(Effect.yieldNow, { times: 200 }),
+      );
+      yield* TestClock.adjust('2 days');
+      google.expireSyncTokens('cal-1');
+      yield* (yield* SyncEngine).syncAll;
+      yield* Fiber.join(putBack);
+      expect(yield* tasks.get('acc-1', 'list-1', 't1')).toBeDefined();
+      expect(yield* events.getById('acc-1', 'cal-1', 'a')).not.toBeNull();
+    }).pipe(noYield, Effect.provide(engineLayer(google, held)));
   });
 });
 
