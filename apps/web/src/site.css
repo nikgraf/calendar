@@ -353,6 +353,10 @@ body {
   min-width: 84px;
   justify-content: start;
 }
+/* Reserve space for “Abspielen” while the button says “Pause”. */
+.hero-controls [data-play]:lang(de) {
+  min-width: 104px;
+}
 .hero-controls[data-paused='true'] [data-pause-icon],
 .hero-controls[data-paused='false'] [data-play-icon] {
   display: none;

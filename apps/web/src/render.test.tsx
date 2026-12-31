@@ -134,6 +134,17 @@ describe('built website', () => {
     expect(deHome).toContain('data-empty="Keine Treffer.');
   });
 
+  it('uses the German language name as the subject so adjectives keep their listed ending', () => {
+    const other = deHome.match(/id="language-others">([^]*?)<\/p>/)?.[1];
+    expect(other).toContain(
+      'Für Terminbeschreibungen sollte <span>jede der anderen hier aufgeführten Sprachen</span> gut funktionieren.',
+    );
+    const egyptian = deHome.match(/data-language="Egyptian Arabic">([^<]+)<\/li>/)?.[1];
+    expect(other?.replace(/<span>[^<]+<\/span>/, String(egyptian))).toContain(
+      'Für Terminbeschreibungen sollte Ägyptisches Arabisch gut funktionieren.',
+    );
+  });
+
   it('inlines the theme script everywhere and the demos and beta download only on the homepage', () => {
     const english = [home, imprint, notFound, privacy];
     const german = [deHome, deImprint, deNotFound, dePrivacy];
