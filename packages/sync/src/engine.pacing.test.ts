@@ -488,3 +488,25 @@ describe('Pacing Google pulls', () => {
     }).pipe(Effect.provide(fake.layer));
   });
 });
+
+describe('retry after a clock correction', () => {
+  for (const kind of ['full', 'return'] as const) {
+    it.effect(`remembers a failed ${kind} request across a backward clock step`, () => {
+      const fake = google();
+      return Effect.gen(function* () {
+        const engine = yield* started;
+        yield* runUntil(4140);
+        yield* TestClock.setTime(4130 * 1000);
+        fake.state.down = true;
+        yield* kind === 'full' ? engine.syncAll : engine.requestSyncNow;
+        yield* settle;
+        expect(fake.askedAt('calendars', 4129)).toContain(4130);
+        fake.state.down = false;
+        yield* TestClock.setTime(4230 * 1000);
+        yield* settle;
+        yield* runUntil(4320);
+        expect(fake.askedAt('cal-2', 4140)).toEqual([4230]);
+      }).pipe(Effect.provide(fake.layer));
+    });
+  }
+});

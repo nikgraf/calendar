@@ -296,8 +296,16 @@ export class CalendarNotWritableError extends Schema.TaggedError<
   override readonly message = "You can't add or change events in this calendar.";
 }
 
+export class CopyDestinationUnavailableError extends Schema.TaggedError<
+  CopyDestinationUnavailableError,
+  { readonly brand: unique symbol }
+>()('CopyDestinationUnavailableError', {}) {
+  override readonly message = 'The destination account is being removed or is no longer available.';
+}
+
 type MoveError =
   | CalendarNotWritableError
+  | CopyDestinationUnavailableError
   | EventAlreadyThereError
   | EventNotFoundError
   | EventProviderError
@@ -485,6 +493,7 @@ export interface EventMutationsShape {
     params: MoveTaskParams,
   ) => Effect.Effect<
     TaskRecord,
+    | CopyDestinationUnavailableError
     | SqlError
     | TaskCreatePendingError
     | TaskListNotFoundError
