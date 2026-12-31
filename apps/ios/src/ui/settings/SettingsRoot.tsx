@@ -12,6 +12,7 @@ import {
   isAppleCalendarAccount,
   isAppleRemindersAccount,
 } from '@calendar/core';
+import { LEGAL_PAGES } from '@calendar/core/legal';
 import Constants from 'expo-constants';
 import { Stack, useRouter } from 'expo-router';
 import { type ThemeColors, useTheme } from '../theme.ts';
@@ -205,6 +206,12 @@ export function SettingsRoot() {
             testID="settings-row-acknowledgements"
             title="Acknowledgements"
           />
+        </Section>
+
+        <Section header="Legal">
+          {LEGAL_PAGES.map(({ id, title, url }) => (
+            <NavRow href={url} key={id} testID={`settings-legal-${id}`} title={title} />
+          ))}
         </Section>
 
         <Section

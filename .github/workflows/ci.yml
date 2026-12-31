@@ -905,7 +905,7 @@ jobs:
               exit 0
             fi
           fi
-          notes="Maytide Beta $version, built from $short. Download the zip, move Maytide Beta to Applications and open it from there: it updates itself from then on."
+          notes="Maytide Beta $version, built from $short. Read the [beta terms](https://maytide.app/terms) and [privacy policy](https://maytide.app/privacy) before downloading. Move Maytide Beta to Applications and open it there. It updates automatically."
           if [ -n "$release" ]; then
             gh release edit beta --prerelease --latest=false --notes "$notes"
           else

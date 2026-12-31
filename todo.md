@@ -47,6 +47,9 @@ The first three items wait on others, so they start first.
   - [ ] Later, if the limits still bind: push notifications from Google
         through a relay that only says "this account changed" and never
         sees calendar data. It needs a server, which Maytide has none of.
+- [ ] Complete the [legal release checks](docs/legal.md) for the beta,
+      the store submissions and each checkout. Verify provider settings,
+      contact methods and the English and German wording before publication.
 - [ ] The name and the store (Nik, no PR) — a trademark search for
       Maytide before money goes into the launch; in App Store Connect
       the agreement for paid apps with tax and bank details, and the
@@ -59,9 +62,9 @@ The first three items wait on others, so they start first.
       has run on `main`'s. PR Preview (Settings › Advanced) stays out of
       that build: a pull request's channel has no place there, and a
       phone left on a closed one stops receiving updates.
-- [ ] A report the person sends — the apps have no analytics and no
-      crash reporting (`PRIVACY.md`), so a failure reaches us only when
-      someone writes. One action on each app that puts the logs and the
+- [ ] A report the person sends — the apps have no built-in analytics
+      or crash reporting. Apple shares beta diagnostics through TestFlight
+      (`PRIVACY.md`). One action on each app that puts the logs and the
       versions into a file or a mail the person can read first and
       sends themselves, and a support address on the website. Nothing
       is sent on its own, and `PRIVACY.md` says what the report holds.

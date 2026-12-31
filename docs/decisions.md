@@ -7,14 +7,19 @@ These choices still shape Maytide. For how they work, see the
 
 ## Product and distribution
 
+- **VAT included in both price estimates** (2026-12-31, #626).
+  Show about €40 for Mac and €20 for iPhone, including VAT, alongside
+  each download so visitors can see the expected total. Both imprints
+  identify Naisho as operator and media owner and give the Maytide
+  address for direct contact.
 - **Show pricing beside both homepage downloads** (2026-12-30, #623).
   Two steps separate the free beta from the later one-time purchase per
   app. Keeping the estimates visible saves visitors a click and makes the
   timing clearer than a caption beneath the buttons. Final prices and
   the duration of the published beta remain open.
 - **Pay once, per platform** (2026-12-27, #569). Everything is in the app
-  for a trial, then it is read-only until bought: once for the Mac (about
-  €35), once for the iPhone (about €15). A purchase is kept for good and
+  for a trial, then it is read-only until bought, once for the Mac
+  and once for the iPhone. A purchase is kept for good and
   covers every update to version 1; a new platform is a new purchase.
   Support is not part of the price. Rejected: a free tier with paid extras
   (more accounts and mirrors are too little to pay for, and the Assistant and
@@ -32,6 +37,13 @@ These choices still shape Maytide. For how they work, see the
   Shield, which lets anyone keep a self-built copy unpaid; a licence written
   for us. Open: the terms of sale, and Nik confirming Naisho GmbH as the
   copyright holder.
+- **Official beta builds** (2026-12-31, #627). Cover the free testing
+  period separately from PolyForm's source evaluation period. Show the
+  terms beside the download because a click can go directly to the ZIP.
+  Keep sale terms for the actual checkout. Explain website requests,
+  email and TestFlight separately from sync so readers know which data
+  reaches Naisho. Review the outstanding provider and licence decisions
+  in the [release checklist](legal.md).
 - **The apps are called Maytide** (2026-12-26, #561). They take the website's
   name with the bundle IDs `app.maytide` and `app.maytide.desktop`, a new Expo
   project and new Google clients. A clean break: nothing the test builds
@@ -915,6 +927,10 @@ These choices still shape Maytide. For how they work, see the
 
 ## Brand and website
 
+- **Legal notices in Settings** (2026-12-31, #628). Link both apps to
+  the same English pages with German available on the site. Bundling the
+  text would tie corrections to app updates. Keep the existing credits.
+  The terms page from #627 must be live before shipping these links.
 - **App icons** (2026-12-09, #427, #439). Tuck the 24 behind the fold. Give
   Beta an ultramarine corner instead of a label that disappears at Dock size.
 - **The logo in the setup** (2026-12-27, #566). The welcome screen shows the

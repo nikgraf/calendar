@@ -15,7 +15,7 @@
   },
   "download": {
     "details": "Infos zum iPhone",
-    "estimates": "Ca. 35 € für den Mac und 15 € fürs iPhone.",
+    "estimates": "Ca. 40 € für den Mac und 20 € fürs iPhone, inkl. MwSt.",
     "free": "In der Beta kostenlos",
     "interfaceLanguage": "Die App-Oberfläche ist auf Englisch.",
     "iphone": "Für iPhone laden",
@@ -57,7 +57,8 @@
     "imprint": "Impressum",
     "light": "Hell",
     "privacy": "Datenschutzerklärung",
-    "scheme": "Farbschema"
+    "scheme": "Farbschema",
+    "terms": "Nutzungsbedingungen"
   },
   "hero": {
     "description": "Maytide erstellt auf dem iPhone einen Termin fürs Abendessen mit Jamie am Freitag um 19 Uhr im Neni. Nach dem Speichern erscheint der Termin in beiden Kalendern.",
