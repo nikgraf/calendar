@@ -1275,6 +1275,7 @@ const stubEngine = <E>(syncAll: Effect.Effect<void, E, EventRepo>) =>
       calendarRemoved: () => Effect.void,
       exclusive: <A, E, R>(effect: Effect.Effect<A, E, R>) => effect,
       keepFresh: () => Effect.void,
+      pullCalendar: () => Effect.void,
       requestSync: Effect.orDie(Effect.provide(syncAll, context)),
       requestSyncNow: Effect.orDie(Effect.provide(syncAll, context)),
       start: Effect.void,

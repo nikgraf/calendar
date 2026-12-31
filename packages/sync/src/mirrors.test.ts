@@ -229,6 +229,31 @@ const scenario = <A, E>(body: (world: World) => Effect.Effect<A, E, Scope.Scope>
   }).pipe(Effect.provideService(MirrorWritePace, 0), Effect.scoped);
 };
 
+/** The reply to the `nth` write into the destination never arrives; the write lands. */
+const loseReplyOf = (google: FakeGoogle, nth: number) => {
+  let seen = 0;
+  google.fault = (call) => {
+    if (call.method === 'GET' || !call.url.includes(encodeURIComponent(DEST))) {
+      return undefined;
+    }
+    seen += 1;
+    return seen === nth ? 'lost' : undefined;
+  };
+};
+
+/** Simulated seconds, one at a time, with room for whatever each one wakes. */
+const pass = (seconds: number) =>
+  Effect.gen(function* () {
+    for (let second = 0; second < seconds; second++) {
+      yield* Effect.repeat(Effect.yieldNow, { times: 50 });
+      yield* TestClock.adjust('1 second');
+    }
+    yield* Effect.repeat(Effect.yieldNow, { times: 50 });
+  });
+
+const deletes = (google: FakeGoogle): number =>
+  google.requests.filter((request) => request.method === 'DELETE').length;
+
 describe('calendar mirrors', () => {
   it.effect('copies the allowed fields under derived ids and then writes nothing', () =>
     scenario((world) =>
@@ -1054,6 +1079,293 @@ describe('calendar mirrors', () => {
         // Both resolve at once: the rows are there.
         const preview = yield* mirrors.preview(mirror({ destination: appleRef }));
         expect(preview.blocked).toBeUndefined();
+      }),
+    ),
+  );
+
+  // ---- the order of events ----
+
+  it.effect('removing a mirror takes out a copy whose reply was lost', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR));
+        world.google.putEvent(WORK, meeting('b', NOW + 4 * HOUR));
+        const mac = yield* makeDevice(world);
+        const mirrors = yield* mac(Mirrors);
+        yield* mac(adopt(mirror()));
+        // The first copy lands and is answered; the second lands, and the
+        // connection drops before its answer. The pass fails as a whole.
+        loseReplyOf(world.google, 2);
+        yield* mirrors.run();
+        world.google.fault = undefined;
+        expect(world.google.eventsOf(DEST)).toHaveLength(2);
+        expect(yield* mac(statusOf())).toEqual({ reason: 'error', state: 'waiting' });
+
+        // "It failed, so I delete it, and its copies."
+        const asked = world.google.requests.length;
+        yield* mirrors.remove('mirror-1', true);
+        expect(yield* mirrors.list).toEqual([]);
+        expect(world.google.eventsOf(DEST)).toHaveLength(0);
+        // Only the destination was read for it: no other calendar, list or account.
+        const read = world.google.requests
+          .slice(asked)
+          .filter((request) => request.method === 'GET');
+        expect(read.length).toBeGreaterThan(0);
+        expect(read.every((request) => request.url.includes(encodeURIComponent(DEST)))).toBe(true);
+      }),
+    ),
+  );
+
+  it.effect('moving a mirror takes a copy whose reply was lost out of the old calendar', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR));
+        const mac = yield* makeDevice(world);
+        const mirrors = yield* mac(Mirrors);
+        yield* mac(adopt(mirror()));
+        loseReplyOf(world.google, 1);
+        yield* mirrors.run();
+        world.google.fault = undefined;
+        expect(world.google.eventsOf(DEST)).toHaveLength(1);
+
+        yield* TestClock.adjust('1 second');
+        yield* mirrors.save(
+          mirror({ destination: { kind: 'apple', source: 'iCloud', title: 'Family' } }),
+        );
+        yield* mirrors.run();
+        expect(world.google.eventsOf(DEST)).toHaveLength(0);
+      }),
+    ),
+  );
+
+  it.effect('a removal that cannot read the destination keeps the mirror', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR));
+        world.google.putEvent(WORK, meeting('b', NOW + 4 * HOUR));
+        const mac = yield* makeDevice(world);
+        const mirrors = yield* mac(Mirrors);
+        yield* mac(adopt(mirror()));
+        loseReplyOf(world.google, 2);
+        yield* mirrors.run();
+        // Google answers writes, but not a read of the destination's events.
+        world.google.fault = (call) =>
+          call.method === 'GET' && call.url.includes(`${encodeURIComponent(DEST)}/events`)
+            ? 'refused'
+            : undefined;
+
+        const removal = yield* mirrors
+          .remove('mirror-1', true)
+          .pipe(Effect.result, Effect.forkChild);
+        // The pull retries a 503 for a while, then gives up.
+        yield* pass(120);
+        expect(yield* Fiber.join(removal)).toMatchObject({
+          failure: {
+            message:
+              'The copies in shared@group.calendar.google.com could not be removed: Maytide could not check that calendar with Google just now. Try again when you are online.',
+          },
+        });
+        // Nothing was deleted on the strength of rows that may not be all.
+        expect(deletes(world.google)).toBe(0);
+        expect(yield* mirrors.list).toHaveLength(1);
+        // A move out of that calendar fails the same way and saves nothing.
+        const move = yield* mirrors
+          .save(mirror({ destination: { kind: 'apple', source: 'iCloud', title: 'Family' } }))
+          .pipe(Effect.result, Effect.forkChild);
+        yield* pass(120);
+        expect(yield* Fiber.join(move)).toMatchObject({
+          failure: { message: expect.stringContaining('could not check that calendar') },
+        });
+        expect((yield* mirrors.list)[0]?.definition.destination).toMatchObject({ kind: 'google' });
+
+        // Asked again once Google answers: both copies go, and the mirror.
+        world.google.fault = undefined;
+        yield* mirrors.remove('mirror-1', true);
+        expect(yield* mirrors.list).toEqual([]);
+        expect(world.google.eventsOf(DEST)).toHaveLength(0);
+      }),
+    ),
+  );
+
+  it.effect('removing copies another device rewrote does not ask Google over and over', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR));
+        const mac = yield* makeDevice(world).pipe(
+          Effect.provideService(MirrorWritePace, '1 second'),
+        );
+        const mirrors = yield* mac(Mirrors);
+        yield* mac(adopt(mirror()));
+        const run = yield* mirrors.run().pipe(Effect.forkChild);
+        yield* TestClock.adjust('5 seconds');
+        yield* Fiber.join(run);
+        const [copy] = world.google.eventsOf(DEST);
+        expect(copy).toBeDefined();
+        // Another device rewrote the copy; this one has not pulled since.
+        world.google.putEvent(DEST, { ...copy!, summary: 'Renamed elsewhere' });
+
+        const removal = yield* mirrors
+          .remove('mirror-1', true)
+          .pipe(Effect.result, Effect.forkChild);
+        // Half a minute with no pull but the removal's own.
+        yield* pass(30);
+        // One delete with the etag Google holds, not one a second with a stale one.
+        expect(deletes(world.google)).toBe(1);
+        expect(world.google.eventsOf(DEST)).toHaveLength(0);
+        yield* Fiber.join(removal);
+        expect(yield* mirrors.list).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect('a removal whose delete Google refuses fails instead of sending it again', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR));
+        const mac = yield* makeDevice(world).pipe(
+          Effect.provideService(MirrorWritePace, '1 second'),
+        );
+        const mirrors = yield* mac(Mirrors);
+        yield* mac(adopt(mirror()));
+        const run = yield* mirrors.run().pipe(Effect.forkChild);
+        yield* TestClock.adjust('5 seconds');
+        yield* Fiber.join(run);
+        // Another device rewrites the copy after every pull of this one,
+        // just before its delete arrives: no pull can make the etag current.
+        let rewrites = 0;
+        world.google.onRequest = (call) => {
+          const [copy] = world.google.eventsOf(DEST);
+          if (call.method === 'DELETE' && copy !== undefined) {
+            rewrites += 1;
+            world.google.putEvent(DEST, { ...copy, summary: `Renamed elsewhere ${rewrites}` });
+          }
+        };
+
+        const removal = yield* mirrors
+          .remove('mirror-1', true)
+          .pipe(Effect.result, Effect.forkChild);
+        yield* pass(30);
+        expect(deletes(world.google)).toBe(1);
+        expect(yield* Fiber.join(removal)).toMatchObject({
+          failure: {
+            message: 'The copies could not be removed right now. Try again in a moment.',
+          },
+        });
+        // Nothing is forgotten while the copy is there.
+        expect(world.google.eventsOf(DEST)).toHaveLength(1);
+        expect(yield* mirrors.list).toHaveLength(1);
+
+        // The other device stops: asked again, the removal pulls and finishes.
+        world.google.onRequest = undefined;
+        const again = yield* mirrors.remove('mirror-1', true).pipe(Effect.forkChild);
+        yield* pass(5);
+        yield* Fiber.join(again);
+        expect(deletes(world.google)).toBe(2);
+        expect(world.google.eventsOf(DEST)).toHaveLength(0);
+        expect(yield* mirrors.list).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect('a write Google refuses for a stale copy is not counted as written', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR));
+        const mac = yield* makeDevice(world);
+        const mirrors = yield* mac(Mirrors);
+        yield* mac(adopt(mirror()));
+        yield* mirrors.run();
+        expect(yield* mac(statusOf())).toEqual({ reason: undefined, state: 'upToDate' });
+        // The source is renamed. As this device's update arrives, another
+        // device has just rewritten the copy: the etag it sends is stale.
+        world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR, { summary: 'Renamed' }));
+        yield* mac(sync);
+        world.google.onRequest = (call) => {
+          const [copy] = world.google.eventsOf(DEST);
+          if (call.method === 'PUT' && copy !== undefined) {
+            world.google.onRequest = undefined;
+            world.google.putEvent(DEST, { ...copy, location: 'Set elsewhere' });
+          }
+        };
+        yield* mirrors.run({ force: true });
+        expect(copies(world.google).map((copy) => copy.title)).toEqual(['Meeting a']);
+        // Not "up to date" over a copy that still shows the old title.
+        expect((yield* mirrors.list)[0]?.status).toMatchObject({ pending: 1, state: 'copying' });
+
+        // The next pull brings the copy as it is, and the pass after it writes.
+        yield* mac(sync);
+        yield* mirrors.run({ force: true });
+        expect(copies(world.google).map((copy) => copy.title)).toEqual(['Renamed']);
+        expect(yield* mac(statusOf())).toEqual({ reason: undefined, state: 'upToDate' });
+      }),
+    ),
+  );
+
+  it.effect('a removal started beside a pass and Sync Now ends with all three done', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        for (const id of ['a', 'b', 'c']) {
+          world.google.putEvent(WORK, meeting(id, NOW + (id.charCodeAt(0) - 95) * HOUR));
+        }
+        const mac = yield* makeDevice(world).pipe(
+          Effect.provideService(MirrorWritePace, '1 second'),
+        );
+        const mirrors = yield* mac(Mirrors);
+        const engine = yield* mac(SyncEngine);
+        yield* mac(adopt(mirror()));
+        // The pass is between two writes, holding the mirrors' lock.
+        const run = yield* mirrors.run().pipe(Effect.forkChild);
+        yield* Effect.repeat(Effect.yieldNow, {
+          until: () => world.google.eventsOf(DEST).length === 1,
+        });
+        const syncNow = yield* engine.syncNow.pipe(Effect.forkChild);
+        const removal = yield* mirrors.remove('mirror-1', true).pipe(Effect.forkChild);
+        const again = yield* engine.syncNow.pipe(Effect.forkChild);
+        yield* pass(30);
+        yield* Fiber.join(run);
+        yield* Fiber.join(syncNow);
+        yield* Fiber.join(removal);
+        yield* Fiber.join(again);
+        expect(yield* mirrors.list).toEqual([]);
+        expect(world.google.eventsOf(DEST)).toHaveLength(0);
+      }),
+    ),
+  );
+
+  it.effect('a field switched off mid-pass is not written by the rest of that pass', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        for (const id of ['a', 'b', 'c', 'd']) {
+          world.google.putEvent(
+            WORK,
+            meeting(id, NOW + (id.charCodeAt(0) - 95) * HOUR, { location: 'Room 4' }),
+          );
+        }
+        const mac = yield* makeDevice(world).pipe(
+          Effect.provideService(MirrorWritePace, '1 minute'),
+        );
+        const mirrors = yield* mac(Mirrors);
+        yield* mac(adopt(mirror()));
+        const run = yield* mirrors.run().pipe(Effect.forkChild);
+        yield* Effect.repeat(Effect.yieldNow, {
+          until: () => world.google.eventsOf(DEST).length === 1,
+        });
+        // The location is switched off while the pass waits before its next write.
+        yield* TestClock.adjust('1 second');
+        yield* mirrors.save(
+          mirror({ fields: { description: false, location: false, title: true } }),
+        );
+        const savedAt = world.google.requests.length;
+        yield* TestClock.adjust('10 minutes');
+        yield* Fiber.join(run);
+        yield* Effect.repeat(Effect.yieldNow, { times: 20 });
+        yield* TestClock.adjust('10 minutes');
+        const later = world.google.requests
+          .slice(savedAt)
+          .filter(
+            (request) => request.method !== 'GET' && request.body?.['location'] !== undefined,
+          );
+        expect(later).toEqual([]);
       }),
     ),
   );

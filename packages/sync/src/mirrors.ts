@@ -470,11 +470,18 @@ const make: Effect.Effect<MirrorsShape, never, MakeServices> = Effect.gen(functi
         options.budget === undefined
           ? Number.MAX_SAFE_INTEGER
           : started + Duration.toMillis(Duration.fromInputUnsafe(options.budget));
-      for (const definition of yield* readMirrors) {
+      for (const { id } of yield* readMirrors) {
         // Plan after plan until the mirror is done or the time is up.
         for (;;) {
-          const local = (yield* readMirrorLocals)[definition.id] ?? DEFAULT_MIRROR_LOCAL;
-          if (!local.enabled || (yield* Clock.currentTimeMillis) >= deadlineMs) {
+          // Read for every plan: a save does not wait for the pass, and a
+          // field switched off meanwhile must not be written by the rest of it.
+          const definition = (yield* readMirrors).find((mirror) => mirror.id === id);
+          const local = (yield* readMirrorLocals)[id] ?? DEFAULT_MIRROR_LOCAL;
+          if (
+            definition === undefined ||
+            !local.enabled ||
+            (yield* Clock.currentTimeMillis) >= deadlineMs
+          ) {
             break;
           }
           const more = yield* runOne(definition, local, { deadlineMs, force: options.force });
@@ -500,6 +507,12 @@ const make: Effect.Effect<MirrorsShape, never, MakeServices> = Effect.gen(functi
    * Deletes everything a mirror ever wrote into its destination — not
    * just its window: the oldest copy is as old as the mirror, the newest
    * as far ahead as a mirror can reach.
+   *
+   * Every read follows a refresh that succeeded, and the mirror is
+   * forgotten only when such a read finds no copy: one whose answer was
+   * lost is on Google and in no row until a pull brings it. A refresh
+   * that fails ends the removal with the mirror kept. Each round deletes
+   * at least one copy or fails, so it cannot go round on a refused write.
    */
   const removeCopiesOf = (definition: MirrorDefinition) =>
     Effect.gen(function* () {
@@ -516,6 +529,19 @@ const make: Effect.Effect<MirrorsShape, never, MakeServices> = Effect.gen(functi
       const stamp = { rev: definition.updatedAt, tag, timeZone: definition.timeZone };
       const google = resolved.value.provider === 'google';
       for (;;) {
+        yield* destination.refresh.pipe(
+          Effect.catchCause((cause) =>
+            Effect.andThen(
+              Effect.logWarning('mirror: could not read the destination before removing', {
+                cause: String(cause).slice(0, 300),
+                mirror: tag,
+              }),
+              MirrorSaveError.make({
+                message: `The copies in ${refName(definition.destination)} could not be removed: Maytide could not check that calendar with Google just now. Try again when you are online.`,
+              }),
+            ),
+          ),
+        );
         const mine = (yield* destination.read(
           google ? 0 : now - reach,
           google ? Number.MAX_SAFE_INTEGER : now + reach,

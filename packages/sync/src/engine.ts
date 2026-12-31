@@ -1,4 +1,5 @@
 import {
+  type CalendarInfo,
   EventRecord,
   eventsScope,
   type GoogleBirthday,
@@ -141,7 +142,7 @@ export const SyncPaces = Context.Reference<SyncPacesShape>('sync/SyncPaces', {
   defaultValue: () => DEFAULT_SYNC_PACES,
 });
 
-type SyncError = AppleCalendarError | GoogleRequestError | RemindersError | SqlError;
+export type SyncError = AppleCalendarError | GoogleRequestError | RemindersError | SqlError;
 
 /** One account's scope, as the key of what is known of its pulls. */
 const paceKey = (accountId: string, scope: string): string => `${accountId}\n${scope}`;
@@ -227,6 +228,18 @@ export interface SyncEngineShape {
     readonly taskAccounts: ReadonlyArray<string>;
     readonly withinMs: number;
   }) => Effect.Effect<void>;
+  /**
+   * Reads one Google calendar's events now, whatever its pace, and fails
+   * with what the pull failed with: the caller learns from the outcome,
+   * not from a stamp, whether the rows show what Google holds. A calendar
+   * mirror asks before it removes its copies. Like a pass's pull of that
+   * calendar it waits for a running pass, holds the queue's drain and
+   * sends what was queued meanwhile. Never call it from inside `exclusive`.
+   */
+  readonly pullCalendar: (
+    account: Account,
+    calendar: CalendarInfo,
+  ) => Effect.Effect<void, SyncError>;
   /**
    * Asks for a pass without waiting for it: one runs at a time, and
    * however many ask while it runs get one more pass after it. It pushes
@@ -1895,6 +1908,15 @@ const make: Effect.Effect<
           yield* requestSync;
         }
       }),
+    pullCalendar: (account, calendar) =>
+      gate.withPermits(1)(
+        paced(
+          { account, everything: true, held: new Set() },
+          eventsScope(calendar.id),
+          paces.calendars,
+          holdingQueue(syncEvents(account, calendar.id, calendar.timeZone)),
+        ),
+      ),
     requestSync,
     requestSyncNow: Effect.andThen(
       mutations.retryPendingOps,

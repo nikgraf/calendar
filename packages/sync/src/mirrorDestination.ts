@@ -31,7 +31,7 @@ import {
 } from '@calendar/google';
 import { Clock, Context, Duration, Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
-import { SyncEngine } from './engine.ts';
+import { SyncEngine, type SyncError } from './engine.ts';
 
 /**
  * A mirror's destination calendar: read the copies it holds, write the
@@ -55,7 +55,11 @@ export interface MirrorStamp {
 export interface MirrorApplyResult {
   /** How many ops landed. */
   readonly applied: number;
-  /** Ops that were attempted and refused (by index); the rest up to `processed` landed. */
+  /**
+   * Ops that were attempted and refused (by index); the rest up to
+   * `processed` landed. On Google that is a write whose etag is no longer
+   * the copy's (412): another device rewrote it, and only a pull says how.
+   */
   readonly failedIndices: ReadonlyArray<number>;
   /**
    * A copy in the destination carries a newer definition than this
@@ -97,6 +101,14 @@ export interface MirrorDestination {
     startUtc: number,
     endUtc: number,
   ) => Effect.Effect<ReadonlyArray<MirrorActual<DestinationRef>>, MirrorDestinationError>;
+  /**
+   * Brings what `read` answers from up to what the provider holds, and
+   * fails when it could not: a removal must find every copy, also one
+   * whose answer was lost or that another device rewrote. Google's copies
+   * are this device's rows, so the calendar is pulled. EventKit is read
+   * as it is, and there is nothing to bring.
+   */
+  readonly refresh: Effect.Effect<void, SyncError>;
 }
 
 /**
@@ -181,7 +193,11 @@ export const googleMirrorDestination = (
       row: mapGcalEvent(response, { ...target, defaultTimeZone: 'UTC', syncedAt }),
     });
 
-    /** One op against Google. `skipped`: this device's row is stale; the next pull sorts it out. */
+    /**
+     * One op against Google. `skipped`: Google refused the write because
+     * this device's row is stale; it did not land, and the next pull says
+     * what the copy is now.
+     */
     const write = (
       op: MirrorOp<DestinationRef>,
       stamp: MirrorStamp,
@@ -272,7 +288,8 @@ export const googleMirrorDestination = (
         const pace = yield* MirrorWritePace;
         const upserts: Array<EventRecord> = [];
         const deletions: Array<string> = [];
-        let applied = 0;
+        const failedIndices: Array<number> = [];
+        let processed = 0;
         let rateLimited = false;
         let newestRev: number | undefined;
         for (const op of ops) {
@@ -299,8 +316,12 @@ export const googleMirrorDestination = (
             upserts.push(outcome.row);
           } else if (outcome.kind === 'gone') {
             deletions.push(outcome.id);
+          } else if (outcome.kind === 'skipped') {
+            // Refused is not applied: counted as landed, a removal read
+            // the same row and sent the same delete again, without end.
+            failedIndices.push(processed);
           }
-          applied += 1;
+          processed += 1;
           if (Duration.toMillis(Duration.fromInputUnsafe(pace)) > 0) {
             yield* Effect.sleep(pace);
           }
@@ -310,34 +331,47 @@ export const googleMirrorDestination = (
         if (upserts.length > 0 || deletions.length > 0) {
           yield* events.applyPage(account.id, calendar.id, { deletions, mode: 'ack', upserts });
         }
-        return { applied, failedIndices: [], newestRev, processed: applied, rateLimited };
+        return {
+          applied: processed - failedIndices.length,
+          failedIndices,
+          newestRev,
+          processed,
+          rateLimited,
+        };
       });
 
     return {
       apply: (ops, stamp, deadlineMs) =>
         Effect.gen(function* () {
-          let applied = 0;
+          const failedIndices: Array<number> = [];
+          let processed = 0;
           for (let index = 0; index < ops.length; index += GOOGLE_CHUNK) {
             const chunk = ops.slice(index, index + GOOGLE_CHUNK);
             // Under the sync gate: a pull landing between a write and its
             // ack would put the old row back until the next pass.
             const result = yield* engine.exclusive(applyChunk(chunk, stamp, deadlineMs));
-            applied += result.applied;
+            failedIndices.push(...result.failedIndices.map((failed) => index + failed));
+            processed += result.processed;
             if (
               result.rateLimited ||
               result.newestRev !== undefined ||
-              result.applied < chunk.length
+              result.processed < chunk.length
             ) {
               return {
-                applied,
-                failedIndices: [],
+                applied: processed - failedIndices.length,
+                failedIndices,
                 newestRev: result.newestRev,
-                processed: applied,
+                processed,
                 rateLimited: result.rateLimited,
               };
             }
           }
-          return { applied, failedIndices: [], processed: applied, rateLimited: false };
+          return {
+            applied: processed - failedIndices.length,
+            failedIndices,
+            processed,
+            rateLimited: false,
+          };
         }),
       countOrdinary: (startUtc, endUtc) =>
         events.countOrdinary(account.id, calendar.id, startUtc, endUtc),
@@ -345,6 +379,7 @@ export const googleMirrorDestination = (
         Effect.map(events.listMirrorCopies(account.id, calendar.id, startUtc, endUtc), (rows) =>
           rows.flatMap((row) => googleActual(row) ?? []),
         ),
+      refresh: engine.pullCalendar(account, calendar),
     };
   });
 
@@ -476,5 +511,6 @@ export const appleMirrorDestination = (
           ];
         }),
       ),
+    refresh: Effect.void,
   };
 };
