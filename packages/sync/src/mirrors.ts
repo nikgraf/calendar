@@ -517,18 +517,21 @@ const make: Effect.Effect<MirrorsShape, never, MakeServices> = Effect.gen(functi
    */
   const removeCopiesOf = (definition: MirrorDefinition) =>
     Effect.gen(function* () {
-      const resolved = yield* resolveMirrorDestination(definition);
-      if ('block' in resolved) {
-        return yield* MirrorSaveError.make({
-          message: `The copies in ${refName(definition.destination)} could not be removed: that calendar is not available on this device.`,
-        });
-      }
-      const destination = yield* destinationOf(resolved.value);
+      const available = Effect.gen(function* () {
+        const resolved = yield* resolveMirrorDestination(definition);
+        return 'block' in resolved
+          ? yield* MirrorSaveError.make({
+              message: `The copies in ${refName(definition.destination)} could not be removed: that calendar is not available on this device.`,
+            })
+          : resolved.value;
+      });
+      const resolved = yield* available;
+      const destination = yield* destinationOf(resolved);
       const now = yield* Clock.currentTimeMillis;
       const reach = (MIRROR_MAX_MONTHS + 2) * 31 * DAY_MS;
       const tag = mirrorTag(definition.id);
       const stamp = { rev: definition.updatedAt, tag, timeZone: definition.timeZone };
-      const google = resolved.value.provider === 'google';
+      const google = resolved.provider === 'google';
       for (;;) {
         yield* destination.refresh.pipe(
           Effect.catch((error) =>
@@ -549,6 +552,9 @@ const make: Effect.Effect<MirrorsShape, never, MakeServices> = Effect.gen(functi
           google ? Number.MAX_SAFE_INTEGER : now + reach,
         )).filter((actual) => actual.marker.tag === tag);
         if (mine.length === 0) {
+          // A calendar that went between the refresh and the read took its
+          // rows along: empty then says nothing of the copies.
+          yield* available;
           return;
         }
         const batch = mine

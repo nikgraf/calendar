@@ -30,7 +30,7 @@ import {
 } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Clock, Effect, Fiber, Layer, type Scope } from 'effect';
+import { Clock, Deferred, Effect, Fiber, Layer, type Scope } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
@@ -1267,6 +1267,43 @@ describe('calendar mirrors', () => {
         // Nothing of the calendar came back: no event, no sync state.
         expect(yield* (yield* mac(EventRepo)).getById('acc-1', DEST, 'theirs')).toBeNull();
         expect(yield* (yield* mac(SyncStateRepo)).get('acc-1', eventsScope(DEST))).toBeNull();
+      }),
+    ),
+  );
+
+  it.effect('a calendar removed right after the pull does not read as empty', () =>
+    scenario((world) =>
+      Effect.gen(function* () {
+        world.google.putEvent(WORK, meeting('a', NOW + 2 * HOUR));
+        const mac = yield* makeDevice(world);
+        const mirrors = yield* mac(Mirrors);
+        yield* mac(adopt(mirror()));
+        yield* mirrors.run();
+        expect(world.google.eventsOf(DEST)).toHaveLength(1);
+        // The calendar's removal starts while the pull runs and waits for
+        // the queue: it purges the rows before the mirror's removal reads.
+        const pulling = yield* Deferred.make<void>();
+        world.google.onRequest = (call) => {
+          if (call.method === 'GET' && call.url.includes(`${encodeURIComponent(DEST)}/events`)) {
+            Deferred.doneUnsafe(pulling, Effect.void);
+          }
+        };
+        const leaving = yield* Deferred.await(pulling).pipe(
+          Effect.andThen(
+            mac(removeCalendar({ accountId: 'acc-1', calendarId: DEST, mode: 'delete' })),
+          ),
+          Effect.forkChild,
+        );
+        yield* Effect.repeat(Effect.yieldNow, { times: 5 });
+        const removal = yield* mirrors.remove('mirror-1', true).pipe(Effect.result);
+        yield* Fiber.join(leaving);
+        // The one delete is the calendar's: no copy was deleted, so none may
+        // be taken for gone.
+        expect(deletes(world.google)).toBe(1);
+        expect(removal).toMatchObject({
+          failure: { message: expect.stringContaining('not available on this device') },
+        });
+        expect(yield* mirrors.list).toHaveLength(1);
       }),
     ),
   );
