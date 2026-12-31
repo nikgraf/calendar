@@ -7,6 +7,11 @@ These choices still shape Maytide. For how they work, see the
 
 ## Product and distribution
 
+- **VAT included in both price estimates** (2026-12-31, #626).
+  Show about €40 for Mac and €20 for iPhone, including VAT, alongside
+  each download so visitors can see the expected total. Both imprints
+  identify Naisho as operator and media owner and give the Maytide
+  address for direct contact.
 - **Show pricing beside both homepage downloads** (2026-12-30, #623).
   Two steps separate the free beta from the later one-time purchase per
   app. Keeping the estimates visible saves visitors a click and makes the
