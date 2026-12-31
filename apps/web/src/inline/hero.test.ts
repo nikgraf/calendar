@@ -8,7 +8,7 @@ function setup(reduce = false) {
   const root = { dataset: { theme: 'light' } };
   const toggle = Object.assign(new EventTarget(), { querySelector: () => label });
   const replay = new EventTarget();
-  const label = { textContent: '' };
+  const label = { textContent: 'Play' };
   const controls = {
     dataset: {},
     hidden: true,

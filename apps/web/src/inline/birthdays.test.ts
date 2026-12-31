@@ -7,6 +7,7 @@ function setup(reduce = false) {
   const extra = { hidden: false };
   const shared = { hidden: true };
   const button = Object.assign(new EventTarget(), {
+    dataset: { add: 'Add reminder' },
     hidden: true,
     setAttribute: vi.fn(),
     textContent: 'Use defaults',

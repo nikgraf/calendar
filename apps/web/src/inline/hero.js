@@ -6,6 +6,7 @@
   const controls = demo.querySelector('.hero-controls');
   const toggle = controls.querySelector('[data-play]');
   const label = toggle.querySelector('span');
+  const playLabel = label.textContent;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const animations = demo.getAnimations({ subtree: true });
   let paused = reduced.matches;
@@ -93,7 +94,7 @@
       return;
     }
     controls.dataset.paused = String(paused);
-    label.textContent = paused ? 'Play' : 'Pause';
+    label.textContent = paused ? playLabel : 'Pause';
     const src = root.dataset.theme === 'dark' ? video.dataset.dark : video.dataset.light;
     const play = visible && !document.hidden && !paused;
     if (!play || clip?.src !== src) {

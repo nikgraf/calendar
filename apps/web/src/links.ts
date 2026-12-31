@@ -3,8 +3,10 @@ export const releases: { readonly iphone?: string; readonly mac?: string } = {
   mac: 'https://github.com/nikgraf/calendar/releases/tag/beta',
 };
 
-export const links = {
-  download: '/#download',
-  imprint: '/imprint',
-  privacy: '/privacy',
+export type Language = 'de' | 'en';
+
+export const pages = {
+  home: { de: '/de', en: '/' },
+  imprint: { de: '/de/impressum', en: '/imprint' },
+  privacy: { de: '/de/datenschutz', en: '/privacy' },
 } as const;

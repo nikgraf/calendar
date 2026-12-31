@@ -1,0 +1,33 @@
+---
+import { HomePage } from '../components/Home.tsx';
+import betaScript from '../inline/beta.js?raw';
+import birthdayScript from '../inline/birthdays.js?raw';
+import heroScript from '../inline/hero.js?raw';
+import languageScript from '../inline/languages.js?raw';
+import Site from '../layouts/Site.astro';
+
+export function getStaticPaths() {
+  return [{ params: { lang: undefined } }, { params: { lang: 'de' } }];
+}
+
+const lang = Astro.params.lang === 'de' ? 'de' : 'en';
+---
+
+<Site
+  description={
+    lang === 'de'
+      ? 'Beschreibe einen Termin in deinen eigenen Worten und schon steht er im Kalender. Kalender, Aufgaben und Erinnerungen von Google und Apple in einer App für Mac und iPhone. Die KI läuft direkt auf deinem Gerät.'
+      : 'Describe an event the way you’d say it and it’s on your calendar. Google and Apple calendars, tasks and reminders in one app, on Mac and iPhone, with AI that runs on your device.'
+  }
+  title={
+    lang === 'de'
+      ? 'Maytide – ein moderner Kalender mit integrierter KI'
+      : 'Maytide — a modern calendar with AI built in'
+  }
+>
+  <HomePage lang={lang} />
+  <script is:inline set:html={betaScript}></script>
+  <script is:inline set:html={heroScript}></script>
+  <script is:inline set:html={birthdayScript}></script>
+  <script is:inline set:html={languageScript}></script>
+</Site>

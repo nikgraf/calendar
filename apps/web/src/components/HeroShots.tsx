@@ -7,13 +7,19 @@ import dinnerLight from '../screenshots/dinner-light.webp?url';
 import iphoneDark from '../screenshots/iphone-dark.webp?url';
 import iphoneLight from '../screenshots/iphone-light.webp?url';
 import { ThemePicture } from './ThemePicture.tsx';
+import type { Language } from '../links.ts';
 
 /** The stills are the opening frame, including when playback is unavailable. */
-export function HeroShots() {
+export function HeroShots({ lang }: { lang: Language }) {
+  const de = lang === 'de';
   return (
     <div className="hero-demo">
       <div
-        aria-label="Maytide on iPhone turns “Dinner with Jamie Friday at 7 at Neni” into an event. After you save it, dinner appears on both calendars."
+        aria-label={
+          de
+            ? 'Maytide erstellt auf dem iPhone einen Termin fürs Abendessen mit Jamie am Freitag um 19 Uhr im Neni. Nach dem Speichern erscheint der Termin in beiden Kalendern.'
+            : 'Maytide on iPhone turns “Dinner with Jamie Friday at 7 at Neni” into an event. After you save it, dinner appears on both calendars.'
+        }
         className="hero-shots"
         role="img"
       >
@@ -51,7 +57,12 @@ export function HeroShots() {
         </div>
       </div>
       <div className="hero-controls" hidden>
-        <button aria-label="Replay animation" data-replay="" title="Replay" type="button">
+        <button
+          aria-label={de ? 'Animation wiederholen' : 'Replay animation'}
+          data-replay=""
+          title={de ? 'Wiederholen' : 'Replay'}
+          type="button"
+        >
           <svg
             aria-hidden="true"
             fill="none"
@@ -71,7 +82,7 @@ export function HeroShots() {
             <path d="M4 3h6v18H4zM14 3h6v18h-6z" data-pause-icon="" />
             <path d="M5 3l15 9-15 9z" data-play-icon="" />
           </svg>
-          <span>Play</span>
+          <span>{de ? 'Abspielen' : 'Play'}</span>
         </button>
       </div>
     </div>

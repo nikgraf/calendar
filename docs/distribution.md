@@ -277,6 +277,14 @@ date.
 for `/privacy`, [links.ts](../apps/web/src/links.ts) for downloads and the
 [brand sources](../brand/README.md) for shared styles.
 
+English stays at `/` and German starts at `/de`. The header links to the
+matching page using [the route pairs](../apps/web/src/links.ts). Keep
+[the German policy](../apps/web/src/pages/de/datenschutz.md) in sync with
+`PRIVACY.md`. Both homepages share the same components. Edit
+[homeCopy.ts](../apps/web/src/homeCopy.ts) for the main copy and the
+components for their labels. The Assistant directory uses the English
+language name as its key in both languages so searches and examples agree.
+
 The Mac beta buttons link to the rolling GitHub release. On a regular click,
 [beta.js](../apps/web/src/inline/beta.js) checks GitHub for the newest uploaded
 Apple silicon beta ZIP and starts the download. With JavaScript off or if the
@@ -344,7 +352,9 @@ could keep a 404 for a year.
 
 Create `apps/web/src/pages/help/<slug>.md` for the route `/help/<slug>`.
 Set `layout` to `../../layouts/Article.astro` in the frontmatter and add
-`title` and `description`. Include the visible heading in the body.
+`title` and `description`. Include the visible heading in the body. Put the
+German page under `apps/web/src/pages/de/`, adjust the layout path and
+add the route pair to `pages` in `links.ts`.
 
 ### Screenshots on the page
 

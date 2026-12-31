@@ -1,0 +1,15 @@
+---
+import Article from '../../layouts/Article.astro';
+
+const frontmatter = {
+  description: 'Diese Seite existiert nicht.',
+  title: 'Seite nicht gefunden',
+};
+---
+
+<Article {frontmatter}>
+  <h1>Seite nicht gefunden</h1>
+  <p>
+    Diese Seite existiert nicht oder wurde verschoben. <a href="/de">Zur Startseite</a>.
+  </p>
+</Article>
