@@ -118,7 +118,7 @@ describe('built website', () => {
     expect(deHome).toContain('data-add="Erinnerung hinzufügen"');
     expect(deHome).toContain('href="/de#download">Infos zum iPhone</a>');
     expect(deHome.match(/In der Beta kostenlos/g)).toHaveLength(2);
-    expect(deHome.match(/35\s€ für den Mac und 15\s€ fürs iPhone/g)).toHaveLength(2);
+    expect(deHome.match(/40\s€ für den Mac und 20\s€ fürs iPhone, inkl\. MwSt\./g)).toHaveLength(2);
     expect(deHome).toContain(
       'href="https://github.com/nikgraf/calendar/releases/tag/beta">Mac-Beta laden</a>',
     );
@@ -362,7 +362,7 @@ describe('built website', () => {
       expect(beta).toContain('Free during beta');
       expect(beta).toContain('Download Mac beta');
       expect(launch).toContain('Pay once per app after beta');
-      expect(launch).toContain('About €35 for Mac and €15 for iPhone.');
+      expect(launch).toContain('About €40 for Mac and €20 for iPhone, including VAT.');
     }
   });
 
@@ -424,17 +424,27 @@ describe('built website', () => {
     }
   });
 
-  it('gives the company address and registration on the imprint page', () => {
+  it('identifies the operator and gives the same contact and trade details in both imprints', () => {
     expect(imprint).toContain('<title>Imprint — Maytide</title>');
     expect(imprint).toContain('<link rel="canonical" href="https://maytide.app/imprint">');
-    const article = imprint.slice(imprint.indexOf('<article'), imprint.indexOf('</article>'));
-    for (const detail of [
-      'Zollergasse 2/18',
-      'ATU77917747',
-      'FN 575621 b',
-      'Firmenbuchgericht: Handelsgericht Wien',
-    ]) {
-      expect(article).toContain(detail);
+    expect(imprint).toContain('media owner');
+    expect(deImprint).toContain('Medieninhaberin');
+    for (const html of [imprint, deImprint]) {
+      const article = html.slice(html.indexOf('<article'), html.indexOf('</article>'));
+      for (const detail of [
+        'Naisho GmbH',
+        'Zollergasse 2/18',
+        'ATU77917747',
+        'FN 575621 b',
+        'Handelsgericht Wien',
+        'href="mailto:maytide@naisho.org"',
+        'href="https://www.naisho.org/"',
+        'Wirtschaftskammer Wien',
+        'Magistratisches Bezirksamt',
+        'Gesetzesnummer=10007517',
+      ]) {
+        expect(article).toContain(detail);
+      }
     }
   });
 
