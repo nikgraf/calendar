@@ -393,7 +393,7 @@ describe('repos', () => {
         timedEvent({ id: 'fresh', syncedAt: 20 }),
         timedEvent({ id: 'pending-local', syncedAt: 5, syncStatus: 'pending' }),
       ]);
-      yield* events.deleteStale('acc-1', 'cal-1', 15);
+      yield* events.deleteStale('acc-1', 'cal-1', 15, 1000);
       const window = yield* events.getWindow(0, plainDateToUtcMs('2030-01-01'));
       expect(window.singles.map((event) => event.id).sort()).toEqual(['fresh', 'pending-local']);
     }).pipe(Effect.provide(freshDbLayer())),
@@ -568,8 +568,8 @@ describe('repos', () => {
       ]);
 
       yield* events.upsertMany([timedEvent({ syncedAt: 20 })]);
-      expect(yield* noticed(events.deleteStale('acc-1', 'cal-1', 10))).toBe(0);
-      expect(yield* noticed(events.deleteStale('acc-1', 'cal-1', 30))).toBeGreaterThan(0);
+      expect(yield* noticed(events.deleteStale('acc-1', 'cal-1', 10, 1000))).toBe(0);
+      expect(yield* noticed(events.deleteStale('acc-1', 'cal-1', 30, 1000))).toBeGreaterThan(0);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 });

@@ -718,9 +718,20 @@ export const withEventChanges = (
     delete event[key];
   }
   const guests = guestsOf(event);
+  // An edited guest list says who is invited, not what they answered: a
+  // guest it keeps has the answer the copy holds, which may be newer than
+  // the one the list was made with. Sent with the old one, the list undid
+  // an answer a guest gave meanwhile (Google replaces the whole list).
+  const theirs =
+    'attendees' in changes.set
+      ? new Map(guestsOf(copy).map((guest) => [guest.email, guest.responseStatus]))
+      : undefined;
   if (guests.length > 0) {
     event['attendees'] = guests.map((guest) => {
-      const answer = guest.email === undefined ? undefined : changes.answers[guest.email];
+      const answer =
+        guest.email === undefined
+          ? undefined
+          : (changes.answers[guest.email] ?? theirs?.get(guest.email));
       return answer === undefined ? guest : { ...guest, responseStatus: answer };
     });
   }

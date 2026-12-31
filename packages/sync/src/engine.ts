@@ -98,6 +98,14 @@ import { makeTrigger } from './trigger.ts';
 const REMOVED_CALENDAR_MS = 15 * 60_000;
 /** updatedMin has no tombstone guarantees forever — reconcile fully daily. */
 const TASKS_FULL_PASS_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Until when a full pass that began at `passStartedAt` may have stamped the
+ * rows it touched: now, or its own start when the clock went back meanwhile
+ * (see `deleteStale`).
+ */
+const sweepEnd = (passStartedAt: number): Effect.Effect<number> =>
+  Effect.map(Clock.currentTimeMillis, (now) => Math.max(passStartedAt, now));
 /**
  * sync_state scope holding, as its sync_token, the list's own `updated`
  * at the last read of its order.
@@ -627,13 +635,10 @@ const make: Effect.Effect<
       // the pass began: one queued while it pages may follow the page that
       // named its event, and is told nothing by not being seen leaving.
       const listedLeaving = new Set<string>();
-      // Every event a page of this pass named, and the changes that held an
-      // event here when it began: after a full list, one of those the list
-      // no longer names is gone on Google (below).
+      // Every event a page of this pass named: after a full list, one a
+      // queued change holds here that the list does not name is gone on
+      // Google (below).
       const listed = new Set<string>();
-      const heldBefore = (yield* pendingOpRepo.listAll).filter(
-        (op) => op.accountId === account.id && op.calendarId === calendarId && op.beforePayload,
-      );
       const movesBefore = new Set(
         [...(yield* nextMoves(account.id)).values()].map((move) => move.id),
       );
@@ -908,14 +913,20 @@ const make: Effect.Effect<
       if (fullPass) {
         // Rows not touched by this pass no longer exist upstream; local
         // pending edits are preserved.
-        yield* eventRepo.deleteStale(account.id, calendarId, passStartedAt);
+        const sweptUntil = yield* sweepEnd(passStartedAt);
+        yield* eventRepo.deleteStale(account.id, calendarId, passStartedAt, sweptUntil);
         // An event a queued move takes out of here that the full list no
-        // longer names is gone from here too.
+        // longer names is gone from here too. A move queued while the list
+        // paged may follow the page that named its event, so it is told
+        // only when no page did: its rows waited in the other calendar,
+        // where the sweep above passed them by, and a move Google then
+        // refused put them back here for good.
         const absent = [...(yield* nextMoves(account.id)).values()].filter(
           (move) =>
             move.calendarId === calendarId &&
-            movesBefore.has(move.id) &&
-            !listedLeaving.has(move.eventId),
+            (movesBefore.has(move.id)
+              ? !listedLeaving.has(move.eventId)
+              : !listed.has(move.eventId)),
         );
         yield* pendingOpRepo.markSourceGone(absent.map((move) => move.id));
         // An event a queued change holds that the full list no longer
@@ -925,11 +936,14 @@ const make: Effect.Effect<
         // brings here is listed where it still is, and one whose create
         // is still queued is listed nowhere yet: its copy is what that
         // create sends, which an edit discarded behind it goes back to.
-        const still = new Set((yield* pendingOpRepo.listAll).map((op) => op.id));
+        // The changes queued now, not those of when the pass began: one made
+        // while the list was out kept its copy, and given up, put back an
+        // event this pass's token never reports gone.
+        const queued = yield* pendingOpRepo.listAll;
         // (every queued move, not each event's next: at the end of a chain
         // of moves Google has the event in the first calendar still).
         const arriving = new Set(
-          (yield* pendingOpRepo.listAll)
+          queued
             .filter(
               (op) =>
                 op.accountId === account.id &&
@@ -940,10 +954,12 @@ const make: Effect.Effect<
         );
         yield* pendingOpRepo.forgetDeleted(account.id, calendarId, [
           ...new Set(
-            heldBefore
+            queued
               .filter(
                 (op) =>
-                  still.has(op.id) &&
+                  op.accountId === account.id &&
+                  op.calendarId === calendarId &&
+                  op.beforePayload &&
                   !listed.has(op.eventId) &&
                   !arriving.has(op.beforePayload?.recurringEventId ?? op.eventId),
               )
@@ -1060,8 +1076,15 @@ const make: Effect.Effect<
       const passStartedAt = yield* Clock.currentTimeMillis;
       // The RFC 3339 updatedMin watermark lives in the sync_token column.
       const watermark = state?.syncToken ?? null;
+      // A stamp of ours later than now is of a device clock that has since
+      // been set back. Its watermark lies ahead of Google's `updated`
+      // stamps, so a pull from it names nothing, and the daily pass would
+      // wait for that clock: read everything, and stamp anew.
+      const clockSetBack =
+        Math.max(state?.lastSyncAt ?? 0, state?.lastFullSyncAt ?? 0) > passStartedAt;
       const fullPass =
         watermark === null ||
+        clockSetBack ||
         (state?.lastFullSyncAt ?? 0) < passStartedAt - TASKS_FULL_PASS_INTERVAL_MS;
 
       // Tasks a queued move takes out of this list: Google lists them here
@@ -1176,7 +1199,8 @@ const make: Effect.Effect<
       if (fullPass) {
         // Rows not touched by this pass no longer exist upstream; pending
         // local completions were just re-upserted, so nothing is lost.
-        yield* taskRepo.deleteStale(account.id, taskListId, passStartedAt);
+        const sweptUntil = yield* sweepEnd(passStartedAt);
+        yield* taskRepo.deleteStale(account.id, taskListId, passStartedAt, sweptUntil);
       }
 
       yield* syncStateRepo.set(

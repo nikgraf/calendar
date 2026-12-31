@@ -52,7 +52,7 @@ series drops its last day, so `kindSwitchedRecurrence` rewrites it. See the
 ### Guests and reminders
 
 - For organizer edits, `attendees` replaces the list. Omit it unless the list changed. `[]` clears it. Preserve rooms, responses and organizer/self flags for retained addresses. The API does not automatically add the organizer as an attendee.
-- For an RSVP, send only attendees. Google matches by email and ignores changes to other people's responses. Do not RSVP as the organizer.
+- For an RSVP, send only attendees. Google matches by email and ignores changes to other people's responses. For the organizer the same request replaces the list, so an organizer's answer goes only over the guests Google has now, with `If-Match`.
 - Use `sendUpdates=all` if there are guests or the list changed, including removal of the last guest. Rooms alone do not count. Only live tests suppress mail.
 - `useDefault: true` means use calendar defaults. `false` with no overrides means none. A reminder patch replaces the whole object. Preserve email reminders even though only `popup` fires locally. Google accepts up to five overrides, 0–40,320 minutes before the start. For all-day events count from midnight in the calendar's zone.
 

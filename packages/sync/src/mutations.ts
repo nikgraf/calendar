@@ -1,6 +1,7 @@
 import {
   AppleCalendarClient,
   AppleCalendarRequestError,
+  isNotFound,
   mapAppleEvent,
   type AppleCalendarClientShape,
 } from '@calendar/apple-calendar';
@@ -911,8 +912,10 @@ const make: Effect.Effect<
    * Google source's deletes are queued in the same transaction and held
    * until the copy lands (applyOp copyGate); an Apple source is deleted
    * from EventKit once the copy is queued and kept on it as it was, to be
-   * made again (applyOp releaseCopySource) — unless that delete failed,
-   * and the source is still there. A Google source that is itself a copy
+   * made again (applyOp releaseCopySource) — unless it is still there: a
+   * reminder whose delete failed is let go at once, an event is looked for
+   * when its copy is given up (`restoreSource`), since a delete that failed
+   * may have landed all the same. A Google source that is itself a copy
    * not yet sent hands what it came from on to the new copy.
    */
   const crossStore = <A, E1, E2, R1, R2>(
@@ -982,8 +985,14 @@ const make: Effect.Effect<
               return { copy, created };
             }),
           );
+          // A reminder whose delete failed is still there, and no longer
+          // held. An Apple event stays held: its delete may have landed with
+          // the answer lost (the helper timed out or exited), and one that is
+          // still there is not made again (`restoreSource`).
           yield* Effect.tapError(remove, () =>
-            copy ? Effect.ignore(pendingOpRepo.setCopySource([copy.id], undefined)) : Effect.void,
+            copy && from.kept?.kind !== 'appleEvent'
+              ? Effect.ignore(pendingOpRepo.setCopySource([copy.id], undefined))
+              : Effect.void,
           );
           return created;
         }),
@@ -1599,22 +1608,30 @@ const make: Effect.Effect<
         });
       }
       // The stored copy is only a preview: Google may have moved on while
-      // the op was parked, so fetch what it has now.
-      const item = yield* client
-        .getEvent({ accountId: op.accountId, calendarId: op.calendarId, eventId: op.eventId })
-        .pipe(
-          Effect.map((event): GcalEvent | undefined => event),
-          Effect.catchTag('NotFoundError', () => Effect.undefined),
-        );
-      const now = yield* Clock.currentTimeMillis;
-      yield* sql.withTransaction(
+      // the op was parked, so fetch what it has now. Under the drain's
+      // gate, which a pull holds too: a page landing between the read and
+      // its write could bring a newer version, or the event's deletion,
+      // which this answer would then replace for good, the pull's token
+      // being past it.
+      yield* gate.withPermits(1)(
         Effect.gen(function* () {
-          // The user may have edited (re-queued) or resolved it meanwhile.
-          const current = yield* pendingOpRepo.getById(opId);
-          if (current?.conflictAt !== undefined) {
-            yield* takeTheirs(current, item, now);
-            yield* dropUndrawn(current);
-          }
+          const item = yield* client
+            .getEvent({ accountId: op.accountId, calendarId: op.calendarId, eventId: op.eventId })
+            .pipe(
+              Effect.map((event): GcalEvent | undefined => event),
+              Effect.catchTag('NotFoundError', () => Effect.undefined),
+            );
+          const now = yield* Clock.currentTimeMillis;
+          yield* sql.withTransaction(
+            Effect.gen(function* () {
+              // The user may have edited (re-queued) or resolved it meanwhile.
+              const current = yield* pendingOpRepo.getById(opId);
+              if (current?.conflictAt !== undefined) {
+                yield* takeTheirs(current, item, now);
+                yield* dropUndrawn(current);
+              }
+            }),
+          );
         }),
       );
       yield* wake(op);
@@ -3199,18 +3216,36 @@ const make: Effect.Effect<
     };
     if (source.kind === 'appleEvent') {
       const { event, url } = source;
-      return apple
-        .createEvent(
-          copyDraft(
-            { defaultReminders: undefined, master: event, modifiedOccurrences: 0, url },
-            { accountId: event.accountId, calendarId: event.calendarId },
-            'apple',
-          ),
-        )
-        .pipe(
-          Effect.asVoid,
-          Effect.catchCause((cause) => Effect.fail(notRestored(cause))),
-        );
+      const slot = event.originalStartUtc;
+      const seriesId = event.recurringEventId;
+      // Still there (its delete never ran, or failed): nothing to make
+      // again. Asked by the identifier it had; EventKit not answering
+      // keeps the copy queued, like a create it refuses.
+      const stillThere =
+        slot !== undefined && seriesId !== undefined
+          ? Effect.map(
+              findAppleOccurrence(appleClient, { id: seriesId, originalStartUtc: slot }),
+              (found) => found !== undefined,
+            )
+          : Effect.as(appleClient.series({ id: event.id }), true).pipe(
+              Effect.catchIf(isNotFound, () => Effect.succeed(false)),
+            );
+      return stillThere.pipe(
+        Effect.flatMap((there) =>
+          there
+            ? Effect.void
+            : Effect.asVoid(
+                apple.createEvent(
+                  copyDraft(
+                    { defaultReminders: undefined, master: event, modifiedOccurrences: 0, url },
+                    { accountId: event.accountId, calendarId: event.calendarId },
+                    'apple',
+                  ),
+                ),
+              ),
+        ),
+        Effect.catchCause((cause) => Effect.fail(notRestored(cause))),
+      );
     }
     const { task } = source;
     return reminders
@@ -3349,7 +3384,7 @@ const make: Effect.Effect<
           const made: Array<TaskRecord> = [];
           const takeBack = Effect.suspend(() =>
             Effect.forEach(
-              provider === 'apple' ? made : [],
+              made,
               (task) =>
                 Effect.ignore(
                   reminders.deleteTask({
@@ -3384,7 +3419,7 @@ const make: Effect.Effect<
               yield* completedLike(provider, copy, subtask);
             }
             return created;
-          }).pipe(Effect.tapError(() => takeBack));
+          }).pipe(Effect.tapError(() => (provider === 'apple' ? takeBack : Effect.void)));
         });
       // The delete takes the subtasks first, as Google would with their parent.
       return yield* crossStore(

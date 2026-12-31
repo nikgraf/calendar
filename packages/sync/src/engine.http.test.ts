@@ -28,7 +28,7 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer, Scheduler } from 'effect';
+import { Effect, Fiber, Layer, Scheduler } from 'effect';
 import { HttpClient, HttpClientRequest } from 'effect/http';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
@@ -47,7 +47,24 @@ import { FakeGoogle } from './testing/fakeGoogle.ts';
 const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
 
-const engineLayer = (google: FakeGoogle) =>
+/** What runs once Google answered a read of one event, before the caller has the answer. */
+interface Held {
+  afterGet: Effect.Effect<void>;
+}
+
+const heldReads = (held: Held) =>
+  Layer.effect(GoogleCalendarClient)(
+    Effect.gen(function* () {
+      const client = yield* GoogleCalendarClient;
+      return {
+        ...client,
+        getEvent: (params: Parameters<typeof client.getEvent>[0]) =>
+          Effect.tap(client.getEvent(params), () => Effect.suspend(() => held.afterGet)),
+      };
+    }),
+  );
+
+const engineLayer = (google: FakeGoogle, held: Held = { afterGet: Effect.void }) =>
   SyncEngine.layer.pipe(
     Layer.provideMerge(EventMutations.layer),
     Layer.provideMerge(appleCalendarServicesLayer(unavailableAppleCalendarClient('test'))),
@@ -56,6 +73,7 @@ const engineLayer = (google: FakeGoogle) =>
     Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
     Layer.provideMerge(reactivityLayer),
     Layer.provideMerge(Layer.succeed(RemindersClient, unavailableRemindersClient('test'))),
+    Layer.provideMerge(heldReads(held)),
     Layer.provideMerge(GoogleCalendarClient.layer),
     Layer.provideMerge(GoogleTasksClient.layer),
     Layer.provideMerge(GooglePeopleClient.layer),
@@ -1445,5 +1463,131 @@ describe('the fake Google: repeating events', () => {
         'events.instances of series, a deleted event or no series',
       ]);
     }).pipe(Effect.provide(google.httpLayer));
+  });
+});
+
+describe('a device clock that ran ahead, then was set right', () => {
+  // Google's stamps and tokens are Google's; the rows' `synced_at`, the
+  // task watermark and the daily full pass are the device clock's.
+  const AHEAD_MS = 3 * DAY_MS;
+  /** The first pass runs with the clock ahead; then the clock is right, ten minutes on. */
+  const syncedAhead = (google: FakeGoogle) =>
+    Effect.gen(function* () {
+      yield* seedAccount(true);
+      yield* TestClock.setTime(google.now + AHEAD_MS);
+      yield* (yield* SyncEngine).syncAll;
+      google.now += 10 * 60_000;
+      yield* TestClock.setTime(google.now);
+    });
+  const taskTitles = Effect.gen(function* () {
+    const rows = yield* (yield* TaskRepo).getWindow('2026-08-01', '2026-09-30');
+    return rows.map((row) => `${row.id}:${row.title}`).sort();
+  });
+
+  it.effect('a task changed elsewhere since still arrives', () => {
+    // The watermark the ahead clock left lies in the future: asked for
+    // changes since then, Google names none, and the daily full pass is
+    // not due before that stamp plus a day.
+    const google = newFake();
+    google.putTask('list-1', { due: '2026-08-30T00:00:00.000Z', id: 't1', title: 'Pay rent' });
+    return Effect.gen(function* () {
+      yield* syncedAhead(google);
+      google.putTask('list-1', { due: '2026-08-30T00:00:00.000Z', id: 't1', title: 'Rent paid' });
+      google.putTask('list-1', { due: '2026-08-31T00:00:00.000Z', id: 't2', title: 'Call mum' });
+      yield* (yield* SyncEngine).syncAll;
+      expect(yield* taskTitles).toEqual(['t1:Rent paid', 't2:Call mum']);
+    }).pipe(noYield, Effect.provide(engineLayer(google)));
+  });
+
+  it.effect('a task deleted elsewhere since goes', () => {
+    const google = newFake();
+    google.putTask('list-1', { due: '2026-08-30T00:00:00.000Z', id: 't1', title: 'Pay rent' });
+    google.putTask('list-1', { due: '2026-08-31T00:00:00.000Z', id: 't2', title: 'Call mum' });
+    return Effect.gen(function* () {
+      yield* syncedAhead(google);
+      google.deleteTaskServerSide('list-1', 't2');
+      yield* (yield* SyncEngine).syncAll;
+      expect(yield* taskTitles).toEqual(['t1:Pay rent']);
+    }).pipe(noYield, Effect.provide(engineLayer(google)));
+  });
+
+  it.effect('a full list after an expired token drops an event deleted elsewhere', () => {
+    // Its row is stamped later than the full pass starts, and the sweep
+    // took only rows stamped before it.
+    const google = newFake();
+    google.putEvent('cal-1', timed('a', 9));
+    google.putEvent('cal-1', timed('b', 11));
+    return Effect.gen(function* () {
+      yield* syncedAhead(google);
+      google.cancelEvent('cal-1', 'b');
+      google.expireSyncTokens('cal-1');
+      yield* (yield* SyncEngine).syncAll;
+      expect(yield* eventTitles).toEqual(['a:Event a']);
+    }).pipe(noYield, Effect.provide(engineLayer(google)));
+  });
+});
+
+/**
+ * A pull that starts once Google answered take-theirs' read and before
+ * the answer is written. It gets as far as it can on its own.
+ */
+const pullAfterTheRead = (held: Held, change: Effect.Effect<void>) =>
+  Effect.gen(function* () {
+    const engine = yield* SyncEngine;
+    const pull: { fiber: Fiber.Fiber<void> | undefined } = { fiber: undefined };
+    held.afterGet = Effect.gen(function* () {
+      held.afterGet = Effect.void;
+      yield* change;
+      yield* TestClock.adjust('1 minute');
+      pull.fiber = yield* Effect.forkChild(engine.syncAll);
+      yield* Effect.repeat(Effect.yieldNow, { times: 200 });
+    });
+    return pull;
+  });
+
+describe('take theirs while a pull runs', () => {
+  it.effect('a change the pull brought is not replaced by the older answer', () => {
+    const google = newFake();
+    google.putEvent('cal-1', timed('a', 9));
+    const held: Held = { afterGet: Effect.void };
+    return Effect.gen(function* () {
+      const { engine, mutations, opId } = yield* parkedEdit(google);
+      const pull = yield* pullAfterTheRead(
+        held,
+        Effect.sync(() => google.putEvent('cal-1', timed('a', 9, 'Server 3'))),
+      );
+      yield* mutations.resolveConflict({ choice: 'theirs', opId });
+      if (pull.fiber) {
+        yield* Fiber.join(pull.fiber);
+      }
+      expect(yield* eventTitles).toEqual(['a:Server 3']);
+      expect(yield* (yield* PendingOpRepo).listAll).toHaveLength(0);
+      // The token is past the change: no later pass brings it again.
+      yield* TestClock.adjust('1 minute');
+      yield* engine.syncAll;
+      expect(yield* eventTitles).toEqual(['a:Server 3']);
+    }).pipe(noYield, Effect.provide(engineLayer(google, held)));
+  });
+
+  it.effect('an event the pull took away stays gone', () => {
+    const google = newFake();
+    google.putEvent('cal-1', timed('a', 9));
+    const held: Held = { afterGet: Effect.void };
+    return Effect.gen(function* () {
+      const { engine, mutations, opId } = yield* parkedEdit(google);
+      const pull = yield* pullAfterTheRead(
+        held,
+        Effect.sync(() => google.cancelEvent('cal-1', 'a')),
+      );
+      yield* mutations.resolveConflict({ choice: 'theirs', opId });
+      if (pull.fiber) {
+        yield* Fiber.join(pull.fiber);
+      }
+      expect(yield* eventTitles).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toHaveLength(0);
+      yield* TestClock.adjust('1 minute');
+      yield* engine.syncAll;
+      expect(yield* eventTitles).toEqual([]);
+    }).pipe(noYield, Effect.provide(engineLayer(google, held)));
   });
 });

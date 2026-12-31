@@ -1425,7 +1425,7 @@ const checkIntents = (world: World, views: Views) => {
 
 // ---- the steps ----
 
-type Services = EventMutations | PendingOpRepo | SqlClient | SyncEngine;
+type Services = EventMutations | EventRepo | PendingOpRepo | SqlClient | SyncEngine;
 
 interface Action {
   readonly label: string;
@@ -2637,10 +2637,7 @@ const writesDown = (google: FakeGoogle) => {
 };
 
 /** The fake with the account signed in and a first pass done, for a scripted run. */
-const scripted = <A, E>(
-  google: FakeGoogle,
-  body: Effect.Effect<A, E, EventMutations | PendingOpRepo | SqlClient | SyncEngine>,
-) =>
+const scripted = <A, E>(google: FakeGoogle, body: Effect.Effect<A, E, Services>) =>
   Effect.gen(function* () {
     yield* TestClock.setTime(START);
     yield* (yield* AccountRepo).upsert(
@@ -7980,4 +7977,350 @@ describe('pending-op queue: the app stops between Google\u2019s answer and the o
       );
     },
   );
+});
+
+/** The guests Google has on "party", with their answers. */
+const guests = (google: FakeGoogle) =>
+  (google.eventOf('cal-1', 'party')?.attendees ?? [])
+    .map((guest) => `${guest.email} ${guest.responseStatus}`)
+    .toSorted();
+
+type Hold = Parameters<typeof holdingPatch>[0];
+
+/** The calendar client with its next event PATCH held: `reached` once it is out, sent on after `release`. */
+const holdingPatch = (hold: {
+  armed: boolean;
+  readonly reached: Deferred.Deferred<void>;
+  readonly release: Deferred.Deferred<void>;
+}) =>
+  Layer.effect(GoogleCalendarClient)(
+    Effect.gen(function* () {
+      const client = yield* GoogleCalendarClient;
+      return {
+        ...client,
+        patchEvent: (params: Parameters<typeof client.patchEvent>[0]) =>
+          Effect.suspend(() => {
+            if (!hold.armed) {
+              return client.patchEvent(params);
+            }
+            hold.armed = false;
+            return Effect.andThen(
+              Effect.andThen(
+                Deferred.succeed(hold.reached, undefined),
+                Deferred.await(hold.release),
+              ),
+              client.patchEvent(params),
+            );
+          }),
+      };
+    }),
+  );
+
+/** An event of this account's with a guest, made in Google's own UI: the organizer is on the list. */
+const hosting = (google: FakeGoogle) =>
+  google.putEvent('cal-1', {
+    ...timed('party', 6, 9, 'Party'),
+    attendees: [
+      { email: EMAIL, organizer: true, responseStatus: 'accepted', self: true },
+      { email: 'bob@example.com', responseStatus: 'needsAction' },
+    ],
+  });
+
+/** `body` on a synced device whose event PATCHes `hold` can keep out. */
+const holding = <A, E>(
+  google: FakeGoogle,
+  body: (
+    hold: Hold,
+  ) => Effect.Effect<A, E, EventMutations | EventRepo | PendingOpRepo | SyncEngine>,
+) =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(START);
+    const hold = {
+      armed: false,
+      reached: yield* Deferred.make<void>(),
+      release: yield* Deferred.make<void>(),
+    };
+    return yield* Effect.gen(function* () {
+      yield* signedIn;
+      yield* (yield* SyncEngine).syncAll;
+      return yield* body(hold);
+    }).pipe(
+      Effect.provide(
+        SyncEngine.layer.pipe(
+          Layer.provideMerge(EventMutations.layer),
+          Layer.provideMerge(appleCalendarServicesLayer(unavailableAppleCalendarClient('test'))),
+          Layer.provideMerge(reposLayer),
+          Layer.provideMerge(Layer.effectDiscard(runMigrations)),
+          Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
+          Layer.provideMerge(reactivityLayer),
+          Layer.provideMerge(Layer.succeed(RemindersClient, unavailableRemindersClient('test'))),
+          Layer.provideMerge(holdingPatch(hold)),
+          Layer.provideMerge(GoogleCalendarClient.layer),
+          Layer.provideMerge(GoogleTasksClient.layer),
+          Layer.provideMerge(GooglePeopleClient.layer),
+          Layer.provideMerge(google.layer),
+        ),
+      ),
+    );
+  }).pipe(noYield);
+
+/** The one queued change tried again, its request held, and given up meanwhile. */
+const givenUpWhileOut = (hold: Hold) =>
+  Effect.gen(function* () {
+    const mutations = yield* EventMutations;
+    const ops = yield* PendingOpRepo;
+    const [change] = yield* ops.listAll;
+    expect(change?.attempts).toBe(1);
+    hold.armed = true;
+    const draining = yield* Effect.forkChild(
+      Effect.andThen(mutations.retryPendingOps, mutations.processPendingOps),
+    );
+    yield* Deferred.await(hold.reached);
+    const discarding = yield* Effect.forkChild(mutations.discardPendingOp(change!.id));
+    yield* Effect.yieldNow;
+    expect((yield* ops.listAll).map((op) => op.discarded)).toEqual([true]);
+    return { discarding, draining };
+  });
+
+describe('pending-op queue: guests another device changed meanwhile', () => {
+  it.effect("the organizer's answer keeps a guest added and an answer given since", () => {
+    // Another device invited Carol and Bob accepted; this device had not
+    // pulled yet when its user, the organizer, answered "maybe". The answer
+    // met a 412 and went again unchecked with the guests this device last
+    // saw: Google replaces an organizer's list with what a PATCH names, so
+    // Carol was uninvited and Bob's answer was undone.
+    const google = newFake();
+    hosting(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        google.patchEventServerSide('cal-1', 'party', {
+          attendees: [
+            { email: EMAIL, organizer: true, responseStatus: 'accepted', self: true },
+            { email: 'bob@example.com', responseStatus: 'accepted' },
+            { email: 'carol@example.com', responseStatus: 'needsAction' },
+          ],
+        });
+        yield* mutations.respondToEvent({
+          accountId: ACCOUNT_ID,
+          calendarId: 'cal-1',
+          eventId: 'party',
+          response: 'tentative',
+        });
+        yield* drainAll(mutations);
+        expect(guests(google)).toEqual([
+          'bob@example.com accepted',
+          'carol@example.com needsAction',
+          `${EMAIL} tentative`,
+        ]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+        expect(yield* selfResponse('party')).toBe('tentative');
+      }),
+    );
+  });
+
+  it.effect("the organizer's answer does not invite a guest again who was removed since", () => {
+    const google = newFake();
+    hosting(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        google.patchEventServerSide('cal-1', 'party', {
+          attendees: [{ email: EMAIL, organizer: true, responseStatus: 'accepted', self: true }],
+        });
+        yield* mutations.respondToEvent({
+          accountId: ACCOUNT_ID,
+          calendarId: 'cal-1',
+          eventId: 'party',
+          response: 'declined',
+        });
+        yield* drainAll(mutations);
+        expect(guests(google)).toEqual([`${EMAIL} declined`]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+      }),
+    );
+  });
+
+  it.effect("the organizer's answer does not fill a guest list emptied since", () => {
+    const google = newFake();
+    hosting(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        google.patchEventServerSide('cal-1', 'party', { attendees: [] });
+        yield* mutations.respondToEvent({
+          accountId: ACCOUNT_ID,
+          calendarId: 'cal-1',
+          eventId: 'party',
+          response: 'tentative',
+        });
+        yield* drainAll(mutations);
+        expect(guests(google)).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+        const row = yield* (yield* EventRepo).getById(ACCOUNT_ID, 'cal-1', 'party');
+        expect([row?.attendees ?? [], row?.syncStatus]).toEqual([[], 'synced']);
+      }),
+    );
+  });
+
+  it.effect('a guest list the user kept leaves the answer a guest gave meanwhile', () => {
+    // The user invited Carol while offline and Bob accepted meanwhile: the
+    // edit parks, the banner compares who is invited, and the user keeps
+    // theirs. The list went out with the answers it was made with, and
+    // Bob's "yes" was back to no answer on Google.
+    const google = newFake();
+    hosting(google);
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        const ops = yield* PendingOpRepo;
+        network.down = true;
+        yield* mutations.updateEvent({
+          accountId: ACCOUNT_ID,
+          calendarId: 'cal-1',
+          changes: {
+            attendees: [
+              Attendee.make({
+                email: EMAIL,
+                isOrganizer: true,
+                isSelf: true,
+                responseStatus: 'accepted',
+              }),
+              Attendee.make({ email: 'bob@example.com', responseStatus: 'needsAction' }),
+              Attendee.make({ email: 'carol@example.com', responseStatus: 'needsAction' }),
+            ],
+          },
+          eventId: 'party',
+        });
+        google.patchEventServerSide('cal-1', 'party', {
+          attendees: [
+            { email: EMAIL, organizer: true, responseStatus: 'accepted', self: true },
+            { email: 'bob@example.com', responseStatus: 'accepted' },
+          ],
+        });
+        network.down = false;
+        yield* drainAll(mutations);
+        const [parked] = yield* ops.listAll;
+        expect(parked?.conflictAt).toBeDefined();
+        yield* mutations.resolveConflict({ choice: 'mine', opId: parked!.id });
+        yield* drainAll(mutations);
+        expect(guests(google)).toEqual([
+          'bob@example.com accepted',
+          'carol@example.com needsAction',
+          `${EMAIL} accepted`,
+        ]);
+        expect(yield* ops.listAll).toEqual([]);
+      }),
+    );
+  });
+});
+
+describe('pending-op queue: a change given up while its request is out', () => {
+  for (const theirs of [
+    { changes: { summary: 'Standup (theirs)' }, what: 'the same field' },
+    { changes: { description: 'Their notes' }, what: 'another field' },
+  ]) {
+    it.effect(`is not sent again when Google has moved on in ${theirs.what}`, () => {
+      // The rename failed once (offline). Another device changed the event.
+      // While the retry was out the user gave the rename up: marked given
+      // up, its discard waited for the drain. The retry met a 412, the
+      // change was laid over Google's version — nothing is asked of a
+      // change given up — and sent again at once on Google's etag: the
+      // rename the user had just discarded landed, over the other
+      // device's title.
+      const google = newFake();
+      const network = writesDown(google);
+      return holding(google, (hold) =>
+        Effect.gen(function* () {
+          const mutations = yield* EventMutations;
+          network.down = true;
+          yield* editE1(mutations, { title: 'Standup (mine)' });
+          yield* mutations.processPendingOps;
+          google.patchEventServerSide('cal-1', 'e1', theirs.changes);
+          network.down = false;
+          const sentBefore = writes(google).length;
+          const { discarding, draining } = yield* givenUpWhileOut(hold);
+          yield* Deferred.succeed(hold.release, undefined);
+          yield* Fiber.join(draining);
+          yield* Fiber.join(discarding);
+          yield* drainAll(mutations);
+          // The retry that was out, and nothing after it.
+          expect(writes(google).slice(sentBefore)).toEqual(['PATCH calendars/cal-1/events/e1']);
+          expect(google.eventOf('cal-1', 'e1')?.summary).toBe(theirs.changes.summary ?? 'Standup');
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+          const row = yield* (yield* EventRepo).getById(ACCOUNT_ID, 'cal-1', 'e1');
+          expect([row?.title, row?.description ?? null, row?.syncStatus]).toEqual([
+            theirs.changes.summary ?? 'Standup',
+            theirs.changes.description ?? null,
+            'synced',
+          ]);
+        }),
+      );
+    });
+  }
+
+  it.effect('its discard does not wait out a backoff when the app stops before it is done', () => {
+    // As above, and the app stops once the request was answered: only the
+    // mark is left. The failed try had put the change half an hour off, and
+    // its discard, which the next drain finishes, with it.
+    const google = newFake();
+    const network = writesDown(google);
+    return holding(google, (hold) =>
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        const ops = yield* PendingOpRepo;
+        network.down = true;
+        yield* editE1(mutations, { title: 'Standup (mine)' });
+        yield* mutations.processPendingOps;
+        google.patchEventServerSide('cal-1', 'e1', { summary: 'Standup (theirs)' });
+        network.down = false;
+        const { discarding, draining } = yield* givenUpWhileOut(hold);
+        yield* Fiber.interrupt(discarding);
+        yield* Deferred.succeed(hold.release, undefined);
+        yield* Fiber.join(draining);
+        expect((yield* ops.listAll).map((op) => op.discarded)).toEqual([true]);
+        yield* mutations.processPendingOps;
+        expect(yield* ops.listAll).toEqual([]);
+        const row = yield* (yield* EventRepo).getById(ACCOUNT_ID, 'cal-1', 'e1');
+        expect([row?.title, row?.syncStatus]).toEqual(['Standup (theirs)', 'synced']);
+      }),
+    );
+  });
+
+  it.effect('an answer given up is not sent again either', () => {
+    const google = newFake();
+    hosting(google);
+    const network = writesDown(google);
+    return holding(google, (hold) =>
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* mutations.respondToEvent({
+          accountId: ACCOUNT_ID,
+          calendarId: 'cal-1',
+          eventId: 'party',
+          response: 'declined',
+        });
+        yield* mutations.processPendingOps;
+        google.patchEventServerSide('cal-1', 'party', { summary: 'Big party' });
+        network.down = false;
+        const sentBefore = writes(google).length;
+        const { discarding, draining } = yield* givenUpWhileOut(hold);
+        yield* Deferred.succeed(hold.release, undefined);
+        yield* Fiber.join(draining);
+        yield* Fiber.join(discarding);
+        yield* drainAll(mutations);
+        expect(writes(google).slice(sentBefore)).toEqual(['PATCH calendars/cal-1/events/party']);
+        expect(google.eventOf('cal-1', 'party')?.attendees?.[0]?.responseStatus).toBe('accepted');
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+        const row = yield* (yield* EventRepo).getById(ACCOUNT_ID, 'cal-1', 'party');
+        expect([row?.title, row?.syncStatus]).toEqual(['Big party', 'synced']);
+      }),
+    );
+  });
 });

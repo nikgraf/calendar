@@ -178,7 +178,7 @@ const TASK_KINDS: ReadonlySet<PendingOp['kind']> = new Set([
 
 /**
  * Only these can meet a 412 and park. An RSVP sends If-Match too, but
- * answers its own 412 by sending again without it.
+ * answers its own 412 by going again over Google's version (`answerAgain`).
  */
 const PARKABLE_KINDS: ReadonlySet<PendingOp['kind']> = new Set(['delete', 'update']);
 
@@ -246,6 +246,21 @@ const updateBody = (op: PendingOp, record: EventRecord) => ({
   // model (optional, comment, additionalGuests).
   ...(op.attendeesChanged ? { attendees: toGcalAttendees(record) } : {}),
 });
+
+/**
+ * What an RSVP sends: Google's guests with the answers over them, not the
+ * row's: the row may show a guest-list edit that is still queued — parked,
+ * even — and an answer is no place to send that. Google replaces the whole
+ * list with what a PATCH names.
+ */
+const answeredGuests = (op: PendingOp) =>
+  (
+    (op.beforePayload?.attendees
+      ? withAnswers(op.beforePayload, op, op.beforePayload).attendees
+      : undefined) ??
+    op.payload?.attendees ??
+    []
+  ).map((attendee) => ({ email: attendee.email, responseStatus: attendee.responseStatus }));
 
 /** The text fields a series edit carries onto its exceptions. */
 const CARRIED_FIELDS = ['description', 'location', 'title'] as const;
@@ -2541,6 +2556,16 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
                   yield* settle(current, theirs);
                   return 'done' as const;
                 }
+                // Given up while this request was out (`discarded`): never
+                // sent again, and nobody is asked about it — its discard,
+                // which waits for this drain, takes Google's version. Laid
+                // over that version unasked (`takeOver` asks nothing of a
+                // change given up) and sent again below, the change the
+                // person had just given up landed after all, over what
+                // another device had written in the same field.
+                if (current.discarded === true) {
+                  return retry('given up; asking Google what it has');
+                }
                 // Laid over Google's version without a clash: sent again at
                 // once, on Google's etag. A second 412 there is a newer
                 // change still, and meets the same check.
@@ -3403,54 +3428,107 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       return 'done' as const;
     });
 
+  /**
+   * An RSVP that met a 412: it should not lose to an unrelated change, so
+   * it goes again, over the guests Google has now. Sent again as it was,
+   * unchecked, the list was the one this device last saw: where Google
+   * replaces the list with what a PATCH names (the organizer's answer), a
+   * guest added since was removed, one removed came back, and another
+   * guest's newer answer was undone. Google's version becomes the event's
+   * copy, as after an update's 412 (`park`), and the answer goes on its
+   * etag. An occurrence Google holds no exception for has no copy to renew
+   * (`asksGoogleOnDiscard`): there it goes unchecked.
+   */
+  const answerAgain = (
+    op: PendingOp,
+    context: { readonly accountId: string; readonly calendarId: string },
+    send: (
+      answer: PendingOp,
+      baseEtag: string | undefined,
+    ) => Effect.Effect<GcalEvent, GoogleRequestError>,
+  ): Effect.Effect<ApplyOutcome, GoogleRequestError | SqlError> =>
+    Effect.gen(function* () {
+      const read = (item: GcalEvent) =>
+        Effect.map(Clock.currentTimeMillis, (syncedAt) =>
+          mapGcalEvent(item, {
+            ...context,
+            defaultTimeZone: op.payload?.startTimeZone ?? 'UTC',
+            syncedAt,
+          }),
+        );
+      const item = op.beforePayload
+        ? yield* client.getEvent({ ...context, eventId: op.eventId })
+        : undefined;
+      const theirs = item === undefined || item.status === 'cancelled' ? null : yield* read(item);
+      if (!theirs) {
+        const unchecked = yield* Effect.flatMap(send(op, undefined), read);
+        yield* settle(op, unchecked);
+        return 'done' as const;
+      }
+      yield* learned(theirs);
+      const answer = yield* pendingOpRepo.getById(op.id);
+      // Discarded or answered anew while Google was asked: not sent.
+      if (!answer) {
+        return 'done' as const;
+      }
+      if (answer.discarded === true) {
+        return retry('given up; asking Google what it has');
+      }
+      const sentEtag = theirs.etag ?? undefined;
+      // Nothing left to say: Google has the answer (an earlier attempt
+      // landed), or whoever it is of is on the list no more. Sent all the
+      // same, an emptied list was filled again with the guests of old.
+      if (
+        withAnswers(theirs, answer, theirs).attendees?.every(
+          ({ email, responseStatus }) => responseOf(theirs.attendees, email) === responseStatus,
+        ) !== false
+      ) {
+        yield* settle(answer, theirs, { sentEtag });
+        return 'done' as const;
+      }
+      const synced = yield* Effect.flatMap(send(answer, sentEtag), read);
+      yield* settle(answer, synced, { sentEtag });
+      return 'done' as const;
+    }).pipe(
+      // Changed once more between the read and the write: tried again.
+      Effect.catchTag('ConflictError', () =>
+        Effect.succeed(retry('changed on Google while answering')),
+      ),
+    );
+
   /** An RSVP: sends the guests' answers alone and settles the row with Google's copy. */
   const sendRsvp = (op: PendingOp) =>
     Effect.gen(function* () {
       if (!op.payload?.attendees) {
         return 'done' as const;
       }
-      // Google's guests with the answers over them, not the row's: the row
-      // may show a guest-list edit that is still queued — parked, even —
-      // and an answer is no place to send that. Google replaces the whole
-      // list with what a PATCH names.
-      const guests = op.beforePayload?.attendees
-        ? (withAnswers(op.beforePayload, op, op.beforePayload).attendees ?? op.payload.attendees)
-        : op.payload.attendees;
-      const attendees = guests.map((attendee) => ({
-        email: attendee.email,
-        responseStatus: attendee.responseStatus,
-      }));
-      const send = (baseEtag: string | undefined) =>
+      const context = { accountId: op.accountId, calendarId: op.calendarId };
+      const send = (answer: PendingOp, baseEtag: string | undefined) =>
         client.patchEvent({
-          accountId: op.accountId,
+          ...context,
           baseEtag,
-          calendarId: op.calendarId,
-          event: { attendees },
+          event: { attendees: answeredGuests(answer) },
           eventId: op.eventId,
         });
       // Attendees-only patch, first with If-Match on the etag the RSVP
       // was queued against. When that holds, Google had exactly the
       // version the queued edits were built on, so they move to the
       // etag this produced (an edit right behind an RSVP used to park
-      // against it). A 412 sends it again unchecked — an RSVP should
-      // not lose to unrelated content edits — and then nothing says
-      // what Google had before: queued edits keep their etag, and a
-      // 412 there asks the user.
-      const sent = yield* send(op.baseEtag).pipe(
-        Effect.map((response) => ({ response, sentEtag: op.baseEtag })),
-        Effect.catchTag('ConflictError', () =>
-          Effect.map(send(undefined), (response) => ({ response, sentEtag: undefined })),
-        ),
+      // against it).
+      const response = yield* send(op, op.baseEtag).pipe(
+        Effect.catchTag('ConflictError', () => Effect.undefined),
       );
+      if (response === undefined) {
+        return yield* answerAgain(op, context, send);
+      }
       yield* settle(
         op,
-        mapGcalEvent(sent.response, {
-          accountId: op.accountId,
-          calendarId: op.calendarId,
+        mapGcalEvent(response, {
+          ...context,
           defaultTimeZone: op.payload.startTimeZone ?? 'UTC',
           syncedAt: yield* Clock.currentTimeMillis,
         }),
-        { sentEtag: sent.sentEtag },
+        { sentEtag: op.baseEtag },
       );
       return 'done' as const;
     });

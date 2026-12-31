@@ -205,6 +205,11 @@ export interface PendingOpRepoShape {
   readonly markDiscarded: (opId: string, reason: string) => Effect.Effect<void, SqlError>;
   /** Persists the pre-network stamp for non-idempotent calls. */
   readonly markDispatched: (opId: string, at: number) => Effect.Effect<void, SqlError>;
+  /**
+   * A failed try: the change waits until `nextAttemptAt`. One given up while
+   * its request was out stays due now (`markDiscarded`): what is left of it
+   * is its discard, which must not wait out the request's backoff.
+   */
   readonly markFailed: (
     opId: string,
     attempts: number,
@@ -341,12 +346,13 @@ export interface PendingOpRepoShape {
   /**
    * An op of this event (or of its series, or of one of its occurrences)
    * left the queue: the ones that stood back for it are due now, instead
-   * of waiting out the backoff they collected standing back. How many.
+   * of waiting out the backoff they collected standing back. A task's
+   * reorder also wakes the new tasks of its list, which wait for it
+   * whatever task it is of. How many.
    */
-  readonly wakeWaiting: (event: {
-    readonly accountId: string;
-    readonly eventId: string;
-  }) => Effect.Effect<number, SqlError>;
+  readonly wakeWaiting: (
+    left: Pick<PendingOp, 'accountId' | 'calendarId' | 'eventId' | 'kind'>,
+  ) => Effect.Effect<number, SqlError>;
 }
 
 /** The op kinds that can take a series' exceptions off the table (`beforeOverrides`). */
@@ -871,7 +877,10 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
         invalidating(
           Effect.asVoid(
             sql`UPDATE pending_ops SET attempts = ${attempts},
-              next_attempt_at = ${nextAttemptAt}, last_error = ${lastError}
+              next_attempt_at = CASE
+                WHEN discarded = 1 AND kind IN ('delete', 'rsvp', 'update') THEN 0
+                ELSE ${nextAttemptAt} END,
+              last_error = ${lastError}
               WHERE id = ${opId}`,
           ),
         ),
@@ -913,7 +922,7 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
         invalidating(
           Effect.andThen(sql`DELETE FROM pending_ops WHERE id = ${opId}`, dropIdleCopies),
         ),
-      wakeWaiting: ({ accountId, eventId }) =>
+      wakeWaiting: ({ accountId, calendarId, eventId, kind }) =>
         invalidating(
           Effect.gen(function* () {
             const waiting = yield* sql`SELECT id FROM pending_ops
@@ -921,9 +930,9 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
                 AND last_error LIKE 'waiting for %'
                 AND (event_id = ${eventId}
                   OR substr(event_id, 1, length(${eventId}) + 1) = ${eventId} || '_'
-                  OR substr(${eventId}, 1, length(event_id) + 1) = event_id || '_')`.pipe(
-              rowsOf(IdRow),
-            );
+                  OR substr(${eventId}, 1, length(event_id) + 1) = event_id || '_'
+                  OR (${kind} = 'reorderTask' AND kind = 'createTask'
+                    AND calendar_id = ${calendarId}))`.pipe(rowsOf(IdRow));
             if (waiting.length > 0) {
               yield* sql`UPDATE pending_ops SET next_attempt_at = 0
                 WHERE id IN ${sql.in(waiting.map((row) => row.id))}`;

@@ -273,6 +273,35 @@ describe('a to-do changed after a new one landed, before the order is read again
     );
   });
 
+  it.effect('a new to-do goes as soon as the reorder it waited for has', () => {
+    // Held back once by the reorder's backoff, the new to-do collects one
+    // of its own, and the reorder's landing ends it.
+    const google = newGoogle();
+    const moves = { down: true };
+    google.fault = (call) =>
+      moves.down && call.url.includes('/move') ? ('refused' as const) : undefined;
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        const ops = yield* PendingOpRepo;
+        yield* place(mutations, 'trip', {});
+        yield* mutations.processPendingOps;
+        yield* TestClock.adjust(20_000);
+        yield* mutations.createTask({ accountId: ACCOUNT_ID, taskListId: LIST, title: 'Quince' });
+        yield* mutations.processPendingOps;
+        expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['reorderTask', 'createTask']);
+        moves.down = false;
+        // The reorder is due, the new to-do not for another 20 seconds.
+        yield* TestClock.adjust(10_000);
+        yield* mutations.processPendingOps;
+        yield* mutations.processPendingOps;
+        expect(yield* ops.listAll).toEqual([]);
+        expect(held(google)).toEqual(['Quince', 'Trip', 'Pears', 'Oats', 'Milk']);
+      }),
+    );
+  });
+
   it.effect('a to-do ticked off keeps its place among the others', () => {
     // Audit: after "Quince" landed, Pears is Google's second and Oats its
     // third. Ticking Pears brought its new number, the one Oats still had
