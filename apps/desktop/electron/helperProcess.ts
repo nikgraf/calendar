@@ -97,21 +97,9 @@ type EventListener = (body: Readonly<Record<string, unknown>>) => void;
 const eventListeners = new Map<string, Set<EventListener>>();
 /** Subscribers to the helper's exit: state it held (a running watch) is gone with it. */
 const exitListeners = new Set<() => void>();
-
-/**
- * Subscribers to a helper started in place of one that exited. Nothing
- * observed Apple's stores between the two, so a change made meanwhile was
- * never announced.
- */
+/** Subscribers to a helper started in place of one that exited. */
 const restartListeners = new Set<() => void>();
 let startedBefore = false;
-
-export const onHelperRestart = (listener: () => void): (() => void) => {
-  restartListeners.add(listener);
-  return () => {
-    restartListeners.delete(listener);
-  };
-};
 
 export const onHelperExit = (listener: () => void): (() => void) => {
   exitListeners.add(listener);
@@ -126,6 +114,21 @@ export const onHelperEvent = (name: string, listener: EventListener): (() => voi
   eventListeners.set(name, listeners);
   return () => {
     listeners.delete(listener);
+  };
+};
+
+/**
+ * A store's change event, for its client. A helper started again counts as
+ * one: what changed in Calendar, Reminders or Contacts while no helper ran
+ * was announced to nobody, and Apple events and contacts are read again
+ * only on a change.
+ */
+const onStoreChange = (name: string, listener: () => void): (() => void) => {
+  const offEvent = onHelperEvent(name, listener);
+  restartListeners.add(listener);
+  return () => {
+    offEvent();
+    restartListeners.delete(listener);
   };
 };
 
@@ -212,7 +215,7 @@ export const helperTransport = (
   process.env[killSwitch] === 'off'
     ? { unavailable: `disabled by ${killSwitch}=off` }
     : helperAvailable()
-      ? { invoke: callHelper, subscribe: onHelperEvent }
+      ? { invoke: callHelper, subscribe: onStoreChange }
       : { unavailable: 'helper binary missing — run build:helper' };
 
 /** Wire once from main: kill the child when the app quits. */

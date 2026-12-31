@@ -179,6 +179,7 @@ export const makeIosNotificationSink = (
     // one), so every reminder the OS takes is handed over first.
     replaceSchedule: (planned) =>
       Effect.gen(function* () {
+        const cancelledAt = yield* Clock.currentTimeMillis;
         yield* Effect.tryPromise({
           catch: refused('schedule the notifications'),
           try: () => notifications.cancelAllScheduledNotificationsAsync(),
@@ -193,8 +194,11 @@ export const makeIosNotificationSink = (
                 type: notifications.SchedulableTriggerInputTypes.DATE,
               });
             }
-            // iOS can suspend the app halfway through and let it go on hours later.
-            if (now >= item.expiresAt) {
+            // iOS can suspend the app halfway through and let it go on hours
+            // later. What came due before the cancel was the old schedule's
+            // to deliver, and may have been cleared since; what is over is
+            // not worth showing.
+            if (item.fireAt <= cancelledAt || now >= item.expiresAt) {
               return;
             }
             // Its moment came during the hand-over. The cancelled request

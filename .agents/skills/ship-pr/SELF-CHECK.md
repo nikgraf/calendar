@@ -317,6 +317,9 @@ The class found in the most PRs (54), almost all by Opus.
 - What does the previous build leave that this code now reads: queued
   ops without a new column, `device_settings` rows, old-shape settings or
   answers, a dev client without a new native function?
+- Can iOS suspend the app between two steps and let it go on hours later?
+  A step that acts on the plan made before (show a reminder, replace a
+  schedule) then acts on old news, and on what the person has cleared.
 - What does this compute per keystroke, turn, move or pulled page? Is it
   linear, and cached where it repeats?
 

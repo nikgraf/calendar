@@ -9,7 +9,7 @@ import {
 } from '@calendar/apple-calendar';
 import { Layer, Schema } from 'effect';
 import { afterHold } from './eventKitHold.ts';
-import { helperTransport, onHelperRestart } from './helperProcess.ts';
+import { helperTransport } from './helperProcess.ts';
 
 /** The fixture file's shape: the fake's seed (`FakeEventSeed` per event). */
 const AppleCalendarFixture = Schema.Struct({
@@ -54,37 +54,13 @@ const fixtureClient = (): AppleCalendarClientShape | undefined => {
 };
 
 /**
- * Apple events are read through and repainted only on a change event, so
- * a helper started again counts as one: what changed in Calendar while no
- * helper ran was announced to nobody. (Reminders and contacts are read
- * again by every pass, and need none.)
- */
-const withRestartAsChange = (
-  transport: ReturnType<typeof helperTransport>,
-): ReturnType<typeof helperTransport> =>
-  'unavailable' in transport
-    ? transport
-    : {
-        invoke: transport.invoke,
-        subscribe: (event, listener) => {
-          const offEvent = transport.subscribe(event, listener);
-          const offRestart = onHelperRestart(listener);
-          return () => {
-            offEvent();
-            offRestart();
-          };
-        },
-      };
-
-/**
  * AppleCalendarClient over the Swift helper: every `calendar.*` method is
  * one stdio request. Without a helper binary the client reports
  * 'unavailable'; CALENDAR_APPLE_CALENDAR=off makes it unreachable on
  * purpose (see helperTransport).
  */
 export const desktopAppleCalendarClient: AppleCalendarClientShape =
-  fixtureClient() ??
-  appleCalendarClientFrom(withRestartAsChange(helperTransport('CALENDAR_APPLE_CALENDAR')));
+  fixtureClient() ?? appleCalendarClientFrom(helperTransport('CALENDAR_APPLE_CALENDAR'));
 
 export const desktopAppleCalendarLayer: Layer.Layer<AppleCalendarClient> = Layer.succeed(
   AppleCalendarClient,

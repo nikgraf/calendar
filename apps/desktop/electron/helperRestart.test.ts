@@ -1,6 +1,5 @@
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { Effect, Fiber, Stream } from 'effect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 /** The helper processes started, each with what main wrote to it. */
@@ -37,7 +36,7 @@ const turns = async () => {
   }
 };
 
-describe('the Apple Calendar client over the helper', () => {
+describe('the transport the store clients share', () => {
   beforeEach(() => {
     vi.resetModules();
     spawned.length = 0;
@@ -47,40 +46,44 @@ describe('the Apple Calendar client over the helper', () => {
     vi.useRealTimers();
   });
 
-  // Nothing observes EventKit between a helper's exit and the next one's
-  // start (the next call, up to a sync interval later): an edit made in
-  // Calendar meanwhile was announced to nobody, and Apple events are only
-  // read again on a change.
-  it('counts a helper started again as a change', async () => {
-    const { desktopAppleCalendarClient: client } = await import('./appleCalendarClient.ts');
-    let changes = 0;
-    const watching = Effect.runFork(
-      Stream.runForEach(client.changes, () =>
-        Effect.sync(() => {
-          changes += 1;
-        }),
-      ),
-    );
-    await turns();
-    const status = Effect.runPromise(Effect.result(client.status));
+  // Nothing observes Apple's stores between a helper's exit and the next
+  // one's start (the next call, up to a sync interval later): an edit made
+  // in Calendar or Contacts meanwhile was announced to nobody, and both are
+  // only read again on a change.
+  it('counts a helper started again as a change of every store', async () => {
+    const { helperTransport } = await import('./helperProcess.ts');
+    const transport = helperTransport('CALENDAR_TEST_SWITCH');
+    if ('unavailable' in transport) {
+      throw new Error(transport.unavailable);
+    }
+    const changes: Array<string> = [];
+    const off = transport.subscribe('calendar.changed', () => changes.push('calendar'));
+    transport.subscribe('contacts.changed', () => changes.push('contacts'));
+
+    const first = transport.invoke('calendar.status').catch(() => undefined);
     expect(spawned).toHaveLength(1);
     await turns();
     // The first start is no change: nothing was shown before it.
-    expect(changes).toBe(0);
+    expect(changes).toEqual([]);
     spawned[0]!.stdout.write(`${JSON.stringify({ event: 'calendar.changed' })}\n`);
     await turns();
-    expect(changes).toBe(1);
+    expect(changes).toEqual(['calendar']);
 
     spawned[0]!.emit('exit', 1, null);
-    await status;
-    await turns();
-    expect(changes).toBe(1);
+    await first;
+    expect(changes).toEqual(['calendar']);
     // Past the restart backoff, the next call starts a helper again.
     vi.advanceTimersByTime(5000);
-    void Effect.runPromise(Effect.result(client.status));
+    const second = transport.invoke('calendar.status').catch(() => undefined);
     expect(spawned).toHaveLength(2);
-    await turns();
-    expect(changes).toBe(2);
-    await Effect.runPromise(Fiber.interrupt(watching));
+    expect(changes).toEqual(['calendar', 'calendar', 'contacts']);
+
+    // A client that stopped listening hears of no further restart.
+    off();
+    spawned[1]!.emit('exit', 1, null);
+    await second;
+    vi.advanceTimersByTime(5000);
+    void transport.invoke('calendar.status').catch(() => undefined);
+    expect(changes).toEqual(['calendar', 'calendar', 'contacts', 'contacts']);
   });
 });
