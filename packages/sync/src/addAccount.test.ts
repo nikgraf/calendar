@@ -20,6 +20,50 @@ const signIn = (email: string) => () =>
     }),
   });
 
+/** What is stored once adding a new account ended, interrupted at `cancelAt` if given. */
+const addNew = (options: { cancelAt?: 'row' | 'tokens'; rowFails?: boolean }) =>
+  Effect.gen(function* () {
+    const tokens = new Set<string>();
+    const rows = new Set<string>();
+    const reached = yield* Deferred.make<void>();
+    // The write has landed; its answer takes a few more turns.
+    const landed = (step: 'row' | 'tokens') =>
+      step === options.cancelAt
+        ? Effect.andThen(Deferred.succeed(reached, undefined), Effect.yieldNow)
+        : Effect.void;
+    const adding = yield* Effect.forkChild(
+      addGoogleAccount({}, signIn('someone@example.com'), () => 'acc-new').pipe(
+        Effect.provide([
+          Layer.mock(AccountRepo, {
+            list: Effect.succeed([]),
+            upsert: (account) =>
+              options.rowFails
+                ? Effect.die('disk full')
+                : Effect.andThen(
+                    Effect.sync(() => void rows.add(account.id)),
+                    landed('row'),
+                  ),
+          }),
+          Layer.mock(TokenManager, {
+            removeTokens: (accountId) => Effect.sync(() => void tokens.delete(accountId)),
+            storeTokens: (accountId) =>
+              Effect.andThen(
+                Effect.sync(() => void tokens.add(accountId)),
+                landed('tokens'),
+              ),
+          }),
+          Layer.mock(SyncEngine, { requestSync: Effect.void }),
+        ]),
+      ),
+    );
+    if (options.cancelAt) {
+      yield* Deferred.await(reached);
+      yield* Fiber.interrupt(adding);
+    }
+    expect((yield* Fiber.await(adding))._tag).toBe('Failure');
+    return { rows: [...rows], tokens: [...tokens] };
+  });
+
 describe('addGoogleAccount', () => {
   it.effect(
     'a new account asks for a pass; a reconnect asks for one that sends what backed off',
@@ -55,40 +99,26 @@ describe('addGoogleAccount', () => {
     },
   );
 
-  for (const how of ['fails', 'is interrupted'] as const) {
-    it.effect(`a new account whose row write ${how} leaves no tokens behind`, () => {
-      const held = new Set<string>();
-      return Effect.gen(function* () {
-        const reached = yield* Deferred.make<void>();
-        const layer = Layer.mergeAll(
-          Layer.mock(AccountRepo, {
-            list: Effect.succeed([]),
-            upsert: () =>
-              how === 'fails'
-                ? Effect.die('disk full')
-                : Effect.andThen(Deferred.succeed(reached, undefined), Effect.never),
-          }),
-          Layer.mock(TokenManager, {
-            removeTokens: (accountId) => Effect.sync(() => void held.delete(accountId)),
-            storeTokens: (accountId) => Effect.sync(() => void held.add(accountId)),
-          }),
-          Layer.mock(SyncEngine, {}),
-        );
-        const adding = yield* Effect.forkChild(
-          addGoogleAccount({}, signIn('someone@example.com'), () => 'acc-new').pipe(
-            Effect.provide(layer),
-          ),
-        );
-        if (how === 'is interrupted') {
-          yield* Deferred.await(reached);
-          expect([...held]).toEqual(['acc-new']);
-          yield* Fiber.interrupt(adding);
-        }
-        expect((yield* Fiber.await(adding))._tag).toBe('Failure');
-        expect([...held]).toEqual([]);
+  it.effect('a new account whose row write fails leaves no tokens behind', () =>
+    Effect.gen(function* () {
+      expect(yield* addNew({ rowFails: true })).toEqual({ rows: [], tokens: [] });
+    }),
+  );
+
+  it.effect('one interrupted before its row is written leaves no tokens behind', () =>
+    Effect.gen(function* () {
+      expect(yield* addNew({ cancelAt: 'tokens' })).toEqual({ rows: [], tokens: [] });
+    }),
+  );
+
+  it.effect('one interrupted as its row lands keeps its tokens', () =>
+    Effect.gen(function* () {
+      expect(yield* addNew({ cancelAt: 'row' })).toEqual({
+        rows: ['acc-new'],
+        tokens: ['acc-new'],
       });
-    });
-  }
+    }),
+  );
 
   it.effect('a reconnect whose row write fails keeps the tokens of its account', () => {
     const held = new Set<string>();
