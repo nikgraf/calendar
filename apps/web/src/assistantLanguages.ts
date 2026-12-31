@@ -29,7 +29,7 @@ export function speechLanguages(lang: Language) {
 export const aliases: Readonly<Record<string, string>> = {
   Basque: 'Euskara',
   Bengali: 'Bangla বাংলা',
-  Cantonese: '粵語 粤语 Chinese 中文 廣東話',
+  Cantonese: '粵語 粤语 Chinese Chinesisch 中文 廣東話',
   Catalan: 'Català',
   Croatian: 'Hrvatski',
   Czech: 'Čeština',

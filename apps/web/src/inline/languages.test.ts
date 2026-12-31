@@ -14,17 +14,15 @@ function button() {
 }
 
 function setup(lang: Language = 'en') {
-  const children = languages(lang)
-    .filter(({ name }) => ['English', 'French', 'German', 'Norwegian Bokmål'].includes(name))
-    .map(({ label, name }) => ({
-      button: button(),
-      dataset: { alias: aliases[name], language: name },
-      hidden: false,
-      replaceChildren(child: ReturnType<typeof button>) {
-        this.button = child;
-      },
-      textContent: label,
-    }));
+  const children = languages(lang).map(({ label, name }) => ({
+    button: button(),
+    dataset: { alias: aliases[name], language: name },
+    hidden: false,
+    replaceChildren(child: ReturnType<typeof button>) {
+      this.button = child;
+    },
+    textContent: label,
+  }));
   const list = { children, querySelector: () => children.find((row) => !row.hidden)?.button };
   const search = Object.assign(new EventTarget(), {
     closest: () => ({}),
@@ -87,6 +85,13 @@ function setup(lang: Language = 'en') {
 }
 
 describe('Assistant language search', () => {
+  it('finds all three Chinese varieties by the German or English name', () => {
+    const { filter } = setup('de');
+    const names = ['Chinesisch (traditionell)', 'Chinesisch (vereinfacht)', 'Kantonesisch'];
+    expect(filter('Chinesisch')).toEqual(names);
+    expect(filter('Chinese')).toEqual(names);
+  });
+
   it('uses the language key for examples and support while showing German labels', () => {
     const { back, enter, filter, first, sample, status } = setup('de');
     expect(filter('franzosisch')).toEqual(['Französisch']);
