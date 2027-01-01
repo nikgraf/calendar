@@ -346,6 +346,11 @@ The first three items wait on others, so they start first.
       write access edited is not reverted until its source changes;
       definitions could sync through iCloud key-value storage
       instead of the settings file (a new entitlement in every build).
+      Open question (Nik, 2027-01-01, not decided): should deleting a mirror
+      on one device stop it on the others too? Each device keeps its own
+      mirror settings, so another one that still has the mirror fills the
+      cleared calendar again. Stopping it everywhere needs the definitions
+      shared between devices, or a sign of the removal the others can see.
 - [ ] Task drag follow-up — shrink `WEEK_SWIPE_BUFFER` once day-by-day
       paging has proven itself on device (seven columns each side is
       more than a flick reveals).

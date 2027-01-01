@@ -530,6 +530,7 @@ export const PendingOpRow = Schema.Struct({
   split_check: Schema.Finite,
   split_in: Schema.NullOr(Schema.String),
   split_of: Schema.NullOr(Schema.String),
+  split_sent: Schema.NullOr(Schema.String),
   /** Joined in by PendingOpRepo: the copies a series delete holds (a JSON array). */
   taken_payload: Schema.optionalKey(Schema.NullOr(Schema.String)),
   target_calendar_id: Schema.NullOr(Schema.String),
@@ -890,6 +891,12 @@ const taskIdsSchema = Schema.Array(Schema.String);
 export const pulledFrom = (text: string | null): ReadonlyArray<string> =>
   decodeOr(taskIdsSchema, parseJson(text)) ?? [];
 
+const eventsSchema = Schema.Array(EventRecord);
+
+/** The versions a `split_sent` column holds; none for an empty or unreadable one. */
+export const splitSentFrom = (text: string | null): ReadonlyArray<EventRecord> =>
+  decodeOr(eventsSchema, parseJson(text)) ?? [];
+
 const changedOf = (row: PendingOpRow): ReadonlyArray<string> | undefined => {
   const changes = eventChangesFrom(row.changes);
   const names = row.kind === 'rsvp' ? Object.keys(changes?.answers ?? {}) : namesOf(changes);
@@ -944,6 +951,7 @@ export const pendingOpFromRow = (
         splitCheck: row.split_check === 1 ? true : undefined,
         splitIn: row.split_in ?? undefined,
         splitOf: row.split_of ?? undefined,
+        splitSent: row.split_sent === null ? undefined : splitSentFrom(row.split_sent),
         targetCalendarId: row.target_calendar_id ?? undefined,
         targetTaskListId: row.target_task_list_id ?? undefined,
         taskDue: row.task_due_cleared === 1 ? null : (row.task_due ?? undefined),

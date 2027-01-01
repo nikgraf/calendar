@@ -630,12 +630,17 @@ export class PendingOp extends Schema.Class<PendingOp, { readonly brand: unique 
    * the three go: a create like any other. Once the cut left the
    * queue other than by keep-theirs, `splitCheck` has it ask Google for
    * that series before it goes: if it still draws from `splitAt` on, the
-   * cut was undone and the create goes with it.
+   * cut was undone and the create goes with it. `splitSent` holds that
+   * series as each change that carried the cut sent it, noted before the
+   * request, with the etag Google had then: one of them may have landed
+   * unseen, and what it draws from `splitAt` on is no cut undone. Empty:
+   * none was sent. Absent: queued before this was kept.
    */
   splitAt: Schema.optional(Schema.Finite),
   splitCheck: Schema.optional(Schema.Boolean),
   splitIn: Schema.optional(Schema.String),
   splitOf: Schema.optional(Schema.String),
+  splitSent: Schema.optional(Schema.Array(EventRecord)),
   /**
    * Due day (YYYY-MM-DD) for kind 'createTask'/'updateTask'; null on an
    * update that takes the day away (the patch sends `due: null`).
