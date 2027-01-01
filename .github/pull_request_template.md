@@ -89,17 +89,21 @@ code that changes later is checked again. A PR without React code drops the
 section.
 -->
 
-<!--
-For the five-PR pilot, add the following section when event order matters
-outside React. See .agents/skills/verify-protocol/SKILL.md. Keep any
-applicable Hook check above it.
-
 ## Protocol check
 
-- **Scope** — files, commit, guarantee and assumptions.
-- **Evidence** — version, bounds, states, broken controls, replay, gaps and verdict.
-- **Impact** — confirmed bugs, severity, fixes, tests, false alarms and minutes spent.
-- **Protocol review** — what Opus and Codex found in this code that the model missed.
+- **Checked** `engine.ts`: what always holds, in words, and what it assumes. Bounds, states searched, broken controls, runs of the real code. What it found.
+- **Not checked** `rows.ts`: why nothing in it depends on the order of events.
+
+**Not covered:** the steps and states the model leaves out.
+
+**Checked at** `<commit>`
+
+**Against the reviews:** what the review rounds found in this code that the check missed, or nothing.
+
+<!--
+Owed when the PR touches packages/sync/src, packages/db/src or
+packages/google/src (.agents/skills/ship-pr/SKILL.md, step 5a), by the hook
+check's rules. Other PRs drop the section.
 -->
 
 ## After review (Claude Opus 5.5, xhigh)

@@ -227,6 +227,28 @@ as a Bool for 0 and 1: `alarms: [0]` is refused there. The Mac helper
 and the iOS module pass Swift `Int`s and take it (an "At time" save from
 the iOS app landed on the iOS 27.2 simulator).
 
+### Probing mirrors on iCloud
+
+[mirrorProbe.swift](mirrorProbe.swift) is such a `main.swift` for Apple
+calendar mirrors. It touches only a calendar it makes, "Maytide probe".
+Build it as above, then run it with a mode and the source's title (`sources`
+lists them). It has run on the simulator's local source only. iCloud needs an
+account signed in under Settings; ask Nik for one, never use their own.
+
+1. `setup iCloud`, `seed iCloud`, `dump iCloud`: does every field come back
+   as written (line breaks, trailing spaces, the URL)? `dump` again after a
+   few minutes, since the server may rewrite them.
+2. Duplicate the event in the Calendar app, then `dump iCloud`: does the
+   duplicate keep the URL, and can its `ext` sort before the original's?
+   `duplicate iCloud` makes one without the app. Repeat a few times.
+3. With a second device on the account: run `seed iCloud "Lunch"` on one and
+   `seed iCloud "Lunch with Ada"` on the other before either syncs, then
+   `dump iCloud` on both: do both events stay, in the same order?
+4. `clean iCloud` on one device removes the calendar from the account.
+
+Record the answers in `docs/google-sync-and-testing.md` → Apple Calendar
+semantics.
+
 ## Checking a local notification end to end
 
 Maestro cannot see Notification Center, so this stays a manual check.

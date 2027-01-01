@@ -82,8 +82,9 @@ prints the path.
    fixing: the code is the one it just read), or after its second.
 
 After both reviewers, compare their findings with any protocol check.
-Record what escaped the model and why under **Protocol review** in the
-PR body. Keep the reviewers' own numbered findings in their sections.
+Record what escaped the model and why under **Against the reviews:** in
+the PR body's check. Keep the reviewers' own numbered findings in their
+sections.
 
 ## Weighing a finding
 

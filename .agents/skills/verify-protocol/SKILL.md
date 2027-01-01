@@ -83,24 +83,34 @@ for what the checker can miss.
    review fix or merge changes the protocol, callers or assumptions.
    Say **checked at these bounds** and name what remains outside them.
 
-## Report the pilot
+## What to record
 
-For each participating PR add `## Protocol check` before the review
-sections. Include inconclusive attempts. Use these lines, filled in with
-the actual results.
+In a PR, the body's `## Protocol check` section. `PR complete` wants one
+**Checked** line for each file under `packages/sync/src`, `packages/db/src`
+and `packages/google/src` whose order of events changed, and the reason for
+every other changed file there:
 
-- **Scope** — files and functions, commit tested, guarantee and assumptions.
-- **Evidence** — tool version, bounds, states, broken controls, real runs,
-  exclusions and verdict.
-- **Impact** — confirmed failures, severity, fixes and test names, false
-  alarms and minutes spent. Keep findings from before the fix.
-- **Protocol review** — after both rounds, which issues the reviewers
-  found in this code that the model missed, or none. Reviewers see the
-  fixed code, so a bug fixed beforehand gives no evidence they would miss it.
+```md
+## Protocol check
 
-Ignore HTML comments when counting merged PRs with a `## Protocol check`
-section containing the `**Protocol review**` line. Count once per PR.
-When four have merged, include the fifth PR's results in a summary for
-Nik. Compare confirmed findings,
-severity, misses, false alarms, inconclusive runs and time spent. Recommend
-whether to keep, narrow or require the check. Nik decides on any CI gate.
+- **Checked** `splitSeries.ts`, `applyOp.ts`: once the queue is empty, every day is on Google once. Assumes one device. TLA-ts 0.0.33, one series and one split, 10 steps, 911 states, search complete; 8 broken controls fail; the found orders replayed on the real code. Found one bug (high: a lost second half), fixed in `b89274da`, test `keeps the second half`. 25 minutes, no false alarm.
+- **Not checked** `rows.ts`: it only maps the new column.
+
+**Not covered:** a second device, two splits of one series, a move between calendars.
+
+**Checked at** `b89274da`
+
+**Against the reviews:** Codex 2 needs a move, which the model leaves out; it has one now.
+```
+
+- **Write "Not covered" before the first review round** and go through it
+  once more: in the trial nearly every bug the model missed was a step or
+  state left out of it (a second change, a move, a suspension between two
+  steps). Add what is reachable and could lose something; name the rest.
+- An inconclusive run is no check. If narrowing the question does not help
+  either, say so to Nik and ask for the label.
+- "Checked at" is the pushed commit whose code the last run read, fixes
+  included. When a checked file changes after it, check again.
+- Fill in the last line after both rounds: the order bugs they found in
+  checked code that the model missed, or none. Reviewers see the fixed
+  code, so a bug fixed beforehand says nothing about what they would miss.
