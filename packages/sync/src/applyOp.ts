@@ -54,7 +54,15 @@ import { carryBase, restoreCarriedText } from './carriedText.ts';
 import { cancelledOverrideTombstone } from './tombstone.ts';
 import { changedFields, makeHeldEvents, responseOf, withAnswers } from './heldEvents.ts';
 import { makeHeldTasks, withTaskChange } from './heldTasks.ts';
-import { askSplits, holdsSplit, ofSplitSeries, settleSplit } from './splitSeries.ts';
+import {
+  askingSplits,
+  askSplits,
+  holdsSplit,
+  noteSent,
+  ofSplitSeries,
+  settleSplit,
+  waitingSplits,
+} from './splitSeries.ts';
 import {
   drawsSlot,
   dropSeriesExceptions,
@@ -2610,12 +2618,64 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       : drop(op, { cause: 'changedOnGoogle' });
 
   /**
+   * Asks Google for the series (`splitOf` in `splitIn`) a create was split
+   * from, and settles the create with the answer (`settleSplit`): `go`, or
+   * `done` where it went with its cut, or why Google did not say. Its
+   * version is kept for the series' row (`learn`). `moved`, with nothing
+   * settled, where the series is not there and may have moved.
+   */
+  const askGoogle = (
+    op: PendingOp,
+    {
+      learn,
+      mayHaveMoved,
+      splitIn,
+      splitOf,
+    }: {
+      readonly learn: boolean;
+      readonly mayHaveMoved: boolean;
+      readonly splitIn: string;
+      readonly splitOf: string;
+    },
+  ): Effect.Effect<ApplyOutcome | 'go' | 'moved', SqlError> =>
+    Effect.gen(function* () {
+      const { accountId } = op;
+      const found = yield* Effect.result(
+        client.getEvent({ accountId, calendarId: splitIn, eventId: splitOf }),
+      );
+      if (
+        found._tag === 'Failure' &&
+        found.failure._tag !== 'NotFoundError' &&
+        found.failure._tag !== 'SyncTokenExpiredError'
+      ) {
+        return retry('asking Google about the series it was split from');
+      }
+      const series =
+        found._tag === 'Success' && found.success.status !== 'cancelled'
+          ? mapGcalEvent(found.success, {
+              accountId,
+              calendarId: splitIn,
+              defaultTimeZone: op.payload?.startTimeZone ?? 'UTC',
+              syncedAt: yield* Clock.currentTimeMillis,
+            })
+          : null;
+      if (series === null && mayHaveMoved) {
+        return 'moved';
+      }
+      if (series && learn) {
+        yield* learned(series);
+      }
+      return (yield* transaction(settleSplit(taken, op, series))) === 'go' ? 'go' : 'done';
+    });
+
+  /**
    * The create of a series a this-and-following edit split off, before it
    * is sent (splitSeries.ts): it waits while a change of the series it was
    * split from that carries the cut is queued, wherever that sits — sent
    * ahead, it stayed on Google when the cut was undone. Once that left the
    * queue Google is asked for the series (`splitCheck`): still drawing from
-   * where this one starts, the cut was undone, and it goes with it. Then it
+   * where this one starts, and not as a change noted on it sent it, the cut
+   * was undone, and it goes with it. Then it
    * is stamped as sent in one transaction with checking that it is still
    * queued and nothing holds it or asks again: keep-theirs or an undo of
    * the cut committed after the checks found it unsent, and dropped it
@@ -2626,7 +2686,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    */
   const splitGate = (op: PendingOp): Effect.Effect<ApplyOutcome | undefined, SqlError> =>
     Effect.gen(function* () {
-      const { accountId, splitIn, splitOf } = op;
+      const { splitIn, splitOf } = op;
       if (
         op.kind !== 'create' ||
         splitOf === undefined ||
@@ -2645,37 +2705,24 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         const moving = (yield* pendingOpRepo.listAll).some(
           (entry) =>
             entry.kind === 'move' &&
-            entry.accountId === accountId &&
+            entry.accountId === op.accountId &&
             entry.eventId === splitOf &&
             entry.targetCalendarId === splitIn,
         );
         if (moving) {
           return retry('waiting for the series it was split from to move');
         }
-        const found = yield* Effect.result(
-          client.getEvent({ accountId, calendarId: splitIn, eventId: splitOf }),
-        );
-        if (
-          found._tag === 'Failure' &&
-          found.failure._tag !== 'NotFoundError' &&
-          found.failure._tag !== 'SyncTokenExpiredError'
-        ) {
+        const answer = yield* askGoogle(op, {
+          learn: true,
+          mayHaveMoved: false,
+          splitIn,
+          splitOf,
+        });
+        if (answer === 'moved') {
           return retry('asking Google about the series it was split from');
         }
-        const series =
-          found._tag === 'Success' && found.success.status !== 'cancelled'
-            ? mapGcalEvent(found.success, {
-                accountId,
-                calendarId: splitIn,
-                defaultTimeZone: op.payload?.startTimeZone ?? 'UTC',
-                syncedAt: yield* Clock.currentTimeMillis,
-              })
-            : null;
-        if (series) {
-          yield* learned(series);
-        }
-        if ((yield* transaction(settleSplit(taken, op, series))) !== 'go') {
-          return 'done' as const;
+        if (answer !== 'go') {
+          return answer;
         }
       }
       const now = yield* Clock.currentTimeMillis;
@@ -2692,6 +2739,45 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           return undefined;
         }),
       );
+    });
+
+  /**
+   * A write of a series goes out only once the creates split off it have
+   * their open question answered (`splitCheck`): their cut was given up, and
+   * this one is no part of that. Sent first, its own days, an end before the
+   * split, a second cut there, a series gone or just a newer etag read as
+   * that cut on Google, and the split the user took back was made. A move
+   * asks where it takes the series from; where that has it no more, one
+   * sent before may have landed, and the question stays open for where it
+   * went. True once any was answered: `op` may have changed meanwhile.
+   */
+  const splitsAskFirst = (op: PendingOp): Effect.Effect<ApplyOutcome | boolean, SqlError> =>
+    Effect.gen(function* () {
+      if (
+        !(EVENT_KINDS.has(op.kind) || op.kind === 'move') ||
+        op.kind === 'create' ||
+        op.discarded === true
+      ) {
+        return false;
+      }
+      let answered = false;
+      for (const create of yield* askingSplits(taken, op)) {
+        const answer = yield* askGoogle(create, {
+          // The row of a series about to move is where it goes already.
+          learn: op.kind !== 'move',
+          mayHaveMoved: op.kind === 'move' && op.dispatchedAt !== undefined,
+          splitIn: op.calendarId,
+          splitOf: create.splitOf ?? op.eventId,
+        });
+        if (answer === 'moved') {
+          continue;
+        }
+        if (answer !== 'go' && answer !== 'done') {
+          return answer;
+        }
+        answered = true;
+      }
+      return answered;
     });
 
   /**
@@ -3554,6 +3640,9 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         // to send, and the user should know the edit is gone.
         return yield* drop(op, { cause: 'unreadable' });
       }
+      if (yield* waitingSplits(taken, op)) {
+        yield* transaction(noteSent(taken, op));
+      }
       const response = yield* client.patchEvent({
         accountId: op.accountId,
         baseEtag: op.baseEtag,
@@ -3620,6 +3709,20 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         (yield* copyGate(op));
       if (waiting !== undefined) {
         return waiting;
+      }
+      const asked = yield* splitsAskFirst(op);
+      if (asked === true) {
+        // Google's answer is the event's copy now; or the user took the
+        // change back while Google was asked.
+        const current = yield* pendingOpRepo.getById(op.id);
+        return current === undefined
+          ? 'done'
+          : current.discarded === true
+            ? retry('given up; asking Google what it has')
+            : yield* apply(current);
+      }
+      if (asked !== false) {
+        return asked;
       }
       switch (op.kind) {
         case 'calendarColor':

@@ -166,6 +166,7 @@ const foldIntoCreate = (create: PendingOp, payload: EventRecord) =>
     splitCheck: create.splitCheck,
     splitIn: create.splitIn,
     splitOf: create.splitOf,
+    splitSent: create.splitSent,
   });
 
 /**
@@ -2144,7 +2145,9 @@ const make: Effect.Effect<
           kind: 'create',
           nextAttemptAt: 0,
           payload: newMaster,
-          ...(splitOf === undefined ? {} : { splitAt, splitIn, splitOf }),
+          ...(splitOf === undefined
+            ? {}
+            : { splitAt, splitIn, splitOf, splitSent: unsentCreate ? unsentCreate.splitSent : [] }),
         }),
       );
     });

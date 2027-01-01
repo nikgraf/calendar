@@ -346,6 +346,11 @@ The first three items wait on others, so they start first.
       write access edited is not reverted until its source changes;
       definitions could sync through iCloud key-value storage
       instead of the settings file (a new entitlement in every build).
+      Open question (Nik, 2027-01-01, not decided): should deleting a mirror
+      on one device stop it on the others too? Each device keeps its own
+      mirror settings, so another one that still has the mirror fills the
+      cleared calendar again. Stopping it everywhere needs the definitions
+      shared between devices, or a sign of the removal the others can see.
   - [ ] Run the mirror probe on a real iCloud calendar (needs an iCloud
         account on a simulator or a spare device; none free on
         2027-01-01). Two devices that copy an edited event at the same
