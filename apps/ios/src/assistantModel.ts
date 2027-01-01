@@ -1,6 +1,5 @@
 import type { LanguageModel, ModelStatus } from '@calendar/ai';
 import { type AssistantModelState, statusOf } from '@calendar/ai';
-import { letGoLlama, takeLlama } from './llamaOwner.ts';
 import {
   loadOpenModel,
   type OpenModelContext,
@@ -18,8 +17,7 @@ import {
  *
  * Leaving while it loads lets the context go once it is there; leaving
  * while it answers stops the answer and refuses the questions queued
- * behind it, as the Model Spike page does (`modelSpikeStore.ts`). A
- * question that takes longer than `ANSWER_LIMIT_MS` is stopped.
+ * behind it. A question that takes longer than `ANSWER_LIMIT_MS` is stopped.
  */
 
 export const ANSWER_LIMIT_MS = 30_000;
@@ -76,7 +74,7 @@ export const createAssistantModel = ({
   /** Every let-go under way: the next load waits for them, so two contexts are never in memory at once. */
   let releasing: Promise<void> = Promise.resolve();
 
-  const letGo = async (): Promise<boolean> => {
+  const letGo = async (): Promise<void> => {
     away = true;
     generation += 1;
     // Everything is taken before the first await: a question waiting behind
@@ -89,11 +87,6 @@ export const createAssistantModel = ({
     const all = Promise.all([releasing, release(held, pending)]).then(() => undefined);
     releasing = all;
     await all;
-    // The runtime is free once the memory is, unless a question took it again since.
-    if (context === undefined && loading === undefined) {
-      letGoLlama('assistant');
-    }
-    return true;
   };
 
   /** Throws where the context was let go after the question was asked (`asked`). */
@@ -117,10 +110,6 @@ export const createAssistantModel = ({
     // A context being let go is still in memory: the next one loads after it is gone.
     await releasing;
     stillAsked(asked);
-    if (!(await takeLlama('assistant', letGo))) {
-      throw new Error('The Model Spike page is measuring with the model runtime.');
-    }
-    stillAsked(asked);
     away = false;
     if (loading === undefined) {
       const attempt = loadOpenModel(runtime, { path });
@@ -129,7 +118,6 @@ export const createAssistantModel = ({
       attempt.catch(() => {
         if (loading === attempt) {
           loading = undefined;
-          letGoLlama('assistant');
         }
       });
     }
@@ -139,7 +127,7 @@ export const createAssistantModel = ({
     if (context === undefined || asking === undefined) {
       loading = undefined;
       context = loaded;
-      asking = openLanguageModel(loaded, undefined, () => away);
+      asking = openLanguageModel(loaded, () => away);
     }
     return { answer: asking, loaded: context };
   };
@@ -175,9 +163,7 @@ export const createAssistantModel = ({
       queue = next.catch(() => undefined);
       return next;
     },
-    leave: async () => {
-      await letGo();
-    },
+    leave: letGo,
     relieve: async () => {
       // A question asked or waiting keeps the context: it is loaded for it.
       if (busy === 0) {

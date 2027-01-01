@@ -1,15 +1,13 @@
-import { failureText } from '@calendar/core';
 import { type LanguageModel, strictSchema, tunedAnswerShape, withoutNulls } from '@calendar/ai';
 
 /**
  * An open model run inside the app (llama.cpp through llama.rn) as the
- * app's LanguageModel: the Assistant's own model (`assistantModel.ts`),
- * and any model the measuring page loads (Settings › Advanced › Model
- * Spike). The request follows the
- * model bench's runs of these models: the strict schema (every field
- * required, an optional one nullable, the nulls dropped on the way back),
- * or for the Assistant's model's own prompts the shape of its job's
- * answer (`tunedAnswerShape`), and temperature 0, with thinking off (the bench switched it off at the
+ * app's LanguageModel, for the Assistant's own model
+ * (`assistantModel.ts`). The request follows the model bench's runs of
+ * these models: the strict schema (every field required, an optional one
+ * nullable, the nulls dropped on the way back), or for the Assistant's
+ * model's own prompts the shape of its job's answer (`tunedAnswerShape`),
+ * and temperature 0, with thinking off (the bench switched it off at the
  * server, `reasoning_effort: "none"`). The cap on the answer is this
  * file's own; the bench had none.
  */
@@ -27,34 +25,15 @@ export const MAX_ANSWER_TOKENS = 1024;
 /** Room for the app's longest prompt and its answer. */
 const CONTEXT_TOKENS = 4096;
 
-/**
- * What llama.rn reports about one completion. Its `cache_n` is not here on
- * purpose: it is every token in the context after the answer (prompt and
- * answer), not what was reused of the prompt.
- */
-export interface RuntimeTimings {
-  readonly predicted_ms?: number | undefined;
-  readonly predicted_n?: number | undefined;
-  readonly prompt_ms?: number | undefined;
-  /** Prompt tokens read in this call; at least 1, the runtime's floor. */
-  readonly prompt_n?: number | undefined;
-}
-
 /** One completion as llama.rn answers it. */
 export interface RuntimeCompletion {
   readonly content?: string | undefined;
   readonly text?: string | undefined;
-  readonly timings?: RuntimeTimings | undefined;
-  /** The whole prompt in tokens, read or reused. */
-  readonly tokens_evaluated?: number | undefined;
 }
 
 /** The part of a llama.rn context this file uses. */
 export interface OpenModelContext {
   readonly completion: (params: Record<string, unknown>) => Promise<RuntimeCompletion>;
-  readonly gpu: boolean;
-  readonly model: { readonly desc: string; readonly nParams: number; readonly size: number };
-  readonly reasonNoGPU: string;
   readonly release: () => Promise<void>;
   /**
    * Ends the completion under way; its call then fails or comes back
@@ -66,10 +45,7 @@ export interface OpenModelContext {
 
 /** The part of llama.rn this file uses. */
 export interface OpenModelRuntime {
-  readonly initLlama: (
-    params: Record<string, unknown>,
-    onProgress?: (progress: number) => void,
-  ) => Promise<OpenModelContext>;
+  readonly initLlama: (params: Record<string, unknown>) => Promise<OpenModelContext>;
 }
 
 /**
@@ -94,46 +70,12 @@ export const loadOpenModelRuntime = (): OpenModelRuntime | undefined => {
   }
 };
 
-/**
- * Token counts and timings from llama.rn. Missing timings count as zero,
- * including when the call failed before the runtime returned a result.
- */
-export interface OpenModelCall {
-  readonly answerMs: number;
-  readonly answerTokens: number;
-  /** Why the call gave no answer: the pipeline turns it into "couldn't be read", which says nothing. */
-  readonly error?: string | undefined;
-  /** The time spent reading `readTokens`. */
-  readonly promptMs: number;
-  /** The whole prompt in tokens. */
-  readonly promptTokens: number;
-  /**
-   * Prompt tokens read in this call. The rest of the prompt was a prefix
-   * the runtime kept from the call before; a model whose state cannot be
-   * rolled back to a shared prefix (a hybrid one, LFM3) reads all of it
-   * every time.
-   */
-  readonly readTokens: number;
-}
-
-export const callOf = (result: RuntimeCompletion | undefined): OpenModelCall => {
-  const readTokens = result?.timings?.prompt_n ?? 0;
-  return {
-    answerMs: result?.timings?.predicted_ms ?? 0,
-    answerTokens: result?.timings?.predicted_n ?? 0,
-    promptMs: result?.timings?.prompt_ms ?? 0,
-    // A runtime that does not say how long the prompt was read at least what it read.
-    promptTokens: Math.max(result?.tokens_evaluated ?? 0, readTokens),
-    readTokens,
-  };
-};
-
 /** The model file loaded with every layer on the GPU where the device has one (the simulator has none). */
 export const loadOpenModel = (
   runtime: OpenModelRuntime,
-  { onProgress, path }: { readonly onProgress?: (percent: number) => void; readonly path: string },
+  { path }: { readonly path: string },
 ): Promise<OpenModelContext> =>
-  runtime.initLlama({ model: path, n_ctx: CONTEXT_TOKENS, n_gpu_layers: 99 }, onProgress);
+  runtime.initLlama({ model: path, n_ctx: CONTEXT_TOKENS, n_gpu_layers: 99 });
 
 /**
  * What the model wrote. The runtime's `content` is the answer, when its
@@ -188,49 +130,34 @@ const parseAnswer = (text: string): unknown => {
 };
 
 /**
- * The loaded model as a LanguageModel. `onCall` gets each call's numbers,
- * or why it failed: a quick-add turn can ask the model more than once.
- * One context answers one call at a time, and the pipeline asks its
- * questions side by side (who is invited, beside the extraction), so the
- * calls wait for each other here. Once `cancelled` says so no call
+ * The loaded model as a LanguageModel. One context answers one call at a
+ * time, and the pipeline asks its questions side by side (who is invited,
+ * beside the extraction), so the calls wait for each other here. Once `cancelled` says so no call
  * reaches the runtime any more, the ones already waiting included: after
  * a run is cut short because the app left the screen, the question
  * queued behind the one that was stopped would be new work for the GPU.
  */
 export const openLanguageModel = (
   context: OpenModelContext,
-  onCall?: (call: OpenModelCall) => void,
   cancelled?: () => boolean,
 ): LanguageModel => {
   let last: Promise<unknown> = Promise.resolve();
   const generate = async (jsonSchema: unknown, prompt: string): Promise<unknown> => {
-    let answered: RuntimeCompletion | undefined;
-    try {
-      if (cancelled?.() === true) {
-        throw new Error('The run was cut short.');
-      }
-      const result = await context.completion({
-        enable_thinking: false,
-        messages: [{ content: prompt, role: 'user' }],
-        n_predict: MAX_ANSWER_TOKENS,
-        ...responseFormat(jsonSchema, prompt),
-        temperature: 0,
-      });
-      answered = result;
-      const text = answerText(result);
-      if (!text) {
-        throw new Error('The model returned an empty response.');
-      }
-      const answer = withoutNulls(parseAnswer(text));
-      onCall?.(callOf(result));
-      return answer;
-    } catch (error) {
-      onCall?.({
-        ...callOf(answered),
-        error: error instanceof Error ? error.message : failureText(error),
-      });
-      throw error;
+    if (cancelled?.() === true) {
+      throw new Error('The run was cut short.');
     }
+    const result = await context.completion({
+      enable_thinking: false,
+      messages: [{ content: prompt, role: 'user' }],
+      n_predict: MAX_ANSWER_TOKENS,
+      ...responseFormat(jsonSchema, prompt),
+      temperature: 0,
+    });
+    const text = answerText(result);
+    if (!text) {
+      throw new Error('The model returned an empty response.');
+    }
+    return withoutNulls(parseAnswer(text));
   };
   return {
     generateJson: ({ jsonSchema, prompt }) => {

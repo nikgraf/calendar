@@ -169,14 +169,6 @@ export const beforeListening = async (): Promise<void> => {
   }
 };
 
-/** A Speech Spike run holds the engine: a memory warning must not take its model mid-run. */
-let spikeRun = false;
-
-/** The Speech Spike page's run begins (true) or ends (false). */
-export const holdParakeetForSpike = (on: boolean): void => {
-  spikeRun = on;
-};
-
 /**
  * The model offered follows the language dictation listens in until one
  * was chosen: a pick in Settings › Dictation › Language, and what Automatic
@@ -211,12 +203,9 @@ export const startParakeet = (): void => {
   followDictationLanguage(current.store);
   // iOS warned of memory: the models go, as the Assistant's context does.
   appState?.addEventListener('memoryWarning', () => {
-    // A Speech Spike run counts the warnings it measures; its model stays.
-    if (!spikeRun) {
-      void loadParakeet()
-        ?.parakeetRelieve()
-        .catch(() => undefined);
-    }
+    void loadParakeet()
+      ?.parakeetRelieve()
+      .catch(() => undefined);
   });
   appState?.addEventListener('change', (state) => {
     if (state === 'background') {

@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vite-plus/test';
 import type { AssistantModelState } from '@calendar/ai';
 import { createAssistantModel } from './assistantModel.ts';
-import { letGoLlama, llamaHolder, takeLlama } from './llamaOwner.ts';
 import type { OpenModelContext, OpenModelRuntime } from './openModel.ts';
 
 const READY: AssistantModelState = { kind: 'ready', path: 'file:///caches/assistant.gguf' };
@@ -19,9 +18,6 @@ const fakeRuntime = () => {
       log.push('answer');
       return { content: '{"kind":"event","title":"Lunch"}' };
     },
-    gpu: true,
-    model: { desc: 'fake', nParams: 1, size: 1 },
-    reasonNoGPU: '',
     release: async () => {
       log.push('release');
     },
@@ -38,11 +34,6 @@ const fakeRuntime = () => {
   };
   return { log, maxOpen: () => maxOpen, runtime };
 };
-
-afterEach(() => {
-  letGoLlama('assistant');
-  letGoLlama('spike');
-});
 
 describe('the Assistant’s model', () => {
   it('loads the checked file on the first question, once, and answers one at a time', async () => {
@@ -61,7 +52,6 @@ describe('the Assistant’s model', () => {
       'load file:///caches/assistant.gguf',
     ]);
     expect(maxOpen()).toBe(1);
-    expect(llamaHolder()).toBe('assistant');
   });
 
   it('lets the context go when the app leaves the screen, and loads it again for the next question', async () => {
@@ -70,7 +60,6 @@ describe('the Assistant’s model', () => {
     await model.generateJson({ jsonSchema: undefined, prompt: 'a' });
     await model.leave();
     expect(log).toContain('release');
-    expect(llamaHolder()).toBeUndefined();
     await model.generateJson({ jsonSchema: undefined, prompt: 'b' });
     expect(log.filter((line) => line.startsWith('load'))).toHaveLength(2);
   });
@@ -87,36 +76,16 @@ describe('the Assistant’s model', () => {
     expect(log).toContain('release');
   });
 
-  it('answers nothing before the file is ready, and gives way to a measurement', async () => {
+  it('answers nothing before the file is ready, nor on a phone that cannot run it', async () => {
     const { runtime } = fakeRuntime();
     const downloading: AssistantModelState = { kind: 'downloading', received: 1, total: 2 };
     const waiting = createAssistantModel({ runtime, state: () => downloading });
     await expect(waiting.status()).resolves.toBe('not-ready');
     await expect(waiting.generateJson({ jsonSchema: undefined, prompt: 'a' })).rejects.toThrow();
-    const model = createAssistantModel({ runtime, state: () => READY });
-    // A measurement under way keeps the runtime.
-    await takeLlama('spike', async () => false);
-    await expect(model.generateJson({ jsonSchema: undefined, prompt: 'a' })).rejects.toThrow(
-      'Model Spike',
-    );
-    // A model that only sits loaded there is let go of.
-    letGoLlama('spike');
-    let unloaded = false;
-    await takeLlama('spike', async () => {
-      unloaded = true;
-      return true;
-    });
-    await expect(model.generateJson({ jsonSchema: undefined, prompt: 'a' })).resolves.toEqual({
-      kind: 'event',
-      title: 'Lunch',
-    });
-    expect(unloaded).toBe(true);
-    expect(llamaHolder()).toBe('assistant');
     const unsupported = createAssistantModel({
       runtime,
       state: () => ({ kind: 'unsupported', reason: 'memory' }),
     });
-    letGoLlama('spike');
     await expect(unsupported.status()).resolves.toBe('unsupported');
   });
 
@@ -157,7 +126,7 @@ describe('the Assistant’s model', () => {
     expect(log).not.toContain('release');
   });
 
-  it('loads the next context only once the one let go of is gone, and holds the runtime till then', async () => {
+  it('loads the next context only once the one let go of is gone', async () => {
     const { log, runtime } = fakeRuntime();
     let open = 0;
     let most = 0;
@@ -184,8 +153,6 @@ describe('the Assistant’s model', () => {
     await model.generateJson({ jsonSchema: undefined, prompt: 'a' });
     const leaving = model.relieve();
     await new Promise((resolve) => setTimeout(resolve, 1));
-    // The runtime is not free for the Model Spike page while the memory is not.
-    expect(llamaHolder()).toBe('assistant');
     const next = model.generateJson({ jsonSchema: undefined, prompt: 'b' });
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(log.filter((line) => line.startsWith('load'))).toHaveLength(1);
