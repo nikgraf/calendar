@@ -324,6 +324,9 @@ describe('The question before a delete', () => {
   it('follows the block while the side panel slides open under it', async () => {
     const { cdp } = app;
     await cdp.clickTestId('view-week');
+    // The month list scrolled to today's chip. With today in the month's first
+    // week that left the month before titled, and the week view on its days.
+    await cdp.clickTestId('today');
     await cdp.pressEscape();
     await cdp.waitUntil(($, inspector: string) => !$.has(inspector), INSPECTOR);
     // The machine may ask for less motion (CI's runner does): the slide is what this is about.
