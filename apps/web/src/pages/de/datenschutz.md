@@ -1,5 +1,5 @@
 ---
-description: Auf welche Daten Maytide zugreift, wohin sie übertragen werden und was auf deinem Gerät bleibt. Die App hat keinen eigenen Server.
+description: Welche Daten auf deinem Gerät bleiben, was verbundene Dienste erhalten und wie Naisho mit Websitebesuchen, Supportanfragen und Rückmeldungen zur Beta umgeht.
 layout: ../../layouts/Article.astro
 title: Datenschutzerklärung
 ---

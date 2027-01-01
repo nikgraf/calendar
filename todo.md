@@ -90,10 +90,11 @@ The first three items wait on others, so they start first.
       the trial's length (31 days at most, so the app and the repo's
       licence agree), what read-only still does (sync, alerts, an
       invitation's answer), which merchant, and what issues the
-      licence: `PRIVACY.md` and the website say Maytide has no server,
-      and an endpoint of our own for licences needs its sentence
-      there. Replace the website’s estimates with final prices, terms
-      of sale and refund instructions.
+      licence. If we add a licence server, update the README and
+      explain what it receives and keeps in both privacy notices.
+      Check the homepage and page descriptions in both languages.
+      Replace the website’s estimates with final prices, terms of sale
+      and refund instructions.
 - [ ] Public downloads — replace the Mac beta with the stable release
       and add the iPhone App Store link as each becomes available.
       The website does not count downloads (`docs/decisions.md` →

@@ -331,6 +331,9 @@ describe('calendar desktop e2e', () => {
       await cdp.waitUntil(($) => !$.has('[data-testid="inspector"]'));
     } finally {
       await cdp.clickTestId('view-day');
+      // The month list scrolled to the chip: early in a month that left the
+      // month before titled, and the day view on a day of it.
+      await cdp.clickTestId('today');
     }
     await cdp.waitUntil(($) => $.has('[title^="Standup meeting"]'));
 
