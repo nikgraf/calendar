@@ -1093,6 +1093,16 @@ describe('the files the protocol check answers for', () => {
     expect(sorted('+  // yield* waits for the lock')).toEqual({ other: [], stateful: [] });
   });
 
+  it('counts a changed text in a step, which may be what the queue looks for', () => {
+    const [before, after] = ['waiting for copy', 'failed to copy'].map(
+      (error) => `yield* sql\`UPDATE pending_ops SET last_error = '${error}'\``,
+    );
+    expect(sorted(`-${String(before)}\n+${String(after)}`)).toEqual({
+      other: [],
+      stateful: [engine],
+    });
+  });
+
   it('answers for the queue and the requests to Google, not for tests, fakes or other packages', () => {
     const step = '+    yield* save(row);';
     for (const file of [
@@ -1201,6 +1211,9 @@ describe('codeChanged', () => {
     const query = "AND last_error LIKE 'waiting for %'";
     const narrower = query.replace('for', 'for task');
     expect(codeChanged(PROTOCOL_CHECK, query, narrower)).toBe(true);
+    expect(codeChanged(PROTOCOL_CHECK, query, query.replace('waiting for', 'waitingfor'))).toBe(
+      true,
+    );
     expect(codeChanged(PROTOCOL_CHECK, 'save(row);', 'save(\n  row\n);')).toBe(false);
     expect(codeChanged(PROTOCOL_CHECK, code, code.replace('// Lands once.', '// Once.'))).toBe(
       false,

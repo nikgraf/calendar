@@ -152,8 +152,8 @@ differences:
   the script cannot see it. A type, a mapping or a re-export is a reason.
 - "**Not covered:**" says what the model leaves out, written before the
   first round.
-- Changed wording in a checked file needs a new check here: the queue finds
-  waiting changes by their error text.
+- Changed wording counts as changed code here: the queue finds waiting
+  changes by their error text.
 - The label `skip-protocol-check` waives it where there is no order to
   model, such as a mechanical edit or a new read-only query. Only Nik sets
   it: ask him, with the reason.

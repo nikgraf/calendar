@@ -435,12 +435,20 @@ const DURATION = /^['"]\d+(?:\.\d+)? \w+['"]$/;
 const isWording = (quoted: string): boolean => /\s/.test(quoted) && !DURATION.test(quoted);
 
 /**
- * Code without its wording and line breaks. A quoted text with a space in
- * it is words for a person; one without may be a `kind` or a key.
+ * Code without its line breaks and, unless the check wants it exact, its
+ * wording. A quoted text with a space in it is words for a person; one
+ * without may be a `kind` or a key.
  */
-const shape = (lines: ReadonlyArray<string>): string =>
+const shape = (check: CodeCheck, lines: ReadonlyArray<string>): string =>
   lines
-    .map((line) => line.replaceAll(QUOTED, (quoted: string) => (isWording(quoted) ? "''" : quoted)))
+    .map((line) =>
+      line.replaceAll(QUOTED, (quoted: string) => {
+        if (check.wantsExactWording) {
+          return quoted.replaceAll(/\s/g, '␣');
+        }
+        return isWording(quoted) ? "''" : quoted;
+      }),
+    )
     .join('')
     .replaceAll(/\s/g, '');
 
@@ -486,10 +494,10 @@ const editsOf = (patch: string): ReadonlyArray<Edit> => {
 
 /** An edit with one of these patterns in it, a guard taken out as much as one put in, unless it only words a text anew. */
 const editsLogic =
-  (patterns: ReadonlyArray<RegExp>) =>
+  (check: CodeCheck) =>
   ({ added, removed }: Edit): boolean =>
-    shape(added) !== shape(removed) &&
-    [...added, ...removed].some((line) => patterns.some((pattern) => pattern.test(line)));
+    shape(check, added) !== shape(check, removed) &&
+    [...added, ...removed].some((line) => check.patterns.some((pattern) => pattern.test(line)));
 
 /** The changed files a check answers for: `stateful` ones must be checked, `other` ones checked or explained. */
 export interface FilesToCheck {
@@ -518,7 +526,7 @@ export const filesToCheck = (check: CodeCheck, files: ReadonlyArray<ChangedFile>
       continue;
     }
     const edits = editsOf(patch ?? '');
-    if ((patch === undefined && changes > 0) || edits.some(editsLogic(check.patterns))) {
+    if ((patch === undefined && changes > 0) || edits.some(editsLogic(check))) {
       stateful.push(filename);
     } else if (edits.length > 0 || status === 'renamed') {
       other.push(filename);
@@ -529,10 +537,7 @@ export const filesToCheck = (check: CodeCheck, files: ReadonlyArray<ChangedFile>
 
 /** Whether a file's code changed between two versions of it: comments and line breaks aside, and wording where the check allows. */
 export const codeChanged = (check: CodeCheck, before: string, after: string): boolean => {
-  const read = (text: string): string => {
-    const lines = text.split('\n').map(codeOf);
-    return check.wantsExactWording ? lines.join('').replaceAll(/\s/g, '') : shape(lines);
-  };
+  const read = (text: string): string => shape(check, text.split('\n').map(codeOf));
   return read(before) !== read(after);
 };
 
