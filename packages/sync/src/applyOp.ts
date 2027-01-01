@@ -2620,25 +2620,19 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
   /**
    * Asks Google for the series (`splitOf` in `splitIn`) a create was split
    * from, and settles the create with the answer (`settleSplit`): `go`, or
-   * `done` where it went with its cut, or why Google was not asked yet.
+   * `done` where it went with its cut, or why Google did not say. Its
+   * version is kept for the series' row (`learn`).
    */
   const askGoogle = (
     op: PendingOp,
-    splitOf: string,
-    splitIn: string,
+    {
+      learn,
+      splitIn,
+      splitOf,
+    }: { readonly learn: boolean; readonly splitIn: string; readonly splitOf: string },
   ): Effect.Effect<ApplyOutcome | 'go', SqlError> =>
     Effect.gen(function* () {
       const { accountId } = op;
-      const moving = (yield* pendingOpRepo.listAll).some(
-        (entry) =>
-          entry.kind === 'move' &&
-          entry.accountId === accountId &&
-          entry.eventId === splitOf &&
-          entry.targetCalendarId === splitIn,
-      );
-      if (moving) {
-        return retry('waiting for the series it was split from to move');
-      }
       const found = yield* Effect.result(
         client.getEvent({ accountId, calendarId: splitIn, eventId: splitOf }),
       );
@@ -2658,8 +2652,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
               syncedAt: yield* Clock.currentTimeMillis,
             })
           : null;
-      // Where a move still takes the series from, its row is no longer.
-      if (series && op.splitIn === splitIn) {
+      if (series && learn) {
         yield* learned(series);
       }
       return (yield* transaction(settleSplit(taken, op, series))) === 'go' ? 'go' : 'done';
@@ -2699,7 +2692,17 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         return retry('waiting for the series it was split from');
       }
       if (op.splitCheck === true) {
-        const answer = yield* askGoogle(op, splitOf, splitIn);
+        const moving = (yield* pendingOpRepo.listAll).some(
+          (entry) =>
+            entry.kind === 'move' &&
+            entry.accountId === op.accountId &&
+            entry.eventId === splitOf &&
+            entry.targetCalendarId === splitIn,
+        );
+        if (moving) {
+          return retry('waiting for the series it was split from to move');
+        }
+        const answer = yield* askGoogle(op, { learn: true, splitIn, splitOf });
         if (answer !== 'go') {
           return answer;
         }
@@ -2741,7 +2744,12 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       }
       const asking = yield* askingSplits(taken, op);
       for (const create of asking) {
-        const answer = yield* askGoogle(create, create.splitOf ?? op.eventId, op.calendarId);
+        const answer = yield* askGoogle(create, {
+          // The row of a series about to move is where it goes already.
+          learn: op.kind !== 'move',
+          splitIn: op.calendarId,
+          splitOf: create.splitOf ?? op.eventId,
+        });
         if (answer !== 'go' && answer !== 'done') {
           return answer;
         }

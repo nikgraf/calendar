@@ -967,4 +967,58 @@ describe('a this-and-following edit whose old series is changed before it synced
       hold,
     );
   });
+
+  for (const route of [
+    ['cal-2', 'cal-1'],
+    ['cal-2', 'cal-1', 'cal-2'],
+  ]) {
+    it.effect(
+      `drops it with a change that never landed given up, moved to ${route.join(', ')}`,
+      () => {
+        // Every move is queued before Google could be asked: the first one asks
+        // where the series is, and waits for none of those behind it.
+        const google = newFake();
+        return scripted(
+          google,
+          Effect.gen(function* () {
+            const mutations = yield* EventMutations;
+            google.fault = () => 'refused';
+            yield* splitYoga(mutations);
+            yield* yogaGetsRule(mutations, 'RRULE:FREQ=DAILY;COUNT=6');
+            yield* mutations.processPendingOps;
+            const ops = yield* PendingOpRepo;
+            const change = (yield* ops.listAll).find((op) => op.kind === 'update');
+            yield* ops.markFailed(change?.id ?? '', 0, 0, 'refused');
+            yield* giveUp(mutations);
+            let from = 'cal-1';
+            for (const to of route) {
+              yield* mutations.moveEvent({
+                accountId: ACCOUNT_ID,
+                calendarId: from,
+                eventId: 'yoga',
+                target: {
+                  accountId: ACCOUNT_ID,
+                  calendarId: to,
+                },
+              });
+              from = to;
+            }
+            google.fault = undefined;
+            yield* drainAll(mutations);
+            yield* drainAll(mutations);
+            expect(yield* queuedCount).toBe(0);
+            expect(
+              ['cal-1', 'cal-2'].map((calendar) =>
+                google
+                  .eventsOf(calendar)
+                  .filter((event) => event.status !== 'cancelled' && event.id !== 'camp')
+                  .map((event) => event.id),
+              ),
+            ).toEqual(from === 'cal-1' ? [['yoga'], []] : [[], ['yoga']]);
+            expect(yield* shown('Pilates')).toEqual([]);
+          }),
+        );
+      },
+    );
+  }
 });

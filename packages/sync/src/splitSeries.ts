@@ -382,27 +382,40 @@ export const settleSplit = (
  * The unsent creates whose question for Google is open (`splitCheck`) and
  * that were split off the series `op` is about to write: any write of it or
  * of an occurrence, since each can change what the question is answered by,
- * the days or the etag. A queued move of the series took the link along to
- * where it goes (`moveSplits`).
+ * the days or the etag. The link names the calendar the series' queued
+ * moves end in (`moveSplits`), so those are followed from where `op` writes.
  */
 export const askingSplits = (
   { pendingOpRepo }: TakenDeps,
   op: PendingOp,
-): Effect.Effect<ReadonlyArray<PendingOp>, SqlError> => {
-  const calendarId = op.kind === 'move' ? op.targetCalendarId : op.calendarId;
-  return Effect.map(pendingOpRepo.listAll, (queued) =>
-    queued.filter(
-      (create) =>
-        create.kind === 'create' &&
-        create.splitCheck === true &&
-        create.dispatchedAt === undefined &&
-        create.splitOf !== undefined &&
-        create.accountId === op.accountId &&
-        create.splitIn === calendarId &&
-        inSeries(create.splitOf, op.eventId),
-    ),
+): Effect.Effect<ReadonlyArray<PendingOp>, SqlError> =>
+  Effect.map(pendingOpRepo.listAll, (queued) =>
+    queued.filter((create) => {
+      const { splitOf } = create;
+      if (
+        create.kind !== 'create' ||
+        create.splitCheck !== true ||
+        create.dispatchedAt !== undefined ||
+        splitOf === undefined ||
+        create.accountId !== op.accountId ||
+        !inSeries(splitOf, op.eventId)
+      ) {
+        return false;
+      }
+      let calendarId: string | undefined = op.calendarId;
+      for (const move of queued) {
+        if (
+          move.kind === 'move' &&
+          move.accountId === op.accountId &&
+          move.eventId === splitOf &&
+          move.calendarId === calendarId
+        ) {
+          calendarId = move.targetCalendarId;
+        }
+      }
+      return create.splitIn === calendarId;
+    }),
   );
-};
 
 /** Whether `change` holds back an unsent create split off its series. */
 export const waitingSplits = (
