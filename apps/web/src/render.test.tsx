@@ -7,10 +7,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { DownloadActions } from './components/DownloadActions.tsx';
 
-const policyLinks = (page: string) =>
-  page
-    .slice(page.indexOf('<article'), page.indexOf('</article>'))
-    .match(/href="(?:https:|mailto:)[^"]+"/g);
+const articleOf = (page: string) => page.match(/<article\b[^>]*>(.*?)<\/article>/s)?.[1] ?? '';
+
+const policyLinks = (page: string) => articleOf(page).match(/href="(?:https:|mailto:)[^"]+"/g);
 
 describe('built website', () => {
   let dist: string;
@@ -274,6 +273,25 @@ describe('built website', () => {
     expect(home.match(/ is <a [^>]*href="\/#roadmap"/g)).toHaveLength(6);
   });
 
+  it('limits the homepage privacy promise to direct sync in both languages', () => {
+    for (const [page, heading, scope] of [
+      [
+        home,
+        /syncs directly with your accounts/i,
+        /during sync[^.]*never pass through a Naisho server/i,
+      ],
+      [
+        deHome,
+        /synchronisiert direkt mit deinen Konten/i,
+        /beim Abgleich[^.]*nicht über einen Server von Naisho/i,
+      ],
+    ] as const) {
+      const section = page.slice(page.indexOf('id="privacy"'), page.indexOf('id="roadmap"'));
+      expect(section.match(/<h2\b[^>]*>(.*?)<\/h2>/s)?.[1]).toMatch(heading);
+      expect(section.match(/<p\b[^>]*>(.*?)<\/p>/s)?.[1]).toMatch(scope);
+    }
+  });
+
   it('explains on-device processing and the optional model server in the privacy section', () => {
     const section = home.slice(home.indexOf('id="privacy"'), home.indexOf('id="roadmap"'));
     const ai = section.match(/<li\b[^>]*>.*?<\/li>/gs)?.find((item) => /quick add/i.test(item));
@@ -520,7 +538,7 @@ describe('built website', () => {
     expect(imprint).toContain('media owner');
     expect(deImprint).toContain('Medieninhaberin');
     for (const html of [imprint, deImprint]) {
-      const article = html.slice(html.indexOf('<article'), html.indexOf('</article>'));
+      const article = articleOf(html);
       for (const detail of [
         'Naisho GmbH',
         'Zollergasse 2/18',
@@ -567,22 +585,25 @@ describe('built website', () => {
       headings,
     );
     expect(deTerms.match(/<h2 /g)).toHaveLength(headings.length);
-    for (const page of [terms, deTerms]) {
-      expect(page).toContain('PolyForm Free Trial');
-      expect(page).toContain(page === terms ? 'less than 32' : 'weniger als 32');
-      expect(page).toContain('mailto:maytide@naisho.org');
-      expect(page).toContain('TestFlight');
+    for (const [page, duration, link] of [
+      [terms, 'less than 32', 'https://maytide.app/privacy'],
+      [deTerms, 'weniger als 32', '/de/datenschutz'],
+    ] as const) {
+      const article = articleOf(page);
+      expect(article).toContain('PolyForm Free Trial');
+      expect(article).toContain(duration);
+      expect(article).toContain('mailto:maytide@naisho.org');
+      expect(article).toContain('TestFlight');
+      expect(article).toContain(`href="${link}"`);
     }
-    expect(terms).toContain('href="https://maytide.app/privacy"');
-    expect(deTerms).toContain('href="/de/datenschutz"');
   });
 
   it('explains support, legal bases and the right to complain in both languages', () => {
-    for (const page of [privacy, dePrivacy]) {
-      expect(page).toContain('https://dsb.gv.at/eingabe-an-die-dsb/beschwerde');
-      expect(page).toContain('maytide-theme');
-      expect(page).toContain('TestFlight');
-      expect(page).toContain('6(1)(f)');
+    for (const article of [articleOf(privacy), articleOf(dePrivacy)]) {
+      expect(article).toContain('https://dsb.gv.at/eingabe-an-die-dsb/beschwerde');
+      expect(article).toContain('maytide-theme');
+      expect(article).toContain('TestFlight');
+      expect(article).toContain('6(1)(f)');
     }
     expect(privacy).not.toContain('We do not collect, sell, share or transfer');
     expect(dePrivacy).not.toContain('Wir erheben und verkaufen');

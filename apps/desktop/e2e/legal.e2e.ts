@@ -1,7 +1,7 @@
 import { expect, it } from 'vite-plus/test';
 import { launchApp } from './harness.ts';
 
-it('offers the three public notices in Advanced without navigating the settings window', async () => {
+it('lists the three legal links in Advanced with their external link attributes', async () => {
   const app = await launchApp(undefined, { model: 'fixture' });
   try {
     const settings = await app.openSettings('advanced');
