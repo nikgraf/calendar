@@ -121,7 +121,7 @@ These choices still shape Maytide. For how they work, see the
   On five trial PRs the checks found lost events, to-dos and guests that the
   tests had not; the reviewers still found some 26 order bugs, nearly all in
   steps the model left out.
-- **The protocol check is required** (2027-01-01, #NUM). Nik's decision after the
+- **The protocol check is required** (2027-01-01, #636). Nik's decision after the
   trial. `PR complete` wants it for changes in `packages/sync`, `packages/db`
   and `packages/google`, by the hook check's rules, plus a line on what the
   model leaves out. Nik waives it with `skip-protocol-check`. Rejected: leaving
