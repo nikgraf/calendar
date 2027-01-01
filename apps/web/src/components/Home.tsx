@@ -2,11 +2,13 @@ import lockupDark from '../../../../brand/logos/lockup-horizontal-dark.svg?url';
 import lockupLight from '../../../../brand/logos/lockup-horizontal-light.svg?url';
 import { AiDemo } from './AiDemo.tsx';
 import { BirthdayDemo } from './BirthdayDemo.tsx';
+import { ConnectionDiagram } from './ConnectionDiagram.tsx';
 import { DownloadActions } from './DownloadActions.tsx';
 import { HeroShots } from './HeroShots.tsx';
 import { AppleIcon, CakeIcon, CloudOffIcon, GlobeIcon, GoogleIcon, LayersIcon } from './icons.tsx';
 import { LanguageList } from './LanguageList.tsx';
 import { Sources } from './Sources.tsx';
+import { StatusDot } from './Status.tsx';
 import { ThemePicture } from './ThemePicture.tsx';
 import { translator } from '../i18n.ts';
 import { type Language, pages, releases } from '../links.ts';
@@ -34,7 +36,7 @@ export function HomePage({ lang }: { lang: Language }) {
     {
       body: t('home.otherBody'),
       icon: LayersIcon,
-      link: { href: '#roadmap', label: t('home.otherLink') },
+      link: { href: pages.accounts[lang], label: t('home.otherLink') },
       title: t('home.otherTitle'),
     },
     {
@@ -94,6 +96,24 @@ export function HomePage({ lang }: { lang: Language }) {
       title: t('home.captureTitle'),
     },
   ];
+
+  const otherAccounts = [
+    {
+      body: t('accounts.homeWorksBody'),
+      status: 'works',
+      title: t('accounts.homeWorksTitle'),
+    },
+    {
+      body: t('accounts.homeAppleBody'),
+      status: 'apple',
+      title: t('accounts.homeAppleTitle'),
+    },
+    {
+      body: t('accounts.homeSoonBody'),
+      status: undefined,
+      title: t('accounts.homeSoonTitle'),
+    },
+  ] as const;
 
   const privacyPoints = [
     {
@@ -179,6 +199,36 @@ export function HomePage({ lang }: { lang: Language }) {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section aria-labelledby="accounts-title" className={container} id="accounts">
+        <div className="flex flex-col gap-10 border-t border-hairline py-12 sm:py-20">
+          <div className="flex max-w-[720px] flex-col gap-3">
+            <p className={eyebrow}>{t('accounts.homeLabel')}</p>
+            <h2 className={`${h2} text-balance`} id="accounts-title">
+              {t('accounts.homeTitle')}
+            </h2>
+            <p className={lead}>{t('accounts.homeIntro')}</p>
+          </div>
+          <ConnectionDiagram lang={lang} />
+          <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-x-10 gap-y-6 p-0">
+            {otherAccounts.map((point) => (
+              <li className="flex items-start gap-3" key={point.title}>
+                <StatusDot status={point.status} />
+                <span className="flex flex-col gap-0.5">
+                  <strong className="font-semibold">{point.title}</strong>
+                  <span className="text-[15px] text-ink-secondary">{point.body}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <a
+            className="self-start font-medium underline decoration-hairline-strong underline-offset-[3px] hover:decoration-ink"
+            href={pages.accounts[lang]}
+          >
+            {t('accounts.linkLabel')}
+          </a>
+        </div>
       </section>
 
       <section aria-labelledby="birthdays-title" className={container} id="birthdays">

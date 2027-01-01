@@ -1,5 +1,5 @@
 import { translator } from '../i18n.ts';
-import type { Language } from '../links.ts';
+import { type Language, pages } from '../links.ts';
 
 const sources = [
   { dot: 'bg-event-mint-edge', key: 'google' },
@@ -11,7 +11,8 @@ const sources = [
 
 /**
  * The sources the app reads and writes, as a dotted list; the hollow dot
- * is the accounts that arrive through Apple Calendar.
+ * is the accounts that arrive through Apple Calendar, and links to the
+ * page on what works with them.
  */
 export function Sources({ lang }: { lang: Language }) {
   const t = translator(lang);
@@ -20,7 +21,16 @@ export function Sources({ lang }: { lang: Language }) {
       {sources.map((source) => (
         <li className="inline-flex items-center gap-2" key={source.key}>
           <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${source.dot}`} />
-          {t(`sources.${source.key}`)}
+          {source.key === 'other' ? (
+            <a
+              className="underline decoration-hairline-strong underline-offset-[3px] hover:decoration-ink"
+              href={pages.accounts[lang]}
+            >
+              {t('sources.other')}
+            </a>
+          ) : (
+            t(`sources.${source.key}`)
+          )}
         </li>
       ))}
     </ul>

@@ -1,0 +1,16 @@
+---
+import { AccountsPage } from '../../components/AccountsPage.tsx';
+import { translator } from '../../i18n.ts';
+import Site from '../../layouts/Site.astro';
+
+export function getStaticPaths() {
+  return [{ params: { lang: undefined } }, { params: { lang: 'de' } }];
+}
+
+const lang = Astro.params.lang === 'de' ? 'de' : 'en';
+const t = translator(lang);
+---
+
+<Site description={t('accounts.description')} title={`${t('accounts.title')} — Maytide`}>
+  <AccountsPage lang={lang} />
+</Site>

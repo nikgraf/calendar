@@ -10,6 +10,9 @@ export function Footer({ lang }: { lang: Language }) {
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-7 text-sm text-ink-secondary sm:px-8">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <span>© 2026 Maytide, {t('footer.credit')}</span>
+          <a className="no-underline hover:text-ink" href={pages.accounts[lang]}>
+            {t('accounts.footerLink')}
+          </a>
           <a className="no-underline hover:text-ink" href={pages.privacy[lang]}>
             {t('footer.privacy')}
           </a>
