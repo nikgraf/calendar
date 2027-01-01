@@ -194,7 +194,7 @@ const changedSince = async (
   for (const file of checked.files) {
     const before = await textAt(file, sha);
     const after = await textAt(file, pull.head.sha);
-    if (before === undefined || after === undefined || codeChanged(before, after)) {
+    if (before === undefined || after === undefined || codeChanged(check, before, after)) {
       changed.push(file);
     }
   }

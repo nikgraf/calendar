@@ -342,6 +342,8 @@ export interface CodeCheck {
   readonly skill: string;
   /** Nik's waiver of this check alone, for one mechanical edit across many files. */
   readonly skipLabel: string;
+  /** Whether changed wording needs a new check: the queue finds changes by their error text. */
+  readonly wantsExactWording: boolean;
   /** Whether the section must say what its model leaves out. */
   readonly wantsGaps: boolean;
 }
@@ -375,7 +377,7 @@ const ORDER_LOGIC: ReadonlyArray<RegExp> = [
   /\.(?:then|catch|finally)\(/,
   /\b(?:clearInterval|clearTimeout|queueMicrotask|setInterval|setTimeout)\(/,
   /\bEffect\.(?:acquire|addFinalizer|all\b|andThen|asVoid|cached|catch|ensuring|flatMap|forEach|fork|forever|ignore|interrupt|match\w*Effect|on|orElse|promise|race|repeat|retry|run|scoped|sleep|suspend|tap|timeout|tryPromise|uninterruptible|zip)/,
-  /\b(?:Clock|Deferred|Fiber|FiberMap|FiberSet|Latch|PubSub|Queue|Ref|Schedule|Semaphore|Stream|SubscriptionRef|SynchronizedRef)\.\w/,
+  /\b(?:Clock|Deferred|Fiber|FiberMap|FiberSet|Latch|PubSub|Queue|Ref|Schedule|Semaphore|Stream|SubscriptionRef|SynchronizedRef)\.[a-z]/,
   /\bDate\.now\(/,
   /\bwithTransaction\b/,
   // A lock, and the rules for which queued change waits for another.
@@ -394,6 +396,7 @@ export const HOOK_CHECK: CodeCheck = {
   section: 'Hook check',
   skill: '.agents/skills/verify-hook/SKILL.md',
   skipLabel: 'skip-hook-check',
+  wantsExactWording: false,
   wantsGaps: false,
 };
 
@@ -408,6 +411,7 @@ export const PROTOCOL_CHECK: CodeCheck = {
   section: 'Protocol check',
   skill: '.agents/skills/verify-protocol/SKILL.md',
   skipLabel: 'skip-protocol-check',
+  wantsExactWording: true,
   wantsGaps: true,
 };
 
@@ -523,12 +527,14 @@ export const filesToCheck = (check: CodeCheck, files: ReadonlyArray<ChangedFile>
   return { other, stateful };
 };
 
-/** A file's code as one string: comments, blank lines, wording and line breaks aside. */
-const codeShape = (text: string): string => shape(text.split('\n').map(codeOf));
-
-/** Whether a file's code changed between two versions of it. */
-export const codeChanged = (before: string, after: string): boolean =>
-  codeShape(before) !== codeShape(after);
+/** Whether a file's code changed between two versions of it: comments and line breaks aside, and wording where the check allows. */
+export const codeChanged = (check: CodeCheck, before: string, after: string): boolean => {
+  const read = (text: string): string => {
+    const lines = text.split('\n').map(codeOf);
+    return check.wantsExactWording ? lines.join('').replaceAll(/\s/g, '') : shape(lines);
+  };
+  return read(before) !== read(after);
+};
 
 const baseName = (file: string): string => file.slice(file.lastIndexOf('/') + 1);
 
@@ -625,10 +631,10 @@ const checkGaps = (
     ...(hasChecked ? checkedAtGaps(check, commit, changedSince) : []),
     ...(hasChecked &&
     wantsGaps &&
-    !/^\*\*Not covered:?\*\*:?\s*(?!\*\*(?:Checked at|Against the reviews))\S/im.test(text)
+    !/^\*\*Not covered:?\*\*(?::|(?!:))\s*(?!\*\*(?:Checked at|Against the reviews))\S/im.test(text)
       ? [`"## ${section}" needs "**Not covered:**": the steps and states the model leaves out.`]
       : []),
-    ...(hasChecked && !/^\*\*Against the reviews:?\*\*:?\s*\S/im.test(text)
+    ...(hasChecked && !/^\*\*Against the reviews:?\*\*(?::|(?!:))\s*\S/im.test(text)
       ? [
           `"## ${section}" ends with "**Against the reviews:**": what the rounds found in checked code that the check missed, or nothing.`,
         ]

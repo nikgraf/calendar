@@ -1087,6 +1087,9 @@ describe('the files the protocol check answers for', () => {
       other: [engine],
       stateful: [],
     });
+    for (const type of ['+  Deferred.Deferred<void>,', '-  held: Ref.Ref<boolean>;']) {
+      expect(sorted(type)).toEqual({ other: [engine], stateful: [] });
+    }
     expect(sorted('+  // yield* waits for the lock')).toEqual({ other: [], stateful: [] });
   });
 
@@ -1141,7 +1144,10 @@ ${gaps}
       '"## Protocol check" needs "**Not covered:**": the steps and states the model leaves out.',
     ];
     expect(missingProtocol(section.replace(gaps, ''))).toEqual(owed);
-    expect(missingProtocol(section.replace(gaps, '**Not covered:**'))).toEqual(owed);
+    for (const empty of ['**Not covered:**', '**Not covered**:']) {
+      expect(missingProtocol(section.replace(gaps, empty))).toEqual(owed);
+    }
+    expect(missingProtocol(section.replace(gaps, '**Not covered**: a second device.'))).toEqual([]);
     expect(
       missingProtocol(section.replace(gaps, '**Not covered:**\n\n- a second device.')),
     ).toEqual([]);
@@ -1171,26 +1177,38 @@ describe('codeChanged', () => {
       code.replace('It failed.', 'Try again later.'),
       code.replace("setError('It failed.')", "setError(\n    'It failed.'\n  )"),
     ]) {
-      expect(codeChanged(code, same)).toBe(false);
+      expect(codeChanged(HOOK_CHECK, code, same)).toBe(false);
     }
   });
 
   it('sees a changed duration, which is no wording', () => {
     const waits = "Effect.timeout('5 seconds');";
-    expect(codeChanged(waits, waits.replace('5', '50'))).toBe(true);
+    expect(codeChanged(HOOK_CHECK, waits, waits.replace('5', '50'))).toBe(true);
   });
 
   it('passes over a comment beside code or in JSX, not a `//` inside a string', () => {
     const line = 'const request = useRef(0);';
-    expect(codeChanged(`${line} // owner`, `${line} // who asked`)).toBe(false);
-    expect(codeChanged(line, `${line} /* it's "owned" */`)).toBe(false);
-    expect(codeChanged('<List />', '{/* Then. */}\n<List />')).toBe(false);
-    expect(codeChanged("open('https://a.test');", "open('https://b.test');")).toBe(true);
-    expect(codeChanged("join('//a');", "join('//b');")).toBe(true);
+    expect(codeChanged(HOOK_CHECK, `${line} // owner`, `${line} // who asked`)).toBe(false);
+    expect(codeChanged(HOOK_CHECK, line, `${line} /* it's "owned" */`)).toBe(false);
+    expect(codeChanged(HOOK_CHECK, '<List />', '{/* Then. */}\n<List />')).toBe(false);
+    expect(codeChanged(HOOK_CHECK, "open('https://a.test');", "open('https://b.test');")).toBe(
+      true,
+    );
+    expect(codeChanged(HOOK_CHECK, "join('//a');", "join('//b');")).toBe(true);
+  });
+
+  it('counts wording for the protocol check, as the queue finds changes by their error text', () => {
+    const query = "AND last_error LIKE 'waiting for %'";
+    const narrower = query.replace('for', 'for task');
+    expect(codeChanged(PROTOCOL_CHECK, query, narrower)).toBe(true);
+    expect(codeChanged(PROTOCOL_CHECK, 'save(row);', 'save(\n  row\n);')).toBe(false);
+    expect(codeChanged(PROTOCOL_CHECK, code, code.replace('// Lands once.', '// Once.'))).toBe(
+      false,
+    );
   });
 
   it('sees a changed condition and a line that moved', () => {
-    expect(codeChanged(code, code.replace('busy', '!busy'))).toBe(true);
-    expect(codeChanged('a();\nb();', 'b();\na();')).toBe(true);
+    expect(codeChanged(HOOK_CHECK, code, code.replace('busy', '!busy'))).toBe(true);
+    expect(codeChanged(HOOK_CHECK, 'a();\nb();', 'b();\na();')).toBe(true);
   });
 });
