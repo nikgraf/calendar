@@ -1021,4 +1021,53 @@ describe('a this-and-following edit whose old series is changed before it synced
       },
     );
   }
+
+  for (const landed of [false, true]) {
+    it.effect(
+      `asks before a move tried once goes again, which ${landed ? 'had landed unseen' : 'had failed'}`,
+      () => {
+        // Queued behind the change, the move was tried before that was given up.
+        const google = newFake();
+        return scripted(
+          google,
+          Effect.gen(function* () {
+            const mutations = yield* EventMutations;
+            const ops = yield* PendingOpRepo;
+            google.fault = () => 'refused';
+            yield* splitYoga(mutations);
+            // Landed unseen, only a cut that did land is told from one that did not.
+            yield* landed ? Effect.void : yogaGetsRule(mutations, 'RRULE:FREQ=DAILY;COUNT=6');
+            yield* mutations.processPendingOps;
+            yield* mutations.moveEvent({
+              accountId: ACCOUNT_ID,
+              calendarId: 'cal-1',
+              eventId: 'yoga',
+              target: { accountId: ACCOUNT_ID, calendarId: 'cal-2' },
+            });
+            if (landed) {
+              google.fault = (call) =>
+                call.url.includes('/move') ? 'lost' : call.method === 'GET' ? undefined : 'refused';
+            }
+            yield* mutations.retryPendingOps;
+            yield* mutations.processPendingOps;
+            expect(
+              (yield* ops.listAll).find((op) => op.kind === 'move')?.dispatchedAt,
+            ).toBeDefined();
+            yield* giveUp(mutations);
+            google.fault = undefined;
+            yield* drainAll(mutations);
+            expect(yield* queuedCount).toBe(0);
+            expect(
+              google
+                .eventsOf('cal-2')
+                .filter((event) => event.status !== 'cancelled')
+                .map((event) => event.id),
+            ).toEqual(['yoga']);
+            expect(splitOff(google)).toEqual([]);
+            expect(yield* shown('Pilates')).toEqual([]);
+          }),
+        );
+      },
+    );
+  }
 });

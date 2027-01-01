@@ -215,10 +215,10 @@ These choices still shape Maytide. For how they work, see the
   had. A change discarded during its request, or before the app quit, can have
   landed: then the second half stays. One recorded on the etag Google still has
   never landed: then it goes, and no day is on Google twice. Google is asked
-  before any later change of the series is sent. Rejected: noting
-  the change when it is discarded, which cannot tell sent from unsent. Open: a
-  change that never landed but draws the same days, if something else changed
-  the series meanwhile, leaves both series.
+  before the series is written again. Rejected: noting the change when it is
+  discarded, which cannot tell sent from unsent. Open: a change that never
+  landed but draws the same days leaves both series when another device, or a
+  move that landed unseen, changed the series meanwhile.
 
 - **Moves into an account being removed** (2026-12-30, #624).
   Refuse incoming copies throughout removal. Checking only at the start

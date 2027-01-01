@@ -2621,16 +2621,23 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * Asks Google for the series (`splitOf` in `splitIn`) a create was split
    * from, and settles the create with the answer (`settleSplit`): `go`, or
    * `done` where it went with its cut, or why Google did not say. Its
-   * version is kept for the series' row (`learn`).
+   * version is kept for the series' row (`learn`). `moved`, with nothing
+   * settled, where the series is not there and may have moved.
    */
   const askGoogle = (
     op: PendingOp,
     {
       learn,
+      mayHaveMoved,
       splitIn,
       splitOf,
-    }: { readonly learn: boolean; readonly splitIn: string; readonly splitOf: string },
-  ): Effect.Effect<ApplyOutcome | 'go', SqlError> =>
+    }: {
+      readonly learn: boolean;
+      readonly mayHaveMoved: boolean;
+      readonly splitIn: string;
+      readonly splitOf: string;
+    },
+  ): Effect.Effect<ApplyOutcome | 'go' | 'moved', SqlError> =>
     Effect.gen(function* () {
       const { accountId } = op;
       const found = yield* Effect.result(
@@ -2652,6 +2659,9 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
               syncedAt: yield* Clock.currentTimeMillis,
             })
           : null;
+      if (series === null && mayHaveMoved) {
+        return 'moved';
+      }
       if (series && learn) {
         yield* learned(series);
       }
@@ -2702,7 +2712,15 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         if (moving) {
           return retry('waiting for the series it was split from to move');
         }
-        const answer = yield* askGoogle(op, { learn: true, splitIn, splitOf });
+        const answer = yield* askGoogle(op, {
+          learn: true,
+          mayHaveMoved: false,
+          splitIn,
+          splitOf,
+        });
+        if (answer === 'moved') {
+          return retry('asking Google about the series it was split from');
+        }
         if (answer !== 'go') {
           return answer;
         }
@@ -2729,32 +2747,37 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * this one is no part of that. Sent first, its own days, an end before the
    * split, a second cut there, a series gone or just a newer etag read as
    * that cut on Google, and the split the user took back was made. A move
-   * asks where it takes the series from; one sent before may have moved it
-   * already. True once any was answered: `op` may have changed meanwhile.
+   * asks where it takes the series from; where that has it no more, one
+   * sent before may have landed, and the question stays open for where it
+   * went. True once any was answered: `op` may have changed meanwhile.
    */
   const splitsAskFirst = (op: PendingOp): Effect.Effect<ApplyOutcome | boolean, SqlError> =>
     Effect.gen(function* () {
       if (
         !(EVENT_KINDS.has(op.kind) || op.kind === 'move') ||
         op.kind === 'create' ||
-        op.discarded === true ||
-        (op.kind === 'move' && op.dispatchedAt !== undefined)
+        op.discarded === true
       ) {
         return false;
       }
-      const asking = yield* askingSplits(taken, op);
-      for (const create of asking) {
+      let answered = false;
+      for (const create of yield* askingSplits(taken, op)) {
         const answer = yield* askGoogle(create, {
           // The row of a series about to move is where it goes already.
           learn: op.kind !== 'move',
+          mayHaveMoved: op.kind === 'move' && op.dispatchedAt !== undefined,
           splitIn: op.calendarId,
           splitOf: create.splitOf ?? op.eventId,
         });
+        if (answer === 'moved') {
+          continue;
+        }
         if (answer !== 'go' && answer !== 'done') {
           return answer;
         }
+        answered = true;
       }
-      return asking.length > 0;
+      return answered;
     });
 
   /**
