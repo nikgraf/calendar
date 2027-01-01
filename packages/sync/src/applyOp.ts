@@ -2658,7 +2658,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
               syncedAt: yield* Clock.currentTimeMillis,
             })
           : null;
-      if (series) {
+      // Where a move still takes the series from, its row is no longer.
+      if (series && op.splitIn === splitIn) {
         yield* learned(series);
       }
       return (yield* transaction(settleSplit(taken, op, series))) === 'go' ? 'go' : 'done';
@@ -2720,18 +2721,27 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     });
 
   /**
-   * A change or delete of every event of a series goes out only once the
-   * creates split off it have their open question answered (`splitCheck`):
-   * their cut was given up, and this one is no part of that. Sent first, its
-   * own days, an end before the split, a second cut there or a series gone
-   * read as that cut on Google, and the split the user took back was made.
-   * True once any was answered: `op` may have changed meanwhile.
+   * A write of a series goes out only once the creates split off it have
+   * their open question answered (`splitCheck`): their cut was given up, and
+   * this one is no part of that. Sent first, its own days, an end before the
+   * split, a second cut there, a series gone or just a newer etag read as
+   * that cut on Google, and the split the user took back was made. A move
+   * asks where it takes the series from; one sent before may have moved it
+   * already. True once any was answered: `op` may have changed meanwhile.
    */
   const splitsAskFirst = (op: PendingOp): Effect.Effect<ApplyOutcome | boolean, SqlError> =>
     Effect.gen(function* () {
+      if (
+        !(EVENT_KINDS.has(op.kind) || op.kind === 'move') ||
+        op.kind === 'create' ||
+        op.discarded === true ||
+        (op.kind === 'move' && op.dispatchedAt !== undefined)
+      ) {
+        return false;
+      }
       const asking = yield* askingSplits(taken, op);
       for (const create of asking) {
-        const answer = yield* askGoogle(create, op.eventId, op.calendarId);
+        const answer = yield* askGoogle(create, create.splitOf ?? op.eventId, op.calendarId);
         if (answer !== 'go' && answer !== 'done') {
           return answer;
         }

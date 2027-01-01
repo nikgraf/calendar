@@ -49,7 +49,10 @@ const sep = (day: number, time = '00:00:00'): number => Date.parse(`2026-09-0${d
 
 const newFake = (): FakeGoogle => {
   const google = new FakeGoogle({
-    calendars: [{ accessRole: 'owner', id: 'cal-1', primary: true, summary: 'Personal' }],
+    calendars: [
+      { accessRole: 'owner', id: 'cal-1', primary: true, summary: 'Personal' },
+      { accessRole: 'owner', id: 'cal-2', summary: 'Work' },
+    ],
     organizerEmail: EMAIL,
     taskLists: [{ id: 'list-1', title: 'My Tasks' }],
   });
@@ -74,8 +77,9 @@ const newFake = (): FakeGoogle => {
   return google;
 };
 
-/** Run once a PATCH was answered, before the drain reads the answer. */
+/** Run once a PATCH, or a GET of one event, was answered, before the drain reads the answer. */
 interface Hold {
+  afterGet?: Effect.Effect<void>;
   afterPatch: Effect.Effect<void>;
 }
 
@@ -85,6 +89,10 @@ const holdingClient = (hold: Hold) =>
       const client = yield* GoogleCalendarClient;
       return {
         ...client,
+        getEvent: (params: Parameters<typeof client.getEvent>[0]) =>
+          Effect.tap(client.getEvent(params), () =>
+            Effect.suspend(() => hold.afterGet ?? Effect.void),
+          ),
         patchEvent: (params: Parameters<typeof client.patchEvent>[0]) =>
           Effect.tap(client.patchEvent(params), () => Effect.suspend(() => hold.afterPatch)),
       };
@@ -138,13 +146,13 @@ const scripted = <A, E>(
     Effect.provide(layerFor(google, hold, filename)),
   );
 
-/** Holds the drain once Google answered its next PATCH: `reached` then, on from `go`. */
-const holdNext = (hold: Hold) =>
+/** Holds the drain once Google answered its next PATCH (or GET): `reached` then, on from `go`. */
+const holdNext = (hold: Hold, point: 'afterGet' | 'afterPatch' = 'afterPatch') =>
   Effect.gen(function* () {
     const reached = yield* Deferred.make<void>();
     const go = yield* Deferred.make<void>();
-    hold.afterPatch = Effect.suspend(() => {
-      hold.afterPatch = Effect.void;
+    hold[point] = Effect.suspend(() => {
+      hold[point] = Effect.void;
       return Effect.andThen(Deferred.succeed(reached, undefined), Deferred.await(go));
     });
     return { go, reached };
@@ -826,4 +834,137 @@ describe('a this-and-following edit whose old series is changed before it synced
       );
     });
   }
+
+  for (const [name, next, calendarId] of [
+    [
+      'renamed',
+      (mutations: EventMutationsShape) =>
+        mutations.updateRecurring({
+          ...YOGA,
+          changes: { title: 'Yoga 2' },
+          originalStartUtc: aug(26),
+          scope: 'series',
+        }),
+      'cal-1',
+    ],
+    [
+      'moved to another calendar',
+      (mutations: EventMutationsShape) =>
+        mutations.moveEvent({
+          accountId: ACCOUNT_ID,
+          calendarId: 'cal-1',
+          eventId: 'yoga',
+          target: { accountId: ACCOUNT_ID, calendarId: 'cal-2' },
+        }),
+      'cal-2',
+    ],
+  ] as const) {
+    it.effect(`drops it with a change that never landed given up, the series ${name} next`, () => {
+      // The change drew what Google has. The series' next write moves its
+      // etag on, and sent before the question it made that change look landed.
+      const google = newFake();
+      const network = writesDown(google);
+      return scripted(
+        google,
+        Effect.gen(function* () {
+          const mutations = yield* EventMutations;
+          network.down = true;
+          yield* splitYoga(mutations);
+          yield* yogaGetsRule(mutations, 'RRULE:FREQ=DAILY;COUNT=6');
+          // Sent and failed; with no attempt counted (the app quit before it
+          // could), the discard leaves the question to the new series.
+          google.fault = () => 'refused';
+          yield* mutations.processPendingOps;
+          yield* (yield* PendingOpRepo).markFailed(
+            (yield* (yield* PendingOpRepo).listAll).find((op) => op.kind === 'update')?.id ?? '',
+            0,
+            0,
+            'refused',
+          );
+          yield* giveUp(mutations);
+          yield* mutations.processPendingOps;
+          google.fault = undefined;
+          yield* next(mutations);
+          yield* mutations.processPendingOps;
+          yield* drainAll(mutations);
+          expect(yield* queuedCount).toBe(0);
+          expect(
+            google
+              .eventsOf(calendarId)
+              .filter((event) => event.status !== 'cancelled' && event.id !== 'camp')
+              .map((event) => event.id),
+          ).toEqual(['yoga']);
+          expect(splitOff(google)).toEqual([]);
+          expect(yield* shown('Pilates')).toEqual([]);
+        }),
+      );
+    });
+  }
+
+  it.effect('drops it with a change given up that only waited and was never sent', () => {
+    // An occurrence's edit goes first: the change of the series behind it
+    // counts an attempt without a request.
+    const google = newFake();
+    const network = writesDown(google);
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* mutations.updateRecurring({
+          ...YOGA,
+          changes: { title: 'Yoga outside' },
+          originalStartUtc: aug(27),
+          scope: 'instance',
+        });
+        yield* splitYoga(mutations);
+        yield* yogaGetsRule(mutations, 'RRULE:FREQ=DAILY;COUNT=6');
+        yield* mutations.processPendingOps;
+        const queued = yield* (yield* PendingOpRepo).listAll;
+        const change = queued.find((op) => op.kind === 'update' && op.eventId === 'yoga');
+        expect(change?.attempts).toBe(1);
+        expect(
+          google.requests.filter(
+            (call) => call.url.includes('/events/yoga?') || call.url.endsWith('/events/yoga'),
+          ),
+        ).toEqual([]);
+        network.down = false;
+        yield* mutations.discardPendingOp(change?.id ?? '');
+        yield* drainAll(mutations);
+        expect(yield* queuedCount).toBe(0);
+        expect(splitOff(google).filter(([title]) => title === 'Pilates')).toEqual([]);
+        expect(yield* shown('Pilates')).toEqual([]);
+      }),
+    );
+  });
+
+  it.effect('a later change given up while Google is asked about the split is not sent', () => {
+    const google = newFake();
+    const hold: Hold = { afterPatch: Effect.void };
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        yield* splitGivenUp(google, mutations);
+        yield* mutations.updateRecurring({
+          ...YOGA,
+          changes: { endUtc: aug(26) + 2 * 3_600_000, startUtc: aug(26) + 3_600_000 },
+          originalStartUtc: aug(26),
+          scope: 'series',
+        });
+        google.fault = undefined;
+        const { go, reached } = yield* holdNext(hold, 'afterGet');
+        yield* mutations.retryPendingOps;
+        const drain = yield* Effect.forkChild(mutations.processPendingOps);
+        yield* Deferred.await(reached);
+        yield* giveUp(mutations);
+        yield* Deferred.succeed(go, undefined);
+        yield* Fiber.join(drain);
+        yield* drainAll(mutations);
+        expect(yield* queuedCount).toBe(0);
+        expect([onGoogle(google, 'yoga'), ...splitOff(google)]).toEqual([['Yoga', YOGA_WHOLE]]);
+      }),
+      hold,
+    );
+  });
 });

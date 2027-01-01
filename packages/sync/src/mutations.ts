@@ -2147,7 +2147,7 @@ const make: Effect.Effect<
           payload: newMaster,
           ...(splitOf === undefined
             ? {}
-            : { splitAt, splitIn, splitOf, splitSent: unsentCreate?.splitSent }),
+            : { splitAt, splitIn, splitOf, splitSent: unsentCreate ? unsentCreate.splitSent : [] }),
         }),
       );
     });

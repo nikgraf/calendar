@@ -633,7 +633,8 @@ export class PendingOp extends Schema.Class<PendingOp, { readonly brand: unique 
    * cut was undone and the create goes with it. `splitSent` holds that
    * series as each change that carried the cut sent it, noted before the
    * request, with the etag Google had then: one of them may have landed
-   * unseen, and what it draws from `splitAt` on is no cut undone.
+   * unseen, and what it draws from `splitAt` on is no cut undone. Empty:
+   * none was sent. Absent: queued before this was kept.
    */
   splitAt: Schema.optional(Schema.Finite),
   splitCheck: Schema.optional(Schema.Boolean),

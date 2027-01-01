@@ -757,7 +757,7 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
                   ${op.copySource ? copySourceColumn(op.copySource) : null},
                   ${op.sourceGone ? 1 : 0}, ${op.discarded ? 1 : 0},
                   ${op.taskPulled?.length ? jsonColumn(op.taskPulled) : null},
-                  ${op.splitSent?.length ? eventPayloadsColumn(op.splitSent) : null})
+                  ${op.splitSent ? eventPayloadsColumn(op.splitSent) : null})
         `;
             yield* holdCopies(op);
             yield* writeChanges(op.id, op.changed ?? []);
