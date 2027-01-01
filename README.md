@@ -63,6 +63,9 @@ with Xcode 27 instead, run `pnpm ios`.
    { "clientId": "....apps.googleusercontent.com", "clientSecret": "..." }
    ```
 
+   A packaged app leaves that file out. Before packaging one yourself, save
+   the same JSON as `apps/desktop/google-oauth.json`, also ignored by Git.
+
 4. For iOS, create a separate **iOS** client for each bundle ID you build.
    For `app.maytide`, set `expo.extra.googleIosClientId` and add the
    reversed ID to `expo.scheme` in `apps/ios/app.json`. For `app.maytide.dev`,
