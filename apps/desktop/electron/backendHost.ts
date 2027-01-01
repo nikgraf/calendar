@@ -37,6 +37,7 @@ import { RpcSerialization, RpcServer } from 'effect/rpc';
 import { runGoogleSignIn } from './auth/loopbackFlow.ts';
 import { fileLoggerLayer } from './log.ts';
 import { loadOAuthConfig } from './oauthConfig.ts';
+import { oauthMissingText } from './oauthMissingText.ts';
 import { getPrivacyState, setPrivacyChoice } from './privacy.ts';
 import { desktopAppleCalendarLayer } from './appleCalendarClient.ts';
 import { desktopContactsLayer } from './contactsClient.ts';
@@ -147,10 +148,7 @@ export const startBackendHost = (controls: Effect.Effect<HostHandlers>): Backend
       ? Effect.succeed(oauth)
       : Effect.fail(
           OAuthNotConfiguredError.make({
-            message:
-              'Google OAuth is not configured. Set GOOGLE_DESKTOP_CLIENT_ID ' +
-              '(and optionally GOOGLE_DESKTOP_CLIENT_SECRET), or create ' +
-              'apps/desktop/google-oauth.local.json with {"clientId": "..."}.',
+            message: oauthMissingText({ appName: app.name, packaged: app.isPackaged }),
           }),
         ),
   );

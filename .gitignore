@@ -25,7 +25,8 @@ apps/ios/build/
 google-oauth.local.json
 # The live Google suite's refresh token (scripts/google-live-token.mjs --write).
 google-live.local.json
-# Written by CI from secrets for the testing build (see docs/distribution.md).
+# Ships inside a packaged app: written by CI from secrets (docs/distribution.md),
+# or by hand before packaging one yourself (README.md).
 apps/desktop/google-oauth.json
 apps/desktop/out/
 

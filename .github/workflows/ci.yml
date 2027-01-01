@@ -619,8 +619,9 @@ jobs:
       MAYTIDE_VARIANT: ${{ matrix.variant }}
     steps:
       # Forge silently degrades to an unsigned build when the APPLE_* env is
-      # missing — fail loudly instead of shipping a misleading artifact.
-      - name: Ensure signing secrets are configured
+      # missing, and an app without the OAuth client cannot sign in to
+      # Google — fail loudly instead of shipping a misleading artifact.
+      - name: Ensure signing and sign-in secrets are configured
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
@@ -628,9 +629,12 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: |
           missing=0
           for name in APPLE_ID APPLE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_TEAM_ID \
+                      GOOGLE_DESKTOP_CLIENT_ID GOOGLE_DESKTOP_CLIENT_SECRET \
                       MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD; do
             if [ -z "${!name}" ]; then
               echo "::error::secret ${name} is not set (see docs/distribution.md)"
@@ -711,17 +715,13 @@ jobs:
       # Without this a downloaded build cannot sign in at all. The
       # desktop client secret is not confidential (RFC 8252); the file is
       # gitignored and read by loadOAuthConfig as its last source.
-      - name: Embed the desktop OAuth client config (when the secrets exist)
+      - name: Embed the desktop OAuth client config
         env:
           GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
           GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: |
-          if [ -z "$GOOGLE_DESKTOP_CLIENT_ID" ]; then
-            echo "::warning::GOOGLE_DESKTOP_CLIENT_ID is not set — this build cannot sign in"
-            exit 0
-          fi
           jq -n --arg id "$GOOGLE_DESKTOP_CLIENT_ID" --arg secret "$GOOGLE_DESKTOP_CLIENT_SECRET" \
-            '{clientId: $id} + (if $secret == "" then {} else {clientSecret: $secret} end)' \
+            '{clientId: $id, clientSecret: $secret}' \
             > apps/desktop/google-oauth.json
       # make = vp build + vp pack + electron-forge make: packages, signs,
       # notarizes + staples (packager runs @electron/notarize), then zips.
@@ -765,6 +765,10 @@ jobs:
               exit 1
             fi
           done
+          # Where loadOAuthConfig reads it; jq prints nothing but its verdict.
+          jq -e '(.clientId | length > 0) and (.clientSecret | length > 0)' \
+            "$APP/Contents/Resources/app/google-oauth.json" > /dev/null \
+            || { echo "::error::the OAuth client is missing from the app: it cannot sign in to Google"; exit 1; }
           test -x "$APP/Contents/MacOS/maytide" \
             || { echo "::error::extracted app executable missing or not executable"; exit 1; }
           test -x "$APP/Contents/Resources/maytide-model-helper" \

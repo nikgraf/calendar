@@ -73,9 +73,9 @@ Set these repository Actions secrets before building:
 | `GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET` | Desktop OAuth client for sign-in. CI writes `apps/desktop/google-oauth.json`.          |
 
 Verify the app extracted from the final ZIP, not an earlier build. CI checks
-signatures, notarization, stapling, bundle metadata, helper permissions and
-both `maytide-cli --version` and `llama-server --version`. The app and Swift
-helper need Address Book and Calendar entitlements. The app also needs camera
+signatures, notarization, stapling, bundle metadata, the embedded OAuth
+client, helper permissions and both `maytide-cli --version` and
+`llama-server --version`. The app and Swift helper need Address Book and Calendar entitlements. The app also needs camera
 access. Usage descriptions alone are not enough.
 
 ## iOS builds

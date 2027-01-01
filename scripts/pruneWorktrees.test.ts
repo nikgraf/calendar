@@ -85,7 +85,10 @@ beforeEach(() => {
   mkdirSync(main);
   mkdirSync(join(root, 'bin'));
   git(main, 'init', '-q', '-b', 'main');
-  writeFileSync(join(main, '.gitignore'), 'dist/\noutput/bench/\n*.local.json\n.env\n.env.*\n');
+  writeFileSync(
+    join(main, '.gitignore'),
+    'dist/\noutput/bench/\ngoogle-oauth.json\n*.local.json\n.env\n.env.*\n',
+  );
   git(main, 'add', '.gitignore');
   git(main, 'commit', '-q', '-m', 'first');
   setPrs({});
@@ -154,6 +157,7 @@ describe('prune-worktrees.sh', { timeout: 60_000 }, () => {
   it.each([
     'output/bench/finetune/adapters',
     'google-live.local.json',
+    'apps/desktop/google-oauth.json',
     'apps/desktop/google-oauth.local.json',
     '.env',
     'apps/ios/.env.production.local',

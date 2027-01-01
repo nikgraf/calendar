@@ -49,7 +49,8 @@ in_use() {
 precious() {
   local found file
   for found in "$1"/output/bench "$1"/google-live.local.json \
-    "$1"/apps/desktop/google-oauth.local.json "$1"/.env* "$1"/apps/*/.env*; do
+    "$1"/apps/desktop/google-oauth.json "$1"/apps/desktop/google-oauth.local.json \
+    "$1"/.env* "$1"/apps/*/.env*; do
     [ -e "$found" ] || continue
     while IFS= read -r file; do
       file="${file#"$1"/}"
