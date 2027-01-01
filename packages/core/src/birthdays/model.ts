@@ -1,7 +1,6 @@
 import { Temporal } from '../time/temporal.ts';
 import { BirthdayOccurrence, BirthdayRecord, type BirthdaySourceRef } from '../types.ts';
-
-const pad2 = (value: number): string => String(value).padStart(2, '0');
+import { pad2 } from '../words.ts';
 
 /** A name as two address books would agree on it: diacritics stripped, case and whitespace normalised. */
 export const personNameKey = (displayName: string): string =>

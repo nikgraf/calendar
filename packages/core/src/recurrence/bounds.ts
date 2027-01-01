@@ -3,8 +3,7 @@ import { daysBetweenPlainDates, plainDateToUtcMs, type EpochMs } from '../time/c
 import { Temporal } from '../time/temporal.ts';
 import { parseRuleParts } from './editing.ts';
 import { buildRuleString, EXPANSION_MAX_ITERATIONS, type RecurrenceMaster } from './expand.ts';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { DAY_MS } from '../time/units.ts';
 
 /** Milliseconds one occurrence spans, so a multi-day last occurrence still intersects. */
 const durationMs = (master: RecurrenceMaster): number =>

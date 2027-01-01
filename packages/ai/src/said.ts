@@ -1,4 +1,4 @@
-import { isRecord, Temporal } from '@calendar/core';
+import { isRecord, Temporal, DAY_MINUTES } from '@calendar/core';
 
 /**
  * A day and a repeat as the words gave them, and the code that works
@@ -259,7 +259,6 @@ export const worked = (
   return { ...dated, repeat: until === undefined ? rule : { ...rule, untilDate: until } };
 };
 
-const DAY_MINUTES = 24 * 60;
 const CLOCK = /^(\d{1,2}):(\d{2})$/u;
 /** Hours, minutes or both ("1h", "45m", "1h30m", "45min"); a sign in front makes it a shift. */
 const AMOUNT = /^([+-])?(?=\d)(?:(\d{1,2})h)?(?:(\d{1,4})m(?:in)?)?$/u;

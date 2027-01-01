@@ -8,7 +8,8 @@ import {
   type TaskRecord,
   TaskRecurrence,
 } from '../types.ts';
-import { isMarkedPrivate, joinList, plural, PRIVATE_MARK } from './moveLoss.ts';
+import { isMarkedPrivate, joinList, PRIVATE_MARK } from './moveLoss.ts';
+import { plural } from '../words.ts';
 
 /**
  * What turning an event into a task, or a task into an event, would drop.

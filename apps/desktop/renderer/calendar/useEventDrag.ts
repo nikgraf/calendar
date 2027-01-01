@@ -27,8 +27,8 @@ import {
   type RefObject,
 } from 'react';
 import { isRepeatedClick } from '../ui/firstClick.ts';
+import { DRAG_THRESHOLD_PX } from './dragThreshold.ts';
 
-const DRAG_THRESHOLD_PX = 4;
 /** How deep the band along the grid's top and bottom edge is that scrolls a drag. */
 const EDGE_SCROLL_ZONE_PX = 40;
 /** The longest frame the edge scroll moves by, so a stalled frame never jumps the grid. */

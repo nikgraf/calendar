@@ -16,6 +16,7 @@ import {
   mirrorWindow,
   msUntilNextMidnight,
   planMirror,
+  DAY_MS,
 } from '@calendar/core';
 import {
   AccountRepo,
@@ -103,7 +104,6 @@ const JOURNAL_WINDOW_MS = 24 * 60 * 60_000;
 const PLAN_LIFETIME_MS = 60_000;
 /** Writes per plan: one Apple batch, a minute of paced Google writes. */
 const WRITES_PER_PLAN = 200;
-const DAY_MS = 24 * 60 * 60_000;
 const CHANGE_DEBOUNCE = '3 seconds';
 const HEARTBEAT_MS = 30 * 60_000;
 

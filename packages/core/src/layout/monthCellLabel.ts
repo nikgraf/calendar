@@ -1,6 +1,5 @@
 import type { Temporal } from '../time/temporal.ts';
-
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+import { plural } from '../words.ts';
 
 // One formatter for every cell: Temporal's toLocaleString builds a new
 // one per call, which a scrolling month on Hermes pays for each cell.

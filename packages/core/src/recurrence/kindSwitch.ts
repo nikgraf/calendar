@@ -2,6 +2,7 @@ import { plainDateToUtcMs, utcMsToPlainDate } from '../time/convert.ts';
 import { Temporal } from '../time/temporal.ts';
 import { endOfDayUtc } from './build.ts';
 import { parseRuleParts, rewriteRule } from './editing.ts';
+import { DAY_MS } from '../time/units.ts';
 
 /** Rule parts that name times of day: an all-day series has none. */
 const TIME_PARTS = ['BYHOUR', 'BYMINUTE', 'BYSECOND'];
@@ -128,8 +129,6 @@ export interface KindSwitched {
   readonly startTimeZone: string | undefined;
   readonly startUtc: number;
 }
-
-const DAY_MS = 86_400_000;
 
 const wallTime = (epochMs: number, timeZone: string): Temporal.PlainTime =>
   Temporal.Instant.fromEpochMilliseconds(epochMs).toZonedDateTimeISO(timeZone).toPlainTime();

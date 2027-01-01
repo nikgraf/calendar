@@ -1,5 +1,6 @@
 import type { UtcRange } from '../time/ranges.ts';
 import { Temporal } from '../time/temporal.ts';
+import { MINUTE_MS, DAY_MINUTES } from '../time/units.ts';
 
 /**
  * Day-column layout. Overlapping events form clusters; within a cluster
@@ -41,9 +42,6 @@ import { Temporal } from '../time/temporal.ts';
  * elapsed time. On a 23- or 25-hour DST day an event still sits beside its
  * hour label.
  */
-
-const DAY_MINUTES = 24 * 60;
-const MINUTE_MS = 60_000;
 
 /** A side-by-side column narrower than this, in points, no longer shows a title. */
 const MIN_COLUMN = 68;

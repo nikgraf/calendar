@@ -1,4 +1,4 @@
-import { failureText } from '@calendar/core';
+import { errorMessage } from '@calendar/core';
 import {
   runSpike,
   SPIKE_MODELS,
@@ -110,16 +110,13 @@ export interface SpikeState {
   readonly stored: Readonly<Record<string, number>>;
 }
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : failureText(error);
-
 /** Takes a model out of memory; what went wrong, if anything. */
 const release = async (engine: SpikeEngine): Promise<string | undefined> => {
   try {
     await engine.release();
     return undefined;
   } catch (error) {
-    return `Unloading failed: ${messageOf(error)}`;
+    return `Unloading failed: ${errorMessage(error)}`;
   }
 };
 
@@ -200,7 +197,7 @@ export const createSpikeStore = (deps: SpikeDeps) => {
           notice = `${model.file} is ${String(size)} bytes, not the ${String(model.bytes)} expected: the file at that address changed, or the download was cut short.`;
         }
       } catch (error) {
-        notice = `Download failed: ${messageOf(error)}`;
+        notice = `Download failed: ${errorMessage(error)}`;
       }
       download = undefined;
       set({ notice, step: { kind: 'idle' }, stored: storedNow() });
@@ -257,7 +254,7 @@ export const createSpikeStore = (deps: SpikeDeps) => {
         });
       } catch (error) {
         letGoLlama('spike');
-        set({ notice: `Loading failed: ${messageOf(error)}`, step: { kind: 'idle' } });
+        set({ notice: `Loading failed: ${errorMessage(error)}`, step: { kind: 'idle' } });
       }
     },
 
@@ -346,7 +343,7 @@ export const createSpikeStore = (deps: SpikeDeps) => {
           stopped: () => stopRun,
         });
       } catch (error) {
-        failure = `The run failed: ${messageOf(error)}`;
+        failure = `The run failed: ${errorMessage(error)}`;
       } finally {
         clearInterval(sampling);
         clearInterval(stopping);
@@ -405,7 +402,7 @@ export const createSpikeStore = (deps: SpikeDeps) => {
           `${JSON.stringify(report, null, 2)}\n`,
         );
       } catch (error) {
-        set({ notice: `Sharing failed: ${messageOf(error)}` });
+        set({ notice: `Sharing failed: ${errorMessage(error)}` });
       }
     },
 

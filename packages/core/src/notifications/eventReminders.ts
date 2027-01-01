@@ -10,6 +10,8 @@ import {
   ReminderOverride,
 } from '../types.ts';
 import { eventNotificationTarget, type PlannedNotification } from './planned.ts';
+import { DAY_MINUTES } from '../time/units.ts';
+import { plural } from '../words.ts';
 
 /** Google's ceiling: four weeks. */
 export const MAX_REMINDER_MINUTES = 40_320;
@@ -25,10 +27,6 @@ export const REMINDER_PRESET_MINUTES = [0, 5, 10, 15, 30, 60, 120, 1440] as cons
 export const ALL_DAY_REMINDER_PRESET_MINUTES = [0, 420, 900, 1440, 10_080] as const;
 
 const MINUTE = 60_000;
-const DAY_MINUTES = 1440;
-
-const plural = (count: number, unit: string): string =>
-  `${String(count)} ${unit}${count === 1 ? '' : 's'}`;
 
 const clockOfDay = (minutesAfterMidnight: number): string =>
   Temporal.PlainTime.from({

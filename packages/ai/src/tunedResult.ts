@@ -1,4 +1,4 @@
-import { type ByDay, byDayError, isRecord, Temporal, Weekday } from '@calendar/core';
+import { type ByDay, byDayError, isRecord, Temporal, Weekday, DAY_MINUTES } from '@calendar/core';
 import { Schema } from 'effect';
 import { namedAmong, shownNames, type TunedContainers } from './containerNames.ts';
 import type { NotesChange, ReminderChange } from './extras.ts';
@@ -84,8 +84,6 @@ export interface DraftState {
   readonly timeAssumed?: boolean;
   readonly title: string;
 }
-
-const DAY_MINUTES = 24 * 60;
 
 const minutesOf = (time: string): number => {
   const [hour = 0, minute = 0] = time.split(':').map(Number);

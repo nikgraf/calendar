@@ -8,6 +8,7 @@ import {
   toRRuleLines,
   truncateRecurrence,
   toStructuredRules,
+  DAY_MS,
 } from '@calendar/core';
 import { Effect, Schema } from 'effect';
 import type { AppleCalendarBridgeShape, AppleCalendarClientShape } from './client.ts';
@@ -83,8 +84,6 @@ export interface FakeEventSeed {
   readonly event: AppleEventJson;
   readonly recurrence?: ReadonlyArray<string> | undefined;
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const notFound = (what: string): never => {
   throw new Error(`notFound: ${what}`);

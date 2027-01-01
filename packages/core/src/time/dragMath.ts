@@ -1,7 +1,7 @@
 import type { EpochMs } from './convert.ts';
 import { Temporal } from './temporal.ts';
+import { MINUTE_MS } from './units.ts';
 
-const MINUTE_MS = 60 * 1000;
 export const DRAG_SNAP_MINUTES = 15;
 const MIN_DURATION_MS = DRAG_SNAP_MINUTES * MINUTE_MS;
 

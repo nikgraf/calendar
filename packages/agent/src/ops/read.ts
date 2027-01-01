@@ -10,6 +10,7 @@ import {
   plainDateToUtcMs,
   rankContacts,
   Temporal,
+  DAY_MS,
 } from '@calendar/core';
 import { ContactRepo, TaskRepo } from '@calendar/db';
 import { DeviceContacts, loadEventsInRange, loadEventsInRangeOrFail } from '@calendar/sync';
@@ -40,7 +41,6 @@ import {
 } from '../resolve.ts';
 import { formatDateTime, isIsoDate, parseDateTime } from '../times.ts';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** Recurrence expansion runs on the main thread: a range is bounded so one call cannot stall the app. */
 const MAX_RANGE_DAYS = 400;
 const DEFAULT_EVENT_LIMIT = 200;

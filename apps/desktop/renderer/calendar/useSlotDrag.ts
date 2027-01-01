@@ -1,7 +1,6 @@
 import { minuteOfDay, slotFromDrag, slotTimes, type SlotRange, Temporal } from '@calendar/core';
 import { useEffect, useRef, useState } from 'react';
-
-const DRAG_THRESHOLD_PX = 4;
+import { DRAG_THRESHOLD_PX } from './dragThreshold.ts';
 
 /** The slot being drawn, and the day column it is drawn in. */
 export interface SlotSelection extends SlotRange {

@@ -7,7 +7,12 @@ import {
   useGuardedMutations,
   useTaskLists,
 } from '@calendar/app-state';
-import { type Account, isAppleCalendarAccount, isAppleRemindersAccount } from '@calendar/core';
+import {
+  type Account,
+  isAppleCalendarAccount,
+  isAppleRemindersAccount,
+  plural,
+} from '@calendar/core';
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useTheme } from '../theme.ts';
@@ -27,9 +32,6 @@ import { IOS_SETTINGS_PATH, useSettingsConnections } from './SettingsContext.tsx
 
 /** Statuses that keep a connection from working until the user changes it in iOS Settings. */
 const BLOCKED = ['denied', 'restricted', 'unavailable', 'writeOnly'];
-
-const plural = (count: number, noun: string): string =>
-  `${String(count)} ${noun}${count === 1 ? '' : 's'}`;
 
 /**
  * The Access footer's lines: for each connection iOS keeps from working,

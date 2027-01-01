@@ -17,6 +17,7 @@ import { isRecord } from './guards.ts';
 import { canonicalZoneId, runtimeZoneId } from './time/zones.ts';
 import { isDeviceZone, TimeZoneSettings } from './timeZoneSettings.ts';
 import { PortableViewPreferences } from './viewPreferences.ts';
+import { plural } from './words.ts';
 
 /**
  * The portable settings document: what Export writes, Import reads and the
@@ -371,8 +372,6 @@ const SECTION_LABELS: Record<SettingsSection, string> = {
   timeZones: 'time zones',
   view: 'view preferences',
 };
-
-const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 /** The summary as lines a person can read before confirming — the same words on both platforms. */
 export const describeImportSummary = (summary: SettingsImportSummary): ReadonlyArray<string> => {

@@ -2,6 +2,8 @@ import type { TaskRecord } from './types.ts';
 import { toZonedDateTime } from './time/convert.ts';
 import { snapMinutes } from './time/dragMath.ts';
 import { Temporal } from './time/temporal.ts';
+import { DAY_MINUTES } from './time/units.ts';
+import { pad2 } from './words.ts';
 
 /**
  * Timed reminders are points; this synthetic span only reserves overlap
@@ -135,14 +137,10 @@ export const foldTaskBacklog = (
   ...backlogEntries('undated', undated),
 ];
 
-const DAY_MINUTES = 24 * 60;
-
 const minutesOf = (time: string): number => {
   const parsed = Temporal.PlainTime.from(time);
   return parsed.hour * 60 + parsed.minute;
 };
-
-const pad2 = (value: number): string => String(value).padStart(2, '0');
 
 /**
  * Projects a point-in-time reminder into the ordinary overlap layout. A
