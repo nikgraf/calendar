@@ -88,6 +88,21 @@ describe('built website', () => {
     }
   });
 
+  it('shows the current language code and keeps full names in the native language picker', () => {
+    for (const [html, code, label, current, other] of [
+      [home, 'EN', 'Language, English', 'English', 'Deutsch'],
+      [deHome, 'DE', 'Sprache, Deutsch', 'Deutsch', 'English'],
+    ] as const) {
+      const header = html.match(/<header[^>]*>(.*?)<\/header>/s)?.[1] ?? '';
+      expect(header).toContain(`aria-label="${label}"`);
+      expect(header).toContain(`popoverTarget="site-language" type="button">${code}</button>`);
+      expect(header).toContain('id="site-language" popover="auto"');
+      expect(header).toContain('aria-current="true"');
+      expect(header).toContain(`>${current}<`);
+      expect(header).toContain(`>${other}</a>`);
+    }
+  });
+
   it('keeps German navigation, legal links and error recovery in German', () => {
     for (const html of [deHome, deImprint, deNotFound, dePrivacy, deTerms, deAccounts]) {
       expect(html).toContain('<html lang="de">');

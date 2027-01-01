@@ -1,16 +1,16 @@
 import { translator } from '../i18n.ts';
 import lockupDark from '../../../../brand/logos/lockup-horizontal-dark.svg?url';
 import lockupLight from '../../../../brand/logos/lockup-horizontal-light.svg?url';
-import { GlobeIcon } from './icons.tsx';
+import { CheckIcon } from './icons.tsx';
 import { ThemePicture } from './ThemePicture.tsx';
 import { type Language, pages } from '../links.ts';
 
 const sections = ['ai', 'features', 'privacy', 'roadmap'] as const;
+const languageRow = 'flex min-h-10 items-center justify-between rounded-control px-3';
 
 export function Nav({ lang, paths }: { lang: Language; paths: Record<Language, string> }) {
   const t = translator(lang);
   const home = pages.home[lang];
-  const other = lang === 'de' ? 'en' : 'de';
   return (
     <header className="border-b border-hairline">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-6 gap-y-2 px-6 py-4 text-sm font-medium sm:px-8">
@@ -35,15 +35,38 @@ export function Nav({ lang, paths }: { lang: Language; paths: Record<Language, s
             </a>
           ))}
         </nav>
-        <a
-          className="inline-flex items-center gap-1.5 py-2 no-underline hover:text-ink-secondary"
-          href={paths[other]}
-          hrefLang={other}
-          lang={other}
+        <button
+          aria-label={t('nav.languageMenu')}
+          className="-mx-2 -my-0.5 inline-flex h-10 min-w-12 cursor-pointer items-center justify-center gap-1.5 rounded-control text-[13px] tracking-wide text-ink-secondary hover:bg-weekend hover:text-ink"
+          popoverTarget="site-language"
+          type="button"
         >
-          <GlobeIcon size={16} />
-          {translator(other)('nav.language')}
-        </a>
+          {lang.toUpperCase()}
+        </button>
+        <div
+          className="m-auto w-36 rounded-xl border border-hairline bg-surface-raised p-1 text-[13px] text-ink shadow-md"
+          id="site-language"
+          popover="auto"
+        >
+          {(['en', 'de'] as const).map((code) =>
+            code === lang ? (
+              <span aria-current="true" className={languageRow} key={code}>
+                {t('nav.language')}
+                <CheckIcon className="text-ink-secondary" size={16} />
+              </span>
+            ) : (
+              <a
+                className={`${languageRow} no-underline hover:bg-weekend`}
+                href={paths[code]}
+                hrefLang={code}
+                key={code}
+                lang={code}
+              >
+                {translator(code)('nav.language')}
+              </a>
+            ),
+          )}
+        </div>
         <a
           className="rounded-control bg-primary px-3.5 py-2 text-on-primary no-underline hover:bg-primary-hover"
           href={home + '#download'}
