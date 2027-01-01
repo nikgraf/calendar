@@ -330,6 +330,26 @@ describe('reminders sync', () => {
     }).pipe(Effect.provide(testLayer(fake)));
   });
 
+  it.effect('a change made after the clock was set back shows at the next pass', () => {
+    const fake = fakeWith();
+    return Effect.gen(function* () {
+      yield* seedApple();
+      const engine = yield* SyncEngine;
+      yield* TestClock.adjust('2 days');
+      yield* engine.syncAll;
+      yield* TestClock.setTime(24 * 60 * 60_000);
+      fake.state.reminders.set('rem-allday', {
+        ...fake.state.reminders.get('rem-allday')!,
+        title: 'Water the plants',
+        updatedAt: 24 * 60 * 60_000,
+      });
+      yield* engine.syncAll;
+      expect((yield* windowRows).find((row) => row.id === 'rem-allday')?.title).toBe(
+        'Water the plants',
+      );
+    }).pipe(Effect.provide(testLayer(fake)));
+  });
+
   it.effect('a snapshot id with no local row forces one full pass', () => {
     const fake = fakeWith();
     return Effect.gen(function* () {

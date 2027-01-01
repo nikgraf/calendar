@@ -298,9 +298,9 @@ describe('EventMutations.respondToEvent', () => {
     'an RSVP lands when Google moved on; the edit behind it goes on Google’s version',
     () => {
       // Another client changed the event after it was pulled, in nothing
-      // the edit changes. The answer goes again unchecked, and its reply
-      // is Google's version now: the edit is laid over it and goes on its
-      // etag, and nobody is asked.
+      // the edit changes. The answer goes again over the version Google
+      // has now, on its etag, and its reply is Google's version then: the
+      // edit is laid over it and goes on its etag, and nobody is asked.
       const google = ifMatchGoogle('"remote"');
       return Effect.gen(function* () {
         yield* seed;
@@ -312,7 +312,7 @@ describe('EventMutations.respondToEvent', () => {
 
         expect(google.sent).toEqual([
           'attendees If-Match "inv-1" → 412',
-          'attendees unchecked → "w1"',
+          'attendees If-Match "remote" → "w1"',
           'summary If-Match "w1" → "w2"',
         ]);
         expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);

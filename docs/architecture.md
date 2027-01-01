@@ -88,7 +88,7 @@ mounts while a toast is up does not show that toast; the list and its badge do.
 landed only if the ID holds a live event; otherwise the source stays. Tasks
 have server IDs, so a task insert's `409` is a refusal like any other `4xx`.
 Mark a task create as dispatched before sending. Before retrying, scan all
-pages of recent changes for an exact match to adopt. Replace the `local-…` row
+pages of recent changes for an exact match to adopt. A match this device already shows is another task, unless a pull brought its row after the create was sent (`PendingOp.taskPulled`). Replace the `local-…` row
 with the server row and rewrite queued references. Do not update the primary
 key in place: a pull may already have inserted the server row.
 
@@ -103,7 +103,7 @@ An etag identifies a server version. A mismatch alone does not mean two people
 edited the same field. Apply the same comparison on a pull and after a `412`.
 
 - If Google already has the requested change, finish. A delete of an already missing or cancelled item is done too.
-- If edits affect different fields, reapply the local changes and retry with the new etag. Retry an RSVP with only the user's answer.
+- If edits affect different fields, reapply the local changes and retry with the new etag. Send an RSVP again over the guests Google has now, on the new etag: an organizer's answer replaces the whole list. Never send again what the person discarded while its request was out.
 - Pause an update when both sides changed the same field differently, or a guest-list replacement could overwrite a newer version. Pause a delete of a changed item because it may contain data the app does not model.
 - Keep the user's version visible. A further edit to a paused change stays paused. Never turn a second edit into silent consent to overwrite Google.
 
@@ -123,7 +123,7 @@ and ask for confirmation. Reject fields a provider cannot store with
 - **Same Google account:** queue the native move. Move the whole event series or the task with its children. Move dependent edits to the destination behind it. Do not send the source etag after an event move. A failed move takes dependent edits back to the source.
 - **Apple to Apple, same item type:** change the calendar or list in EventKit. An event move affects the whole series. Only its “Free” mark can get lost, in a calendar that keeps none.
 - **Different accounts, providers or item types:** create a copy and remove the source. Copies omit guests and changed occurrences. An event’s copy keeps the “Free” mark, except in an Apple calendar that keeps none. A copy on Google also keeps the visibility. Apple cannot store it, so a private event asks first on its way to an Apple calendar or a Reminders list. When copying to Apple, create there first. A failed delete may leave a duplicate.
-- **Copying to Google:** keep `PendingOp.copySource` until the copy lands. Hold Google source deletes. For Apple, remove the original after queuing and keep a recovery snapshot. On failure recreate it with a new ID, without detached occurrences. If EventKit refuses, keep the copy queued with its snapshot: the drain retries, and a discard or account removal fails with `SourceNotRestoredError`. If its calendar or list can no longer be found (`SourceGoneError`: deleted, or given a new identifier by a full sync), a discard or account removal asks first (`ConfirmSourceLossError`) and, agreed with `confirmSourceLoss`, lets the source go. Never recreate it elsewhere or in a calendar matched by title. Pass recovery data along if the user moves the copy again. Release it before removing a destination account. From before that release through token removal and the database deletion, reject new copies into the account. Check the guard and account existence inside the transaction that queues the copy.
+- **Copying to Google:** keep `PendingOp.copySource` until the copy lands. Hold Google source deletes. For Apple, remove the original after queuing and keep a recovery snapshot. A failed delete keeps the snapshot, since it may have landed. On failure look for the original first, by the identifier it had, and recreate it with a new ID, without detached occurrences, only when EventKit says it is gone. If EventKit refuses, keep the copy queued with its snapshot: the drain retries, and a discard or account removal fails with `SourceNotRestoredError`. If its calendar or list can no longer be found (`SourceGoneError`: deleted, or given a new identifier by a full sync), a discard or account removal asks first (`ConfirmSourceLossError`) and, agreed with `confirmSourceLoss`, lets the source go. Never recreate it elsewhere or in a calendar matched by title. Pass recovery data along if the user moves the copy again. Release it before removing a destination account. From before that release through token removal and the database deletion, reject new copies into the account. Check the guard and account existence inside the transaction that queues the copy.
 
 An event can become a task for one occurrence or the entire series, not
 “this and following.” Converting one occurrence cancels only that slot.
@@ -196,10 +196,10 @@ iPhone show them, read when opened.
 - **Not counted:** a request that got no answer, and a token refresh, which asks Google's sign-in endpoint and none of the three APIs.
 - **Reading it:** Tasks allows the project 50,000 requests a day, so that number over an install's Tasks count for a full day is how many installs it carries. Calendar allows 10,000 a minute for the project and 600 for one user; a day's count over 1,440 is an install's average minute, and a launch, which reads everything once, is its busiest.
 
-- **Events:** fetch full history first, then use one sync token per calendar. Commit one page at a time and yield between pages. Save the new token and prune stale synced rows only after the full list succeeds. Never remove pending work. If a token expires, fetch full history again.
+- **Events:** fetch full history first, then use one sync token per calendar. Commit one page at a time and yield between pages. Save the new token and prune stale synced rows only after the full list succeeds, rows stamped later than now included. Never remove pending work. If a token expires, fetch full history again.
 - **Calendar removal:** a single `404` is inconclusive. Refresh the calendar list in full. When a calendar disappears, remove its rows and sync state together so a returning calendar starts fresh.
 - **Create, rename, delete, unsubscribe:** [direct provider calls](../packages/sync/src/calendarManagement.ts), never queued, so a refusal shows where the person asked. `CalendarInfo.removal` says what a calendar allows. After a removal the engine leaves the calendar out of Google’s list for 15 minutes, also across a restart, since Google goes on naming it. An item still being moved in or out blocks the removal.
-- **Tasks:** refresh lists, pull changes since the last watermark with a 60-second overlap and run a daily full pass. Read [task order](../packages/sync/src/taskOrder.ts) separately when the list timestamp changes. Replay queued moves and reorders. Only drop missing synced tasks if the list stayed unchanged throughout pagination.
+- **Tasks:** refresh lists, pull changes since the last watermark with a 60-second overlap and run a daily full pass. Read [task order](../packages/sync/src/taskOrder.ts) separately when the list timestamp changes. Replay queued moves and reorders. List everything when the last pass is stamped later than now: the clock was set back, and its watermark hides changes. Reminders are read in full then too. Only drop missing synced tasks if the list stayed unchanged throughout pagination.
 - **Contacts:** sync saved and other contacts separately when both scopes are available. Combine them with device contacts and past invitees for suggestions. Birthdays are derived items, not editable calendar events.
 - **Apple:** refresh the calendar list and reminder snapshots on store changes and periodic passes. Check access every time. Keep the synthetic `apple-calendar` and `apple-reminders` accounts distinct. Events are [read live](../packages/sync/src/appleCalendarEvents.ts), so nothing repaints a view that a failed read left without them: ask EventKit again with growing waits and repaint once it answers. A restarted Mac helper counts as a change, since nothing watched the store while it was down.
 
@@ -215,7 +215,8 @@ implementation. `assembleWindow` returns occurrences, not masters. Use
 - **All events:** edit the master. Apply a time change as the wall-clock difference from the original slot, including seconds. Keep the end boundary from adding another occurrence. Project changed master text onto exceptions using [carriedText](../packages/sync/src/carriedText.ts). Preserve independent edits if the master change is discarded.
 - **This and following:** check `canSplitRecurrence` before writing. Each rule must generate the split slot. An extra date outside the rule cannot safely anchor a new series. A set of dates without a rule can split. End the old rule before the slot, remove later extra dates and recompute the remaining count for the new master.
 
-The [new series](../packages/sync/src/splitSeries.ts) waits for the cut to land.
+The [new series](../packages/sync/src/splitSeries.ts) waits for the cut to land,
+and no longer depends on the original once it has.
 If the cut was undone, check Google before sending the create. If the original
 still covers those slots, discard the new series to avoid duplicates. When a
 rule or start changes, [hold displaced exceptions](../packages/sync/src/takenExceptions.ts)

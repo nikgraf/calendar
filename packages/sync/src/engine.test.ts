@@ -4524,3 +4524,132 @@ describe('sync requests', () => {
     },
   );
 });
+
+/**
+ * cal-1 and cal-2; evt-1 synced in cal-1, then deleted on another device
+ * and its token expired. No write gets through, and with `down` set no
+ * read of one event either.
+ */
+const relisting = () => {
+  const requested = Deferred.makeUnsafe<void>();
+  const release = Deferred.makeUnsafe<void>();
+  const reach = { down: false };
+  const refused = GoogleApiError.make({ message: 'Backend Error', status: 503 });
+  let fullLists = 0;
+  const client: GoogleCalendarClientShape = {
+    ...stubClient([]),
+    getEvent: ({ eventId }) =>
+      Effect.failSync(() => (reach.down ? refused : NotFoundError.make({ resource: eventId }))),
+    listCalendars: () =>
+      Effect.succeed({
+        ...calendarListPage,
+        items: [
+          ...(calendarListPage.items ?? []),
+          { accessRole: 'owner', id: 'cal-2', selected: true, summary: 'Work' },
+        ],
+      }),
+    listEvents: ({ calendarId, params }) => {
+      if (calendarId !== 'cal-1') {
+        return Effect.succeed({ items: [], nextSyncToken: 'w1' });
+      }
+      if (params.syncToken === 's1') {
+        return Effect.fail(SyncTokenExpiredError.make({ calendarId }));
+      }
+      if (params.syncToken !== undefined) {
+        return Effect.succeed({ items: [], nextSyncToken: 's3' });
+      }
+      fullLists += 1;
+      if (fullLists === 1) {
+        return Effect.succeed({ items: [timedItem('evt-1', 10)], nextSyncToken: 's1' });
+      }
+      // Google has evt-1 no more: the full list does not name it.
+      return Deferred.succeed(requested, undefined).pipe(
+        Effect.andThen(Deferred.await(release)),
+        Effect.as({ items: [], nextSyncToken: 's2' }),
+      );
+    },
+    moveEvent: ({ eventId }) => Effect.fail(NotFoundError.make({ resource: eventId })),
+    patchEvent: () => Effect.fail(refused),
+  };
+  return { client, reach, release, requested };
+};
+
+describe('a full list while a change is made', () => {
+  it.effect('an event Google deleted stays gone when a move made meanwhile is refused', () => {
+    // Found by moving an event while its calendar's full list was out
+    // (queueSequence with mid-pass steps, seed 1369). The row waited in
+    // cal-2, pending, so the list's sweep passed it by; only moves queued
+    // before the pass were told the list no longer names their event. The
+    // move then met a 404, cal-2 had nothing, and the row went back to
+    // cal-1 as Google's — with a token that never reports it gone.
+    const pass = relisting();
+    return Effect.gen(function* () {
+      yield* seedAccount;
+      const engine = yield* SyncEngine;
+      const mutations = yield* EventMutations;
+      const events = yield* EventRepo;
+      yield* engine.syncAll;
+      expect(yield* events.getById('acc-1', 'cal-1', 'evt-1')).not.toBeNull();
+
+      yield* TestClock.adjust('1 minute');
+      const syncing = yield* Effect.forkChild(engine.syncAll);
+      yield* Deferred.await(pass.requested);
+      yield* mutations.moveEvent({
+        accountId: 'acc-1',
+        calendarId: 'cal-1',
+        eventId: 'evt-1',
+        target: { accountId: 'acc-1', calendarId: 'cal-2' },
+      });
+      yield* Deferred.succeed(pass.release, undefined);
+      yield* Fiber.join(syncing);
+      yield* mutations.processPendingOps;
+
+      yield* TestClock.adjust('1 minute');
+      yield* engine.syncAll;
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+      expect(yield* events.getById('acc-1', 'cal-2', 'evt-1')).toBeNull();
+      expect(yield* events.getById('acc-1', 'cal-1', 'evt-1')).toBeNull();
+    }).pipe(Effect.provide(engineLayer(pass.client)));
+  });
+
+  it.effect('an event Google deleted stays gone when an edit made meanwhile is given up', () => {
+    // Audit: only the changes queued when the pass began lost their copy of an event the full list no
+    // longer names. One made while the list was out kept it. Given up with
+    // Google out of reach, it was put back as never sent: that copy, as
+    // Google's, under a token that never reports the event gone.
+    const pass = relisting();
+    return Effect.gen(function* () {
+      yield* seedAccount;
+      const engine = yield* SyncEngine;
+      const mutations = yield* EventMutations;
+      const events = yield* EventRepo;
+      yield* engine.syncAll;
+
+      yield* TestClock.adjust('1 minute');
+      const syncing = yield* Effect.forkChild(engine.syncAll);
+      yield* Deferred.await(pass.requested);
+      yield* mutations.updateEvent({
+        accountId: 'acc-1',
+        calendarId: 'cal-1',
+        changes: { title: 'Renamed' },
+        eventId: 'evt-1',
+      });
+      yield* Deferred.succeed(pass.release, undefined);
+      yield* Fiber.join(syncing);
+      // The pass sent the edit when it was done, and Google refused it.
+      const [op] = yield* (yield* PendingOpRepo).listAll;
+      expect(op?.attempts).toBe(1);
+      pass.reach.down = true;
+      if (op) {
+        yield* mutations.discardPendingOp(op.id);
+      }
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+      expect(yield* events.getById('acc-1', 'cal-1', 'evt-1')).toBeNull();
+
+      pass.reach.down = false;
+      yield* TestClock.adjust('1 minute');
+      yield* engine.syncAll;
+      expect(yield* events.getById('acc-1', 'cal-1', 'evt-1')).toBeNull();
+    }).pipe(Effect.provide(engineLayer(pass.client)));
+  });
+});

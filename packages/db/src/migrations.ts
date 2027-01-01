@@ -386,6 +386,16 @@ const googleRequestCounts = Effect.gen(function* () {
 });
 
 /**
+ * A sent task create remembers the look-alikes a pull brought while it
+ * was out (`PendingOp.taskPulled`, a JSON array of task ids): a task with
+ * a row here that is not among them is not what the create made.
+ */
+const taskCreatePulled = Effect.gen(function* () {
+  const sql = yield* SqlClient;
+  yield* sql`ALTER TABLE pending_ops ADD COLUMN task_pulled TEXT`;
+});
+
+/**
  * A migration as the runner takes it: id, name and a *loader* whose result
  * is the migration's effect. Effect's `ResolvedMigration` types the loader
  * `Effect<any, any, SqlClient>`; here a migration fails only with SqlError.
@@ -402,4 +412,5 @@ export const migrations: ReadonlyArray<Migration> = [
   [2, 'task-location-alarms', Effect.succeed(taskLocationAlarms)],
   [3, 'calendar-removal', Effect.succeed(calendarRemoval)],
   [4, 'google-request-counts', Effect.succeed(googleRequestCounts)],
+  [5, 'task-create-pulled', Effect.succeed(taskCreatePulled)],
 ];

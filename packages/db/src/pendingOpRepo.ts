@@ -27,6 +27,7 @@ import {
   pendingOpFromRow,
   PendingOpRow,
   priorOf,
+  pulledFrom,
   CountRow,
   IdRow,
 } from './rows.ts';
@@ -140,6 +141,11 @@ export interface PendingOpRepoShape {
     calendarId: string,
     masterId: string,
   ) => Effect.Effect<void, SqlError>;
+  /**
+   * The cut a split-off series' create waited for is on Google: a create
+   * like any other from here on (`splitOf`, `splitIn` and `splitAt` go).
+   */
+  readonly forgetSplit: (opId: string) => Effect.Effect<void, SqlError>;
   readonly getById: (opId: string) => Effect.Effect<PendingOp | undefined, SqlError>;
   /**
    * The user changed an event, or an occurrence of a series, whose change
@@ -204,6 +210,11 @@ export interface PendingOpRepoShape {
   readonly markDiscarded: (opId: string, reason: string) => Effect.Effect<void, SqlError>;
   /** Persists the pre-network stamp for non-idempotent calls. */
   readonly markDispatched: (opId: string, at: number) => Effect.Effect<void, SqlError>;
+  /**
+   * A failed try: the change waits until `nextAttemptAt`. One given up while
+   * its request was out stays due now (`markDiscarded`): what is left of it
+   * is its discard, which must not wait out the request's backoff.
+   */
   readonly markFailed: (
     opId: string,
     attempts: number,
@@ -224,6 +235,15 @@ export interface PendingOpRepoShape {
     masterId: string,
     from: string,
     to: string,
+  ) => Effect.Effect<void, SqlError>;
+  /**
+   * A pull brought these tasks while a sent create was out, each holding
+   * what the create sent and without a row here: one of them may be what
+   * it made (`PendingOp.taskPulled`). Added to the ones noted before.
+   */
+  readonly notePulled: (
+    opId: string,
+    taskIds: ReadonlyArray<string>,
   ) => Effect.Effect<void, SqlError>;
   readonly remove: (opId: string) => Effect.Effect<void, SqlError>;
   /**
@@ -331,12 +351,13 @@ export interface PendingOpRepoShape {
   /**
    * An op of this event (or of its series, or of one of its occurrences)
    * left the queue: the ones that stood back for it are due now, instead
-   * of waiting out the backoff they collected standing back. How many.
+   * of waiting out the backoff they collected standing back. A task's
+   * reorder also wakes the new tasks of its list, which wait for it
+   * whatever task it is of. How many.
    */
-  readonly wakeWaiting: (event: {
-    readonly accountId: string;
-    readonly eventId: string;
-  }) => Effect.Effect<number, SqlError>;
+  readonly wakeWaiting: (
+    left: Pick<PendingOp, 'accountId' | 'calendarId' | 'eventId' | 'kind'>,
+  ) => Effect.Effect<number, SqlError>;
 }
 
 /** The op kinds that can take a series' exceptions off the table (`beforeOverrides`). */
@@ -372,6 +393,9 @@ const EarlierEventOpRow = Schema.Struct({
   id: Schema.String,
   kind: Schema.String,
 });
+
+/** What a sent task create noted of the pulls since (`notePulled`). */
+const PulledRow = Schema.Struct({ task_pulled: Schema.NullOr(Schema.String) });
 
 /** A queued task op ahead of another. */
 const EarlierTaskOpRow = Schema.Struct({
@@ -700,7 +724,7 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
                                    target_task_list_id, task_parent, task_due_cleared,
                                    task_previous, drops_from, split_of, split_in,
                                    split_at, split_check, copy_source, source_gone,
-                                   discarded)
+                                   discarded, task_pulled)
           VALUES (${place?.place ?? null}, ${op.id}, ${op.accountId}, ${op.calendarId}, ${op.kind},
                   ${op.eventId},
                   ${op.payload ? eventPayloadColumn(op.payload) : null},
@@ -720,7 +744,8 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
                   ${op.splitOf ?? null}, ${op.splitIn ?? null}, ${op.splitAt ?? null},
                   ${op.splitCheck ? 1 : 0},
                   ${op.copySource ? copySourceColumn(op.copySource) : null},
-                  ${op.sourceGone ? 1 : 0}, ${op.discarded ? 1 : 0})
+                  ${op.sourceGone ? 1 : 0}, ${op.discarded ? 1 : 0},
+                  ${op.taskPulled?.length ? jsonColumn(op.taskPulled) : null})
         `;
             yield* holdCopies(op);
             yield* writeChanges(op.id, op.changed ?? []);
@@ -857,7 +882,10 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
         invalidating(
           Effect.asVoid(
             sql`UPDATE pending_ops SET attempts = ${attempts},
-              next_attempt_at = ${nextAttemptAt}, last_error = ${lastError}
+              next_attempt_at = CASE
+                WHEN discarded = 1 AND kind IN ('delete', 'rsvp', 'update') THEN 0
+                ELSE ${nextAttemptAt} END,
+              last_error = ${lastError}
               WHERE id = ${opId}`,
           ),
         ),
@@ -877,11 +905,29 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
               AND split_of = ${masterId} AND split_in = ${from}`,
           ),
         ),
+      notePulled: (opId, taskIds) =>
+        taskIds.length === 0
+          ? Effect.void
+          : invalidating(
+              Effect.gen(function* () {
+                const rows =
+                  yield* sql`SELECT task_pulled FROM pending_ops WHERE id = ${opId}`.pipe(
+                    rowsOf(PulledRow),
+                  );
+                const row = rows[0];
+                if (!row) {
+                  return;
+                }
+                const all = [...new Set([...pulledFrom(row.task_pulled), ...taskIds])];
+                yield* sql`UPDATE pending_ops SET task_pulled = ${jsonColumn(all)}
+                  WHERE id = ${opId}`;
+              }),
+            ),
       remove: (opId) =>
         invalidating(
           Effect.andThen(sql`DELETE FROM pending_ops WHERE id = ${opId}`, dropIdleCopies),
         ),
-      wakeWaiting: ({ accountId, eventId }) =>
+      wakeWaiting: ({ accountId, calendarId, eventId, kind }) =>
         invalidating(
           Effect.gen(function* () {
             const waiting = yield* sql`SELECT id FROM pending_ops
@@ -889,9 +935,9 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
                 AND last_error LIKE 'waiting for %'
                 AND (event_id = ${eventId}
                   OR substr(event_id, 1, length(${eventId}) + 1) = ${eventId} || '_'
-                  OR substr(${eventId}, 1, length(event_id) + 1) = event_id || '_')`.pipe(
-              rowsOf(IdRow),
-            );
+                  OR substr(${eventId}, 1, length(event_id) + 1) = event_id || '_'
+                  OR (${kind} = 'reorderTask' AND kind = 'createTask'
+                    AND calendar_id = ${calendarId}))`.pipe(rowsOf(IdRow));
             if (waiting.length > 0) {
               yield* sql`UPDATE pending_ops SET next_attempt_at = 0
                 WHERE id IN ${sql.in(waiting.map((row) => row.id))}`;
@@ -903,6 +949,13 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
       // no-ops through the NotFound path after a delete. A queued move is
       // never coalesced away either: a later edit targets the destination
       // calendar and must land after the move, not replace it.
+      forgetSplit: (opId) =>
+        invalidating(
+          Effect.asVoid(
+            sql`UPDATE pending_ops SET split_of = NULL, split_in = NULL, split_at = NULL,
+              split_check = 0 WHERE id = ${opId}`,
+          ),
+        ),
       removeForEvent: (accountId, calendarId, eventId) =>
         invalidating(
           Effect.andThen(

@@ -626,7 +626,8 @@ export class PendingOp extends Schema.Class<PendingOp, { readonly brand: unique 
    * The create of a series a this-and-following edit split off: the
    * original start of the occurrence it starts at (`splitAt`) in the series
    * it came from (`splitOf`, in calendar `splitIn`, which follows a move of
-   * that series). It waits for that series' cut. Once the cut left the
+   * that series). It waits for that series' cut, and once Google has that
+   * the three go: a create like any other. Once the cut left the
    * queue other than by keep-theirs, `splitCheck` has it ask Google for
    * that series before it goes: if it still draws from `splitAt` on, the
    * cut was undone and the create goes with it.
@@ -652,6 +653,13 @@ export class PendingOp extends Schema.Class<PendingOp, { readonly brand: unique 
   taskParent: Schema.optional(Schema.String),
   /** Kind 'reorderTask': the sibling it goes right after; absent, first among them. */
   taskPrevious: Schema.optional(Schema.String),
+  /**
+   * Kind 'createTask', once sent: the tasks a pull brought while the
+   * create was out that hold what it sent and had no row here yet. Only
+   * one of these, or a task with no row at all, can be what the create
+   * made: every other row was here before, or is another change's.
+   */
+  taskPulled: Schema.optional(Schema.Array(Schema.String)),
   /** Desired task status for kind 'completeTask'. */
   taskStatus: Schema.optional(TaskStatus),
   /** Title for kind 'createTask'/'updateTask'. */

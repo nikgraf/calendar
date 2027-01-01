@@ -25,11 +25,16 @@ import {
 } from './repoShared.ts';
 
 export interface TaskRepoShape {
-  /** Deletes synced tasks of the list not touched since syncedAt (full pass). */
+  /**
+   * Deletes synced tasks of the list not touched from `syncedAt` to `now`
+   * (full pass). One stamped later than `now` is of a device clock that
+   * has since been set back, and no pass since touched it either.
+   */
   readonly deleteStale: (
     accountId: string,
     listId: string,
     syncedAt: number,
+    now: number,
   ) => Effect.Effect<void, SqlError>;
   /**
    * One task by account and id, on whichever list it is now, or undefined;
@@ -439,12 +444,12 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
               RETURNING 1`);
 
     return {
-      deleteStale: (accountId, listId, syncedAt) =>
+      deleteStale: (accountId, listId, syncedAt, now) =>
         reactivity.changes(
           [TASKS_KEY],
           wroteRows(
             sql`DELETE FROM tasks WHERE account_id = ${accountId}
-              AND list_id = ${listId} AND synced_at < ${syncedAt}
+              AND list_id = ${listId} AND (synced_at < ${syncedAt} OR synced_at > ${now})
               AND sync_status = 'synced' RETURNING 1`,
           ),
         ),

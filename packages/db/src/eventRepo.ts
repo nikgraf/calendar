@@ -71,11 +71,17 @@ export interface EventRepoShape {
     calendarId: string,
     eventId: string,
   ) => Effect.Effect<void, SqlError>;
-  /** Deletes synced rows of a calendar not touched at/after syncedAt; tells only when one went. */
+  /**
+   * Deletes synced rows of a calendar not touched from `syncedAt` to `now`;
+   * tells only when one went. A row stamped later than `now` is of a
+   * device clock that has since been set back: no pass since touched it,
+   * and spared, it outlived every full list until the clock caught up.
+   */
   readonly deleteStale: (
     accountId: string,
     calendarId: string,
     syncedAt: number,
+    now: number,
   ) => Effect.Effect<void, SqlError>;
   readonly getById: (
     accountId: string,
@@ -265,13 +271,13 @@ const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient
               AND calendar_id = ${calendarId} AND id = ${eventId}`,
           ),
         ),
-      deleteStale: (accountId, calendarId, syncedAt) =>
+      deleteStale: (accountId, calendarId, syncedAt, now) =>
         reactivity.changes(
           [EVENTS_KEY, eventsKey(calendarId)],
           wroteRows(
             sql`DELETE FROM events WHERE account_id = ${accountId}
               AND calendar_id = ${calendarId} AND sync_status = 'synced'
-              AND synced_at < ${syncedAt} RETURNING 1`,
+              AND (synced_at < ${syncedAt} OR synced_at > ${now}) RETURNING 1`,
           ),
         ),
       getById: (accountId, calendarId, eventId) =>

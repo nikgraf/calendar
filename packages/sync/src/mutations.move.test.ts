@@ -1249,6 +1249,32 @@ const refusing = (calls: Array<Call>) =>
 const dentists = (apple: ReturnType<typeof appleFake>) =>
   [...apple.state.series.values()].filter((entry) => entry.event.title === 'Dentist');
 
+/**
+ * Apple Calendar whose delete of the moved event does not answer as done:
+ * `landed` — EventKit removed it and the answer was lost (the Mac helper
+ * timed out or exited after the commit); otherwise nothing was removed.
+ */
+const deleteUnanswered = (
+  apple: ReturnType<typeof makeFakeAppleCalendarClient>,
+  landed: boolean,
+): ReturnType<typeof makeFakeAppleCalendarClient> => ({
+  ...apple,
+  client: {
+    ...apple.client,
+    delete: (params) =>
+      (landed ? apple.client.delete(params) : Effect.void).pipe(
+        Effect.andThen(
+          Effect.fail(
+            AppleCalendarRequestError.make({
+              answer: 'model helper timed out',
+              method: 'delete',
+            }),
+          ),
+        ),
+      ),
+  },
+});
+
 describe('a copy toward Google that does not land', () => {
   const makeDue = Effect.gen(function* () {
     const ops = yield* PendingOpRepo;
@@ -1301,6 +1327,70 @@ describe('a copy toward Google that does not land', () => {
         [...apple.state.series.values()].filter((entry) => entry.event.title === 'Dentist'),
       ).toHaveLength(1);
     }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
+  it.effect('makes an Apple event again when its delete landed unanswered', () => {
+    const apple = deleteUnanswered(appleFake(), true);
+    const calls: Array<Call> = [];
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      // The person is told the move failed; the copy is queued all the same.
+      const failure = yield* Effect.flip(
+        mutations.moveEvent(
+          move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+        ),
+      );
+      expect(failure._tag).toBe('AppleCalendarRequestError');
+      expect(dentists(apple)).toHaveLength(0);
+      expect((yield* queued).map((op) => op.kind)).toEqual(['create']);
+      // Google turns the copy down: the event must not be in neither place.
+      yield* mutations.processPendingOps;
+      expect(calls.map((call) => call.kind)).toEqual(['insert']);
+      expect(dentists(apple)).toHaveLength(1);
+    }).pipe(noYield, Effect.provide(testLayer(refusing(calls), apple)));
+  });
+
+  it.effect('does not make an Apple event twice when its delete never ran', () => {
+    const apple = deleteUnanswered(appleFake(), false);
+    const calls: Array<Call> = [];
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* Effect.flip(
+        mutations.moveEvent(
+          move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+        ),
+      );
+      expect(dentists(apple)).toHaveLength(1);
+      yield* mutations.processPendingOps;
+      expect(calls.map((call) => call.kind)).toEqual(['insert']);
+      expect(dentists(apple)).toHaveLength(1);
+    }).pipe(noYield, Effect.provide(testLayer(refusing(calls), apple)));
+  });
+
+  it.effect('does not make an Apple event twice when the app quit before its delete', () => {
+    const fake = appleFake();
+    // The delete is asked for and the process ends before EventKit ran it.
+    const apple = { ...fake, client: { ...fake.client, delete: () => Effect.never } };
+    const calls: Array<Call> = [];
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      const moving = yield* Effect.forkChild(
+        mutations.moveEvent(
+          move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+        ),
+      );
+      yield* Effect.repeat(Effect.yieldNow, { times: 50 });
+      yield* Fiber.interrupt(moving);
+      // On disk: the copy, holding the source. In EventKit: the source.
+      expect((yield* queued).map((op) => op.copySource?.kind)).toEqual(['appleEvent']);
+      expect(dentists(apple)).toHaveLength(1);
+      yield* mutations.processPendingOps;
+      expect(calls.map((call) => call.kind)).toEqual(['insert']);
+      expect(dentists(apple)).toHaveLength(1);
+    }).pipe(Effect.provide(testLayer(refusing(calls), apple)));
   });
 
   // Calendar access revoked (or the helper down) while the copy waited:

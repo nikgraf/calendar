@@ -526,6 +526,46 @@ describe('moveTask across providers', () => {
     }).pipe(noYield, Effect.provide(testLayer(fake.client, recordingTasks(calls))));
   });
 
+  it.effect('Google → Apple leaves no reminder behind when Reminders refuses a subtask', () => {
+    // Audit: EventKit commits each reminder as it is written. The second
+    // subtask was refused, the move failed with the to-do and its first
+    // subtask already in Reminders, and making the move again put a second
+    // "Pay rent" and a second "First step" beside them.
+    const fake = fakeWith();
+    const refusal = { at: 3, creates: 0 };
+    const flaky: RemindersClientShape = {
+      ...fake.client,
+      create: (args) => {
+        refusal.creates += 1;
+        return refusal.creates === refusal.at
+          ? Effect.fail(
+              RemindersRequestError.make({ answer: 'EventKit refused', method: 'create' }),
+            )
+          : fake.client.create(args);
+      },
+    };
+    const inB = () =>
+      [...fake.state.reminders.values()]
+        .filter((entry) => entry.listId === 'list-b')
+        .map((entry) => entry.title)
+        .sort();
+    const moved = move(['acc-1', 'list-1', 't1'], [APPLE, 'list-b'], {
+      dueDate: tomorrow,
+      title: 'Pay rent',
+    });
+    return Effect.gen(function* () {
+      yield* seed;
+      yield* withSubtasks;
+      const error = yield* Effect.flip(moved);
+      expect(error._tag).toBe('RemindersRequestError');
+      expect(inB()).toEqual([]);
+      expect(yield* queued).toEqual([]);
+      expect(yield* rowAt('acc-1', 'list-1', 't1')).toBeDefined();
+      yield* moved;
+      expect(inB()).toEqual(['First step', 'Pay rent', 'Second step']);
+    }).pipe(noYield, Effect.provide(testLayer(flaky, recordingTasks([]))));
+  });
+
   it.effect(
     'the preview names a subtask leaving its parent and subtasks Reminders flattens',
     () => {
@@ -1205,6 +1245,33 @@ const listGone = (calls: Array<string>): GoogleTasksClientShape => ({
   },
 });
 
+/** A reminder moved to Google whose delete got no answer, and whose copy Google turns down: what Reminders has. */
+const givenUpAfterFailedDelete = (landed: boolean) => {
+  const fake = fakeWith();
+  const unanswered: RemindersClientShape = {
+    ...fake.client,
+    delete: (params) =>
+      (landed ? fake.client.delete(params) : Effect.void).pipe(
+        Effect.andThen(
+          Effect.fail(RemindersRequestError.make({ answer: 'helper timed out', method: 'delete' })),
+        ),
+      ),
+  };
+  return Effect.gen(function* () {
+    yield* seed;
+    yield* Effect.flip(
+      move([APPLE, 'list-a', 'rem-timed'], ['acc-1', 'list-1'], {
+        dueDate: tomorrow,
+        title: 'Call mom',
+      }),
+    );
+    expect(fake.state.reminders.has('rem-timed')).toBe(!landed);
+    yield* (yield* EventMutations).processPendingOps;
+    expect(yield* queued).toEqual([]);
+    return [...fake.state.reminders.values()].filter((entry) => entry.title === 'Call mom');
+  }).pipe(noYield, Effect.provide(testLayer(unanswered, listGone([]))));
+};
+
 describe('a task copy toward Google that does not land', () => {
   it.effect('makes the reminder again, with what Reminders held', () => {
     const fake = fakeWith();
@@ -1232,6 +1299,18 @@ describe('a task copy toward Google that does not land', () => {
       });
     }).pipe(noYield, Effect.provide(testLayer(fake.client, listGone(calls))));
   });
+
+  it.effect('makes the reminder again when its delete landed unanswered', () =>
+    Effect.map(givenUpAfterFailedDelete(true), (found) => {
+      expect(found).toHaveLength(1);
+    }),
+  );
+
+  it.effect('does not make a reminder twice when its delete never ran', () =>
+    Effect.map(givenUpAfterFailedDelete(false), (found) => {
+      expect(found.map((entry) => entry.id)).toEqual(['rem-timed']);
+    }),
+  );
 
   it.effect('makes the reminder again with its alert at a place', () => {
     const fake = fakeWith();

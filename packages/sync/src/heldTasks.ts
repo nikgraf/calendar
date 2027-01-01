@@ -24,7 +24,8 @@ export interface HeldTaskDeps {
 export const withTaskChange = (task: TaskRecord, op: PendingOp): TaskRecord => {
   if (op.kind === 'completeTask' && op.taskStatus !== undefined) {
     const { completedAt, ...rest } = task;
-    // The toggle's own time, as the row took it when it was made.
+    // The toggle's time in the queue; what the row shows is its own
+    // (`tickedAsShown`).
     const completed =
       task.status === 'completed' && completedAt !== undefined ? completedAt : op.createdAt;
     return TaskRecord.make({
@@ -45,6 +46,23 @@ export const withTaskChange = (task: TaskRecord, op: PendingOp): TaskRecord => {
   }
   return task;
 };
+
+/**
+ * A task the queue ticks keeps the time its row shows, which is when it was
+ * ticked. The op's own time is its place in the queue, and that can be
+ * later: behind a change stamped before the clock was set back.
+ */
+const tickedAsShown = (
+  content: TaskRecord,
+  before: TaskRecord,
+  row: TaskRecord | null | undefined,
+): TaskRecord =>
+  content.status === 'completed' &&
+  before.status !== 'completed' &&
+  row?.status === 'completed' &&
+  row.completedAt !== undefined
+    ? TaskRecord.make({ ...content, completedAt: row.completedAt })
+    : content;
 
 export interface HeldTasks {
   /**
@@ -235,7 +253,7 @@ export const makeHeldTasks = (deps: HeldTaskDeps): HeldTasks => {
           const content = ops
             .filter((op) => op.eventId === taskId && op.kind !== 'createTask')
             .reduce(withTaskChange, made);
-          yield* taskRepo.upsertTasks([content], now);
+          yield* taskRepo.upsertTasks([tickedAsShown(content, made, row)], now);
           yield* taskRepo.markPending(accountId, row.listId, taskId);
         }
         return;
@@ -285,7 +303,7 @@ export const makeHeldTasks = (deps: HeldTaskDeps): HeldTasks => {
         parentId,
         position: copy.position,
       };
-      yield* taskRepo.upsertTasks([placedTask(content, place)], now);
+      yield* taskRepo.upsertTasks([placedTask(tickedAsShown(content, copy, row), place)], now);
       yield* taskRepo.markPending(accountId, listId, taskId);
     });
 

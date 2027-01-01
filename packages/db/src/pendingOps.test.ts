@@ -82,13 +82,29 @@ describe('PendingOpRepo', () => {
       yield* waiting('other', 'evt-2', 'waiting for the change ahead of it');
       // In backoff for a failure of its own: not what this is about.
       yield* waiting('failed', 'evt-1_20260702T100000Z', 'Backend Error');
-      expect(yield* repo.wakeWaiting({ accountId: 'acc-1', eventId: 'evt-1' })).toBe(2);
+      expect(yield* repo.wakeWaiting(op('left', { eventId: 'evt-1' }))).toBe(2);
       expect((yield* repo.listDue(0)).map((one) => one.id)).toEqual(['occurrence', 'series']);
       // An occurrence's op that left wakes what waited for it in its series.
       yield* repo.markFailed('series', 2, 60_000, 'waiting for the change ahead of it');
-      expect(
-        yield* repo.wakeWaiting({ accountId: 'acc-1', eventId: 'evt-1_20260701T100000Z' }),
-      ).toBe(1);
+      expect(yield* repo.wakeWaiting(op('left', { eventId: 'evt-1_20260701T100000Z' }))).toBe(1);
+    }).pipe(Effect.provide(freshDbLayer())),
+  );
+
+  it.effect('a reorder that left wakes the new tasks of its list, and nothing else there', () =>
+    Effect.gen(function* () {
+      const repo = yield* PendingOpRepo;
+      const waiting = (id: string, overrides: Partial<PendingOp>) =>
+        Effect.andThen(
+          repo.enqueue(op(id, { calendarId: 'list-1', kind: 'createTask', ...overrides })),
+          repo.markFailed(id, 1, 60_000, 'waiting for the reorder ahead of it'),
+        );
+      yield* waiting('new', {});
+      yield* waiting('elsewhere', { calendarId: 'list-2' });
+      yield* waiting('delete', { kind: 'deleteTask' });
+      yield* repo.wakeWaiting(op('left', { calendarId: 'list-1', kind: 'updateTask' }));
+      expect(yield* repo.listDue(0)).toEqual([]);
+      yield* repo.wakeWaiting(op('left', { calendarId: 'list-1', kind: 'reorderTask' }));
+      expect((yield* repo.listDue(0)).map((one) => one.id)).toEqual(['new']);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 
@@ -800,6 +816,20 @@ describe('PendingOpRepo', () => {
       expect((yield* repo.getById('split'))?.splitCheck).toBe(true);
       yield* repo.setSplitCheck('split', false);
       expect((yield* repo.getById('split'))?.splitCheck).toBeUndefined();
+
+      yield* repo.enqueue(
+        op('landed', { eventId: 'm4', kind: 'create', splitAt: 1, splitIn: 'c1', splitOf: 'm9' }),
+      );
+      yield* repo.setSplitCheck('landed', true);
+      yield* repo.forgetSplit('landed');
+      const landed = yield* repo.getById('landed');
+      expect([landed?.splitOf, landed?.splitIn, landed?.splitAt, landed?.splitCheck]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      expect((yield* repo.getById('split'))?.splitOf).toBe('m1');
 
       yield* repo.moveSplits('acc-1', 'm1', 'c1', 'c2');
       expect((yield* repo.getById('split'))?.splitIn).toBe('c2');
