@@ -1,26 +1,47 @@
-/** What removing the folders needs of `expo-file-system`. */
+/** A file or folder in the caches, as `expo-file-system` lists it. */
+interface CacheEntry {
+  readonly delete: () => void;
+  readonly name: string;
+}
+
+/** What the cleanup needs of `expo-file-system`. */
 interface CacheFolders {
   readonly cache: string;
   readonly Directory: new (
-    parent: string,
-    name: string,
-  ) => { readonly delete: () => void; readonly exists: boolean };
+    ...path: Array<string>
+  ) => CacheEntry & { readonly exists: boolean; readonly list: () => ReadonlyArray<CacheEntry> };
 }
+
+/** The pages' folders (`model-spike`, `speech-spike`) and the reports they shared, beside them. */
+const LEFT_BY_A_PAGE = /^(?:model|speech)-spike(?:-.*\.json)?$/u;
+
+const remove = (entry: CacheEntry): void => {
+  try {
+    entry.delete();
+  } catch {
+    // What cannot go stays; the next launch tries again.
+  }
+};
 
 /**
  * Deletes what the removed Model Spike and Speech Spike pages left in the
- * caches: a model file of 834 MB or more, and recordings. Their own Delete
- * rows went with the pages, so nothing else in the app would free the room.
+ * caches, which nothing in the app reads or frees any more: a model file
+ * of 834 MB or more, the recordings, the reports, and the speech model
+ * only Speech Spike could fetch (Parakeet v3, in FluidAudio's folder for
+ * it beside dictation's own models).
  */
 export const removeSpikeFiles = ({ cache, Directory }: CacheFolders): void => {
-  for (const name of ['model-spike', 'speech-spike']) {
-    try {
-      const folder = new Directory(cache, name);
-      if (folder.exists) {
-        folder.delete();
+  try {
+    for (const entry of new Directory(cache).list()) {
+      if (LEFT_BY_A_PAGE.test(entry.name)) {
+        remove(entry);
       }
-    } catch {
-      // A folder that cannot go stays; the next launch tries again.
     }
+    const parakeetV3 = new Directory(cache, 'parakeet', 'parakeet-tdt-0.6b-v3');
+    if (parakeetV3.exists) {
+      remove(parakeetV3);
+    }
+  } catch {
+    // Caches that cannot be read are looked at again at the next launch.
   }
 };
