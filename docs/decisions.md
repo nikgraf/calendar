@@ -7,6 +7,11 @@ These choices still shape Maytide. For how they work, see the
 
 ## Product and distribution
 
+- **Separate Google sign-in for Maytide Dev on iOS** (2027-01-01, #640).
+  Use `maytide-dev` so the production verification covers release clients.
+  Keep the live tests on their desktop grant because Testing would require
+  consent every week. The previous iOS development client can be retired
+  once active checkouts and builds have moved and sync has been verified.
 - **VAT included in both price estimates** (2026-12-31, #626).
   Show about €40 for Mac and €20 for iPhone, including VAT, alongside
   each download so visitors can see the expected total. Both imprints
