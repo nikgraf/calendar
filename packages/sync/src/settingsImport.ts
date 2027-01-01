@@ -330,7 +330,7 @@ const planAccountVisibility = (document: SettingsDocument) =>
           visibilityPending += unmatched;
           if (unmatched > 0) {
             notes.push(
-              `${plural(unmatched, 'entry')} for ${account.email} not found here yet — applied once they sync.`,
+              `${plural(unmatched, 'entry', 'entries')} for ${account.email} not found here yet — applied once they sync.`,
             );
           }
           break;

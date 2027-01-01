@@ -387,11 +387,13 @@ export const describeImportSummary = (summary: SettingsImportSummary): ReadonlyA
   for (const entry of summary.appleAccountsPending) {
     const what = entry.kind === 'apple-calendar' ? 'Apple Calendar' : 'Reminders';
     lines.push(
-      `${what} is not connected here; ${plural(entry.pendingCount, 'preference')} wait for it.`,
+      `${what} is not connected here; ${plural(entry.pendingCount, 'preference waits', 'preferences wait')} for it.`,
     );
   }
   if (summary.visibilityChanges > 0) {
-    lines.push(`Shows or hides ${plural(summary.visibilityChanges, 'calendar or list')}.`);
+    lines.push(
+      `Shows or hides ${plural(summary.visibilityChanges, 'calendar or list', 'calendars or lists')}.`,
+    );
   }
   lines.push(...summary.notes);
   if (lines.length === 0) {

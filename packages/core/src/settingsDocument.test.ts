@@ -1,6 +1,7 @@
 import { Effect, Exit } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  describeImportSummary,
   formatSettingsDocument,
   mergeSettingsDocument,
   parseSettingsDocument,
@@ -269,5 +270,26 @@ describe('formatSettingsDocument on a runtime that rejects a canonical zone', ()
     expect(() => formatSettingsDocument(document)).not.toThrow();
     expect(() => mergeSettingsDocument('{ "version": 1 }', document)).not.toThrow();
     expect(mergeSettingsDocument('{ "version": 1 }', document)).toContain('Mars/Olympus');
+  });
+});
+
+describe('describeImportSummary', () => {
+  it.each([
+    [1, 'preference waits', 'calendar or list'],
+    [3, 'preferences wait', 'calendars or lists'],
+  ])('counts %i in words', (count, waiting, rows) => {
+    expect(
+      describeImportSummary({
+        appleAccountsPending: [{ kind: 'apple-calendar', pendingCount: count }],
+        googleAccountsToAdd: [],
+        notes: [],
+        settingsChanged: [],
+        visibilityChanges: count,
+        visibilityPending: count,
+      }),
+    ).toEqual([
+      `Apple Calendar is not connected here; ${count} ${waiting} for it.`,
+      `Shows or hides ${count} ${rows}.`,
+    ]);
   });
 });
