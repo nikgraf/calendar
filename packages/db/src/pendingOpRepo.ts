@@ -402,8 +402,10 @@ const EarlierEventOpRow = Schema.Struct({
   kind: Schema.String,
 });
 
-/** What a sent task create noted of the pulls since (`notePulled`). */
+/** What a split-off series' create noted of the changes sent for the old one (`noteSplitSent`). */
 const SplitSentRow = Schema.Struct({ split_sent: Schema.NullOr(Schema.String) });
+
+/** What a sent task create noted of the pulls since (`notePulled`). */
 const PulledRow = Schema.Struct({ task_pulled: Schema.NullOr(Schema.String) });
 
 /** A queued task op ahead of another. */

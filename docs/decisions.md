@@ -210,11 +210,12 @@ These choices still shape Maytide. For how they work, see the
 - **A split-off series stands alone once Google has the cut** (2026-12-31, #633).
   Tied to the first half for longer, it went when a later change of that was
   given up.
-- **A split-off series knows what was sent for its first half** (2027-01-01, #PRNUM).
+- **A split-off series knows what was sent for its first half** (2027-01-01, #634).
   Before each request, its create records what goes out and the etag Google
   had. A change discarded during its request, or before the app quit, can have
   landed: then the second half stays. One recorded on the etag Google still has
-  never landed: then it goes, and no day is on Google twice. Rejected: noting
+  never landed: then it goes, and no day is on Google twice. Google is asked
+  before any later change of the series is sent. Rejected: noting
   the change when it is discarded, which cannot tell sent from unsent. Open: a
   change that never landed but draws the same days, if something else changed
   the series meanwhile, leaves both series.

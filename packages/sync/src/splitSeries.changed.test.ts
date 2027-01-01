@@ -257,6 +257,15 @@ const campTurnsTimed = (mutations: EventMutationsShape) =>
     scope: 'series',
   });
 
+/** The Yoga split at August 29, its cut given up unsent, and Google still down for the question. */
+const splitGivenUp = (google: FakeGoogle, mutations: EventMutationsShape) =>
+  Effect.gen(function* () {
+    google.fault = () => 'refused';
+    yield* splitYoga(mutations);
+    yield* giveUp(mutations);
+    yield* mutations.processPendingOps;
+  });
+
 const YOGA_WHOLE = ['08-26T15', '08-27T15', '08-28T15', '08-29T15', '08-30T15', '08-31T15'];
 const PILATES = ['Pilates', ['08-29T15', '08-30T15', '08-31T15']];
 const CAMP_TIMED = ['Camp', ['09-02T03', '09-03T03', '09-04T03']];
@@ -664,5 +673,157 @@ describe('a this-and-following edit whose old series is changed before it synced
         );
       },
     );
+  }
+
+  const overtaking: ReadonlyArray<{
+    readonly left: ReadonlyArray<unknown>;
+    readonly name: string;
+    readonly next: (
+      mutations: EventMutationsShape,
+    ) => ReturnType<EventMutationsShape['deleteRecurring' | 'updateRecurring']>;
+  }> = [
+    {
+      left: [['Yoga', YOGA_WHOLE.map((start) => start.replace('T15', 'T16'))]],
+      name: 'the whole series moved',
+      next: (mutations) =>
+        mutations.updateRecurring({
+          ...YOGA,
+          changes: { endUtc: aug(26) + 2 * 3_600_000, startUtc: aug(26) + 3_600_000 },
+          originalStartUtc: aug(26),
+          scope: 'series',
+        }),
+    },
+    {
+      left: [['Yoga', YOGA_WHOLE.slice(0, 2)]],
+      name: 'the whole series ended before it',
+      next: (mutations) => yogaGetsRule(mutations, 'RRULE:FREQ=DAILY;COUNT=2'),
+    },
+    {
+      left: [
+        ['Yoga', YOGA_WHOLE.slice(0, 3)],
+        ['Swim', ['08-29T15', '08-30T15', '08-31T15']],
+      ],
+      name: 'the series split there again',
+      next: (mutations) =>
+        mutations.updateRecurring({
+          ...YOGA,
+          changes: { title: 'Swim' },
+          originalStartUtc: aug(29),
+          scope: 'following',
+        }),
+    },
+    {
+      left: [[undefined, []]],
+      name: 'the whole series deleted',
+      next: (mutations) =>
+        mutations.deleteRecurring({ ...YOGA, originalStartUtc: aug(26), scope: 'series' }),
+    },
+  ];
+  for (const { left, name, next } of overtaking) {
+    it.effect(`a split given up stays given up with ${name} before Google was asked`, () => {
+      const google = newFake();
+      return scripted(
+        google,
+        Effect.gen(function* () {
+          const mutations = yield* EventMutations;
+          yield* splitGivenUp(google, mutations);
+          yield* next(mutations);
+          yield* mutations.processPendingOps;
+          google.fault = undefined;
+          yield* drainAll(mutations);
+          expect(yield* queuedCount).toBe(0);
+          expect([onGoogle(google, 'yoga'), ...splitOff(google)]).toEqual(left);
+          expect(yield* shown('Pilates')).toEqual([]);
+        }),
+      );
+    });
+  }
+
+  it.effect('a split a day earlier made while the first cut is out goes with its own cut', () => {
+    const google = newFake();
+    const network = writesDown(google);
+    const hold: Hold = { afterPatch: Effect.void };
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* splitYoga(mutations);
+        network.down = false;
+        const { go, reached } = yield* holdNext(hold);
+        yield* mutations.retryPendingOps;
+        const drain = yield* Effect.forkChild(mutations.processPendingOps);
+        yield* Deferred.await(reached);
+        yield* mutations.updateRecurring({
+          ...YOGA,
+          changes: { title: 'Swim' },
+          originalStartUtc: aug(28),
+          scope: 'following',
+        });
+        network.down = true;
+        yield* Deferred.succeed(go, undefined);
+        yield* Fiber.join(drain);
+        yield* giveUp(mutations);
+        network.down = false;
+        yield* drainAll(mutations);
+        expect(yield* queuedCount).toBe(0);
+        expect([onGoogle(google, 'yoga'), ...splitOff(google)]).toEqual([
+          ['Yoga', YOGA_WHOLE.slice(0, 3)],
+          PILATES,
+        ]);
+      }),
+      hold,
+    );
+  });
+
+  for (const [name, edit, halves] of [
+    ['renamed', 'series', [['Trek', HIKE[1]]]],
+    [
+      'split again',
+      'following',
+      [
+        ['Hike', ['09-04T00']],
+        ['Trek', ['09-05T00', '09-06T00']],
+      ],
+    ],
+  ] as const) {
+    it.effect(`keeps a new series ${name} while a change of the old half is out`, () => {
+      // The create is written anew, with what was sent before it.
+      const google = newFake();
+      const network = writesDown(google);
+      const hold: Hold = { afterPatch: Effect.void };
+      return scripted(
+        google,
+        Effect.gen(function* () {
+          const mutations = yield* EventMutations;
+          network.down = true;
+          yield* splitCamp(mutations);
+          yield* campTurnsTimed(mutations);
+          network.down = false;
+          const { go, reached } = yield* holdNext(hold);
+          yield* mutations.retryPendingOps;
+          const drain = yield* Effect.forkChild(mutations.processPendingOps);
+          yield* Deferred.await(reached);
+          const create = (yield* (yield* PendingOpRepo).listAll).find((op) => op.kind === 'create');
+          yield* mutations.updateRecurring({
+            accountId: ACCOUNT_ID,
+            calendarId: 'cal-1',
+            changes: { title: 'Trek' },
+            masterId: create?.eventId ?? '',
+            originalStartUtc: edit === 'series' ? sep(4) : sep(5),
+            scope: edit,
+          });
+          yield* giveUp(mutations);
+          yield* Deferred.succeed(go, undefined);
+          yield* Fiber.join(drain);
+          yield* drainAll(mutations);
+          expect(yield* queuedCount).toBe(0);
+          expect(onGoogle(google, 'camp')).toEqual(CAMP_TIMED);
+          expect(splitOff(google)).toHaveLength(halves.length);
+          expect(splitOff(google)).toEqual(expect.arrayContaining([...halves]));
+        }),
+        hold,
+      );
+    });
   }
 });

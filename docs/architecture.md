@@ -220,7 +220,8 @@ and no longer depends on the original once it has.
 If the cut was undone, check Google before sending the create. If the original
 still covers those slots, discard the new series to avoid duplicates, unless
 that is a change this device sent which landed unseen: the create records each
-one before its request (`PendingOp.splitSent`). When a
+one before its request (`PendingOp.splitSent`). No later change or delete of the
+original goes out while that check is open. When a
 rule or start changes, [hold displaced exceptions](../packages/sync/src/takenExceptions.ts)
 for undo. Google cancels them itself. Do not queue extra deletes.
 

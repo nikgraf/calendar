@@ -2095,12 +2095,14 @@ describe('a move Google never makes', () => {
     const google = sourceOnly(calls, () => Effect.fail(NotFoundError.make({ resource: 'event' })));
     const down = recordingGoogle(calls, {
       deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 })),
+      moveEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 })),
       patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 })),
     });
     let online = false;
     const switching: GoogleCalendarClientShape = {
       ...google,
       deleteEvent: (params) => (online ? google : down).deleteEvent(params),
+      moveEvent: (params) => (online ? google : down).moveEvent(params),
       patchEvent: (params) => (online ? google : down).patchEvent(params),
     };
     return Effect.gen(function* () {

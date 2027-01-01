@@ -55,6 +55,7 @@ import { cancelledOverrideTombstone } from './tombstone.ts';
 import { changedFields, makeHeldEvents, responseOf, withAnswers } from './heldEvents.ts';
 import { makeHeldTasks, withTaskChange } from './heldTasks.ts';
 import {
+  askingSplits,
   askSplits,
   holdsSplit,
   noteSent,
@@ -2617,12 +2618,60 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       : drop(op, { cause: 'changedOnGoogle' });
 
   /**
+   * Asks Google for the series (`splitOf` in `splitIn`) a create was split
+   * from, and settles the create with the answer (`settleSplit`): `go`, or
+   * `done` where it went with its cut, or why Google was not asked yet.
+   */
+  const askGoogle = (
+    op: PendingOp,
+    splitOf: string,
+    splitIn: string,
+  ): Effect.Effect<ApplyOutcome | 'go', SqlError> =>
+    Effect.gen(function* () {
+      const { accountId } = op;
+      const moving = (yield* pendingOpRepo.listAll).some(
+        (entry) =>
+          entry.kind === 'move' &&
+          entry.accountId === accountId &&
+          entry.eventId === splitOf &&
+          entry.targetCalendarId === splitIn,
+      );
+      if (moving) {
+        return retry('waiting for the series it was split from to move');
+      }
+      const found = yield* Effect.result(
+        client.getEvent({ accountId, calendarId: splitIn, eventId: splitOf }),
+      );
+      if (
+        found._tag === 'Failure' &&
+        found.failure._tag !== 'NotFoundError' &&
+        found.failure._tag !== 'SyncTokenExpiredError'
+      ) {
+        return retry('asking Google about the series it was split from');
+      }
+      const series =
+        found._tag === 'Success' && found.success.status !== 'cancelled'
+          ? mapGcalEvent(found.success, {
+              accountId,
+              calendarId: splitIn,
+              defaultTimeZone: op.payload?.startTimeZone ?? 'UTC',
+              syncedAt: yield* Clock.currentTimeMillis,
+            })
+          : null;
+      if (series) {
+        yield* learned(series);
+      }
+      return (yield* transaction(settleSplit(taken, op, series))) === 'go' ? 'go' : 'done';
+    });
+
+  /**
    * The create of a series a this-and-following edit split off, before it
    * is sent (splitSeries.ts): it waits while a change of the series it was
    * split from that carries the cut is queued, wherever that sits — sent
    * ahead, it stayed on Google when the cut was undone. Once that left the
    * queue Google is asked for the series (`splitCheck`): still drawing from
-   * where this one starts, the cut was undone, and it goes with it. Then it
+   * where this one starts, and not as a change noted on it sent it, the cut
+   * was undone, and it goes with it. Then it
    * is stamped as sent in one transaction with checking that it is still
    * queued and nothing holds it or asks again: keep-theirs or an undo of
    * the cut committed after the checks found it unsent, and dropped it
@@ -2633,7 +2682,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    */
   const splitGate = (op: PendingOp): Effect.Effect<ApplyOutcome | undefined, SqlError> =>
     Effect.gen(function* () {
-      const { accountId, splitIn, splitOf } = op;
+      const { splitIn, splitOf } = op;
       if (
         op.kind !== 'create' ||
         splitOf === undefined ||
@@ -2649,40 +2698,9 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         return retry('waiting for the series it was split from');
       }
       if (op.splitCheck === true) {
-        const moving = (yield* pendingOpRepo.listAll).some(
-          (entry) =>
-            entry.kind === 'move' &&
-            entry.accountId === accountId &&
-            entry.eventId === splitOf &&
-            entry.targetCalendarId === splitIn,
-        );
-        if (moving) {
-          return retry('waiting for the series it was split from to move');
-        }
-        const found = yield* Effect.result(
-          client.getEvent({ accountId, calendarId: splitIn, eventId: splitOf }),
-        );
-        if (
-          found._tag === 'Failure' &&
-          found.failure._tag !== 'NotFoundError' &&
-          found.failure._tag !== 'SyncTokenExpiredError'
-        ) {
-          return retry('asking Google about the series it was split from');
-        }
-        const series =
-          found._tag === 'Success' && found.success.status !== 'cancelled'
-            ? mapGcalEvent(found.success, {
-                accountId,
-                calendarId: splitIn,
-                defaultTimeZone: op.payload?.startTimeZone ?? 'UTC',
-                syncedAt: yield* Clock.currentTimeMillis,
-              })
-            : null;
-        if (series) {
-          yield* learned(series);
-        }
-        if ((yield* transaction(settleSplit(taken, op, series))) !== 'go') {
-          return 'done' as const;
+        const answer = yield* askGoogle(op, splitOf, splitIn);
+        if (answer !== 'go') {
+          return answer;
         }
       }
       const now = yield* Clock.currentTimeMillis;
@@ -2699,6 +2717,26 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           return undefined;
         }),
       );
+    });
+
+  /**
+   * A change or delete of every event of a series goes out only once the
+   * creates split off it have their open question answered (`splitCheck`):
+   * their cut was given up, and this one is no part of that. Sent first, its
+   * own days, an end before the split, a second cut there or a series gone
+   * read as that cut on Google, and the split the user took back was made.
+   * True once any was answered: `op` may have changed meanwhile.
+   */
+  const splitsAskFirst = (op: PendingOp): Effect.Effect<ApplyOutcome | boolean, SqlError> =>
+    Effect.gen(function* () {
+      const asking = yield* askingSplits(taken, op);
+      for (const create of asking) {
+        const answer = yield* askGoogle(create, op.eventId, op.calendarId);
+        if (answer !== 'go' && answer !== 'done') {
+          return answer;
+        }
+      }
+      return asking.length > 0;
     });
 
   /**
@@ -3630,6 +3668,20 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         (yield* copyGate(op));
       if (waiting !== undefined) {
         return waiting;
+      }
+      const asked = yield* splitsAskFirst(op);
+      if (asked === true) {
+        // Google's answer is the event's copy now; or the user took the
+        // change back while Google was asked.
+        const current = yield* pendingOpRepo.getById(op.id);
+        return current === undefined
+          ? 'done'
+          : current.discarded === true
+            ? retry('given up; asking Google what it has')
+            : yield* apply(current);
+      }
+      if (asked !== false) {
+        return asked;
       }
       switch (op.kind) {
         case 'calendarColor':

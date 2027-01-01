@@ -290,7 +290,7 @@ export const askSplits = (deps: TakenDeps, change: PendingOp): Effect.Effect<voi
  * master on the table says whether the cut is on Google when it is
  * Google's copy (synced: a landing wrote it; none: gone) and draws nothing
  * from where a split starts, or just what `change` itself sent there
- * (`drawsBeyond`). Where the master is the user's own (pending), a newer
+ * (`drawsBeyond`) for a split it was sent with. Where the master is the user's own (pending), a newer
  * change of the series waits, which replaced `change` while that was out,
  * and what it holds is Google's copy. With none (a rejection whose revert
  * failed) the split asks Google first. Not while such a change still holds
@@ -318,11 +318,10 @@ export const releaseSplits = (deps: TakenDeps, change: PendingOp): Effect.Effect
     for (const create of yield* splitsOf(deps, change)) {
       if (create.splitCheck !== true && master !== null) {
         const { splitAt } = create;
-        if (
-          google != null &&
-          splitAt !== undefined &&
-          !drawsBeyond(google, splitAt, ownSeries(change))
-        ) {
+        // One split off while `change` was out was not in it (nothing noted):
+        // what that drew is no sign of its own cut, still queued.
+        const own = create.splitSent === undefined ? undefined : ownSeries(change);
+        if (google != null && splitAt !== undefined && !drawsBeyond(google, splitAt, own)) {
           yield* deps.pendingOpRepo.forgetSplit(create.id);
         } else if (master.syncStatus === 'synced' || !held) {
           yield* deps.pendingOpRepo.setSplitCheck(create.id, true);
@@ -378,6 +377,17 @@ export const settleSplit = (
     yield* showSeries(deps, current);
     return 'go';
   });
+
+/** The unsent creates split off `change`'s series whose question for Google is open. */
+export const askingSplits = (
+  deps: TakenDeps,
+  change: PendingOp,
+): Effect.Effect<ReadonlyArray<PendingOp>, SqlError> =>
+  holdsSplit(change)
+    ? Effect.map(splitsOf(deps, change), (splits) =>
+        splits.filter((create) => create.splitCheck === true),
+      )
+    : Effect.succeed([]);
 
 /** Whether `change` holds back an unsent create split off its series. */
 export const waitingSplits = (
