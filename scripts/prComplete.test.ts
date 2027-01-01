@@ -1056,7 +1056,15 @@ describe('the files the protocol check answers for', () => {
 
   it.each([
     '+    yield* ops.remove(op.id);',
-    '-      yield* lock.withPermits(1)(',
+    '-  exclusive: (effect) => gate.withPermits(1)(effect),',
+    '-    withPendingVisibilityLock(calendarId, save),',
+    '-    lockFor(accountId),',
+    '-      taskOrderGate(op, waiting),',
+    '+  Effect.orElseSucceed(() => []),',
+    '+  Effect.matchEffect({',
+    '+  Effect.suspend(() => drain),',
+    '+  Effect.addFinalizer(() => stop),',
+    '+      sql`UPDATE ${sql(table)} SET state = 1`',
     '+    const answer = await fetch(url);',
     "+  Effect.retry(Schedule.spaced('5 seconds')),",
     '+  Effect.catchTag("HttpError", () => Effect.void),',

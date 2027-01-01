@@ -374,11 +374,13 @@ const ORDER_LOGIC: ReadonlyArray<RegExp> = [
   /\bawait\b/,
   /\.(?:then|catch|finally)\(/,
   /\b(?:clearInterval|clearTimeout|queueMicrotask|setInterval|setTimeout)\(/,
-  /\bEffect\.(?:acquire|all\b|andThen|cached|catch|ensuring|flatMap|forEach|fork|interrupt|on|race|repeat|retry|run|sleep|tap|timeout|uninterruptible|zip)/,
+  /\bEffect\.(?:acquire|addFinalizer|all\b|andThen|cached|catch|ensuring|flatMap|forEach|fork|forever|interrupt|match\w*Effect|on|orElse|promise|race|repeat|retry|run|scoped|sleep|suspend|tap|timeout|tryPromise|uninterruptible|zip)/,
   /\b(?:Clock|Deferred|Fiber|FiberMap|FiberSet|Latch|PubSub|Queue|Ref|Schedule|Semaphore|Stream|SubscriptionRef|SynchronizedRef)\.\w/,
   /\bDate\.now\(/,
   /\bwithTransaction\b/,
-  /\b(?:DELETE FROM|INSERT (?:INTO|OR)|UPDATE \w+)\b/,
+  // A lock, and the rules for which queued change waits for another.
+  /\b(?:withPermit|with\w*Lock\b|lockFor\(|exclusive\(|\w+Gate\()/,
+  /\b(?:DELETE FROM|INSERT (?:INTO|OR)|UPDATE (?:\w|\$\{))/,
 ];
 
 /** The apps' React code. */

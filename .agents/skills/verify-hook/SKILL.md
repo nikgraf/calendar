@@ -155,7 +155,7 @@ are the merged ones with an "Against the reviews" line:
 
 ```sh
 gh pr list --state merged --limit 200 --json number,body \
-  --jq '.[] | select(.body | contains("**Against the reviews:**")) | .number'
+  --jq '.[] | select(.body | contains("## Hook check") and contains("**Against the reviews:**")) | .number'
 ```
 
 The session that ships the fifth sums up for Nik, from those bodies: what

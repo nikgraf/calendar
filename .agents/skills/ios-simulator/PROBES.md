@@ -171,7 +171,7 @@ dev client (Settings › On This iPhone), act in the app and `dump` after
 every action: EventKit read back is the proof, not the app's screen.
 Disconnect and `clean` afterwards. What this finds is the simulator's
 local source only (macOS, iCloud and Exchange stay unverified); record
-it in `docs/google-sync-and-testing.md` → Apple Calendar semantics.
+it in `docs/google-sync-and-testing.md` → Apple Calendar.
 A subscribed calendar needs no account either: serve an `.ics` from
 `python3 -m http.server --bind 127.0.0.1` and `xcrun simctl openurl
 "$UDID" webcal://127.0.0.1:<port>/probe.ics`, then unsubscribe.
@@ -246,8 +246,8 @@ account signed in under Settings; ask Nik for one, never use their own.
    `dump iCloud` on both: do both events stay, in the same order?
 4. `clean iCloud` on one device removes the calendar from the account.
 
-Record the answers in `docs/google-sync-and-testing.md` → Apple Calendar
-semantics.
+Record the answers in `docs/google-sync-and-testing.md` → Apple
+Calendar.
 
 ## Checking a local notification end to end
 

@@ -113,7 +113,7 @@ before the first review round, so the rounds read code that has passed it.
 - **Owed**, whatever the size of the change: a new hook, and any change
   to what a hook or component does with state, refs, effects, reducers,
   awaits, promises or timers. The script reads most of this off the
-  changed lines (`hookFiles` in `scripts/prComplete.ts`) and wants each
+  changed lines (`STATE_LOGIC` in `scripts/prComplete.ts`) and wants each
   such file named on a **Checked** line; no reason stands in for it.
 - **Every other changed React file** is named too: on a **Checked** line,
   or as "- **Not checked** `file.tsx`: <why>." Copy, styling and layout
@@ -148,8 +148,8 @@ differences:
   transaction or database write. The script reads most of this off the
   changed lines (`ORDER_LOGIC` in `scripts/prComplete.ts`).
 - **Every other changed file there** is checked or explained. A changed
-  condition in the queue or a pull owes the check though the script cannot
-  see it. A type, a mapping or a re-export is a reason.
+  condition in the queue, a pull or a write's `WHERE` owes the check though
+  the script cannot see it. A type, a mapping or a re-export is a reason.
 - "**Not covered:**" says what the model leaves out, written before the
   first round.
 - The label `skip-protocol-check` waives it where there is no order to
