@@ -26,7 +26,8 @@ const readConfigFile = (path: string): DesktopOAuthConfig | null => {
  * 1. GOOGLE_DESKTOP_CLIENT_ID / GOOGLE_DESKTOP_CLIENT_SECRET env vars
  * 2. google-oauth.local.json next to the app (gitignored, developers)
  * 3. google-oauth.json next to the app — written by CI from secrets so the
- *    released apps can sign in; ships inside the package. The desktop
+ *    released apps can sign in, or by hand before packaging one yourself
+ *    (README); ships inside the package. The desktop
  *    client secret is not confidential (RFC 8252), it still stays out of
  *    git.
  * Returns null when unconfigured — the UI surfaces setup instructions.

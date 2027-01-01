@@ -10,6 +10,12 @@ describe('oauthMissingText', () => {
     expect(text).not.toContain('.json');
   });
 
+  it('never promises that the download replaces this copy: a hand-built Maytide is not Beta', () => {
+    const text = oauthMissingText({ appName: 'Maytide', packaged: true });
+    expect(text).toContain('maytide.app');
+    expect(text).not.toContain('replace');
+  });
+
   it('names the variables and the file to a developer running from source', () => {
     const text = oauthMissingText({ appName: '@calendar/desktop', packaged: false });
     expect(text).toContain('GOOGLE_DESKTOP_CLIENT_ID');
