@@ -254,6 +254,13 @@ actual email even if the token and configured address agree.
 2. Run `node scripts/google-live-token.mjs --write` to grant exactly the app's own scopes, so the suite fails where the app would. Check the printed account. Keep `google-live.local.json` out of Git.
 3. CI needs `GOOGLE_LIVE_EMAIL`, `GOOGLE_LIVE_REFRESH_TOKEN`, `GOOGLE_DESKTOP_CLIENT_ID` and `GOOGLE_DESKTOP_CLIENT_SECRET`. Locally, [credential lookup](../packages/sync/src/testing/liveCredentials.ts) checks each environment variable, then configured 1Password fields on `Maytide Google live`, then the ignored files.
 
+The iOS live suite also uses this desktop client and refresh token. Changing
+the iOS sign-in client leaves the live credentials alone. If you move the
+live suite to another desktop client, issue a new refresh token with that
+client and keep the ID, secret and token together. GitHub also uses
+`GOOGLE_DESKTOP_CLIENT_ID` and `GOOGLE_DESKTOP_CLIENT_SECRET` to package
+Mac releases. Give the live workflow separate secrets before switching it.
+
 Run only the level you need:
 
 ```sh

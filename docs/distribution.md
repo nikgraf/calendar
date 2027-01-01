@@ -184,9 +184,13 @@ installed it before rebuilding. See [native startup problems](platform-notes.md#
 
 ## Google's verification
 
-Every install signs in through one Google Cloud project, `maytide`. Its state
-is in the console under **Google Auth Platform**; what Google asks for is in
-its [verification requirements](https://support.google.com/cloud/answer/13464321).
+The Mac and iPhone releases use the Google Cloud project `maytide`. Maytide
+Dev on iOS signs in through `maytide-dev`, which is in Testing. For the
+scopes Maytide requests, [refresh tokens expire after seven days](https://developers.google.com/identity/protocols/oauth2#expiration)
+in Testing. The [live Google suite](google-sync-and-testing.md#live-google-suite)
+uses its own test account with desktop credentials on both platforms.
+See **Google Auth Platform** in the production project for the status of
+[Google's verification requirements](https://support.google.com/cloud/answer/13464321).
 
 As read off on 2026-12-28: in production, External, not verified. On
 2026-12-29 the branding read as verified and published, and the scope review,
@@ -229,11 +233,11 @@ following fields for one or more requested scopes: demo video").
   the iPhone's sheet shows only the host. Both apps send `prompt=consent`;
   try one sign-in with the recording's account first to see that the whole
   screen comes up for an account that signed in before.
-- **Clients:** the same steps suggest deleting clients that are not ready for
-  production from the project under review, and a project of its own for
-  testing. The project's three clients are the Mac's, the iPhone's and the
-  iPhone's development build's. Open, Nik's call before submitting: move the
-  development client to its own project, or leave it as the same app.
+- **Clients.** Rebuild the iOS development app when its client ID changes.
+  The native callback scheme comes from that ID. Verify a fresh sign-in and
+  sync with a listed test user before retiring the old development client
+  in `maytide`. Older dev builds still need that client. Check the client
+  list against the recording before submitting.
 - **The minimum scope** is what the review checks. If it asks for less than
   `calendar`, the answer is `calendar.events`, `calendar.calendars` and
   `calendar.calendarlist` together, which #565 passed over for one permission.

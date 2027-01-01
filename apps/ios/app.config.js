@@ -24,9 +24,9 @@
  * the dev launcher's first request after a launch past its 10 s budget.
  */
 
-/** The iOS OAuth client registered for `app.maytide.dev`. */
+/** The iOS OAuth client registered for `app.maytide.dev` in the maytide-dev project. */
 const DEV_GOOGLE_IOS_CLIENT_ID =
-  '426564754331-42qcordnvm6486k0ehm7rdcn1a31tip4.apps.googleusercontent.com';
+  '689118880398-k5qjbn4ag8n2dm8j3fj583e6orc02rpm.apps.googleusercontent.com';
 
 /** @returns {'development' | 'production'} */
 const variant = () => {
