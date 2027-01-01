@@ -238,10 +238,13 @@ following fields for one or more requested scopes: demo video").
   belong to the previous client. After installing the rebuilt Maytide Dev,
   use **Settings → Add Google Account** for each existing test address,
   even if the app hasn't asked you to sign in again. Choosing the same
-  address updates the account in place. Check that the address is a test
-  user in `maytide-dev` and that sync works before retiring the previous
-  development client in `maytide`. Older dev builds still need that client.
-  Check the client list against the recording before submitting.
+  address updates the account in place. Use a test user in `maytide-dev`.
+  Metro serves the client ID from the checkout, while the installed app
+  registers the callback scheme. Keep them on the same version. Switching
+  back across the change requires the matching build and another sign-in.
+  Retire the old client in `maytide` only after active dev checkouts and
+  builds have migrated and sync works. Check the client list against the
+  recording before submitting.
 - **The minimum scope** is what the review checks. If it asks for less than
   `calendar`, the answer is `calendar.events`, `calendar.calendars` and
   `calendar.calendarlist` together, which #565 passed over for one permission.
