@@ -59,6 +59,13 @@ These choices still shape Maytide. For how they work, see the
   silicon builds. Stable follows versioned GitHub releases. Beta follows one
   rolling prerelease. Hosting the update feeds there avoids sending each Mac's
   version to another service. The updater ignores the minimum OS version.
+- **No Mac release without Google sign-in** (2027-01-01, #638). A release
+  build stops when the Google client is missing, and CI looks for it in the
+  finished ZIP. A warning in a green run is not read, and such an app looks
+  fine until someone adds an account. A copy packaged by hand can still lack
+  it, so the app then names the download instead of the developer setup.
+  Rejected: shipping `google-oauth.local.json`, which would put a developer's
+  own client in any app they hand on.
 - **iOS previews** (2026-11-17, #229, #231, #348). Each PR has its own update
   channel. A preview needs a compatible native build. Launch the installed
   version without waiting for an update so a slow network can't block startup.
