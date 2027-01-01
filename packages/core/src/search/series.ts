@@ -7,9 +7,7 @@ import { occurrenceRecord, recurrenceMasterOf } from '../recurrence/window.ts';
 import { toZonedDateTime } from '../time/convert.ts';
 import type { EventRecord } from '../types.ts';
 import { isNotOver } from './results.ts';
-
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
+import { DAY_MS, HOUR_MS } from '../time/units.ts';
 
 /**
  * The least a span of a walk covers: a week and a day at a walk's near

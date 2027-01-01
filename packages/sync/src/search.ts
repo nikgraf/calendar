@@ -20,12 +20,11 @@ import {
   type TaskRecord,
   taskMatchesFilters,
   Temporal,
+  DAY_MS,
 } from '@calendar/core';
 import { Clock, Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 import { type SearchCorpus, SearchIndex } from './searchIndex.ts';
-
-const DAY_MS = 86_400_000;
 
 /** People and places offered per kind while a word is typed. */
 const SUGGESTION_LIMIT = 3;

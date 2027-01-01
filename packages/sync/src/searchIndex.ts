@@ -9,6 +9,7 @@ import {
   SEARCH_WINDOW_YEARS,
   type TaskRecord,
   type TextIndex,
+  DAY_MS,
 } from '@calendar/core';
 import {
   ACCOUNTS_KEY,
@@ -58,8 +59,6 @@ export interface SearchCorpus {
 export interface SearchIndexShape {
   readonly corpus: Effect.Effect<SearchCorpus, SqlError>;
 }
-
-const DAY_MS = 86_400_000;
 
 /** The widest instants a stored row may hold (JavaScript's own date limits). */
 const EARLIEST_UTC = -8.64e15;

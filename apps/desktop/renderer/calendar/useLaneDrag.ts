@@ -1,8 +1,7 @@
 import { dayColumnAt, Temporal } from '@calendar/core';
 import { useEffect, useRef, useState } from 'react';
 import type { VisibleColumns } from './useEventDrag.ts';
-
-const DRAG_THRESHOLD_PX = 4;
+import { DRAG_THRESHOLD_PX } from './dragThreshold.ts';
 
 /** The days being drawn, first and last. */
 export interface LaneSelection {

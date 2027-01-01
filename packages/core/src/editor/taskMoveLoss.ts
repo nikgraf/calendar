@@ -1,6 +1,7 @@
 import { Schema } from 'effect';
 import type { TaskRecord } from '../types.ts';
-import { joinList, type MoveRoute, plural } from './moveLoss.ts';
+import { joinList, type MoveRoute } from './moveLoss.ts';
+import { plural } from '../words.ts';
 
 /**
  * What moving a task to another list would drop. Google Tasks hold a

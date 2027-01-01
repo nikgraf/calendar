@@ -3,6 +3,7 @@ import {
   type PlannedNotification,
   planEventReminders,
   resolveTimeZones,
+  MINUTE_MS,
 } from '@calendar/core';
 import { CalendarRepo, type DeviceSettingsRepo, type EventRepo } from '@calendar/db';
 import { Effect } from 'effect';
@@ -11,7 +12,6 @@ import type { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { readEventNotificationSettings, readTimeZoneSettings } from './deviceSettings.ts';
 import { loadEventsInRange } from './eventsInRange.ts';
 
-const MINUTE_MS = 60_000;
 /** A reminder an immediate sink can still catch up on after sleep. */
 const LOOKBACK_MS = 12 * 60 * MINUTE_MS;
 /** How far ahead event reminders are planned — a week fills iOS's schedule anyway. */

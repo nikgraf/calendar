@@ -5,6 +5,7 @@ import {
   type TaskInbox,
   type UpNext,
   upNext,
+  HOUR_MS,
 } from '@calendar/core';
 import { useMemo } from 'react';
 import {
@@ -15,7 +16,6 @@ import {
   useToday,
 } from './hooks.ts';
 
-const HOUR_MS = 3_600_000;
 /** How far ahead the inbox's "upcoming" looks. */
 export const TASK_INBOX_DAYS = 30;
 

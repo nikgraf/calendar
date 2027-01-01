@@ -1,5 +1,6 @@
 import { Schema } from 'effect';
 import { MirrorDefinition } from './definition.ts';
+import { plural } from '../words.ts';
 
 /**
  * How a mirror is doing on this device. On/off and everything below is
@@ -125,8 +126,6 @@ const REASON_TEXT: Record<MirrorReason, (detail: string | undefined) => string> 
 /** The reason in words — the same on both platforms. */
 export const describeMirrorReason = (reason: MirrorReason, detail?: string): string =>
   REASON_TEXT[reason](detail);
-
-const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 /** One line for the mirror's row: what it is doing, or why it is not. */
 export const describeMirrorStatus = (status: MirrorStatus): string => {

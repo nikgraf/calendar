@@ -9,10 +9,9 @@ import {
   type TaskRecord,
   Temporal,
   toZonedDateTime,
+  DAY_MS,
 } from '@calendar/core';
 import { Effect } from 'effect';
-
-const DAY_MS = 86_400_000;
 
 type EventLookupClient = Pick<BackendClient, 'getEvent' | 'getEventsInRange'>;
 

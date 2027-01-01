@@ -1,4 +1,4 @@
-import { failureText } from '@calendar/core';
+import { errorMessage } from '@calendar/core';
 import type { ParakeetHeard, ParakeetVersion } from '../modules/maytide-speech/index.ts';
 import type { SpikeClip } from './speechSpikeClips.ts';
 import { type GroupScore, scoreClip, scoreGroup } from './speechSpikeScore.ts';
@@ -150,9 +150,6 @@ export interface SpeechSpikeState {
   readonly step: SpeechSpikeStep;
 }
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : failureText(error);
-
 /** The value at the `share` of the way up the sorted values (0.5: the median). */
 const quantile = (values: ReadonlyArray<number>, share: number): number => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -268,7 +265,7 @@ export const createSpeechSpikeStore = (deps: SpeechSpikeDeps) => {
         });
       } catch (error) {
         // A cut that came first keeps its reason.
-        cut ??= `${clip.id} failed: ${messageOf(error)}`;
+        cut ??= `${clip.id} failed: ${errorMessage(error)}`;
       }
     }
     return rows;
@@ -350,7 +347,7 @@ export const createSpeechSpikeStore = (deps: SpeechSpikeDeps) => {
       });
     } catch (error) {
       // Cut while a step ran: the step's failure is the cut's doing, and the cut says why.
-      set({ notice: cut ?? messageOf(error) });
+      set({ notice: cut ?? errorMessage(error) });
     } finally {
       watch?.stop();
       fetching = undefined;
@@ -394,7 +391,7 @@ export const createSpeechSpikeStore = (deps: SpeechSpikeDeps) => {
           `${JSON.stringify(report, null, 2)}\n`,
         );
       } catch (error) {
-        set({ notice: `Sharing failed: ${messageOf(error)}` });
+        set({ notice: `Sharing failed: ${errorMessage(error)}` });
       }
     },
     subscribe: (listener: () => void): (() => void) => {

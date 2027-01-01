@@ -4,6 +4,7 @@ import { taskCalendarDate } from '../taskTiming.ts';
 import { addDaysToPlainDate, plainDateToUtcMs, toZonedDateTime } from '../time/convert.ts';
 import { Temporal } from '../time/temporal.ts';
 import type { EventRecord, TaskRecord } from '../types.ts';
+import { pad2 } from '../words.ts';
 
 /**
  * One source item as a mirror sees it: an event, an occurrence of a
@@ -63,8 +64,6 @@ export const googleEventMirrorItem = (
   startUtc: event.startUtc,
   title: event.title,
 });
-
-const pad2 = (value: number): string => String(value).padStart(2, '0');
 
 /**
  * How long a timed reminder's copy is in the destination calendar. Its

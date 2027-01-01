@@ -9,7 +9,7 @@
  * everything is due once, as it always was.
  */
 
-import { eventsScope, type PendingOp } from '@calendar/core';
+import { eventsScope, type PendingOp, MINUTE_MS } from '@calendar/core';
 
 export interface Pace {
   /** The longest a quiet scope waits. */
@@ -26,8 +26,6 @@ export interface SyncPacesShape {
   /** The task lists with their tasks, as one: only the person's own devices change them. */
   readonly tasks: Pace;
 }
-
-const MINUTE_MS = 60_000;
 
 export const DEFAULT_SYNC_PACES: SyncPacesShape = {
   calendars: { max: 15 * MINUTE_MS, min: 1.5 * MINUTE_MS },

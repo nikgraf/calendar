@@ -16,13 +16,12 @@ import {
   type TaskRecord,
   Temporal,
   toZonedDateTime,
+  DAY_MS,
 } from '@calendar/core';
 import { Clock, Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 import { matchCorpus } from './search.ts';
 import { SearchIndex } from './searchIndex.ts';
-
-const DAY_MS = 86_400_000;
 
 interface Placed {
   /** When it is, for the order: an event's start, a task's due day or when it was done. */

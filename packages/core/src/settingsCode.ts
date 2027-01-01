@@ -10,6 +10,7 @@ import {
 } from './settingsDocument.ts';
 import { zoneCity } from './time/zones.ts';
 import { isDeviceZone } from './timeZoneSettings.ts';
+import { plural } from './words.ts';
 
 /**
  * The settings code: the settings document as one line of text a QR code
@@ -361,9 +362,6 @@ export const qrPng = (qr: SettingsQr, scale: number): string => {
   }
   return `data:image/png;base64,${toBase64(png)}`;
 };
-
-const plural = (count: number, noun: string, nouns = `${noun}s`): string =>
-  `${count} ${count === 1 ? noun : nouns}`;
 
 /** What a code (or file) carries, as lines a person reads before showing it: counts, never names. */
 export const describeSettingsDocument = (document: SettingsDocument): ReadonlyArray<string> => {

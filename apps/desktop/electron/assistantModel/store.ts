@@ -1,4 +1,4 @@
-import { failureText } from '@calendar/core';
+import { errorMessage } from '@calendar/core';
 import type { AssistantModelManifest, AssistantModelState } from '@calendar/ai';
 
 /**
@@ -55,9 +55,6 @@ export interface AssistantStore {
 }
 
 const MISMATCH = 'The downloaded file was not the model.';
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : failureText(error);
 
 export const createAssistantStore = ({
   fetch,
@@ -164,7 +161,7 @@ export const createAssistantStore = ({
       if (transfer === controller) {
         transfer = undefined;
         if (!controller.signal.aborted) {
-          set({ kind: 'failed', message: messageOf(error) });
+          set({ kind: 'failed', message: errorMessage(error) });
         }
       }
       return;

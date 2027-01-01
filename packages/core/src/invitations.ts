@@ -4,6 +4,7 @@ import { assembleWindow } from './recurrence/window.ts';
 import { blocksTime } from './scheduling/busy.ts';
 import { Temporal } from './time/temporal.ts';
 import { type Attendee, EventRecord, isAppleCalendarAccount } from './types.ts';
+import { DAY_MS } from './time/units.ts';
 
 /**
  * Where an event sits, as `awaitsReply` reads it: whether its calendar is
@@ -132,8 +133,6 @@ export const invitationOrganizer = (
   const organizer = event.attendees?.find((attendee) => attendee.isOrganizer === true);
   return organizer?.displayName ?? organizer?.email ?? event.organizerEmail;
 };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How far ahead a series' next occurrence is looked for. */
 const NEXT_OCCURRENCE_HORIZON_MS = 400 * 24 * 60 * 60 * 1000;

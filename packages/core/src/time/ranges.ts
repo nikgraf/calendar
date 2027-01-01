@@ -1,5 +1,6 @@
 import { Temporal } from './temporal.ts';
 import { type EpochMs } from './convert.ts';
+import { DAY_MS } from './units.ts';
 
 export interface UtcRange {
   readonly endUtc: EpochMs;
@@ -8,8 +9,6 @@ export interface UtcRange {
 
 const startOfDayMs = (date: Temporal.PlainDate, timeZone: string): EpochMs =>
   date.toZonedDateTime({ timeZone }).startOfDay().toInstant().epochMilliseconds;
-
-const DAY_MS = 86_400_000;
 
 /**
  * Where stepping by 24 hours from a day's start stops holding: its zone's

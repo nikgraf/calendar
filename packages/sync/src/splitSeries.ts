@@ -5,6 +5,7 @@ import {
   recurrenceEndUtc,
   type RecurrenceMaster,
   recurrenceMasterOf,
+  DAY_MS,
 } from '@calendar/core';
 import { Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
@@ -56,8 +57,6 @@ export const ofSplitSeries = (split: PendingOp, op: PendingOp): boolean =>
   op.accountId === split.accountId &&
   op.calendarId === split.splitIn &&
   op.eventId === split.splitOf;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * How far past `from` the search for an occurrence looks, widening: an

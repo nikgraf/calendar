@@ -5,9 +5,8 @@ import {
   plainDateToUtcMs,
   Temporal,
   toZonedDateTime,
+  HOUR_MS,
 } from '@calendar/core';
-
-const HOUR_MS = 60 * 60 * 1000;
 
 export type Result<A> =
   | { readonly message: string; readonly ok: false }

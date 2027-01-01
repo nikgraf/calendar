@@ -682,6 +682,29 @@ describe('importSettings', () => {
     }).pipe(Effect.provide(layer));
   });
 
+  it.effect('counts several calendars that are not here yet in words', () => {
+    const { layer } = makeSettingsTestLayer();
+    return Effect.gen(function* () {
+      yield* seed({ accounts: [googleAccount('acc-1', 'nik@example.com')], calendars: [] });
+      const summary = yield* importSettings({
+        accounts: [
+          {
+            calendars: [
+              { id: 'work', title: 'Work', visible: false },
+              { id: 'home', title: 'Home', visible: false },
+            ],
+            email: 'nik@example.com',
+            kind: 'google',
+          },
+        ],
+        version: 1,
+      });
+      expect(summary.notes).toEqual([
+        '2 entries for nik@example.com not found here yet — applied once they sync.',
+      ]);
+    }).pipe(Effect.provide(layer));
+  });
+
   it.effect('Apple accounts are never created; their preferences wait for the connect', () => {
     const { layer } = makeSettingsTestLayer();
     return Effect.gen(function* () {

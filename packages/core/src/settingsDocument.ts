@@ -17,6 +17,7 @@ import { isRecord } from './guards.ts';
 import { canonicalZoneId, runtimeZoneId } from './time/zones.ts';
 import { isDeviceZone, TimeZoneSettings } from './timeZoneSettings.ts';
 import { PortableViewPreferences } from './viewPreferences.ts';
+import { plural } from './words.ts';
 
 /**
  * The portable settings document: what Export writes, Import reads and the
@@ -372,8 +373,6 @@ const SECTION_LABELS: Record<SettingsSection, string> = {
   view: 'view preferences',
 };
 
-const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
-
 /** The summary as lines a person can read before confirming — the same words on both platforms. */
 export const describeImportSummary = (summary: SettingsImportSummary): ReadonlyArray<string> => {
   const lines: Array<string> = [];
@@ -388,11 +387,13 @@ export const describeImportSummary = (summary: SettingsImportSummary): ReadonlyA
   for (const entry of summary.appleAccountsPending) {
     const what = entry.kind === 'apple-calendar' ? 'Apple Calendar' : 'Reminders';
     lines.push(
-      `${what} is not connected here; ${plural(entry.pendingCount, 'preference')} wait for it.`,
+      `${what} is not connected here; ${plural(entry.pendingCount, 'preference waits', 'preferences wait')} for it.`,
     );
   }
   if (summary.visibilityChanges > 0) {
-    lines.push(`Shows or hides ${plural(summary.visibilityChanges, 'calendar or list')}.`);
+    lines.push(
+      `Shows or hides ${plural(summary.visibilityChanges, 'calendar or list', 'calendars or lists')}.`,
+    );
   }
   lines.push(...summary.notes);
   if (lines.length === 0) {

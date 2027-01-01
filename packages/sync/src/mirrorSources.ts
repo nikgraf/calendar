@@ -15,6 +15,7 @@ import {
   taskMirrorItem,
   Temporal,
   toZonedDateTime,
+  DAY_MS,
 } from '@calendar/core';
 import { EventRepo, TaskRepo } from '@calendar/db';
 import { Effect } from 'effect';
@@ -74,9 +75,6 @@ export const appleEventMirrorItem = (
   };
 };
 
-/** A day's margin on both sides: the window is in the mirror's zone, the stores index in UTC. */
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 export const loadMirrorItems = (
   definition: MirrorDefinition,
   sources: ReadonlyArray<ResolvedSource>,
@@ -87,6 +85,7 @@ export const loadMirrorItems = (
     const events = yield* EventRepo;
     const tasks = yield* TaskRepo;
     const items: Array<MirrorItem> = [];
+    // A day's margin on both sides: the window is in the mirror's zone, the stores index in UTC.
     const start = window.startUtc - DAY_MS;
     const end = window.endUtc + DAY_MS;
 

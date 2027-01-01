@@ -7,6 +7,7 @@ import {
   invitationOverlaps,
   isOver,
   nextOccurrence,
+  DAY_MS,
 } from '@calendar/core';
 import { AccountRepo, CalendarRepo, EventRepo } from '@calendar/db';
 import { Effect } from 'effect';
@@ -30,9 +31,6 @@ const key = (accountId: string, calendarId: string) => `${accountId}/${calendarI
  * it crosses the helper's pipe. Calendar's own invitation list has the rest.
  */
 const APPLE_HORIZON_MS = 60 * 24 * 60 * 60 * 1000;
-
-/** A day: what an all-day end, stored as UTC midnight, can be off by on a clock. */
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Every invitation still awaiting the user's reply on the accounts'
@@ -69,6 +67,7 @@ export const loadInvitationEntries = (
         .filter((calendar) => calendar.isVisible)
         .map((calendar) => key(calendar.accountId, calendar.id)),
     );
+    // An all-day end is stored as UTC midnight, which can be a day off by a clock.
     const candidates = yield* eventRepo.listAwaitingReply(now - DAY_MS);
     const rows = candidates.filter((row) => {
       const email = google.get(row.accountId);
@@ -159,7 +158,8 @@ export const loadInvitations = (
       .filter((entry) => entry.visible)
       .map((entry) => entry.invitation);
     // Apple Calendar's, answered in Apple's own UI: read through EventKit
-    // (shown calendars only) for the months ahead.
+    // (shown calendars only) for the months ahead, from a day back for the
+    // all-day ends stored as UTC midnight.
     const appleEvents = yield* (yield* AppleCalendarEvents).eventsInRange(
       now - DAY_MS,
       now + APPLE_HORIZON_MS,

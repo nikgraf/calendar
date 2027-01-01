@@ -11,6 +11,7 @@ import { isRepeatedClick } from '../ui/firstClick.ts';
 import { Popover } from '../ui/Popover.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
 import type { useEventDrag } from './useEventDrag.ts';
+import { DRAG_THRESHOLD_PX } from './dragThreshold.ts';
 
 /** The popover's width (`w-72`), so an anchor near the window's right edge can keep it inside. */
 export const FOLD_POPOVER_WIDTH = 288;
@@ -18,8 +19,6 @@ export const FOLD_POPOVER_WIDTH = 288;
 /** Drag keys of the popover's rows, apart from the chips' and the rail's. */
 const rowKey = (task: TaskRecord): string => `fold:${calendarTaskKey(task)}`;
 
-/** The drag hook's own threshold: below it a release is a click. */
-const DRAG_THRESHOLD_PX = 4;
 /** The panel's padding around the list (`p-2`): a press still inside it has not left. */
 const PANEL_INSET_PX = 8;
 /** The panel around the rows: its padding, border and heading, plus a margin to the window's edge. */

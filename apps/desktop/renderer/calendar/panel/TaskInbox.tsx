@@ -23,11 +23,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isRepeatedClick } from '../../ui/firstClick.ts';
 import { TaskCheck } from '../TaskCheck.tsx';
 import type { useEventDrag } from '../useEventDrag.ts';
+import { DRAG_THRESHOLD_PX } from '../dragThreshold.ts';
 
 /** A subtask's indent (the nested list's `pl-7`), and how far sideways a drag nests or un-nests. */
 const INDENT_PX = 28;
-/** The drag hook's own threshold: below it a release is a click. */
-const DRAG_THRESHOLD_PX = 4;
 /** How long the focus follows a row ⌘] or ⌘[ placed through the redraws its write causes. */
 const REFOCUS_MS = 2000;
 

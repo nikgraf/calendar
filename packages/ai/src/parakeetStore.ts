@@ -1,4 +1,4 @@
-import { failureText } from '@calendar/core';
+import { errorMessage } from '@calendar/core';
 import { Effect, Schema } from 'effect';
 import type { NetworkReading } from './assistantModel.ts';
 import { createMobileOffer } from './mobileOffer.ts';
@@ -138,9 +138,6 @@ const needsWifi = (error: unknown): boolean =>
   typeof error === 'object' &&
   error !== null &&
   (error as { readonly name?: unknown }).name === 'ParakeetNeedsWifi';
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : failureText(error);
 
 /** The recogniser as a choice and a state carry it: nothing where there is none. */
 const reading = (name: PhraseRecogniser | undefined) =>
@@ -360,7 +357,7 @@ export const createParakeetStore = (deps: ParakeetStoreDeps): ParakeetStore => {
             paused = true;
             return;
           }
-          set({ files: { kind: 'failed', message: messageOf(error) } });
+          set({ files: { kind: 'failed', message: errorMessage(error) } });
         },
       )
       .finally(() => {

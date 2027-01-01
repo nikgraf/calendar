@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { groupedGround, type ThemeColors, useStyles } from './theme.ts';
+import { pad2 } from '@calendar/core';
 
 /** Long titles wrap on screen, but pasted paragraphs still make a single title. */
 export const singleLineTitle = (text: string) => text.replaceAll(/[\r\n\u2028\u2029]+/gu, ' ');
@@ -22,8 +23,6 @@ export const dateFromParts = (date: string, time?: string): Date => {
   const parsed = new Date(year, month - 1, day, hour ?? 9, minute ?? 0);
   return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
 };
-
-const pad2 = (value: number) => String(value).padStart(2, '0');
 
 export const toDateString = (value: Date): string =>
   `${value.getFullYear()}-${pad2(value.getMonth() + 1)}-${pad2(value.getDate())}`;

@@ -58,6 +58,7 @@ const onUiRuntime =
 describe('core worklets on the UI runtime', () => {
   const slots = workletExports('time/slotSelection.ts', {
     './dragMath.ts': { DRAG_SNAP_MINUTES: 15 },
+    './units.ts': { DAY_MINUTES: 1440 },
   });
 
   it('runs the slot helpers with their defaults, as the iOS gestures call them', () => {

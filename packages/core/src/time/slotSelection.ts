@@ -1,6 +1,5 @@
 import { DRAG_SNAP_MINUTES } from './dragMath.ts';
-
-const DAY_MINUTES = 24 * 60;
+import { DAY_MINUTES } from './units.ts';
 
 // These are worklets: on iOS they run on the UI runtime, where a captured
 // module constant only exists inside the function body. A default

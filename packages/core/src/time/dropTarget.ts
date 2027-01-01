@@ -1,4 +1,5 @@
 import { DRAG_SNAP_MINUTES } from './dragMath.ts';
+import { DAY_MINUTES } from './units.ts';
 
 /** Where a dragged task chip would land: a day in the all-day lane, or a day and minute in the grid. */
 export type DropTarget =
@@ -42,7 +43,6 @@ export const dayColumnAt = (x: number, columns: DayColumns): number => {
   );
 };
 
-const DAY_MINUTES = 24 * 60;
 const LAST_SLOT_MINUTE = DAY_MINUTES - DRAG_SNAP_MINUTES;
 
 /**

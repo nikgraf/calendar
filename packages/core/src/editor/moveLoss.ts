@@ -2,6 +2,7 @@ import { Schema } from 'effect';
 import { unsupportedRuleParts } from '../recurrence/structured.ts';
 import { isMarkedFree } from '../scheduling/busy.ts';
 import type { EventRecord, EventVisibility, TaskProvider } from '../types.ts';
+import { plural } from '../words.ts';
 
 /**
  * What moving an event to another calendar would drop. A move inside one
@@ -117,9 +118,6 @@ export const isLossy = (loss: MoveLoss): boolean =>
   loss.modifiedOccurrences > 0 ||
   loss.privateMark ||
   loss.unsupportedRuleParts.length > 0;
-
-export const plural = (count: number, one: string, many: string): string =>
-  `${count} ${count === 1 ? one : many}`;
 
 export const joinList = (items: ReadonlyArray<string>): string =>
   items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;

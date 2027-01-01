@@ -24,6 +24,7 @@ import {
   type TimeZoneSettings,
   type ViewPreferences,
   withPortableViewPreferences,
+  plural,
 } from '@calendar/core';
 import { AccountRepo, CalendarRepo, DeviceSettingsRepo, TaskRepo } from '@calendar/db';
 import { Clock, Effect } from 'effect';
@@ -134,8 +135,6 @@ const joinOverrides = (
 ): BirthdayReminderOverrides => canonicalBirthdayOverrides([...current, ...incoming]);
 
 const mirrorNote = (issue: string): string => `A mirror was not imported: ${issue}`;
-
-const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 /** The notification sections a file changes here, each merged over what is stored. */
 const changedNotificationSettings = (document: SettingsDocument) =>
@@ -331,7 +330,7 @@ const planAccountVisibility = (document: SettingsDocument) =>
           visibilityPending += unmatched;
           if (unmatched > 0) {
             notes.push(
-              `${plural(unmatched, 'entry')} for ${account.email} not found here yet — applied once they sync.`,
+              `${plural(unmatched, 'entry', 'entries')} for ${account.email} not found here yet — applied once they sync.`,
             );
           }
           break;
