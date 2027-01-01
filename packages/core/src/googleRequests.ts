@@ -2,9 +2,8 @@ import { Schema } from 'effect';
 import { Temporal } from './time/temporal.ts';
 
 /**
- * The Google APIs the apps ask, each with request limits of its own that
- * every install shares (one Google Cloud project). `people` is the API
- * behind Google Contacts.
+ * The Google APIs the apps ask. Each API has its own request limits per
+ * Google Cloud project. `people` is the API behind Google Contacts.
  */
 export const GOOGLE_APIS = ['calendar', 'people', 'tasks'] as const;
 export type GoogleApi = (typeof GOOGLE_APIS)[number];

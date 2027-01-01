@@ -4,8 +4,8 @@ import { ActionRow, Footer, Row, Section } from '../GroupedList.tsx';
 
 /**
  * Diagnostics › Google Requests: how many requests from this iPhone
- * Google answered on each of its last days, by API. Every install shares
- * one Google Cloud project's request limits, and this is what one install
+ * Google answered on each of its last days, by API. Installs in the same
+ * Google Cloud project share request limits, and this is what one install
  * takes of them. Read as the page opens; a read that failed says so, with
  * Try Again under it.
  */

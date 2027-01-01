@@ -234,10 +234,14 @@ following fields for one or more requested scopes: demo video").
   try one sign-in with the recording's account first to see that the whole
   screen comes up for an account that signed in before.
 - **Clients.** Rebuild the iOS development app when its client ID changes.
-  The native callback scheme comes from that ID. Verify a fresh sign-in and
-  sync with a listed test user before retiring the old development client
-  in `maytide`. Older dev builds still need that client. Check the client
-  list against the recording before submitting.
+  The native callback scheme comes from that ID. Existing refresh tokens
+  belong to the previous client. After installing the rebuilt Maytide Dev,
+  use **Settings → Add Google Account** for each existing test address,
+  even if the app hasn't asked you to sign in again. Choosing the same
+  address updates the account in place. Check that the address is a test
+  user in `maytide-dev` and that sync works before retiring the previous
+  development client in `maytide`. Older dev builds still need that client.
+  Check the client list against the recording before submitting.
 - **The minimum scope** is what the review checks. If it asks for less than
   `calendar`, the answer is `calendar.events`, `calendar.calendars` and
   `calendar.calendarlist` together, which #565 passed over for one permission.
