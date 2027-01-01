@@ -305,7 +305,14 @@ export interface FakeCall {
 }
 
 /** What `FakeGoogle.fault` can do to one request. */
-export type FakeFault = 'lost' | 'refused';
+export type FakeFault = 'lost' | 'missing' | 'refused' | 'signedOut';
+
+/** The faults that answer in the routes' place and change nothing. */
+const FAULT_ANSWERS = {
+  missing: { message: 'Not Found', status: 404 },
+  refused: { message: 'Backend Error', status: 503 },
+  signedOut: { message: 'Invalid Credentials', status: 401 },
+} as const;
 
 export interface FakeGoogleOptions {
   readonly calendars: ReadonlyArray<GcalCalendarListEntry>;
@@ -388,8 +395,9 @@ export class FakeGoogle {
   onRequest: ((call: { readonly method: string; readonly url: string }) => void) | undefined;
   /**
    * Decides a request's fate before it reaches the routes: `refused` is a
-   * 503 that changes nothing, `lost` is answered here — the write lands —
-   * while the client sees the connection drop. Undefined: answered as usual.
+   * 503 that changes nothing, `missing` a 404 and `signedOut` a 401 that
+   * do the same, `lost` is answered here — the write lands — while the
+   * client sees the connection drop. Undefined: answered as usual.
    */
   fault: ((call: FakeCall) => FakeFault | undefined) | undefined;
   /**
@@ -676,16 +684,17 @@ export class FakeGoogle {
   ): Effect.Effect<HttpClientResponse.HttpClientResponse> {
     const call = this.callOf(request);
     const fault = this.fault?.(call);
-    if (fault === 'refused') {
+    if (fault !== undefined && fault !== 'lost') {
+      const { message, status } = FAULT_ANSWERS[fault];
       this.requests.push(call);
-      const json = { error: { code: 503, message: 'Backend Error' } };
-      this.onAnswer?.(call, { json, lost: false, status: 503 });
+      const json = { error: { code: status, message } };
+      this.onAnswer?.(call, { json, lost: false, status });
       return Effect.succeed(
         HttpClientResponse.fromWeb(
           request,
           new Response(JSON.stringify(json), {
             headers: { 'content-type': 'application/json' },
-            status: 503,
+            status,
           }),
         ),
       );

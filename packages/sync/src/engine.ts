@@ -1,4 +1,5 @@
 import {
+  type CalendarInfo,
   EventRecord,
   eventsScope,
   type GoogleBirthday,
@@ -38,6 +39,7 @@ import {
   type GcalEvent,
   type GcalPeoplePage,
   type GoogleRequestError,
+  NotFoundError,
 } from '@calendar/google';
 import {
   AppleCalendarClient,
@@ -141,7 +143,7 @@ export const SyncPaces = Context.Reference<SyncPacesShape>('sync/SyncPaces', {
   defaultValue: () => DEFAULT_SYNC_PACES,
 });
 
-type SyncError = AppleCalendarError | GoogleRequestError | RemindersError | SqlError;
+export type SyncError = AppleCalendarError | GoogleRequestError | RemindersError | SqlError;
 
 /** One account's scope, as the key of what is known of its pulls. */
 const paceKey = (accountId: string, scope: string): string => `${accountId}\n${scope}`;
@@ -227,6 +229,20 @@ export interface SyncEngineShape {
     readonly taskAccounts: ReadonlyArray<string>;
     readonly withinMs: number;
   }) => Effect.Effect<void>;
+  /**
+   * Reads one Google calendar's events now, whatever its pace, and fails
+   * with what the pull failed with: the caller learns from the outcome,
+   * not from a stamp, whether the rows show what Google holds. A calendar
+   * mirror asks before it removes its copies. Like a pass's pull of that
+   * calendar it waits for a running pass, holds the queue's drain, sends
+   * what was queued meanwhile, flags a signed-out account and has the
+   * calendars listed again after a 404. One that is no longer stored fails
+   * as not found and is not read. Never call it from inside `exclusive`.
+   */
+  readonly pullCalendar: (
+    account: Account,
+    calendar: CalendarInfo,
+  ) => Effect.Effect<void, SyncError>;
   /**
    * Asks for a pass without waiting for it: one runs at a time, and
    * however many ask while it runs get one more pass after it. It pushes
@@ -1626,6 +1642,16 @@ const make: Effect.Effect<
   const syncApple = (account: Account): Effect.Effect<void, SyncError> =>
     isAppleCalendarAccount(account) ? syncAppleCalendar(account) : syncReminders(account);
 
+  /** After a 404 on one calendar's events: the next pass lists the account's calendars in full. */
+  const relistCalendars = (account: Account, calendar: CalendarInfo) =>
+    Effect.andThen(
+      Effect.logWarning('calendar events 404; relisting calendars next pass', {
+        accountId: account.id,
+        calendarId: calendar.id,
+      }),
+      syncStateRepo.remove(account.id, CALENDAR_LIST_SCOPE),
+    );
+
   const syncAccount = (at: PassAt): Effect.Effect<void, SyncError> =>
     Effect.gen(function* () {
       const { account } = at;
@@ -1666,15 +1692,7 @@ const make: Effect.Effect<
             // the calendar once Google stops naming it and keeps it (and
             // retries its events, whose failed pull left them due) if it
             // recovers.
-            Effect.catchTag('NotFoundError', () =>
-              Effect.gen(function* () {
-                yield* Effect.logWarning('calendar events 404; relisting calendars next pass', {
-                  accountId: account.id,
-                  calendarId: calendar.id,
-                });
-                yield* syncStateRepo.remove(account.id, CALENDAR_LIST_SCOPE);
-              }),
-            ),
+            Effect.catchTag('NotFoundError', () => relistCalendars(account, calendar)),
           ),
         { concurrency: 1, discard: true },
       );
@@ -1895,6 +1913,30 @@ const make: Effect.Effect<
           yield* requestSync;
         }
       }),
+    pullCalendar: (account, calendar) =>
+      gate.withPermits(1)(
+        paced(
+          { account, everything: true, held: new Set() },
+          eventsScope(calendar.id),
+          paces.calendars,
+          holdingQueue(
+            Effect.gen(function* () {
+              // Gone while the caller waited, removed here or found missing
+              // from the list by a pass: read now, its events would be
+              // stored again under a calendar that is not there.
+              const stored = yield* calendarRepo.list(account.id);
+              return stored.some((entry) => entry.id === calendar.id)
+                ? yield* syncEvents(account, calendar.id, calendar.timeZone)
+                : yield* NotFoundError.make({ resource: `calendar ${calendar.id}` });
+            }),
+          ),
+        ).pipe(
+          Effect.tapErrorTag('NotFoundError', () => relistCalendars(account, calendar)),
+          Effect.tapErrorTag('ReauthRequiredError', () =>
+            accountRepo.setStatus(account.id, 'reauth_required'),
+          ),
+        ),
+      ),
     requestSync,
     requestSyncNow: Effect.andThen(
       mutations.retryPendingOps,

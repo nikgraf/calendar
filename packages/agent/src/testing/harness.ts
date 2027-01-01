@@ -391,6 +391,7 @@ export const makeWorld = (
         calendarRemoved: () => Effect.void,
         exclusive: (effect) => effect,
         keepFresh: () => Effect.void,
+        pullCalendar: () => Effect.void,
         requestSync: pass,
         requestSyncNow: pass,
         start: Effect.void,

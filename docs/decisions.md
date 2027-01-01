@@ -924,6 +924,15 @@ These choices still shape Maytide. For how they work, see the
   would then have no page to show on. Open: one that fails after its page was
   left says nothing; the mirror is still in the list. Cancel in the iPhone's
   editor should wait for its save, as on the Mac.
+- **Removing a mirror's copies** (2026-12-31, #631). Pull the destination
+  calendar before every read and go by the pull's own outcome. A copy whose
+  answer was lost is in no local row. A failed pull or a refused delete fails
+  the removal and keeps the mirror, also offline. Rejected: a pass over every
+  account, and comparing sync stamps with the clock. Not built: a stored
+  "being removed" state that later passes finish. Open: two devices racing
+  over an Apple copy, and an adopted duplicate, need a probe on a real iCloud
+  calendar. Mirror settings are per device, so another device can fill the
+  calendar again.
 
 ## Brand and website
 
