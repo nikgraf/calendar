@@ -59,7 +59,8 @@ export const occurrenceRecord = (master: EventRecord, instance: EventInstance): 
     startUtc: instance.startUtc,
   });
 
-const drawnOccurrenceId = (masterId: string, originalStartUtc: number): string =>
+/** The id of a generated occurrence: its slot in the series. */
+export const drawnOccurrenceId = (masterId: string, originalStartUtc: number): string =>
   `${masterId}__${originalStartUtc}`;
 
 /**

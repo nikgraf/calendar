@@ -833,6 +833,15 @@ These choices still shape Maytide. For how they work, see the
 - **Reminders** (2026-09-27, #84, #92). Schedule alerts from one combined
   list. Apple alerts are opt-in to avoid duplicates from system apps. On iOS,
   refresh in the background when the OS allows it.
+- **Reminders and Apple events when things overlap** (2026-12-31, #632). A
+  reminder that comes due while the iPhone replaces its schedule is shown at
+  once, and one refusal costs no other. After a failed read the app asks
+  Apple's store again and redraws once. An import goes by the accounts and
+  mirrors stored when it writes, not when it planned. Rejected: redrawing the
+  views to find out whether the store answers, which starts a mirror and a
+  reminder pass each time. Open: that iOS refuses a past time is from source
+  and docs, not a device; a day reminder can repeat after a time zone change;
+  a Google task still unsent at its reminder time gets none.
 - **Invitations awaiting a reply** (2026-12-11, #452). Alert only for new
   invitations on the Google account's primary calendar. Don't alert on the
   initial sync. On shared calendars, `self` can mean the owner, not the user.

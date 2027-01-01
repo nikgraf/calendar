@@ -336,7 +336,9 @@ describe('TokenManager', () => {
         yield* store.set('acc-1', storedTokens(Number.MAX_SAFE_INTEGER));
 
         // The invalidation has read the tokens but not yet written them back.
-        const invalidating = yield* Effect.forkChild(manager.invalidateAccessToken('acc-1'));
+        const invalidating = yield* Effect.forkChild(
+          manager.invalidateAccessToken('acc-1', 'old-access'),
+        );
         yield* Deferred.await(paused);
         const removing = yield* Effect.forkChild(manager.removeTokens('acc-1'), {
           startImmediately: true,
@@ -357,6 +359,34 @@ describe('TokenManager', () => {
       );
     }),
   );
+
+  it.effect('an invalidation for a token replaced meanwhile keeps the newer one', () => {
+    const recorded: Array<RecordedRequest> = [];
+    return Effect.gen(function* () {
+      const manager = yield* TokenManager;
+      const store = yield* TokenStore;
+      // Another request's refresh (or a sign-in) stored this since the 401.
+      const newer = TokenSet.make({
+        accessToken: 'newer-access',
+        expiresAt: Number.MAX_SAFE_INTEGER,
+        refreshToken: 'refresh-1',
+        scopes: ['calendar'],
+      });
+      yield* store.set('acc-1', newer);
+      yield* manager.invalidateAccessToken('acc-1', 'old-access');
+      expect(yield* store.get('acc-1')).toEqual(newer);
+      expect(yield* manager.getAccessToken('acc-1')).toBe('newer-access');
+      expect(recorded).toHaveLength(0);
+      // The refused token itself is still dropped.
+      yield* manager.invalidateAccessToken('acc-1', 'newer-access');
+      expect(yield* manager.getAccessToken('acc-1')).toBe('renewed-access');
+      expect(recorded).toHaveLength(1);
+    }).pipe(
+      Effect.provide(
+        managerLayer([{ body: { access_token: 'renewed-access', expires_in: 3600 } }], recorded),
+      ),
+    );
+  });
 
   it.effect('fails with ReauthRequiredError when no tokens are stored', () =>
     Effect.gen(function* () {

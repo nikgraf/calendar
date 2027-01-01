@@ -11,7 +11,7 @@ import {
   type MirrorSourceRef,
 } from '@calendar/core';
 import { DeviceSettingsRepo } from '@calendar/db';
-import { Effect, Schema } from 'effect';
+import { Effect, Schema, Semaphore } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 
 /**
@@ -103,17 +103,33 @@ export const writeMirrorLocals = (
 ): Effect.Effect<void, SqlError, DeviceSettingsRepo> =>
   Effect.flatMap(DeviceSettingsRepo, (repo) => repo.set(MIRRORS_LOCAL_KEY, locals));
 
+const mirrorsLock = Semaphore.makeUnsafe(1);
+
+/**
+ * Read-modify-write of the two rows, one at a time. Each row holds every
+ * mirror, and its writers do not share a gate: a pass records its progress
+ * under the mirrors' gate, a switch or a save comes straight from Settings,
+ * an import from a file. A read and its write are two statements, and a
+ * long transaction elsewhere (a page of a pull) lets another writer's read
+ * in between them: a mirror switched off was back on with the pass's next
+ * status. A leaf lock: nothing is awaited under it but these rows.
+ */
+const oneAtATime = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+  mirrorsLock.withPermits(1)(effect);
+
 /** Changes one mirror's local state, leaving the others as stored. */
 export const updateMirrorLocal = (
   mirrorId: string,
   change: (local: MirrorLocal) => MirrorLocal,
 ): Effect.Effect<MirrorLocal, SqlError, DeviceSettingsRepo> =>
-  Effect.gen(function* () {
-    const locals = yield* readMirrorLocals;
-    const next = change(locals[mirrorId] ?? DEFAULT_MIRROR_LOCAL);
-    yield* writeMirrorLocals({ ...locals, [mirrorId]: next });
-    return next;
-  });
+  oneAtATime(
+    Effect.gen(function* () {
+      const locals = yield* readMirrorLocals;
+      const next = change(locals[mirrorId] ?? DEFAULT_MIRROR_LOCAL);
+      yield* writeMirrorLocals({ ...locals, [mirrorId]: next });
+      return next;
+    }),
+  );
 
 export const mirrorStatusOf = (local: MirrorLocal | undefined): MirrorStatus =>
   local === undefined || !local.enabled ? MIRROR_STATUS_OFF : (local.status ?? MIRROR_STATUS_OFF);
@@ -144,18 +160,20 @@ export const saveMirror = (
   definition: Mirror,
   nowMs: number,
 ): Effect.Effect<Mirror, MirrorSaveError | SqlError, DeviceSettingsRepo> =>
-  Effect.gen(function* () {
-    const mirrors = yield* readMirrors;
-    const existing = mirrors.find((mirror) => mirror.id === definition.id);
-    const saved = revised(existing, definition, nowMs);
-    const next = [...mirrors.filter((mirror) => mirror.id !== saved.id), saved];
-    const issue = mirrorsIssue(next);
-    if (issue !== undefined) {
-      return yield* MirrorSaveError.make({ message: issue });
-    }
-    yield* writeMirrors(next);
-    return saved;
-  });
+  oneAtATime(
+    Effect.gen(function* () {
+      const mirrors = yield* readMirrors;
+      const existing = mirrors.find((mirror) => mirror.id === definition.id);
+      const saved = revised(existing, definition, nowMs);
+      const next = [...mirrors.filter((mirror) => mirror.id !== saved.id), saved];
+      const issue = mirrorsIssue(next);
+      if (issue !== undefined) {
+        return yield* MirrorSaveError.make({ message: issue });
+      }
+      yield* writeMirrors(next);
+      return saved;
+    }),
+  );
 
 /** The mirrors once the calendar `from` names is called what `to` says. */
 export const withCalendarRenamed = (
@@ -182,14 +200,36 @@ export const withCalendarRenamed = (
   );
 };
 
+/** Stores `withCalendarRenamed` of the mirrors as they are now. */
+export const renameMirrorCalendar = (
+  from: MirrorCalendarRef,
+  to: MirrorCalendarRef,
+  nowMs: number,
+): Effect.Effect<void, SqlError, DeviceSettingsRepo> =>
+  oneAtATime(
+    Effect.flatMap(readMirrors, (mirrors) =>
+      writeMirrors(withCalendarRenamed(mirrors, from, to, nowMs)),
+    ),
+  );
+
 /** Forgets a mirror and its local state. Its copies are the caller's business. */
 export const removeMirror = (mirrorId: string): Effect.Effect<void, SqlError, DeviceSettingsRepo> =>
-  Effect.gen(function* () {
-    const mirrors = yield* readMirrors;
-    yield* writeMirrors(mirrors.filter((mirror) => mirror.id !== mirrorId));
-    const { [mirrorId]: _gone, ...rest } = yield* readMirrorLocals;
-    yield* writeMirrorLocals(rest);
-  });
+  oneAtATime(
+    Effect.gen(function* () {
+      const mirrors = yield* readMirrors;
+      yield* writeMirrors(mirrors.filter((mirror) => mirror.id !== mirrorId));
+      const { [mirrorId]: _gone, ...rest } = yield* readMirrorLocals;
+      yield* writeMirrorLocals(rest);
+    }),
+  );
+
+export interface MirrorImport {
+  readonly added: ReadonlyArray<Mirror>;
+  readonly next: ReadonlyArray<Mirror>;
+  /** Why each mirror that was left out was. */
+  readonly skipped: ReadonlyArray<string>;
+  readonly updated: ReadonlyArray<Mirror>;
+}
 
 /**
  * What an imported set of mirrors changes here: a mirror this device does
@@ -204,12 +244,7 @@ export const planMirrorImport = (
   current: ReadonlyArray<Mirror>,
   incoming: ReadonlyArray<Mirror>,
   nowMs: number,
-): {
-  readonly added: ReadonlyArray<Mirror>;
-  readonly next: ReadonlyArray<Mirror>;
-  readonly skipped: ReadonlyArray<string>;
-  readonly updated: ReadonlyArray<Mirror>;
-} => {
+): MirrorImport => {
   const added: Array<Mirror> = [];
   const updated: Array<Mirror> = [];
   const skipped: Array<string> = [];
@@ -242,3 +277,41 @@ export const planMirrorImport = (
   }
   return { added, next, skipped, updated };
 };
+
+/**
+ * Takes a file's mirrors into what is stored now, and says what that
+ * changed. The import planned once before (`before`: the mirrors it read
+ * then) and may have waited a minute on a permission prompt since: its
+ * list is not the one to write back, or a mirror edited or deleted
+ * meanwhile would return as it was. One deleted meanwhile stays deleted
+ * when the file names it too.
+ */
+export const importMirrors = (
+  incoming: ReadonlyArray<Mirror>,
+  before: ReadonlyArray<Mirror>,
+  nowMs: number,
+): Effect.Effect<MirrorImport, SqlError, DeviceSettingsRepo> =>
+  oneAtATime(
+    Effect.gen(function* () {
+      const stored = yield* readMirrors;
+      const ids = new Set(stored.map((mirror) => mirror.id));
+      const deleted = new Set(before.map((mirror) => mirror.id).filter((id) => !ids.has(id)));
+      const planned = planMirrorImport(
+        stored,
+        incoming.filter((mirror) => !deleted.has(mirror.id)),
+        nowMs,
+      );
+      if (planned.added.length + planned.updated.length === 0) {
+        return planned;
+      }
+      yield* writeMirrors(planned.next);
+      // Each new mirror gets an explicit "off" here, so a later edit on
+      // this device does not read as "made here" and switch it on.
+      const locals = yield* readMirrorLocals;
+      yield* writeMirrorLocals({
+        ...Object.fromEntries(planned.added.map((mirror) => [mirror.id, { enabled: false }])),
+        ...locals,
+      });
+      return planned;
+    }),
+  );

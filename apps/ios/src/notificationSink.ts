@@ -5,7 +5,7 @@ import {
   NotificationSinkError,
   type NotificationSinkShape,
 } from '@calendar/sync';
-import { DateTime, Effect, Predicate } from 'effect';
+import { Clock, DateTime, Effect, Predicate } from 'effect';
 import type {
   NotificationAction,
   NotificationHandler,
@@ -61,9 +61,11 @@ const contentOf = (item: PlannedNotification): NotificationRequestInput['content
     ? { categoryIdentifier: INVITATION_CATEGORY }
     : {}),
   // When a delivered one is done, and what a tap opens (dismissDelivered
-  // and subscribeNotificationTaps read them back).
+  // and subscribeNotificationTaps read them back); `fireAt` tells which
+  // delivery of the key this is (replaceSchedule).
   data: {
     ...(item.dismissAt === undefined ? {} : { dismissAt: item.dismissAt }),
+    fireAt: item.fireAt,
     ...(item.target ? { target: item.target } : {}),
   },
   title: item.title,
@@ -74,6 +76,14 @@ const refused =
   (what: string) =>
   (cause: unknown): NotificationSinkError =>
     NotificationSinkError.make({ cause, message: `The OS did not ${what}.` });
+
+/**
+ * A reminder due this soon is shown now, not scheduled: expo-notifications
+ * hands iOS the time left as an interval, which iOS refuses unless it is
+ * greater than zero — and the pass that planned the reminder as still
+ * ahead read the clock before its plans, its permission and the cancel.
+ */
+const DUE_NOW_MS = 1000;
 
 const permission = <Value>(run: () => Promise<Value>) =>
   Effect.tryPromise({ catch: refused('ask for permission'), try: run });
@@ -163,18 +173,58 @@ export const makeIosNotificationSink = (
     post: (item) => schedule(item, null),
     // A failure propagates: the scheduler must not remember a schedule
     // the OS never accepted. Identifiers are stable, so a retry after a
-    // partial failure replaces rather than duplicates.
+    // partial failure replaces rather than duplicates. One refusal does
+    // not end the hand-over: the old set is cancelled by then, and the app
+    // may be gone before another pass (a background refresh has only this
+    // one), so every reminder the OS takes is handed over first.
     replaceSchedule: (planned) =>
       Effect.gen(function* () {
+        const cancelledAt = yield* Clock.currentTimeMillis;
         yield* Effect.tryPromise({
           catch: refused('schedule the notifications'),
           try: () => notifications.cancelAllScheduledNotificationsAsync(),
         });
+        let failure: NotificationSinkError | undefined;
         for (const item of planned) {
-          yield* schedule(item, {
-            date: DateTime.toDateUtc(DateTime.makeUnsafe(item.fireAt)),
-            type: notifications.SchedulableTriggerInputTypes.DATE,
+          const handOver = Effect.gen(function* () {
+            if (item.fireAt - (yield* Clock.currentTimeMillis) >= DUE_NOW_MS) {
+              return yield* schedule(item, {
+                date: DateTime.toDateUtc(DateTime.makeUnsafe(item.fireAt)),
+                type: notifications.SchedulableTriggerInputTypes.DATE,
+              });
+            }
+            // iOS can suspend the app at any await here and let it go on
+            // hours later. What came due before the cancel was the old
+            // schedule's to deliver, and may have been cleared since.
+            if (item.fireAt <= cancelledAt) {
+              return;
+            }
+            // Its moment came during the hand-over. The cancelled request
+            // either fired just before the cancel or never will: shown now
+            // unless the OS already shows this delivery. When iOS will not
+            // say, twice is better than never.
+            const presented = yield* Effect.tryPromise({
+              catch: refused('read the delivered notifications'),
+              try: () => notifications.getPresentedNotificationsAsync(),
+            }).pipe(Effect.orElseSucceed((): ReadonlyArray<PresentedNotification> => []));
+            const delivered = presented.some(
+              ({ request }) =>
+                request.identifier === item.key && request.content.data?.['fireAt'] === item.fireAt,
+            );
+            // Over by now (read after the wait for iOS): not worth showing.
+            const over = (yield* Clock.currentTimeMillis) >= item.expiresAt;
+            if (!delivered && !over) {
+              yield* schedule(item, null);
+            }
           });
+          const error = yield* Effect.match(handOver, {
+            onFailure: (cause) => cause,
+            onSuccess: () => undefined,
+          });
+          failure ??= error;
+        }
+        if (failure !== undefined) {
+          return yield* failure;
         }
       }),
   };

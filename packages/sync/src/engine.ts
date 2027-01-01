@@ -1588,6 +1588,8 @@ const make: Effect.Effect<
       }
       if (account.status !== 'ok') {
         yield* accountRepo.setStatus(account.id, 'ok');
+        // The views were drawn without its events while it was flagged.
+        yield* appleEvents.invalidate;
       }
       const now = yield* Clock.currentTimeMillis;
       const googleEmails = new Set(

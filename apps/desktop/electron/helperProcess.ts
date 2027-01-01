@@ -97,6 +97,9 @@ type EventListener = (body: Readonly<Record<string, unknown>>) => void;
 const eventListeners = new Map<string, Set<EventListener>>();
 /** Subscribers to the helper's exit: state it held (a running watch) is gone with it. */
 const exitListeners = new Set<() => void>();
+/** Subscribers to a helper started in place of one that exited. */
+const restartListeners = new Set<() => void>();
+let startedBefore = false;
 
 export const onHelperExit = (listener: () => void): (() => void) => {
   exitListeners.add(listener);
@@ -111,6 +114,21 @@ export const onHelperEvent = (name: string, listener: EventListener): (() => voi
   eventListeners.set(name, listeners);
   return () => {
     listeners.delete(listener);
+  };
+};
+
+/**
+ * A store's change event, for its client. A helper started again counts as
+ * one: what changed in Calendar, Reminders or Contacts while no helper ran
+ * was announced to nobody. Apple events are read again only on a change,
+ * and contacts no sooner than the next lookup after five minutes.
+ */
+const onStoreChange = (name: string, listener: () => void): (() => void) => {
+  const offEvent = onHelperEvent(name, listener);
+  restartListeners.add(listener);
+  return () => {
+    offEvent();
+    restartListeners.delete(listener);
   };
 };
 
@@ -169,6 +187,12 @@ const ensureHelper = (): HelperRequests | null => {
   };
   spawned.on('exit', () => ended('model helper exited'));
   spawned.on('error', () => ended('model helper failed to start'));
+  if (startedBefore) {
+    for (const listener of restartListeners) {
+      listener();
+    }
+  }
+  startedBefore = true;
   return requests;
 };
 
@@ -191,7 +215,7 @@ export const helperTransport = (
   process.env[killSwitch] === 'off'
     ? { unavailable: `disabled by ${killSwitch}=off` }
     : helperAvailable()
-      ? { invoke: callHelper, subscribe: onHelperEvent }
+      ? { invoke: callHelper, subscribe: onStoreChange }
       : { unavailable: 'helper binary missing — run build:helper' };
 
 /** Wire once from main: kill the child when the app quits. */

@@ -7,7 +7,7 @@ import {
   TASKS_SCOPE,
   TokenManager,
 } from '@calendar/google';
-import { Clock, Effect, Schema } from 'effect';
+import { Clock, Effect, Exit, Schema } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 import { SyncEngine } from './engine.ts';
 
@@ -93,8 +93,19 @@ const finishAddAccount = (
       tasksEnabled: result.tokens.scopes.includes(TASKS_SCOPE),
     });
     // Through the manager: a refresh in flight would put the older tokens back.
-    yield* tokenManager.storeTokens(account.id, result.tokens);
-    yield* accountRepo.upsert(account);
+    // The row's write is not interrupted halfway: whether it landed decides
+    // about the tokens.
+    yield* Effect.uninterruptibleMask((restore) =>
+      restore(tokenManager.storeTokens(account.id, result.tokens)).pipe(
+        Effect.andThen(accountRepo.upsert(account)),
+        // A new account whose row was not written (a database error, an
+        // interrupted call) has nothing that would ever remove its tokens.
+        // A reconnect keeps them: its account is there to remove them.
+        Effect.onExit((exit) =>
+          Exit.isFailure(exit) && !existing ? tokenManager.removeTokens(account.id) : Effect.void,
+        ),
+      ),
+    );
     // A reconnect: what the expired session queued has been backing off
     // (toward 30 minutes) — it goes out with this first pass.
     yield* existing ? engine.requestSyncNow : engine.requestSync;

@@ -21,12 +21,19 @@ import {
   readPendingVisibility,
 } from './importedVisibility.ts';
 import { buildSettingsDocument } from './settingsExport.ts';
-import { readMirrorLocals, readMirrors } from './mirrorSettings.ts';
+import {
+  readMirrorLocals,
+  readMirrors,
+  removeMirror,
+  saveMirror,
+  writeMirrors,
+} from './mirrorSettings.ts';
 import {
   applyBirthdayReminderOverride,
   applyEventNotificationSettings,
   applyTaskNotificationSettings,
 } from './notificationSettings.ts';
+import type { NotificationSinkShape } from './notificationSink.ts';
 import { importSettings, previewSettingsImport } from './settingsImport.ts';
 import {
   appleCalendarAccount,
@@ -62,6 +69,20 @@ const mirror = (id: string, updatedAt: number, destination: string): MirrorDefin
   sources: [{ calendarId: 'work', email: 'me@example.com', kind: 'google' }],
   timeZone: 'UTC',
   updatedAt,
+});
+
+/** A sink whose permission prompt stays open until the test answers it. */
+const heldPrompt = Effect.gen(function* () {
+  const asked = yield* Deferred.make<void>();
+  const answer = yield* Deferred.make<boolean>();
+  const sink: NotificationSinkShape = {
+    dismissDelivered: () => Effect.void,
+    ensurePermission: Effect.andThen(Deferred.succeed(asked, undefined), Deferred.await(answer)),
+    kind: 'scheduled',
+    post: () => Effect.void,
+    replaceSchedule: () => Effect.void,
+  };
+  return { answer, asked, sink };
 });
 
 describe('importSettings', () => {
@@ -436,6 +457,116 @@ describe('importSettings', () => {
           { day: 4, displayName: 'Alice', month: 3, reminders: [{ leadDays: 14, time: '09:00' }] },
           { day: 10, displayName: 'Bob', month: 3, reminders: [] },
         ]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect(
+    'does not list an account twice that signed in while the import waited on the prompt',
+    () =>
+      Effect.gen(function* () {
+        const { answer, asked, sink } = yield* heldPrompt;
+        const { layer } = makeSettingsTestLayer({ sink });
+        yield* Effect.gen(function* () {
+          // The file lists an account unknown here and turns reminders on, which asks first.
+          const running = yield* Effect.forkChild(
+            importSettings({
+              accounts: [{ email: 'Me@example.com', kind: 'google' }],
+              birthdayReminders: { enabled: true, reminders: [{ leadDays: 0, time: '09:00' }] },
+              version: 1,
+            }),
+          );
+          yield* Deferred.await(asked);
+          // Meanwhile the person adds that account: what a sign-in writes.
+          const accounts = yield* AccountRepo;
+          yield* accounts.upsert(googleAccount('signed-in', 'me@example.com'));
+          yield* Deferred.succeed(answer, true);
+          expect((yield* Fiber.join(running)).googleAccountsToAdd).toEqual([]);
+          expect((yield* accounts.list).map((account) => [account.id, account.status])).toEqual([
+            ['signed-in', 'ok'],
+          ]);
+        }).pipe(Effect.provide(layer));
+      }),
+  );
+
+  it.effect('keeps a mirror edited while the import waits on the permission prompt', () =>
+    Effect.gen(function* () {
+      const prompt = yield* heldPrompt;
+      const { layer } = makeSettingsTestLayer({ sink: prompt.sink });
+      yield* Effect.gen(function* () {
+        yield* writeMirrors([mirror('a', 100, 'shared')]);
+        // Birthday reminders are off by default: turning them on asks.
+        const running = yield* Effect.forkChild(
+          importSettings({
+            birthdayReminders: { enabled: true, reminders: [{ leadDays: 0, time: '09:00' }] },
+            mirrors: [mirror('b', 100, 'other')],
+            version: 1,
+          }),
+        );
+        yield* Deferred.await(prompt.asked);
+        // Meanwhile mirror "a" stops publishing locations.
+        yield* saveMirror(
+          {
+            ...mirror('a', 100, 'shared'),
+            fields: { description: false, location: false, title: true },
+          },
+          5000,
+        );
+        yield* Deferred.succeed(prompt.answer, true);
+        yield* Fiber.join(running);
+        const stored = yield* readMirrors;
+        expect(stored.map((entry) => [entry.id, entry.fields.location, entry.updatedAt])).toEqual([
+          ['a', false, 5000],
+          ['b', true, 100],
+        ]);
+        expect(yield* readMirrorLocals).toEqual({ b: { enabled: false } });
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect('a mirror deleted while the import waits on the prompt stays deleted', () =>
+    Effect.gen(function* () {
+      const prompt = yield* heldPrompt;
+      const { layer } = makeSettingsTestLayer({ sink: prompt.sink });
+      yield* Effect.gen(function* () {
+        yield* writeMirrors([mirror('a', 100, 'shared')]);
+        const running = yield* Effect.forkChild(
+          importSettings({
+            birthdayReminders: { enabled: true, reminders: [{ leadDays: 0, time: '09:00' }] },
+            mirrors: [mirror('b', 100, 'other')],
+            version: 1,
+          }),
+        );
+        yield* Deferred.await(prompt.asked);
+        yield* removeMirror('a');
+        yield* Deferred.succeed(prompt.answer, true);
+        yield* Fiber.join(running);
+        expect((yield* readMirrors).map((entry) => entry.id)).toEqual(['b']);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect('nor does one deleted meanwhile return because the file names it too', () =>
+    Effect.gen(function* () {
+      const prompt = yield* heldPrompt;
+      const { layer } = makeSettingsTestLayer({ sink: prompt.sink });
+      yield* Effect.gen(function* () {
+        yield* writeMirrors([mirror('a', 100, 'shared')]);
+        // A file holds every mirror; only the newer "a" is a change here.
+        const running = yield* Effect.forkChild(
+          importSettings({
+            birthdayReminders: { enabled: true, reminders: [{ leadDays: 0, time: '09:00' }] },
+            mirrors: [mirror('a', 200, 'other')],
+            version: 1,
+          }),
+        );
+        yield* Deferred.await(prompt.asked);
+        yield* removeMirror('a');
+        yield* Deferred.succeed(prompt.answer, true);
+        const summary = yield* Fiber.join(running);
+        expect(yield* readMirrors).toEqual([]);
+        // The summary tells what the import did, not what it had planned.
+        expect(summary.settingsChanged).toEqual(['birthdayReminders']);
       }).pipe(Effect.provide(layer));
     }),
   );

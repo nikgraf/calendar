@@ -3,7 +3,7 @@ import { AccountRepo, reposLayer, runMigrations } from '@calendar/db';
 import { signInFailed, TokenManager } from '@calendar/google';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer } from 'effect';
+import { Deferred, Effect, Fiber, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
 import { addGoogleAccount, type SignInAsks, signInAsks } from './addAccount.ts';
@@ -18,6 +18,50 @@ const signIn = (email: string) => () =>
       refreshToken: 'refresh',
       scopes: [],
     }),
+  });
+
+/** What is stored once adding a new account ended, interrupted at `cancelAt` if given. */
+const addNew = (options: { cancelAt?: 'row' | 'tokens'; rowFails?: boolean }) =>
+  Effect.gen(function* () {
+    const tokens = new Set<string>();
+    const rows = new Set<string>();
+    const reached = yield* Deferred.make<void>();
+    // The write has landed; its answer takes a few more turns.
+    const landed = (step: 'row' | 'tokens') =>
+      step === options.cancelAt
+        ? Effect.andThen(Deferred.succeed(reached, undefined), Effect.yieldNow)
+        : Effect.void;
+    const adding = yield* Effect.forkChild(
+      addGoogleAccount({}, signIn('someone@example.com'), () => 'acc-new').pipe(
+        Effect.provide([
+          Layer.mock(AccountRepo, {
+            list: Effect.succeed([]),
+            upsert: (account) =>
+              options.rowFails
+                ? Effect.die('disk full')
+                : Effect.andThen(
+                    Effect.sync(() => void rows.add(account.id)),
+                    landed('row'),
+                  ),
+          }),
+          Layer.mock(TokenManager, {
+            removeTokens: (accountId) => Effect.sync(() => void tokens.delete(accountId)),
+            storeTokens: (accountId) =>
+              Effect.andThen(
+                Effect.sync(() => void tokens.add(accountId)),
+                landed('tokens'),
+              ),
+          }),
+          Layer.mock(SyncEngine, { requestSync: Effect.void }),
+        ]),
+      ),
+    );
+    if (options.cancelAt) {
+      yield* Deferred.await(reached);
+      yield* Fiber.interrupt(adding);
+    }
+    expect((yield* Fiber.await(adding))._tag).toBe('Failure');
+    return { rows: [...rows], tokens: [...tokens] };
   });
 
 describe('addGoogleAccount', () => {
@@ -54,6 +98,59 @@ describe('addGoogleAccount', () => {
       }).pipe(Effect.provide(layer));
     },
   );
+
+  it.effect('a new account whose row write fails leaves no tokens behind', () =>
+    Effect.gen(function* () {
+      expect(yield* addNew({ rowFails: true })).toEqual({ rows: [], tokens: [] });
+    }),
+  );
+
+  it.effect('one interrupted before its row is written leaves no tokens behind', () =>
+    Effect.gen(function* () {
+      expect(yield* addNew({ cancelAt: 'tokens' })).toEqual({ rows: [], tokens: [] });
+    }),
+  );
+
+  it.effect('one interrupted as its row lands keeps its tokens', () =>
+    Effect.gen(function* () {
+      expect(yield* addNew({ cancelAt: 'row' })).toEqual({
+        rows: ['acc-new'],
+        tokens: ['acc-new'],
+      });
+    }),
+  );
+
+  it.effect('a reconnect whose row write fails keeps the tokens of its account', () => {
+    const held = new Set<string>();
+    const existing = Account.make({
+      contactsEnabled: false,
+      createdAt: 1,
+      email: 'someone@example.com',
+      id: 'acc-1',
+      provider: 'google',
+      status: 'reauth_required',
+      tasksEnabled: false,
+    });
+    return Effect.gen(function* () {
+      const exit = yield* Effect.exit(
+        addGoogleAccount({}, signIn('someone@example.com'), () => 'never-used'),
+      );
+      expect(exit._tag).toBe('Failure');
+      expect([...held]).toEqual(['acc-1']);
+    }).pipe(
+      Effect.provide([
+        Layer.mock(AccountRepo, {
+          list: Effect.succeed([existing]),
+          upsert: () => Effect.die('disk full'),
+        }),
+        Layer.mock(TokenManager, {
+          removeTokens: (accountId) => Effect.sync(() => void held.delete(accountId)),
+          storeTokens: (accountId) => Effect.sync(() => void held.add(accountId)),
+        }),
+        Layer.mock(SyncEngine, {}),
+      ]),
+    );
+  });
 
   it.effect('a failed sign-in adds nothing and passes its words on without its name', () =>
     Effect.gen(function* () {
