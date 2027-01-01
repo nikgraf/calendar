@@ -1056,7 +1056,12 @@ describe('the files the protocol check answers for', () => {
 
   it.each([
     '+    yield* ops.remove(op.id);',
-    '-  exclusive: (effect) => gate.withPermits(1)(effect),',
+    '-  (effect) => gate.withPermits(1)(effect),',
+    '-    engine.exclusive(applyChunk(chunk)),',
+    '-    whileQueueHeld(save),',
+    '-    oneAtATime(save),',
+    '-    Effect.asVoid(client.move(task)),',
+    '+    Effect.ignore,',
     '-    withPendingVisibilityLock(calendarId, save),',
     '-    lockFor(accountId),',
     '-      taskOrderGate(op, waiting),',
@@ -1096,7 +1101,7 @@ describe('the files the protocol check answers for', () => {
     for (const file of [
       'packages/sync/src/engine.test.ts',
       'packages/sync/src/testing/fakeGoogle.ts',
-      'packages/sync/src/live/move.live.ts',
+      'packages/sync/src/live/support.ts',
       'packages/core/src/types.ts',
       'packages/app-state/src/askThread.ts',
     ]) {
@@ -1139,6 +1144,9 @@ ${gaps}
     expect(missingProtocol(section.replace(gaps, '**Not covered:**'))).toEqual(owed);
     expect(
       missingProtocol(section.replace(gaps, '**Not covered:**\n\n- a second device.')),
+    ).toEqual([]);
+    expect(
+      missingProtocol(section.replace(gaps, '**Not covered:** **Two devices** at once.')),
     ).toEqual([]);
   });
 

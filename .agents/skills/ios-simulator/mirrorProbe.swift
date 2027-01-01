@@ -37,7 +37,11 @@ func make(_ title: String, hour: Double, in cal: EKCalendar) -> EKEvent {
   e.title = title
   e.location = "Café Ünï, 1. OG  "
   e.notes = "line one\r\nline two\n\n  trailing  "
-  e.url = URL(string: "x-maytide-mirror:probe?src=\(title.replacingOccurrences(of: " ", with: "-"))&h=abc123")
+  // The app's form (packages/core/src/mirror/marker.ts): devices that copy one
+  // event share the key, and the hash of what they wrote differs.
+  let hash = title.utf8.reduce(UInt64(5381)) { $0 &* 33 &+ UInt64($1) }
+  let content = String(repeating: "0", count: 16) + String(hash, radix: 16)
+  e.url = URL(string: "x-maytide-mirror:" + String(repeating: "ab", count: 20) + "." + String(repeating: "c", count: 12) + ".1." + content.suffix(16))
   let base = (Date().timeIntervalSince1970 / 86400).rounded(.down) * 86400 + 86400
   e.startDate = Date(timeIntervalSince1970: base + hour * 3600)
   e.endDate = e.startDate.addingTimeInterval(2700)
@@ -63,7 +67,8 @@ do {
     try store.save(e, span: .thisEvent, commit: true)
     show(e)
   case "duplicate":
-    // EventKit's own copy of the first event, as Calendar's Duplicate makes one.
+    // A second event with the first one's fields, set by hand: it shows how the
+    // identifiers sort, not what Calendar's own Duplicate keeps.
     guard let first = events().first, let cal = probeCalendars().first else { print("nothing"); exit(3) }
     guard let copy = first.copy() as? EKEvent else { print("no copy"); exit(3) }
     print("copied object, same ext: \(copy.calendarItemExternalIdentifier == first.calendarItemExternalIdentifier)")

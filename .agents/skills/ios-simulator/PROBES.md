@@ -240,7 +240,8 @@ account signed in under Settings; ask Nik for one, never use their own.
    few minutes, since the server may rewrite them.
 2. Duplicate the event in the Calendar app, then `dump iCloud`: does the
    duplicate keep the URL, and can its `ext` sort before the original's?
-   `duplicate iCloud` makes one without the app. Repeat a few times.
+   Repeat a few times. `duplicate iCloud` adds a second event with the same
+   fields without the app; it only tells how the identifiers sort.
 3. With a second device on the account: run `seed iCloud "Lunch"` on one and
    `seed iCloud "Lunch with Ada"` on the other before either syncs, then
    `dump iCloud` on both: do both events stay, in the same order?
