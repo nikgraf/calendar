@@ -831,6 +831,23 @@ describe('PendingOpRepo', () => {
       ]);
       expect((yield* repo.getById('split'))?.splitOf).toBe('m1');
 
+      // Each version the old series was sent in, once; gone with the link.
+      const sent = eventRow('Sent');
+      yield* repo.noteSplitSent('split', sent);
+      yield* repo.noteSplitSent('split', sent);
+      yield* repo.noteSplitSent('split', eventRow('Sent again'));
+      expect((yield* repo.getById('split'))?.splitSent?.map((series) => series.title)).toEqual([
+        'Sent',
+        'Sent again',
+      ]);
+      expect((yield* repo.getById('plain'))?.splitSent).toBeUndefined();
+      yield* repo.enqueue(
+        op('copied', { eventId: 'm5', kind: 'create', splitOf: 'm1', splitSent: [sent] }),
+      );
+      expect((yield* repo.getById('copied'))?.splitSent).toHaveLength(1);
+      yield* repo.forgetSplit('copied');
+      expect((yield* repo.getById('copied'))?.splitSent).toBeUndefined();
+
       yield* repo.moveSplits('acc-1', 'm1', 'c1', 'c2');
       expect((yield* repo.getById('split'))?.splitIn).toBe('c2');
       yield* repo.moveSplits('acc-1', 'm1', 'c1', 'c3');

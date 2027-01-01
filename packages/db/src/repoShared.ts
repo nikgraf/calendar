@@ -19,6 +19,9 @@ export const eventPayloadColumn: (event: EventRecord) => string = Schema.encodeS
   Schema.fromJsonString(EventRecordSchema),
 );
 
+export const eventPayloadsColumn: (events: ReadonlyArray<EventRecord>) => string =
+  Schema.encodeSync(Schema.fromJsonString(Schema.Array(EventRecordSchema)));
+
 export const taskPayloadColumn: (task: TaskRecord) => string = Schema.encodeSync(
   Schema.fromJsonString(TaskRecordSchema),
 );

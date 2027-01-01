@@ -74,6 +74,7 @@ const opRow = (overrides: Partial<PendingOpRow> = {}): PendingOpRow => ({
   split_check: 0,
   split_in: null,
   split_of: null,
+  split_sent: null,
   target_calendar_id: null,
   target_task_list_id: null,
   task_due: null,

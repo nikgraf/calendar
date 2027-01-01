@@ -54,7 +54,14 @@ import { carryBase, restoreCarriedText } from './carriedText.ts';
 import { cancelledOverrideTombstone } from './tombstone.ts';
 import { changedFields, makeHeldEvents, responseOf, withAnswers } from './heldEvents.ts';
 import { makeHeldTasks, withTaskChange } from './heldTasks.ts';
-import { askSplits, holdsSplit, ofSplitSeries, settleSplit } from './splitSeries.ts';
+import {
+  askSplits,
+  holdsSplit,
+  noteSent,
+  ofSplitSeries,
+  settleSplit,
+  waitingSplits,
+} from './splitSeries.ts';
 import {
   drawsSlot,
   dropSeriesExceptions,
@@ -3553,6 +3560,9 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         // Stored payload no longer decodes (a schema moved on): nothing
         // to send, and the user should know the edit is gone.
         return yield* drop(op, { cause: 'unreadable' });
+      }
+      if (yield* waitingSplits(taken, op)) {
+        yield* transaction(noteSent(taken, op));
       }
       const response = yield* client.patchEvent({
         accountId: op.accountId,

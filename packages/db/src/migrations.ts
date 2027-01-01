@@ -396,6 +396,16 @@ const taskCreatePulled = Effect.gen(function* () {
 });
 
 /**
+ * The create of a split-off series remembers the old series as each change
+ * that carried the cut sent it (`PendingOp.splitSent`, a JSON array of
+ * events): one given up during its request may have landed.
+ */
+const splitSeriesSent = Effect.gen(function* () {
+  const sql = yield* SqlClient;
+  yield* sql`ALTER TABLE pending_ops ADD COLUMN split_sent TEXT`;
+});
+
+/**
  * A migration as the runner takes it: id, name and a *loader* whose result
  * is the migration's effect. Effect's `ResolvedMigration` types the loader
  * `Effect<any, any, SqlClient>`; here a migration fails only with SqlError.
@@ -413,4 +423,5 @@ export const migrations: ReadonlyArray<Migration> = [
   [3, 'calendar-removal', Effect.succeed(calendarRemoval)],
   [4, 'google-request-counts', Effect.succeed(googleRequestCounts)],
   [5, 'task-create-pulled', Effect.succeed(taskCreatePulled)],
+  [6, 'split-series-sent', Effect.succeed(splitSeriesSent)],
 ];

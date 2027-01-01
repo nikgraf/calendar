@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
 import { Account } from '@calendar/core';
 import {
@@ -88,13 +91,13 @@ const holdingClient = (hold: Hold) =>
     }),
   );
 
-const layerFor = (google: FakeGoogle, hold: Hold) =>
+const layerFor = (google: FakeGoogle, hold: Hold, filename: string) =>
   SyncEngine.layer.pipe(
     Layer.provideMerge(EventMutations.layer),
     Layer.provideMerge(appleCalendarServicesLayer(unavailableAppleCalendarClient('test'))),
     Layer.provideMerge(reposLayer),
     Layer.provideMerge(Layer.effectDiscard(runMigrations)),
-    Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
+    Layer.provideMerge(SqliteClient.layer({ filename })),
     Layer.provideMerge(reactivityLayer),
     Layer.provideMerge(Layer.succeed(RemindersClient, unavailableRemindersClient('test'))),
     Layer.provideMerge(holdingClient(hold)),
@@ -113,6 +116,7 @@ const scripted = <A, E>(
     EventMutations | PendingOpRepo | RejectedChangeRepo | SqlClient | SyncEngine
   >,
   hold: Hold = { afterPatch: Effect.void },
+  filename = ':memory:',
 ) =>
   Effect.gen(function* () {
     yield* TestClock.setTime(START);
@@ -131,8 +135,27 @@ const scripted = <A, E>(
     return yield* body;
   }).pipe(
     Effect.provideService(Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER),
-    Effect.provide(layerFor(google, hold)),
+    Effect.provide(layerFor(google, hold, filename)),
   );
+
+/** Holds the drain once Google answered its next PATCH: `reached` then, on from `go`. */
+const holdNext = (hold: Hold) =>
+  Effect.gen(function* () {
+    const reached = yield* Deferred.make<void>();
+    const go = yield* Deferred.make<void>();
+    hold.afterPatch = Effect.suspend(() => {
+      hold.afterPatch = Effect.void;
+      return Effect.andThen(Deferred.succeed(reached, undefined), Deferred.await(go));
+    });
+    return { go, reached };
+  });
+
+/** Discards the queued change of the old series. */
+const giveUp = (mutations: EventMutationsShape) =>
+  Effect.gen(function* () {
+    const queued = yield* (yield* PendingOpRepo).listAll;
+    yield* mutations.discardPendingOp(queued.find((op) => op.kind === 'update')?.id ?? '');
+  });
 
 /** Writes fail (503) while `down`; reads always answer. */
 const writesDown = (google: FakeGoogle) => {
@@ -465,4 +488,181 @@ describe('a this-and-following edit whose old series is changed before it synced
       }),
     );
   });
+
+  it.effect('keeps it when that change is given up while its first request is out', () => {
+    // No attempt is counted yet, so the discard reads as one never sent.
+    const google = newFake();
+    const network = writesDown(google);
+    const hold: Hold = { afterPatch: Effect.void };
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* splitCamp(mutations);
+        yield* campTurnsTimed(mutations);
+        network.down = false;
+        const { go, reached } = yield* holdNext(hold);
+        yield* mutations.retryPendingOps;
+        const drain = yield* Effect.forkChild(mutations.processPendingOps);
+        yield* Deferred.await(reached);
+        yield* giveUp(mutations);
+        yield* Deferred.succeed(go, undefined);
+        yield* Fiber.join(drain);
+        yield* drainAll(mutations);
+        expect(yield* queuedCount).toBe(0);
+        expect([onGoogle(google, 'camp'), ...splitOff(google)]).toEqual([CAMP_TIMED, HIKE]);
+        expect(yield* shown('Camp', 'Hike')).toEqual(['Camp synced', 'Hike synced']);
+      }),
+      hold,
+    );
+  });
+
+  it.effect(
+    'keeps it when the app quits during that request and the change is given up after',
+    () =>
+      Effect.gen(function* () {
+        const directory = yield* Effect.acquireRelease(
+          Effect.sync(() => mkdtempSync(join(tmpdir(), 'split-'))),
+          (path) => Effect.sync(() => rmSync(path, { force: true, recursive: true })),
+        );
+        const filename = join(directory, 'calendar.db');
+        const google = newFake();
+        const network = writesDown(google);
+        const hold: Hold = { afterPatch: Effect.void };
+        yield* scripted(
+          google,
+          Effect.gen(function* () {
+            const mutations = yield* EventMutations;
+            network.down = true;
+            yield* splitCamp(mutations);
+            yield* campTurnsTimed(mutations);
+            network.down = false;
+            const { reached } = yield* holdNext(hold);
+            yield* mutations.retryPendingOps;
+            const drain = yield* Effect.forkChild(mutations.processPendingOps);
+            yield* Deferred.await(reached);
+            yield* Fiber.interrupt(drain);
+            network.down = true;
+          }),
+          hold,
+          filename,
+        );
+        yield* Effect.gen(function* () {
+          const mutations = yield* EventMutations;
+          yield* giveUp(mutations);
+          network.down = false;
+          yield* drainAll(mutations);
+          expect(yield* queuedCount).toBe(0);
+          expect([onGoogle(google, 'camp'), ...splitOff(google)]).toEqual([CAMP_TIMED, HIKE]);
+          expect(yield* shown('Camp', 'Hike')).toEqual(['Camp synced', 'Hike synced']);
+        }).pipe(
+          Effect.provideService(Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER),
+          Effect.provide(layerFor(google, hold, filename)),
+        );
+      }),
+  );
+
+  it.effect(
+    'keeps it when the first of two changes landed unseen and the second is given up',
+    () => {
+      const google = newFake();
+      const network = writesDown(google);
+      return scripted(
+        google,
+        Effect.gen(function* () {
+          const mutations = yield* EventMutations;
+          network.down = true;
+          yield* splitCamp(mutations);
+          yield* campTurnsTimed(mutations);
+          let lose = true;
+          google.fault = (call) => {
+            if (call.method === 'GET') {
+              return undefined;
+            }
+            const fault = lose && call.method === 'PATCH' ? 'lost' : 'refused';
+            lose = false;
+            return fault;
+          };
+          yield* mutations.processPendingOps;
+          expect(onGoogle(google, 'camp')).toEqual(CAMP_TIMED);
+          yield* mutations.updateRecurring({
+            ...CAMP,
+            changes: { endUtc: sep(2, '05:00:00'), startUtc: sep(2, '04:00:00') },
+            originalStartUtc: sep(2, '03:00:00'),
+            scope: 'series',
+          });
+          yield* giveUp(mutations);
+          google.fault = undefined;
+          yield* drainAll(mutations);
+          expect(yield* queuedCount).toBe(0);
+          expect([onGoogle(google, 'camp'), ...splitOff(google)]).toEqual([CAMP_TIMED, HIKE]);
+          expect(yield* shown('Camp', 'Hike')).toEqual(['Camp synced', 'Hike synced']);
+        }),
+      );
+    },
+  );
+
+  it.effect('keeps it when the cut is given up on its way and the old half changed after', () => {
+    // The new series still has its question for Google open when the next
+    // change of the old half goes out, and meets that change there.
+    const google = newFake();
+    const network = writesDown(google);
+    const hold: Hold = { afterPatch: Effect.void };
+    return scripted(
+      google,
+      Effect.gen(function* () {
+        const mutations = yield* EventMutations;
+        network.down = true;
+        yield* splitCamp(mutations);
+        network.down = false;
+        // Google refuses the new series for now, and its question.
+        google.fault = (call) => (call.method === 'PATCH' ? undefined : 'refused');
+        const { go, reached } = yield* holdNext(hold);
+        yield* mutations.retryPendingOps;
+        const drain = yield* Effect.forkChild(mutations.processPendingOps);
+        yield* Deferred.await(reached);
+        yield* giveUp(mutations);
+        yield* Deferred.succeed(go, undefined);
+        yield* Fiber.join(drain);
+        yield* campTurnsTimed(mutations);
+        google.fault = undefined;
+        yield* drainAll(mutations);
+        expect(yield* queuedCount).toBe(0);
+        expect([onGoogle(google, 'camp'), ...splitOff(google)]).toEqual([CAMP_TIMED, HIKE]);
+        expect(yield* shown('Camp', 'Hike')).toEqual(['Camp synced', 'Hike synced']);
+      }),
+      hold,
+    );
+  });
+
+  // The old half got the rule Google still has: what Google draws from the
+  // split on is what the change would have drawn, and is the series whole.
+  for (const sent of [false, true]) {
+    it.effect(
+      `drops it with a change back to the old rule given up ${sent ? 'after it failed' : 'unsent'}`,
+      () => {
+        const google = newFake();
+        const network = writesDown(google);
+        return scripted(
+          google,
+          Effect.gen(function* () {
+            const mutations = yield* EventMutations;
+            network.down = true;
+            yield* splitYoga(mutations);
+            yield* yogaGetsRule(mutations, 'RRULE:FREQ=DAILY;COUNT=6');
+            if (sent) {
+              yield* mutations.processPendingOps;
+            }
+            network.down = false;
+            yield* giveUp(mutations);
+            yield* drainAll(mutations);
+            expect(yield* queuedCount).toBe(0);
+            expect([onGoogle(google, 'yoga'), ...splitOff(google)]).toEqual([['Yoga', YOGA_WHOLE]]);
+            expect(yield* shown('Yoga', 'Pilates')).toEqual(['Yoga synced']);
+          }),
+        );
+      },
+    );
+  }
 });

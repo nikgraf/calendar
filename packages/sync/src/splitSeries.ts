@@ -1,5 +1,5 @@
 import {
-  type EventRecord,
+  EventRecord,
   expandRecurringEvent,
   type PendingOp,
   recurrenceEndUtc,
@@ -37,7 +37,10 @@ import type { TakenDeps } from './takenExceptions.ts';
  * place and carries it. It may draw on or after the split again itself (a
  * new rule, or a switch to timed in a zone behind UTC, whose evenings are
  * the next day's slots). That is the user's own series, not a cut undone:
- * what Google has is measured against it (`drawsBeyond`).
+ * what Google has is measured against it (`drawsBeyond`). Whether such a
+ * change landed, only Google knows once its request went out: the create
+ * notes each one before that (`noteSent`), and a discard during the request,
+ * a quit, or a newer change in its place loses none (`cutUndone`).
  */
 
 /**
@@ -163,6 +166,25 @@ export const drawsBeyond = (
 const ownSeries = (change: PendingOp): EventRecord | undefined =>
   change.kind === 'update' ? change.payload : undefined;
 
+/**
+ * Whether `series`, Google's copy of the series `create` was split from,
+ * says the cut was undone: it draws from where the split starts, and not as
+ * a change that carried the cut sent it. One noted on the etag Google still
+ * has never landed, whatever it would have drawn. `change` stands in for a
+ * create queued before its changes were noted.
+ */
+const cutUndone = (create: PendingOp, series: EventRecord, change?: PendingOp): boolean => {
+  const from = create.splitAt;
+  if (from === undefined || !drawsFrom(series, from)) {
+    return false;
+  }
+  const own = change && ownSeries(change);
+  const landed =
+    create.splitSent?.filter((version) => version.etag === null || version.etag !== series.etag) ??
+    (own ? [own] : []);
+  return landed.every((version) => drawsBeyond(series, from, version));
+};
+
 /** An occurrence's id is the master's, `_` and its original start. */
 const inSeries = (masterId: string, eventId: string) =>
   eventId === masterId ||
@@ -178,6 +200,25 @@ const splitsOf = (
       (op) => op.kind === 'create' && op.dispatchedAt === undefined && ofSplitSeries(op, change),
     ),
   );
+
+/**
+ * `change` is about to go out: the series split off its series note what it
+ * sends (`PendingOp.splitSent`), on the etag Google's copy has until it lands.
+ */
+export const noteSent = (deps: TakenDeps, change: PendingOp): Effect.Effect<void, SqlError> =>
+  Effect.gen(function* () {
+    const own = ownSeries(change);
+    if (!own || !holdsSplit(change)) {
+      return;
+    }
+    const series = EventRecord.make({
+      ...own,
+      etag: change.baseEtag ?? change.beforePayload?.etag ?? null,
+    });
+    for (const create of yield* splitsOf(deps, change)) {
+      yield* deps.pendingOpRepo.noteSplitSent(create.id, series);
+    }
+  });
 
 /** A split-off series' rows: the master and its overrides. */
 const hideSeries = ({ eventRepo }: TakenDeps, create: PendingOp) =>
@@ -295,8 +336,8 @@ export const releaseSplits = (deps: TakenDeps, change: PendingOp): Effect.Effect
  * Keep-theirs took `change` back, with Google's copy of the series
  * (`series`; null: gone there): a series split off it goes with it where
  * that still draws from where it starts, and is due at once otherwise —
- * also where all it draws there is what `change` itself sent (it had
- * landed, its answer lost: `drawsBeyond`).
+ * also where all it draws there is what a change that carried the cut
+ * sent (it had landed, its answer lost: `cutUndone`).
  */
 export const dropSplitSeries = (
   deps: TakenDeps,
@@ -305,11 +346,7 @@ export const dropSplitSeries = (
 ): Effect.Effect<void, SqlError> =>
   Effect.gen(function* () {
     for (const create of yield* splitsOf(deps, change)) {
-      if (
-        series &&
-        create.splitAt !== undefined &&
-        drawsBeyond(series, create.splitAt, ownSeries(change))
-      ) {
+      if (series && cutUndone(create, series, change)) {
         yield* dropSeries(deps, create);
       } else {
         yield* deps.pendingOpRepo.makeDue(create.id);
@@ -319,8 +356,8 @@ export const dropSplitSeries = (
 
 /**
  * Google's answer for the series a create asked about (`series`; null:
- * gone there): still drawing from where the create starts, the cut was
- * undone, and the new series goes with it; otherwise the create goes on,
+ * gone there): where that says the cut was undone (`cutUndone`), it is
+ * over, and the new series goes with it; otherwise the create goes on,
  * and the rows an undo hid come back. What happened to the create.
  */
 export const settleSplit = (
@@ -333,7 +370,7 @@ export const settleSplit = (
     if (!current) {
       return 'gone';
     }
-    if (series && current.splitAt !== undefined && drawsFrom(series, current.splitAt)) {
+    if (series && cutUndone(current, series)) {
       yield* dropSeries(deps, current);
       return 'dropped';
     }

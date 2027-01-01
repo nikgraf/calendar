@@ -28,6 +28,7 @@ import {
   PendingOpRow,
   priorOf,
   pulledFrom,
+  splitSentFrom,
   CountRow,
   IdRow,
 } from './rows.ts';
@@ -36,6 +37,7 @@ import {
   carriedTextColumn,
   copySourceColumn,
   eventPayloadColumn,
+  eventPayloadsColumn,
   jsonColumn,
 } from './repoShared.ts';
 
@@ -245,6 +247,12 @@ export interface PendingOpRepoShape {
     opId: string,
     taskIds: ReadonlyArray<string>,
   ) => Effect.Effect<void, SqlError>;
+  /**
+   * A change carrying the cut a split-off series waits for is about to go
+   * out, and sends the old series as `series` (`PendingOp.splitSent`).
+   * Added to the ones noted before, once however often it is sent.
+   */
+  readonly noteSplitSent: (opId: string, series: EventRecord) => Effect.Effect<void, SqlError>;
   readonly remove: (opId: string) => Effect.Effect<void, SqlError>;
   /**
    * Drops the event's queued ops — one account's: a shared calendar
@@ -395,6 +403,7 @@ const EarlierEventOpRow = Schema.Struct({
 });
 
 /** What a sent task create noted of the pulls since (`notePulled`). */
+const SplitSentRow = Schema.Struct({ split_sent: Schema.NullOr(Schema.String) });
 const PulledRow = Schema.Struct({ task_pulled: Schema.NullOr(Schema.String) });
 
 /** A queued task op ahead of another. */
@@ -724,7 +733,7 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
                                    target_task_list_id, task_parent, task_due_cleared,
                                    task_previous, drops_from, split_of, split_in,
                                    split_at, split_check, copy_source, source_gone,
-                                   discarded, task_pulled)
+                                   discarded, task_pulled, split_sent)
           VALUES (${place?.place ?? null}, ${op.id}, ${op.accountId}, ${op.calendarId}, ${op.kind},
                   ${op.eventId},
                   ${op.payload ? eventPayloadColumn(op.payload) : null},
@@ -745,7 +754,8 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
                   ${op.splitCheck ? 1 : 0},
                   ${op.copySource ? copySourceColumn(op.copySource) : null},
                   ${op.sourceGone ? 1 : 0}, ${op.discarded ? 1 : 0},
-                  ${op.taskPulled?.length ? jsonColumn(op.taskPulled) : null})
+                  ${op.taskPulled?.length ? jsonColumn(op.taskPulled) : null},
+                  ${op.splitSent?.length ? eventPayloadsColumn(op.splitSent) : null})
         `;
             yield* holdCopies(op);
             yield* writeChanges(op.id, op.changed ?? []);
@@ -923,6 +933,24 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
                   WHERE id = ${opId}`;
               }),
             ),
+      noteSplitSent: (opId, series) =>
+        invalidating(
+          Effect.gen(function* () {
+            const rows = yield* sql`SELECT split_sent FROM pending_ops WHERE id = ${opId}`.pipe(
+              rowsOf(SplitSentRow),
+            );
+            const row = rows[0];
+            if (!row) {
+              return;
+            }
+            const noted = splitSentFrom(row.split_sent);
+            const added = eventPayloadColumn(series);
+            if (!noted.some((version) => eventPayloadColumn(version) === added)) {
+              yield* sql`UPDATE pending_ops SET split_sent = ${eventPayloadsColumn([...noted, series])}
+                WHERE id = ${opId}`;
+            }
+          }),
+        ),
       remove: (opId) =>
         invalidating(
           Effect.andThen(sql`DELETE FROM pending_ops WHERE id = ${opId}`, dropIdleCopies),
@@ -953,7 +981,7 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
         invalidating(
           Effect.asVoid(
             sql`UPDATE pending_ops SET split_of = NULL, split_in = NULL, split_at = NULL,
-              split_check = 0 WHERE id = ${opId}`,
+              split_check = 0, split_sent = NULL WHERE id = ${opId}`,
           ),
         ),
       removeForEvent: (accountId, calendarId, eventId) =>
