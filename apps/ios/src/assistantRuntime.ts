@@ -39,6 +39,7 @@ import { type AssistantModel, createAssistantModel } from './assistantModel.ts';
 import { fixtureModel, modelFixture } from './model.ts';
 import { modelChoice, serverKey, subscribeModelChoice, useModelChoice } from './modelChoice.ts';
 import { loadOpenModelRuntime } from './openModel.ts';
+import { removeSpikeFiles } from './spikeFiles.ts';
 
 /**
  * The Assistant on this device: its own model's download
@@ -409,6 +410,10 @@ export const startAssistantModel = (): void => {
     return;
   }
   current.started = true;
+  const fs = loadFiles();
+  if (fs !== undefined) {
+    removeSpikeFiles({ cache: fs.Paths.cache.uri, Directory: fs.Directory });
+  }
   const appState = loadAppState();
   const begin = () => {
     void current.download.boot();

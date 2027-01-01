@@ -87,6 +87,9 @@ describe('the Assistant’s model', () => {
       state: () => ({ kind: 'unsupported', reason: 'memory' }),
     });
     await expect(unsupported.status()).resolves.toBe('unsupported');
+    await expect(unsupported.generateJson({ jsonSchema: undefined, prompt: 'a' })).rejects.toThrow(
+      'not ready',
+    );
   });
 
   it('tries a load that failed again with the next question', async () => {
