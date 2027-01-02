@@ -351,6 +351,15 @@ The first three items wait on others, so they start first.
       mirror settings, so another one that still has the mirror fills the
       cleared calendar again. Stopping it everywhere needs the definitions
       shared between devices, or a sign of the removal the others can see.
+  - [ ] Run the mirror probe on a real iCloud calendar (needs an iCloud
+        account on a simulator or a spare device; none free on
+        2027-01-01). Two devices that copy an edited event at the same
+        time may leave a second copy for good, and a duplicate someone
+        made of a copy may be taken for the copy and deleted with its
+        source. Both happen in tests; whether iCloud allows them is
+        unknown. The steps are in
+        `.agents/skills/ios-simulator/PROBES.md` → Probing mirrors on
+        iCloud.
 - [ ] Task drag follow-up — shrink `WEEK_SWIPE_BUFFER` once day-by-day
       paging has proven itself on device (seven columns each side is
       more than a flick reveals).

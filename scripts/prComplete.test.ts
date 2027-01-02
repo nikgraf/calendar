@@ -6,10 +6,14 @@ import {
   type ChangedFile,
   checkedCode,
   codeChanged,
+  type CodeCheck,
   completeStatus,
-  hookFiles,
+  filesToCheck,
+  HOOK_CHECK,
   missingParts,
+  type OwedCheck,
   PLACEHOLDERS,
+  PROTOCOL_CHECK,
   type PullRequest,
   touchedPlatforms,
   type VerdictInputs,
@@ -59,10 +63,9 @@ const complete: PullRequest = {
     '- **Cancel asks first (iOS, Desktop).** Before, it dropped the draft.\n\nNothing visible: …',
   ),
   branch: 'todo/discard-confirm',
-  changedSinceCheck: [],
+  checks: [],
   decisionsAdded: [['- **Closing an edited editor asks first** (#333): …']],
   files: ['packages/core/src/editor.ts'],
-  hooks: { other: [], stateful: [] },
   number: 333,
 };
 
@@ -790,7 +793,10 @@ const changed = (filename: string, patch: string): ChangedFile => ({
   status: 'modified',
 });
 
-describe('hookFiles', () => {
+/** The changed files the hook check answers for. */
+const hookFiles = (files: ReadonlyArray<ChangedFile>) => filesToCheck(HOOK_CHECK, files);
+
+describe('the files the hook check answers for', () => {
   const hook = 'packages/app-state/src/askThread.ts';
   const stateful = { other: [], stateful: [hook] };
   const sorted = (patch: string, filename = hook) => hookFiles([changed(filename, patch)]);
@@ -910,18 +916,25 @@ describe('hookFiles', () => {
   });
 });
 
-/** What the check says of a body with this hook check, for a PR that changed these React files. */
-const missing = (
+/** What a check says of a body with this section, for a PR that changed these files of its code. */
+const missingFor = (
+  check: CodeCheck,
   section: string,
-  hooks: Partial<PullRequest['hooks']>,
-  changedSinceCheck: PullRequest['changedSinceCheck'] = [],
+  files: Partial<OwedCheck['files']>,
+  changedSince: OwedCheck['changedSince'] = [],
 ) =>
   missingParts({
     ...complete,
     body: complete.body.replace('## After review (Claude', `${section}\n\n## After review (Claude`),
-    changedSinceCheck,
-    hooks: { other: [], stateful: [], ...hooks },
+    checks: [{ changedSince, check, files: { other: [], stateful: [], ...files } }],
   });
+
+/** The same for the hook check. */
+const missing = (
+  section: string,
+  files: Partial<OwedCheck['files']>,
+  changedSince: OwedCheck['changedSince'] = [],
+) => missingFor(HOOK_CHECK, section, files, changedSince);
 
 /** What it says of changed state logic that no Checked line names. */
 const unchecked = (...files: ReadonlyArray<string>) => [
@@ -1027,12 +1040,141 @@ describe('the hook check', () => {
   it('reads the commit and the checked files, not the explained ones', () => {
     const hooks = { other: [screen], stateful: [file] };
     const section = `## Hook check\n\n${checkedLine}\n- **Not checked** \`AskScreen.tsx\`: words.`;
-    expect(checkedCode(`${section}\n\n${against}`, hooks)).toEqual({
+    expect(checkedCode(HOOK_CHECK, `${section}\n\n${against}`, hooks)).toEqual({
       commit: 'b89274da',
       files: [file],
     });
-    expect(checkedCode(section, hooks)).toBeUndefined();
-    expect(checkedCode(`<!--\n${section}\n\n${against}\n-->`, hooks)).toBeUndefined();
+    expect(checkedCode(HOOK_CHECK, section, hooks)).toBeUndefined();
+    expect(checkedCode(HOOK_CHECK, `<!--\n${section}\n\n${against}\n-->`, hooks)).toBeUndefined();
+  });
+});
+
+describe('the files the protocol check answers for', () => {
+  const engine = 'packages/sync/src/engine.ts';
+  const sorted = (patch: string, filename = engine) =>
+    filesToCheck(PROTOCOL_CHECK, [changed(filename, `@@ -1 +1 @@\n${patch}`)]);
+
+  it.each([
+    '+    yield* ops.remove(op.id);',
+    '-  (effect) => gate.withPermits(1)(effect),',
+    '-    engine.exclusive(applyChunk(chunk)),',
+    '-    whileQueueHeld(save),',
+    '-    oneAtATime(save),',
+    '-    Effect.asVoid(client.move(task)),',
+    '+    Effect.ignore,',
+    '-    withPendingVisibilityLock(calendarId, save),',
+    '-    lockFor(accountId),',
+    '-      taskOrderGate(op, waiting),',
+    '+  Effect.orElseSucceed(() => []),',
+    '+  Effect.matchEffect({',
+    '+  Effect.suspend(() => drain),',
+    '+  Effect.addFinalizer(() => stop),',
+    '+      sql`UPDATE ${sql(table)} SET state = 1`',
+    '+    const answer = await fetch(url);',
+    "+  Effect.retry(Schedule.spaced('5 seconds')),",
+    '+  Effect.catchTag("HttpError", () => Effect.void),',
+    '+    const held = Ref.make(false);',
+    '-    sql.withTransaction(',
+    '+      UPDATE pending_ops SET state = 1 WHERE id = ${id}',
+    '+  const due = Date.now() > at;',
+  ])('finds the order of events in "%s"', (line) => {
+    expect(sorted(line)).toEqual({ other: [], stateful: [engine] });
+  });
+
+  it('leaves other code to be explained, and passes over comments', () => {
+    expect(sorted('+  readonly color: string;')).toEqual({ other: [engine], stateful: [] });
+    expect(sorted("+import { Effect, Ref } from 'effect';")).toEqual({
+      other: [engine],
+      stateful: [],
+    });
+    for (const type of ['+  Deferred.Deferred<void>,', '-  held: Ref.Ref<boolean>;']) {
+      expect(sorted(type)).toEqual({ other: [engine], stateful: [] });
+    }
+    expect(sorted('+  // yield* waits for the lock')).toEqual({ other: [], stateful: [] });
+  });
+
+  it('counts a changed text in a step, which may be what the queue looks for', () => {
+    const [before, after] = ['waiting for copy', 'failed to copy'].map(
+      (error) => `yield* sql\`UPDATE pending_ops SET last_error = '${error}'\``,
+    );
+    expect(sorted(`-${String(before)}\n+${String(after)}`)).toEqual({
+      other: [],
+      stateful: [engine],
+    });
+  });
+
+  it('answers for the queue and the requests to Google, not for tests, fakes or other packages', () => {
+    const step = '+    yield* save(row);';
+    for (const file of [
+      'packages/db/src/pendingOpRepo.ts',
+      'packages/google/src/oauth/tokenManager.ts',
+    ]) {
+      expect(sorted(step, file)).toEqual({ other: [], stateful: [file] });
+    }
+    for (const file of [
+      'packages/sync/src/engine.test.ts',
+      'packages/sync/src/testing/fakeGoogle.ts',
+      'packages/sync/src/live/support.ts',
+      'packages/core/src/types.ts',
+      'packages/app-state/src/askThread.ts',
+    ]) {
+      expect(sorted(step, file)).toEqual({ other: [], stateful: [] });
+    }
+  });
+});
+
+describe('the protocol check', () => {
+  const engine = 'packages/sync/src/engine.ts';
+  const rows = 'packages/db/src/rows.ts';
+  const files = { other: [rows], stateful: [engine] };
+  const gaps = '**Not covered:** a second device.';
+  const section = `## Protocol check
+
+- **Checked** \`engine.ts\`: a lost reply keeps the change.
+- **Not checked** \`rows.ts\`: it only maps a new column.
+
+${gaps}
+
+**Checked at** \`b89274da\`
+
+**Against the reviews:** they found nothing more.`;
+  const missingProtocol = (text: string, since: OwedCheck['changedSince'] = []) =>
+    missingFor(PROTOCOL_CHECK, text, files, since);
+
+  it('wants every changed sync file named, one that orders events as checked', () => {
+    expect(missingProtocol(section)).toEqual([]);
+    expect(missingProtocol('')).toEqual([
+      `The order of events changed: "## Protocol check" needs a **Checked** line naming ${engine} (.agents/skills/verify-protocol/SKILL.md).`,
+      `Sync code changed: "## Protocol check" needs a **Checked** line, or "**Not checked** \`file\`: <why>", naming ${rows}.`,
+    ]);
+  });
+
+  it('wants what the model leaves out', () => {
+    const owed = [
+      '"## Protocol check" needs "**Not covered:**": the steps and states the model leaves out.',
+    ];
+    expect(missingProtocol(section.replace(gaps, ''))).toEqual(owed);
+    for (const empty of ['**Not covered:**', '**Not covered**:']) {
+      expect(missingProtocol(section.replace(gaps, empty))).toEqual(owed);
+    }
+    expect(missingProtocol(section.replace(gaps, '**Not covered**: a second device.'))).toEqual([]);
+    expect(
+      missingProtocol(section.replace(gaps, '**Not covered:**\n\n- a second device.')),
+    ).toEqual([]);
+    expect(
+      missingProtocol(section.replace(gaps, '**Not covered:** **Two devices** at once.')),
+    ).toEqual([]);
+  });
+
+  it('wants a new check when checked code changed after it', () => {
+    expect(missingProtocol(section, [engine])).toEqual([
+      `Checked code changed after b89274da: run the protocol check again on ${engine} and name the new commit.`,
+    ]);
+  });
+
+  it('is no stand-in for the hook check', () => {
+    const hook = 'packages/app-state/src/askThread.ts';
+    expect(missing(section, { stateful: [hook] })).toEqual(unchecked(hook));
   });
 });
 
@@ -1045,26 +1187,41 @@ describe('codeChanged', () => {
       code.replace('It failed.', 'Try again later.'),
       code.replace("setError('It failed.')", "setError(\n    'It failed.'\n  )"),
     ]) {
-      expect(codeChanged(code, same)).toBe(false);
+      expect(codeChanged(HOOK_CHECK, code, same)).toBe(false);
     }
   });
 
   it('sees a changed duration, which is no wording', () => {
     const waits = "Effect.timeout('5 seconds');";
-    expect(codeChanged(waits, waits.replace('5', '50'))).toBe(true);
+    expect(codeChanged(HOOK_CHECK, waits, waits.replace('5', '50'))).toBe(true);
   });
 
   it('passes over a comment beside code or in JSX, not a `//` inside a string', () => {
     const line = 'const request = useRef(0);';
-    expect(codeChanged(`${line} // owner`, `${line} // who asked`)).toBe(false);
-    expect(codeChanged(line, `${line} /* it's "owned" */`)).toBe(false);
-    expect(codeChanged('<List />', '{/* Then. */}\n<List />')).toBe(false);
-    expect(codeChanged("open('https://a.test');", "open('https://b.test');")).toBe(true);
-    expect(codeChanged("join('//a');", "join('//b');")).toBe(true);
+    expect(codeChanged(HOOK_CHECK, `${line} // owner`, `${line} // who asked`)).toBe(false);
+    expect(codeChanged(HOOK_CHECK, line, `${line} /* it's "owned" */`)).toBe(false);
+    expect(codeChanged(HOOK_CHECK, '<List />', '{/* Then. */}\n<List />')).toBe(false);
+    expect(codeChanged(HOOK_CHECK, "open('https://a.test');", "open('https://b.test');")).toBe(
+      true,
+    );
+    expect(codeChanged(HOOK_CHECK, "join('//a');", "join('//b');")).toBe(true);
+  });
+
+  it('counts wording for the protocol check, as the queue finds changes by their error text', () => {
+    const query = "AND last_error LIKE 'waiting for %'";
+    const narrower = query.replace('for', 'for task');
+    expect(codeChanged(PROTOCOL_CHECK, query, narrower)).toBe(true);
+    expect(codeChanged(PROTOCOL_CHECK, query, query.replace('waiting for', 'waitingfor'))).toBe(
+      true,
+    );
+    expect(codeChanged(PROTOCOL_CHECK, 'save(row);', 'save(\n  row\n);')).toBe(false);
+    expect(codeChanged(PROTOCOL_CHECK, code, code.replace('// Lands once.', '// Once.'))).toBe(
+      false,
+    );
   });
 
   it('sees a changed condition and a line that moved', () => {
-    expect(codeChanged(code, code.replace('busy', '!busy'))).toBe(true);
-    expect(codeChanged('a();\nb();', 'b();\na();')).toBe(true);
+    expect(codeChanged(HOOK_CHECK, code, code.replace('busy', '!busy'))).toBe(true);
+    expect(codeChanged(HOOK_CHECK, 'a();\nb();', 'b();\na();')).toBe(true);
   });
 });

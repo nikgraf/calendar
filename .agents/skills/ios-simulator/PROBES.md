@@ -171,7 +171,7 @@ dev client (Settings › On This iPhone), act in the app and `dump` after
 every action: EventKit read back is the proof, not the app's screen.
 Disconnect and `clean` afterwards. What this finds is the simulator's
 local source only (macOS, iCloud and Exchange stay unverified); record
-it in `docs/google-sync-and-testing.md` → Apple Calendar semantics.
+it in `docs/google-sync-and-testing.md` → Apple Calendar.
 A subscribed calendar needs no account either: serve an `.ics` from
 `python3 -m http.server --bind 127.0.0.1` and `xcrun simctl openurl
 "$UDID" webcal://127.0.0.1:<port>/probe.ics`, then unsubscribe.
@@ -226,6 +226,29 @@ Swift 6 refuses the script's top-level globals. Parameters parsed with
 as a Bool for 0 and 1: `alarms: [0]` is refused there. The Mac helper
 and the iOS module pass Swift `Int`s and take it (an "At time" save from
 the iOS app landed on the iOS 27.2 simulator).
+
+### Probing mirrors on iCloud
+
+[mirrorProbe.swift](mirrorProbe.swift) is such a `main.swift` for Apple
+calendar mirrors. It touches only a calendar it makes, "Maytide probe".
+Build it as above, then run it with a mode and the source's title (`sources`
+lists them). It has run on the simulator's local source only. iCloud needs an
+account signed in under Settings; ask Nik for one, never use their own.
+
+1. `setup iCloud`, `seed iCloud`, `dump iCloud`: does every field come back
+   as written (line breaks, trailing spaces, the URL)? `dump` again after a
+   few minutes, since the server may rewrite them.
+2. Duplicate the event in the Calendar app, then `dump iCloud`: does the
+   duplicate keep the URL, and can its `ext` sort before the original's?
+   Repeat a few times. `duplicate iCloud` adds a second event with the same
+   fields without the app; it only tells how the identifiers sort.
+3. With a second device on the account: run `seed iCloud "Lunch"` on one and
+   `seed iCloud "Lunch with Ada"` on the other before either syncs, then
+   `dump iCloud` on both: do both events stay, in the same order?
+4. `clean iCloud` on one device removes the calendar from the account.
+
+Record the answers in `docs/google-sync-and-testing.md` → Apple
+Calendar.
 
 ## Checking a local notification end to end
 

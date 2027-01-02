@@ -12,14 +12,12 @@ export interface PullRequest {
   readonly body: string;
   /** The head branch, e.g. `todo/discard-confirm`: a record may cite it instead of the number. */
   readonly branch: string;
-  /** The checked files whose code differs from the commit the hook check names (`checkedCode`), or that GitHub has no such commit. */
-  readonly changedSinceCheck: ReadonlyArray<string> | 'no commit';
+  /** The hook check and the protocol check, each with the changed files it answers for. */
+  readonly checks: ReadonlyArray<OwedCheck>;
   /** The lines the PR adds to `docs/decisions.md`, one run per stretch of consecutive added lines. */
   readonly decisionsAdded: ReadonlyArray<ReadonlyArray<string>>;
   /** Every path the PR touches. */
   readonly files: ReadonlyArray<string>;
-  /** The changed React files (`hookFiles`), which the hook check answers for. */
-  readonly hooks: HookFiles;
   readonly number: number;
 }
 
@@ -98,6 +96,8 @@ export const PLACEHOLDERS = [
   'what always holds, in words',
   'why nothing in it depends on the order of events',
   'what the model leaves out',
+  'what always holds, in words, and what it assumes',
+  'the steps and states the model leaves out',
   'what the review rounds found in this code that the check missed, or nothing',
 ] as const;
 
@@ -326,15 +326,32 @@ const testsGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> =>
       ]
     : [];
 
-const HOOK_SECTION = 'Hook check';
-const HOOK_HEADING = /^Hook check\b/i;
+/** A check of changed code against a model, which a PR's body reports in a section of its own. */
+export interface CodeCheck {
+  /** How a sentence names the changed code. */
+  readonly code: string;
+  /** Where that code lives. */
+  readonly directories: RegExp;
+  readonly heading: RegExp;
+  /** How a sentence names the changed lines that no reason exempts. */
+  readonly logic: string;
+  readonly name: string;
+  /** What those lines look like. */
+  readonly patterns: ReadonlyArray<RegExp>;
+  readonly section: string;
+  readonly skill: string;
+  /** Nik's waiver of this check alone, for one mechanical edit across many files. */
+  readonly skipLabel: string;
+  /** Whether changed wording needs a new check: the queue finds changes by their error text. */
+  readonly wantsExactWording: boolean;
+  /** Whether the section must say what its model leaves out. */
+  readonly wantsGaps: boolean;
+}
 
-/** Where the apps' React code lives. */
-const REACT_CODE = /^(?:packages\/app-state\/src|apps\/desktop\/renderer|apps\/ios\/(?:app|src))\//;
-const NOT_REACT_CODE = /\.(?:test|e2e)\.tsx?$|\/(?:e2e|testing)\/|\.d\.ts$/;
+const NOT_APP_CODE = /\.(?:test|e2e|live)\.tsx?$|\/(?:e2e|live|testing)\/|\.d\.ts$/;
 
-const isReactCode = (file: string): boolean =>
-  /\.tsx?$/.test(file) && REACT_CODE.test(file) && !NOT_REACT_CODE.test(file);
+const answersFor = (check: CodeCheck, file: string): boolean =>
+  /\.tsx?$/.test(file) && check.directories.test(file) && !NOT_APP_CODE.test(file);
 
 /**
  * What makes the order of events matter: a hook, a setter, a ref, a
@@ -352,6 +369,53 @@ const STATE_LOGIC: ReadonlyArray<RegExp> = [
   /\b(?:clearInterval|clearTimeout|cancelAnimationFrame|queueMicrotask|requestAnimationFrame)\(/,
   /\bdispatch\(/,
 ];
+
+/** The same outside React: a step of an Effect, what starts, waits for or repeats one, and a write to the database. */
+const ORDER_LOGIC: ReadonlyArray<RegExp> = [
+  /\byield\*/,
+  /\bawait\b/,
+  /\.(?:then|catch|finally)\(/,
+  /\b(?:clearInterval|clearTimeout|queueMicrotask|setInterval|setTimeout)\(/,
+  /\bEffect\.(?:acquire|addFinalizer|all\b|andThen|asVoid|cached|catch|ensuring|flatMap|forEach|fork|forever|ignore|interrupt|match\w*Effect|on|orElse|promise|race|repeat|retry|run|scoped|sleep|suspend|tap|timeout|tryPromise|uninterruptible|zip)/,
+  /\b(?:Clock|Deferred|Fiber|FiberMap|FiberSet|Latch|PubSub|Queue|Ref|Schedule|Semaphore|Stream|SubscriptionRef|SynchronizedRef)\.[a-z]/,
+  /\bDate\.now\(/,
+  /\bwithTransaction\b/,
+  // A lock, and the rules for which queued change waits for another.
+  /\b(?:withPermit|with\w*Lock\b|lockFor\(|exclusive\(|oneAtATime\(|whileQueueHeld\(|\w+Gate\()/,
+  /\b(?:DELETE FROM|INSERT (?:INTO|OR)|UPDATE (?:\w|\$\{))/,
+];
+
+/** The apps' React code. */
+export const HOOK_CHECK: CodeCheck = {
+  code: 'React code',
+  directories: /^(?:packages\/app-state\/src|apps\/desktop\/renderer|apps\/ios\/(?:app|src))\//,
+  heading: /^Hook check\b/i,
+  logic: 'State logic',
+  name: 'hook check',
+  patterns: STATE_LOGIC,
+  section: 'Hook check',
+  skill: '.agents/skills/verify-hook/SKILL.md',
+  skipLabel: 'skip-hook-check',
+  wantsExactWording: false,
+  wantsGaps: false,
+};
+
+/** Sync, the queue of unsent changes, the mirrors and the requests to Google. */
+export const PROTOCOL_CHECK: CodeCheck = {
+  code: 'Sync code',
+  directories: /^packages\/(?:db|google|sync)\/src\//,
+  heading: /^Protocol check\b/i,
+  logic: 'The order of events',
+  name: 'protocol check',
+  patterns: ORDER_LOGIC,
+  section: 'Protocol check',
+  skill: '.agents/skills/verify-protocol/SKILL.md',
+  skipLabel: 'skip-protocol-check',
+  wantsExactWording: true,
+  wantsGaps: true,
+};
+
+export const CODE_CHECKS: ReadonlyArray<CodeCheck> = [HOOK_CHECK, PROTOCOL_CHECK];
 
 /** A file of the PR as GitHub lists it. */
 export interface ChangedFile {
@@ -371,12 +435,20 @@ const DURATION = /^['"]\d+(?:\.\d+)? \w+['"]$/;
 const isWording = (quoted: string): boolean => /\s/.test(quoted) && !DURATION.test(quoted);
 
 /**
- * Code without its wording and line breaks. A quoted text with a space in
- * it is words for a person; one without may be a `kind` or a key.
+ * Code without its line breaks and, unless the check wants it exact, its
+ * wording. A quoted text with a space in it is words for a person; one
+ * without may be a `kind` or a key.
  */
-const shape = (lines: ReadonlyArray<string>): string =>
+const shape = (check: CodeCheck, lines: ReadonlyArray<string>): string =>
   lines
-    .map((line) => line.replaceAll(QUOTED, (quoted: string) => (isWording(quoted) ? "''" : quoted)))
+    .map((line) =>
+      line.replaceAll(QUOTED, (quoted: string) => {
+        if (check.wantsExactWording) {
+          return quoted.replaceAll(/\s/g, '␣');
+        }
+        return isWording(quoted) ? "''" : quoted;
+      }),
+    )
     .join('')
     .replaceAll(/\s/g, '');
 
@@ -420,31 +492,41 @@ const editsOf = (patch: string): ReadonlyArray<Edit> => {
   return edits.filter(({ added, removed }) => added.join('\n') !== removed.join('\n'));
 };
 
-/** An edit with state logic in it, a guard taken out as much as one put in, unless it only words a text anew. */
-const editsState = ({ added, removed }: Edit): boolean =>
-  shape(added) !== shape(removed) &&
-  [...added, ...removed].some((line) => STATE_LOGIC.some((pattern) => pattern.test(line)));
+/** An edit with one of these patterns in it, a guard taken out as much as one put in, unless it only words a text anew. */
+const editsLogic =
+  (check: CodeCheck) =>
+  ({ added, removed }: Edit): boolean =>
+    shape(check, added) !== shape(check, removed) &&
+    [...added, ...removed].some((line) => check.patterns.some((pattern) => pattern.test(line)));
 
-/** The React files a PR changes: `stateful` ones must be checked, `other` ones checked or explained. */
-export interface HookFiles {
+/** The changed files a check answers for: `stateful` ones must be checked, `other` ones checked or explained. */
+export interface FilesToCheck {
   readonly other: ReadonlyArray<string>;
   readonly stateful: ReadonlyArray<string>;
 }
 
+/** A check and what the PR changed of its code. */
+export interface OwedCheck {
+  /** The checked files whose code differs from the commit the section names (`checkedCode`), or that GitHub has no such commit. */
+  readonly changedSince: ReadonlyArray<string> | 'no commit';
+  readonly check: CodeCheck;
+  readonly files: FilesToCheck;
+}
+
 /**
- * Sorts the changed React files. Comments don't count. A diff GitHub left
- * out counts as stateful. A file that moved has to be named whatever
- * changed in it: it may have new callers.
+ * Sorts the changed files a check answers for. Comments don't count. A diff
+ * GitHub left out counts as stateful. A file that moved has to be named
+ * whatever changed in it: it may have new callers.
  */
-export const hookFiles = (files: ReadonlyArray<ChangedFile>): HookFiles => {
+export const filesToCheck = (check: CodeCheck, files: ReadonlyArray<ChangedFile>): FilesToCheck => {
   const other: Array<string> = [];
   const stateful: Array<string> = [];
   for (const { changes, filename, patch, status } of files) {
-    if (!isReactCode(filename) || status === 'removed') {
+    if (!answersFor(check, filename) || status === 'removed') {
       continue;
     }
     const edits = editsOf(patch ?? '');
-    if ((patch === undefined && changes > 0) || edits.some(editsState)) {
+    if ((patch === undefined && changes > 0) || edits.some(editsLogic(check))) {
       stateful.push(filename);
     } else if (edits.length > 0 || status === 'renamed') {
       other.push(filename);
@@ -453,19 +535,22 @@ export const hookFiles = (files: ReadonlyArray<ChangedFile>): HookFiles => {
   return { other, stateful };
 };
 
-/** A file's code as one string: comments, blank lines, wording and line breaks aside. */
-const codeShape = (text: string): string => shape(text.split('\n').map(codeOf));
-
-/** Whether a file's code changed between two versions of it. */
-export const codeChanged = (before: string, after: string): boolean =>
-  codeShape(before) !== codeShape(after);
+/** Whether a file's code changed between two versions of it: comments and line breaks aside, and wording where the check allows. */
+export const codeChanged = (check: CodeCheck, before: string, after: string): boolean => {
+  const read = (text: string): string => shape(check, text.split('\n').map(codeOf));
+  return read(before) !== read(after);
+};
 
 const baseName = (file: string): string => file.slice(file.lastIndexOf('/') + 1);
 
-/** What the body's hook check says of the changed React files. */
-const readHookCheck = ({ other, stateful }: HookFiles, parts: ReadonlyArray<Section>) => {
+/** What the check's section of the body says of the changed files. */
+const readCheck = (
+  check: CodeCheck,
+  { other, stateful }: FilesToCheck,
+  parts: ReadonlyArray<Section>,
+) => {
   const files = [...stateful, ...other];
-  const text = parts.find(({ heading }) => HOOK_HEADING.test(heading))?.text ?? '';
+  const text = parts.find(({ heading }) => check.heading.test(heading))?.text ?? '';
   const lines = text.split('\n');
   const checked = lines.filter((line) => /^\s*[-*+]\s+\*\*Checked:?\*\*/i.test(line));
   // The reason follows the files: "- **Not checked** `a.tsx`: only its words change."
@@ -490,65 +575,73 @@ const readHookCheck = ({ other, stateful }: HookFiles, parts: ReadonlyArray<Sect
   };
 };
 
-/** The commit a body's hook check ran on and the changed files it checked; undefined when it names no commit or file. */
+/** The commit a check in the body ran on and the changed files it checked; undefined when it names no commit or file. */
 export const checkedCode = (
+  check: CodeCheck,
   body: string,
-  hooks: HookFiles,
+  changed: FilesToCheck,
 ): { readonly commit: string; readonly files: ReadonlyArray<string> } | undefined => {
-  const { commit, isChecked } = readHookCheck(hooks, bodySections(body));
-  const files = [...hooks.stateful, ...hooks.other].filter(isChecked);
+  const { commit, isChecked } = readCheck(check, changed, bodySections(body));
+  const files = [...changed.stateful, ...changed.other].filter(isChecked);
   return commit === undefined || files.length === 0 ? undefined : { commit, files };
 };
 
 /** The commit the check ran on: named, on GitHub, and with the checked code as it is now. */
 const checkedAtGaps = (
+  { name, section }: CodeCheck,
   commit: string | undefined,
-  since: PullRequest['changedSinceCheck'],
+  since: OwedCheck['changedSince'],
 ): ReadonlyArray<string> => {
   if (commit === undefined) {
     return [
-      `"## ${HOOK_SECTION}" needs "**Checked at** \`<commit>\`": the pushed commit whose code the check last ran on.`,
+      `"## ${section}" needs "**Checked at** \`<commit>\`": the pushed commit whose code the check last ran on.`,
     ];
   }
   if (since === 'no commit') {
     return [
-      `"## ${HOOK_SECTION}" says it was checked at ${commit}, which is no commit on GitHub: name the pushed one with that code.`,
+      `"## ${section}" says it was checked at ${commit}, which is no commit on GitHub: name the pushed one with that code.`,
     ];
   }
   return since.length === 0
     ? []
     : [
-        `Checked code changed after ${commit}: run the hook check again on ${since.join(', ')} and name the new commit.`,
+        `Checked code changed after ${commit}: run the ${name} again on ${since.join(', ')} and name the new commit.`,
       ];
 };
 
-/** The hook check: every changed React file named, one with changed state logic as checked, on the code as it is now. */
-const hookGaps = (
-  { changedSinceCheck, hooks }: PullRequest,
+/** One check: every changed file of its code named, one with changed logic as checked, on the code as it is now. */
+const checkGaps = (
+  { changedSince, check, files }: OwedCheck,
   parts: ReadonlyArray<Section>,
 ): ReadonlyArray<string> => {
-  const { other, stateful } = hooks;
+  const { other, stateful } = files;
+  const { code, logic, section, skill, wantsGaps } = check;
   if (stateful.length + other.length === 0) {
     return [];
   }
-  const { commit, hasChecked, isChecked, isExplained, text } = readHookCheck(hooks, parts);
+  const { commit, hasChecked, isChecked, isExplained, text } = readCheck(check, files, parts);
   const unchecked = stateful.filter((file) => !isChecked(file));
   const silent = other.filter((file) => !isChecked(file) && !isExplained(file));
   return [
     ...(unchecked.length === 0
       ? []
       : [
-          `State logic changed: "## ${HOOK_SECTION}" needs a **Checked** line naming ${unchecked.join(', ')} (.agents/skills/verify-hook/SKILL.md).`,
+          `${logic} changed: "## ${section}" needs a **Checked** line naming ${unchecked.join(', ')} (${skill}).`,
         ]),
     ...(silent.length === 0
       ? []
       : [
-          `React code changed: "## ${HOOK_SECTION}" needs a **Checked** line, or "**Not checked** \`file\`: <why>", naming ${silent.join(', ')}.`,
+          `${code} changed: "## ${section}" needs a **Checked** line, or "**Not checked** \`file\`: <why>", naming ${silent.join(', ')}.`,
         ]),
-    ...(hasChecked ? checkedAtGaps(commit, changedSinceCheck) : []),
-    ...(hasChecked && !/^\*\*Against the reviews:?\*\*:?\s*\S/im.test(text)
+    ...(hasChecked ? checkedAtGaps(check, commit, changedSince) : []),
+    ...(hasChecked &&
+    wantsGaps &&
+    !/^\*\*Not covered:?\*\*(?::|(?!:))\s*(?!\*\*(?:Checked at|Against the reviews))\S/im.test(text)
+      ? [`"## ${section}" needs "**Not covered:**": the steps and states the model leaves out.`]
+      : []),
+    ...(hasChecked && !/^\*\*Against the reviews:?\*\*(?::|(?!:))\s*\S/im.test(text)
       ? [
-          `"## ${HOOK_SECTION}" ends with "**Against the reviews:**": what the rounds found in checked code that the check missed, or nothing.`,
+          `"## ${section}" ends with "**Against the reviews:**": what the rounds found in checked code that the check missed, or nothing.`,
         ]
       : []),
   ];
@@ -647,7 +740,7 @@ export const missingParts = (pr: PullRequest): ReadonlyArray<string> => {
     ...userSectionGaps(parts),
     ...tryItGaps(parts),
     ...testsGaps(parts),
-    ...hookGaps(pr, parts),
+    ...pr.checks.flatMap((owed) => checkGaps(owed, parts)),
     ...(reviewedBy('Claude')
       ? []
       : [

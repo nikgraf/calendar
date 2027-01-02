@@ -113,7 +113,7 @@ before the first review round, so the rounds read code that has passed it.
 - **Owed**, whatever the size of the change: a new hook, and any change
   to what a hook or component does with state, refs, effects, reducers,
   awaits, promises or timers. The script reads most of this off the
-  changed lines (`hookFiles` in `scripts/prComplete.ts`) and wants each
+  changed lines (`STATE_LOGIC` in `scripts/prComplete.ts`) and wants each
   such file named on a **Checked** line; no reason stands in for it.
 - **Every other changed React file** is named too: on a **Checked** line,
   or as "- **Not checked** `file.tsx`: <why>." Copy, styling and layout
@@ -135,17 +135,34 @@ before the first review round, so the rounds read code that has passed it.
 - After the rounds, fill in "**Against the reviews:**": what they found
   in checked code that the check missed, or nothing.
 
-## 5a. Protocol check pilot
+## 5a. Protocol check
 
-Before the first round, ask what happens if two events arrive in the
-opposite order or work stops halfway through. When the change affects
-that answer outside React, use [verify-protocol](../verify-protocol/SKILL.md).
-Examples include a retry after a lost reply, a timer reset and a move
-between accounts. A change across the UI and service can need both checks.
+Every PR that touches `packages/sync/src`, `packages/db/src` or
+`packages/google/src` has a `## Protocol check` section, and `PR complete`
+fails without it. Run the check with the
+[verify-protocol skill](../verify-protocol/SKILL.md) before the first
+review round. The rules are the hook check's (step 5), with these
+differences:
 
-Record the result even if the run was inconclusive. The first five
-applicable PRs are a pilot. There is no new CI requirement. Leave out
-the section for unrelated changes.
+- **Owed**: any change to a step of an Effect, a lock, retry, timer,
+  transaction or database write. The script reads most of this off the
+  changed lines (`ORDER_LOGIC` in `scripts/prComplete.ts`).
+- **Every other changed file there** is checked or explained. A changed
+  condition in the queue, a pull or a write's `WHERE` owes the check though
+  the script cannot see it. A type, a mapping or a re-export is a reason.
+- "**Not covered:**" says what the model leaves out, written before the
+  first round.
+- Changed wording counts as changed code here: the queue finds waiting
+  changes by their error text.
+- The label `skip-protocol-check` waives it where there is no order to
+  model, such as a mechanical edit or a new read-only query. Only Nik sets
+  it: ask him, with the reason.
+- Elsewhere outside React, for example in the Mac's main process or its
+  helper, the script asks for nothing. When two events in the opposite
+  order, or work stopped halfway, could lose something there, run the
+  check and add the section anyway.
+
+A change across the UI and the services can need both checks.
 
 ## 6. Review rounds
 
@@ -233,9 +250,9 @@ him to decide, and the proof comes last.
   `</summary>`, or GitHub shows the list as raw text.
 - `## Hook check`: what was checked, its bounds and what it found, or why
   nothing had to be (step 5). The verify-hook skill has the form.
-- `## Protocol check` for the pilot (step 5a). Use the
-  [report format](../verify-protocol/SKILL.md#report-the-pilot) and fill
-  in **Protocol review** after both rounds.
+- `## Protocol check`: the same for sync, the database and the requests to
+  Google (step 5a). The verify-protocol skill has the
+  [form](../verify-protocol/SKILL.md#what-to-record).
 - `## After review (Claude Opus 5.5, xhigh)` and
   `## After review (Codex, gpt-6-astra, xhigh)`: per round one line on
   what it found, then every finding as one numbered line that starts with

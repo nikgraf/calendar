@@ -130,11 +130,17 @@ These choices still shape Maytide. For how they work, see the
   mechanical edit with `skip-hook-check`. Open: after about five PRs, whether
   it finds what the reviews miss.
 - **Check the order of events outside React** (2026-12-30, #621).
-  Try TLA-ts before review on five applicable PRs. A clock correction
-  exposed a missed refresh when we replayed a short sequence against the
-  real function. Keep the existing hook check and use scratch models
-  to avoid stale copies in CI. Compare confirmed bugs, missed cases
-  and time spent before deciding whether to require the check.
+  A changed protocol is modelled with TLA-ts before the reviews and the real
+  code replayed against it. Models stay out of the repo, where they go stale.
+  On five trial PRs the checks found lost events, to-dos and guests that the
+  tests had not; the reviewers still found some 26 order bugs, nearly all in
+  steps the model left out.
+- **The protocol check is required** (2027-01-01, #636). Nik's decision after the
+  trial. `PR complete` wants it for changes in `packages/sync`, `packages/db`
+  and `packages/google`, by the hook check's rules, plus a line on what the
+  model leaves out. Nik waives it with `skip-protocol-check`. Rejected: leaving
+  it to the author, and every package, as most code has no order to lose. Open:
+  the script sees that a check is reported, not that it was a good one.
 - **Guards as lint rules** (2026-12-20, #491, #493, #497). A guard a built-in
   Oxlint rule can state lives in `vite.config.ts` with its reason: the array
   methods Hermes lacks, Effect's migration runner, and failure text through
