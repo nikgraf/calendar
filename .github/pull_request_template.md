@@ -102,7 +102,7 @@ section.
 
 <!--
 Owed when the PR touches packages/{sync,db,google,agent}/src,
-apps/desktop/electron or the download and dictation files in packages/ai/src
+apps/desktop/electron or the model and dictation services in packages/ai/src
 (.agents/skills/ship-pr/SKILL.md, step 5a), by the hook check's rules. Other
 PRs drop the section.
 -->

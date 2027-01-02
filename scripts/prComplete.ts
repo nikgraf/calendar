@@ -379,11 +379,12 @@ const ORDER_LOGIC: ReadonlyArray<RegExp> = [
   /\byield\*/,
   /\bawait\b/,
   /\.(?:then|catch|finally)\(/,
-  /\b(?:clearInterval|clearTimeout|queueMicrotask|setInterval|setTimeout)\(/,
-  // Node: what listens, what stops a process or a request, and what writes a file.
-  /\.(?:abort|kill|off|on|once|removeListener)\(/,
+  /\b(?:clearInterval|clearTimeout|queueMicrotask|setImmediate|setInterval|setTimeout)\(/,
+  // Node: most of what listens, starts or stops a process, a socket or a request, and writes a file.
+  /\.(?:abort|cancel|close|destroy|end|exit|handle|kill|listen|off|on|once|quit|relaunch|remove\w*Listeners?|removeHandler|subscribe)\(/,
+  /\b(?:createWriteStream|execFile|fork|spawn|unsubscribe)\(/,
   /\bnew Promise\b/,
-  /\b(?:rename|rm|unlink|writeFile)(?:Sync)?\(/,
+  /\b(?:appendFile|copyFile|rename|rm|symlink|unlink|writeFile)(?:Sync)?\(/,
   /\bEffect\.(?:acquire|addFinalizer|all\b|andThen|asVoid|cached|catch|ensuring|flatMap|forEach|fork|forever|ignore|interrupt|match\w*Effect|on|orElse|promise|race|repeat|retry|run|scoped|sleep|suspend|tap|timeout|tryPromise|uninterruptible|zip)/,
   /\b(?:Clock|Deferred|Fiber|FiberMap|FiberSet|Latch|PubSub|Queue|Ref|Schedule|Semaphore|Stream|SubscriptionRef|SynchronizedRef)\.[a-z]/,
   /\bDate\.now\(/,
@@ -410,7 +411,7 @@ export const HOOK_CHECK: CodeCheck = {
 /**
  * Sync, the queue of unsent changes, the mirrors, the requests to Google,
  * what an agent may do, the Mac's main process, and of the AI code the
- * files that download a model and read what is said.
+ * files that download a model, ask a model server or read what is said.
  */
 export const PROTOCOL_CHECK: CodeCheck = {
   code: 'Code outside React',

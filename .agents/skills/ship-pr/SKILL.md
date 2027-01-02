@@ -144,8 +144,8 @@ Every PR that touches one of these has a `## Protocol check` section, and
 - `packages/agent/src`: what an agent may read and change
 - `apps/desktop/electron`: the Mac's main process
 - in `packages/ai/src`: `parakeetStore.ts`, `phraseEnd.ts`, `phraseReader.ts`
-  and `served.ts`, which download a model and read what is said. A new or
-  renamed file of that kind is added to `PROTOCOL_CHECK` in
+  and `served.ts`, which download a model, ask a model server or read what
+  is said. A new or renamed file of that kind is added to `PROTOCOL_CHECK` in
   `scripts/prComplete.ts`.
 
 Run the check with the

@@ -142,7 +142,7 @@ These choices still shape Maytide. For how they work, see the
   script sees that a check is reported, not that it was a good one.
 - **It covers agent access and the Mac's main process too** (2027-01-02, #644).
   A lost step there loses a sign-in or settings, or lets an agent do more than
-  it was allowed. The download and dictation files of `packages/ai` count as
+  it was allowed. The model and dictation services of `packages/ai` count as
   well. Left out: packages with next to no order of events, and Swift, which
   TLA-ts cannot read. Existing code there is audited once, an area a night from
   2027-01-03: unchanged code gives the same answer, so there is no standing
