@@ -332,6 +332,8 @@ export interface CodeCheck {
   readonly code: string;
   /** Where that code lives. */
   readonly directories: RegExp;
+  /** Where changed wording counts as changed code; nowhere when left out. */
+  readonly exactWording?: RegExp;
   readonly heading: RegExp;
   /** How a sentence names the changed lines that no reason exempts. */
   readonly logic: string;
@@ -342,13 +344,15 @@ export interface CodeCheck {
   readonly skill: string;
   /** Nik's waiver of this check alone, for one mechanical edit across many files. */
   readonly skipLabel: string;
-  /** Whether changed wording needs a new check: the queue finds changes by their error text. */
-  readonly wantsExactWording: boolean;
   /** Whether the section must say what its model leaves out. */
   readonly wantsGaps: boolean;
 }
 
-const NOT_APP_CODE = /\.(?:test|e2e|live)\.tsx?$|\/(?:e2e|live|testing)\/|\.d\.ts$/;
+const NOT_APP_CODE = /\.(?:test|e2e|live)\.tsx?$|\/(?:e2e|live|testing)\/|Fixture\.ts$|\.d\.ts$/;
+
+/** Whether changed wording counts as changed code in this file. */
+const isExact = (check: CodeCheck, file: string): boolean =>
+  check.exactWording?.test(file) ?? false;
 
 const answersFor = (check: CodeCheck, file: string): boolean =>
   /\.tsx?$/.test(file) && check.directories.test(file) && !NOT_APP_CODE.test(file);
@@ -376,6 +380,10 @@ const ORDER_LOGIC: ReadonlyArray<RegExp> = [
   /\bawait\b/,
   /\.(?:then|catch|finally)\(/,
   /\b(?:clearInterval|clearTimeout|queueMicrotask|setInterval|setTimeout)\(/,
+  // Node: what listens, what stops a process or a request, and what writes a file.
+  /\.(?:abort|kill|off|on|once|removeListener)\(/,
+  /\bnew Promise\b/,
+  /\b(?:rename|rm|unlink|writeFile)(?:Sync)?\(/,
   /\bEffect\.(?:acquire|addFinalizer|all\b|andThen|asVoid|cached|catch|ensuring|flatMap|forEach|fork|forever|ignore|interrupt|match\w*Effect|on|orElse|promise|race|repeat|retry|run|scoped|sleep|suspend|tap|timeout|tryPromise|uninterruptible|zip)/,
   /\b(?:Clock|Deferred|Fiber|FiberMap|FiberSet|Latch|PubSub|Queue|Ref|Schedule|Semaphore|Stream|SubscriptionRef|SynchronizedRef)\.[a-z]/,
   /\bDate\.now\(/,
@@ -396,14 +404,20 @@ export const HOOK_CHECK: CodeCheck = {
   section: 'Hook check',
   skill: '.agents/skills/verify-hook/SKILL.md',
   skipLabel: 'skip-hook-check',
-  wantsExactWording: false,
   wantsGaps: false,
 };
 
-/** Sync, the queue of unsent changes, the mirrors and the requests to Google. */
+/**
+ * Sync, the queue of unsent changes, the mirrors, the requests to Google,
+ * what an agent may do, the Mac's main process, and of the AI code the
+ * files that download a model and read what is said.
+ */
 export const PROTOCOL_CHECK: CodeCheck = {
-  code: 'Sync code',
-  directories: /^packages\/(?:db|google|sync)\/src\//,
+  code: 'Code outside React',
+  directories:
+    /^(?:packages\/(?:agent|db|google|sync)\/src\/|packages\/ai\/src\/(?:parakeetStore|phraseEnd|phraseReader|served)\.ts$|apps\/desktop\/electron\/)/,
+  // The queue finds waiting changes by their error text.
+  exactWording: /^packages\/(?:db|google|sync)\//,
   heading: /^Protocol check\b/i,
   logic: 'The order of events',
   name: 'protocol check',
@@ -411,7 +425,6 @@ export const PROTOCOL_CHECK: CodeCheck = {
   section: 'Protocol check',
   skill: '.agents/skills/verify-protocol/SKILL.md',
   skipLabel: 'skip-protocol-check',
-  wantsExactWording: true,
   wantsGaps: true,
 };
 
@@ -439,11 +452,11 @@ const isWording = (quoted: string): boolean => /\s/.test(quoted) && !DURATION.te
  * wording. A quoted text with a space in it is words for a person; one
  * without may be a `kind` or a key.
  */
-const shape = (check: CodeCheck, lines: ReadonlyArray<string>): string =>
+const shape = (keepsWording: boolean, lines: ReadonlyArray<string>): string =>
   lines
     .map((line) =>
       line.replaceAll(QUOTED, (quoted: string) => {
-        if (check.wantsExactWording) {
+        if (keepsWording) {
           return quoted.replaceAll(/\s/g, '␣');
         }
         return isWording(quoted) ? "''" : quoted;
@@ -494,9 +507,9 @@ const editsOf = (patch: string): ReadonlyArray<Edit> => {
 
 /** An edit with one of these patterns in it, a guard taken out as much as one put in, unless it only words a text anew. */
 const editsLogic =
-  (check: CodeCheck) =>
+  (check: CodeCheck, file: string) =>
   ({ added, removed }: Edit): boolean =>
-    shape(check, added) !== shape(check, removed) &&
+    shape(isExact(check, file), added) !== shape(isExact(check, file), removed) &&
     [...added, ...removed].some((line) => check.patterns.some((pattern) => pattern.test(line)));
 
 /** The changed files a check answers for: `stateful` ones must be checked, `other` ones checked or explained. */
@@ -526,7 +539,7 @@ export const filesToCheck = (check: CodeCheck, files: ReadonlyArray<ChangedFile>
       continue;
     }
     const edits = editsOf(patch ?? '');
-    if ((patch === undefined && changes > 0) || edits.some(editsLogic(check))) {
+    if ((patch === undefined && changes > 0) || edits.some(editsLogic(check, filename))) {
       stateful.push(filename);
     } else if (edits.length > 0 || status === 'renamed') {
       other.push(filename);
@@ -536,8 +549,13 @@ export const filesToCheck = (check: CodeCheck, files: ReadonlyArray<ChangedFile>
 };
 
 /** Whether a file's code changed between two versions of it: comments and line breaks aside, and wording where the check allows. */
-export const codeChanged = (check: CodeCheck, before: string, after: string): boolean => {
-  const read = (text: string): string => shape(check, text.split('\n').map(codeOf));
+export const codeChanged = (
+  check: CodeCheck,
+  file: string,
+  before: string,
+  after: string,
+): boolean => {
+  const read = (text: string): string => shape(isExact(check, file), text.split('\n').map(codeOf));
   return read(before) !== read(after);
 };
 

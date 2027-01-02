@@ -86,9 +86,9 @@ for what the checker can miss.
 ## What to record
 
 In a PR, the body's `## Protocol check` section. `PR complete` wants one
-**Checked** line for each file under `packages/sync/src`, `packages/db/src`
-and `packages/google/src` whose order of events changed, and the reason for
-every other changed file there:
+**Checked** line for each file whose order of events changed in the code it
+covers ([ship-pr](../ship-pr/SKILL.md), step 5a), and the reason for every
+other changed file there:
 
 ```md
 ## Protocol check

@@ -137,28 +137,38 @@ before the first review round, so the rounds read code that has passed it.
 
 ## 5a. Protocol check
 
-Every PR that touches `packages/sync/src`, `packages/db/src` or
-`packages/google/src` has a `## Protocol check` section, and `PR complete`
-fails without it. Run the check with the
+Every PR that touches one of these has a `## Protocol check` section, and
+`PR complete` fails without it:
+
+- `packages/sync/src`, `packages/db/src`, `packages/google/src`
+- `packages/agent/src`: what an agent may read and change
+- `apps/desktop/electron`: the Mac's main process
+- in `packages/ai/src`: `parakeetStore.ts`, `phraseEnd.ts`, `phraseReader.ts`
+  and `served.ts`, which download a model and read what is said. A new or
+  renamed file of that kind is added to `PROTOCOL_CHECK` in
+  `scripts/prComplete.ts`.
+
+Run the check with the
 [verify-protocol skill](../verify-protocol/SKILL.md) before the first
 review round. The rules are the hook check's (step 5), with these
 differences:
 
-- **Owed**: any change to a step of an Effect, a lock, retry, timer,
-  transaction or database write. The script reads most of this off the
+- **Owed**: any change to a step of an Effect, a promise, lock, retry,
+  timer or listener, a transaction, or a write to the database or a file. The script reads most of this off the
   changed lines (`ORDER_LOGIC` in `scripts/prComplete.ts`).
 - **Every other changed file there** is checked or explained. A changed
   condition in the queue, a pull or a write's `WHERE` owes the check though
   the script cannot see it. A type, a mapping or a re-export is a reason.
 - "**Not covered:**" says what the model leaves out, written before the
   first round.
-- Changed wording counts as changed code here: the queue finds waiting
-  changes by their error text.
+- Changed wording counts as changed code in `sync`, `db` and `google`: the
+  queue finds waiting changes by their error text. Elsewhere it takes a
+  reason.
 - The label `skip-protocol-check` waives it where there is no order to
   model, such as a mechanical edit or a new read-only query. Only Nik sets
   it: ask him, with the reason.
-- Elsewhere outside React, for example in the Mac's main process or its
-  helper, the script asks for nothing. When two events in the opposite
+- Elsewhere outside React, for example in the Swift code, the script asks
+  for nothing. When two events in the opposite
   order, or work stopped halfway, could lose something there, run the
   check and add the section anyway.
 
@@ -250,8 +260,7 @@ him to decide, and the proof comes last.
   `</summary>`, or GitHub shows the list as raw text.
 - `## Hook check`: what was checked, its bounds and what it found, or why
   nothing had to be (step 5). The verify-hook skill has the form.
-- `## Protocol check`: the same for sync, the database and the requests to
-  Google (step 5a). The verify-protocol skill has the
+- `## Protocol check`: the same for the services outside React (step 5a). The verify-protocol skill has the
   [form](../verify-protocol/SKILL.md#what-to-record).
 - `## After review (Claude Opus 5.5, xhigh)` and
   `## After review (Codex, gpt-6-astra, xhigh)`: per round one line on

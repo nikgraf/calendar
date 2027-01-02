@@ -1077,6 +1077,11 @@ describe('the files the protocol check answers for', () => {
     '-    sql.withTransaction(',
     '+      UPDATE pending_ops SET state = 1 WHERE id = ${id}',
     '+  const due = Date.now() > at;',
+    "-  server.once('close', finish);",
+    '-    child.kill();',
+    '+  controller.abort();',
+    '+  return new Promise((resolve) => {',
+    '+    renameSync(draft, path);',
   ])('finds the order of events in "%s"', (line) => {
     expect(sorted(line)).toEqual({ other: [], stateful: [engine] });
   });
@@ -1103,11 +1108,24 @@ describe('the files the protocol check answers for', () => {
     });
   });
 
-  it('answers for the queue and the requests to Google, not for tests, fakes or other packages', () => {
+  it('lets changed wording pass with a reason outside sync', () => {
+    const [before, after] = ['It failed.', 'Try again.'].map(
+      (words) => `yield* Effect.fail(new Refused({ reason: '${words}' }));`,
+    );
+    const reworded = `-${String(before)}\n+${String(after)}`;
+    const gateway = 'packages/agent/src/gateway.ts';
+    expect(sorted(reworded)).toEqual({ other: [], stateful: [engine] });
+    expect(sorted(reworded, gateway)).toEqual({ other: [gateway], stateful: [] });
+  });
+
+  it('answers for the services outside React, not for tests, fakes or other packages', () => {
     const step = '+    yield* save(row);';
     for (const file of [
       'packages/db/src/pendingOpRepo.ts',
       'packages/google/src/oauth/tokenManager.ts',
+      'packages/agent/src/gateway.ts',
+      'packages/ai/src/parakeetStore.ts',
+      'apps/desktop/electron/auth/loopbackFlow.ts',
     ]) {
       expect(sorted(step, file)).toEqual({ other: [], stateful: [file] });
     }
@@ -1117,6 +1135,11 @@ describe('the files the protocol check answers for', () => {
       'packages/sync/src/live/support.ts',
       'packages/core/src/types.ts',
       'packages/app-state/src/askThread.ts',
+      'packages/agent/src/testing/harness.ts',
+      'packages/ai/src/searchDates.ts',
+      'apps/desktop/electron/microphoneFixture.ts',
+      'apps/desktop/renderer/App.tsx',
+      'apps/desktop/scripts/dev.ts',
     ]) {
       expect(sorted(step, file)).toEqual({ other: [], stateful: [] });
     }
@@ -1145,7 +1168,7 @@ ${gaps}
     expect(missingProtocol(section)).toEqual([]);
     expect(missingProtocol('')).toEqual([
       `The order of events changed: "## Protocol check" needs a **Checked** line naming ${engine} (.agents/skills/verify-protocol/SKILL.md).`,
-      `Sync code changed: "## Protocol check" needs a **Checked** line, or "**Not checked** \`file\`: <why>", naming ${rows}.`,
+      `Code outside React changed: "## Protocol check" needs a **Checked** line, or "**Not checked** \`file\`: <why>", naming ${rows}.`,
     ]);
   });
 
@@ -1179,6 +1202,8 @@ ${gaps}
 });
 
 describe('codeChanged', () => {
+  const hookFile = 'packages/app-state/src/askThread.ts';
+  const syncFile = 'packages/db/src/pendingOpRepo.ts';
   const code = "// Lands once.\nif (busy) {\n  setError('It failed.');\n}\n";
 
   it('passes over comments, wording and line breaks', () => {
@@ -1187,41 +1212,51 @@ describe('codeChanged', () => {
       code.replace('It failed.', 'Try again later.'),
       code.replace("setError('It failed.')", "setError(\n    'It failed.'\n  )"),
     ]) {
-      expect(codeChanged(HOOK_CHECK, code, same)).toBe(false);
+      expect(codeChanged(HOOK_CHECK, hookFile, code, same)).toBe(false);
     }
   });
 
   it('sees a changed duration, which is no wording', () => {
     const waits = "Effect.timeout('5 seconds');";
-    expect(codeChanged(HOOK_CHECK, waits, waits.replace('5', '50'))).toBe(true);
+    expect(codeChanged(HOOK_CHECK, hookFile, waits, waits.replace('5', '50'))).toBe(true);
   });
 
   it('passes over a comment beside code or in JSX, not a `//` inside a string', () => {
     const line = 'const request = useRef(0);';
-    expect(codeChanged(HOOK_CHECK, `${line} // owner`, `${line} // who asked`)).toBe(false);
-    expect(codeChanged(HOOK_CHECK, line, `${line} /* it's "owned" */`)).toBe(false);
-    expect(codeChanged(HOOK_CHECK, '<List />', '{/* Then. */}\n<List />')).toBe(false);
-    expect(codeChanged(HOOK_CHECK, "open('https://a.test');", "open('https://b.test');")).toBe(
-      true,
+    expect(codeChanged(HOOK_CHECK, hookFile, `${line} // owner`, `${line} // who asked`)).toBe(
+      false,
     );
-    expect(codeChanged(HOOK_CHECK, "join('//a');", "join('//b');")).toBe(true);
+    expect(codeChanged(HOOK_CHECK, hookFile, line, `${line} /* it's "owned" */`)).toBe(false);
+    expect(codeChanged(HOOK_CHECK, hookFile, '<List />', '{/* Then. */}\n<List />')).toBe(false);
+    expect(
+      codeChanged(HOOK_CHECK, hookFile, "open('https://a.test');", "open('https://b.test');"),
+    ).toBe(true);
+    expect(codeChanged(HOOK_CHECK, hookFile, "join('//a');", "join('//b');")).toBe(true);
   });
 
   it('counts wording for the protocol check, as the queue finds changes by their error text', () => {
     const query = "AND last_error LIKE 'waiting for %'";
     const narrower = query.replace('for', 'for task');
-    expect(codeChanged(PROTOCOL_CHECK, query, narrower)).toBe(true);
-    expect(codeChanged(PROTOCOL_CHECK, query, query.replace('waiting for', 'waitingfor'))).toBe(
-      true,
-    );
-    expect(codeChanged(PROTOCOL_CHECK, 'save(row);', 'save(\n  row\n);')).toBe(false);
-    expect(codeChanged(PROTOCOL_CHECK, code, code.replace('// Lands once.', '// Once.'))).toBe(
-      false,
-    );
+    expect(codeChanged(PROTOCOL_CHECK, syncFile, query, narrower)).toBe(true);
+    expect(
+      codeChanged(PROTOCOL_CHECK, syncFile, query, query.replace('waiting for', 'waitingfor')),
+    ).toBe(true);
+    expect(codeChanged(PROTOCOL_CHECK, syncFile, 'save(row);', 'save(\n  row\n);')).toBe(false);
+    expect(
+      codeChanged(PROTOCOL_CHECK, syncFile, code, code.replace('// Lands once.', '// Once.')),
+    ).toBe(false);
+  });
+
+  it('passes over wording outside sync, as the hook check does', () => {
+    const gateway = 'packages/agent/src/gateway.ts';
+    expect(
+      codeChanged(PROTOCOL_CHECK, gateway, code, code.replace('It failed.', 'Try again.')),
+    ).toBe(false);
+    expect(codeChanged(PROTOCOL_CHECK, gateway, code, code.replace('busy', '!busy'))).toBe(true);
   });
 
   it('sees a changed condition and a line that moved', () => {
-    expect(codeChanged(HOOK_CHECK, code, code.replace('busy', '!busy'))).toBe(true);
-    expect(codeChanged(HOOK_CHECK, 'a();\nb();', 'b();\na();')).toBe(true);
+    expect(codeChanged(HOOK_CHECK, hookFile, code, code.replace('busy', '!busy'))).toBe(true);
+    expect(codeChanged(HOOK_CHECK, hookFile, 'a();\nb();', 'b();\na();')).toBe(true);
   });
 });
