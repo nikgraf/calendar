@@ -157,6 +157,7 @@ describe('prune-worktrees.sh', { timeout: 60_000 }, () => {
   it.each([
     'output/bench/finetune/adapters',
     'google-live.local.json',
+    'google-live.production.local.json',
     'apps/desktop/google-oauth.json',
     'apps/desktop/google-oauth.local.json',
     '.env',

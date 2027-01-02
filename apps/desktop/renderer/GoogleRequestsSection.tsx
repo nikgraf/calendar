@@ -4,8 +4,8 @@ import { Button } from './ui/Button.tsx';
 
 /**
  * Settings › Advanced › Google Requests: how many requests from this Mac
- * Google answered on each of its last days, by API. Every install shares
- * one Google Cloud project's request limits, and this is what one install
+ * Google answered on each of its last days, by API. Installs in the same
+ * Google Cloud project share request limits, and this is what one install
  * takes of them. Read when the window opens and on Refresh: the pane stays
  * mounted, and a count changes with every answer.
  */

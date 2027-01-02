@@ -25,7 +25,7 @@ The first three items wait on others, so they start first.
       for the scopes as they are now; submit the scope review with the
       recording's link. Remove the Mac beta download section's warning
       and account limit once Google verifies the scopes.
-- [ ] Google's request limits for one shared project — every install
+- [ ] Google's request limits for one shared project — every release build
       signs in through the same Google Cloud project. Quiet calendars,
       lists and contacts are asked less often, and each app counts the
       requests Google answered (`docs/architecture.md` → Sync engine).

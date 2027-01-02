@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { GOOGLE_SCOPES } from '@calendar/google/oauth/scopes';
 import {
   checkedRunTag,
   isLiveTitle,
+  mintAccessToken,
   parseScratchName,
   scratchName,
   sweep,
@@ -117,6 +119,33 @@ const account: FakeAccount = {
     },
   ],
 };
+
+describe('live Google grant', () => {
+  const oauth = { clientId: 'client', refreshToken: 'refresh' };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('accepts the full grant in Google’s order with canonical email and profile URLs', async () => {
+    const scope = GOOGLE_SCOPES.map((name) =>
+      name === 'email' || name === 'profile'
+        ? `https://www.googleapis.com/auth/userinfo.${name}`
+        : name,
+    )
+      .reverse()
+      .join(' ');
+    vi.stubGlobal('fetch', async () => json({ access_token: 'access', scope }));
+    await expect(mintAccessToken(oauth)).resolves.toBe('access');
+  });
+
+  it.each([undefined, GOOGLE_SCOPES.slice(0, -1).join(' '), [...GOOGLE_SCOPES, 'extra'].join(' ')])(
+    'refuses a missing, partial or broader grant before returning an access token (%#)',
+    async (scope) => {
+      vi.stubGlobal('fetch', async () => json({ access_token: 'access', scope }));
+      await expect(mintAccessToken(oauth)).rejects.toThrow(/full app scopes/);
+    },
+  );
+});
 
 describe('live scratch sweep', () => {
   afterEach(() => {

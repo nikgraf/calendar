@@ -1,7 +1,7 @@
 /**
  * How often Google is asked whether a calendar, the task lists or the
- * contacts changed. Every install signs in through one Google Cloud
- * project and shares its request limits, so a scope that stays quiet is
+ * contacts changed. Installs using the same Google Cloud project
+ * share its request limits, so a scope that stays quiet is
  * asked less and less: a pull waits a quarter of the time since the scope
  * last changed, between its pace's `min` and `max`. One that just changed
  * (a pull brought something, or a change of ours was sent) is asked at

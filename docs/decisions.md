@@ -7,6 +7,13 @@ These choices still shape Maytide. For how they work, see the
 
 ## Product and distribution
 
+- **Separate Google projects for development and releases** (2027-01-02, #640).
+  Use `maytide-dev` for dev sign-in and nightly tests. Publish its OAuth
+  audience without submitting verification so a grant lasts beyond a week.
+  This removes the test-user allowlist. Keep `maytide` for signed builds
+  and explicit release checks. Reusing the release grant in nightly tests
+  would hide development configuration errors. Retire the old iOS dev
+  client after active checkouts and builds have moved and sync works.
 - **VAT included in both price estimates** (2026-12-31, #626).
   Show about €40 for Mac and €20 for iPhone, including VAT, alongside
   each download so visitors can see the expected total. Both imprints
@@ -382,8 +389,8 @@ These choices still shape Maytide. For how they work, see the
   calendar and agent grants; mirrors stay and say it is missing. It waits while
   an item is on its way in or out. Agents cannot rename or delete. Open:
   EventKit does not say whose a shared calendar is.
-- **Quiet Google data is asked less often** (2026-12-27, #571). Every install
-  shares one Google Cloud project's request limits, so a pass asks Google only
+- **Quiet Google data is asked less often** (2026-12-27, #571). Installs in
+  one Google Cloud project share request limits, so a pass asks Google only
   for what is due: a calendar, the task lists or the contacts wait a quarter of
   the time since they last changed, up to 15 minutes, 30 minutes and 6 hours.
   Our own writes, a return to the app, Sync now and a mirror's sources are

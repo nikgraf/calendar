@@ -250,9 +250,17 @@ its resize handle before claiming drag coverage.
 dedicated disposable account, never a personal or primary calendar. Confirm the
 actual email even if the token and configured address agree.
 
-1. Open Calendar and Tasks once on the test account. Use the desktop OAuth client from [setup](../README.md#set-up-google-sign-in). Testing grants expire after seven days. Use a production consent screen for recurring runs.
-2. Run `node scripts/google-live-token.mjs --write` to grant exactly the app's own scopes, so the suite fails where the app would. Check the printed account. Keep `google-live.local.json` out of Git.
-3. CI needs `GOOGLE_LIVE_EMAIL`, `GOOGLE_LIVE_REFRESH_TOKEN`, `GOOGLE_DESKTOP_CLIENT_ID` and `GOOGLE_DESKTOP_CLIENT_SECRET`. Locally, [credential lookup](../packages/sync/src/testing/liveCredentials.ts) checks each environment variable, then configured 1Password fields on `Maytide Google live`, then the ignored files.
+Follow [Google credential setup](google-credentials.md) first. Use the
+`maytide-dev` desktop grant for local work, PRs and nightlies. Both apps
+start with the account already connected, including the iOS simulator.
+The engine exercises both People API scopes. The desktop and iOS UI
+suites run with Tasks enabled and Contacts off.
+
+[Credential lookup](../packages/sync/src/testing/liveCredentials.ts) checks
+each environment variable, then the configured 1Password item. Development
+can also read the two ignored local files. Production requires explicit
+selection and never reads those files. Each suite checks the grant against
+[the full scope list](../packages/google/src/oauth/scopes.ts) before the sweep.
 
 Run only the level you need:
 
@@ -273,7 +281,7 @@ than six hours. Keep the run-tag checks, use only that run's calendars and lists
 and suppress guest email in live layers. For setup failures, find `live setup failed:`
 before the test runner's final error.
 
-The live workflow runs nightly when main changed, manually, and on PRs with
+The live workflow runs nightly when main changed since the previous nightly, manually, and on PRs with
 `google-live`. Remove the label before the next push unless another run is needed.
 Runs wait in line, one at a time. A waiting PR run skips itself if the PR was
 closed, or if the PR is still labelled and has a newer push.

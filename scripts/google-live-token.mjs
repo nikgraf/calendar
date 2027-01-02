@@ -6,14 +6,11 @@
  * desktop OAuth client, asking for exactly the app's scopes: a call the
  * app may not make has to fail in the suite too.
  *
- *   node scripts/google-live-token.mjs [--write]
+ *   node scripts/google-live-token.mjs --write [--production]
  *
- * Client id/secret: GOOGLE_DESKTOP_CLIENT_ID / GOOGLE_DESKTOP_CLIENT_SECRET,
- * else apps/desktop/google-oauth.local.json. Prints the email and the
- * refresh token with the `gh secret set` lines and the `op item edit` line
- * for the 1Password item (which local runs read before the files, see
- * packages/sync/src/testing/liveCredentials.ts); `--write` also stores
- * them in google-live.local.json (gitignored).
+ * Use the desktop client from the environment, or the local developer
+ * config for development. Keep the two grants in distinct ignored files.
+ * See docs/google-sync-and-testing.md for 1Password and GitHub setup.
  *
  * The OAuth consent screen must be "In production": in "Testing" status
  * Google expires refresh tokens after seven days and the nightly would go
@@ -28,21 +25,32 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { CALENDAR_SCOPE, GOOGLE_SCOPES } from '../packages/google/src/oauth/scopes.ts';
+import { requireLiveScopes } from '../packages/google/src/oauth/liveScopes.ts';
+import { GOOGLE_SCOPES } from '../packages/google/src/oauth/scopes.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const FLOW_TIMEOUT_MS = 5 * 60 * 1000;
-const write = process.argv.includes('--write');
-
-const readJson = (path) => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {});
-const oauth = readJson(join(ROOT, 'apps/desktop/google-oauth.local.json'));
-const clientId = process.env.GOOGLE_DESKTOP_CLIENT_ID || oauth.clientId;
-const clientSecret = process.env.GOOGLE_DESKTOP_CLIENT_SECRET || oauth.clientSecret;
-if (!clientId) {
+const args = process.argv.slice(2);
+if (!args.includes('--write') || args.some((arg) => !['--write', '--production'].includes(arg))) {
+  console.error('Usage: node scripts/google-live-token.mjs --write [--production]');
+  process.exit(2);
+}
+const production = args.includes('--production');
+const path = join(
+  ROOT,
+  production ? 'google-live.production.local.json' : 'google-live.local.json',
+);
+const local = join(ROOT, 'apps/desktop/google-oauth.local.json');
+const { GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET } = process.env;
+const { clientId, clientSecret } =
+  !production && !GOOGLE_DESKTOP_CLIENT_ID && !GOOGLE_DESKTOP_CLIENT_SECRET && existsSync(local)
+    ? JSON.parse(readFileSync(local, 'utf8'))
+    : { clientId: GOOGLE_DESKTOP_CLIENT_ID, clientSecret: GOOGLE_DESKTOP_CLIENT_SECRET };
+if (!clientId || !clientSecret || clientId.startsWith('426564754331-') !== production) {
   console.error(
-    'no OAuth client: set GOOGLE_DESKTOP_CLIENT_ID (and _SECRET) or create apps/desktop/google-oauth.local.json',
+    'Check the desktop client ID and secret for the selected project. See docs/google-sync-and-testing.md.',
   );
   process.exit(2);
 }
@@ -132,39 +140,23 @@ const response = await fetch(TOKEN_ENDPOINT, {
 });
 const tokens = await response.json();
 if (!response.ok || !tokens.refresh_token) {
-  console.error('code exchange failed:', JSON.stringify(tokens));
+  console.error('Code exchange failed or no refresh token was returned.');
   process.exit(1);
 }
-const granted = String(tokens.scope ?? '').split(' ');
-if (!granted.includes(CALENDAR_SCOPE)) {
-  console.error(`the Calendar scope was not granted (got: ${granted.join(' ')})`);
+requireLiveScopes(tokens.scope);
+const email = decodeIdToken(tokens.id_token).email;
+if (
+  !email ||
+  (process.env.GOOGLE_LIVE_EMAIL &&
+    email.toLowerCase() !== process.env.GOOGLE_LIVE_EMAIL.toLowerCase())
+) {
+  console.error('Missing or unexpected test account email. No credentials were written.');
   process.exit(1);
 }
-const email = decodeIdToken(tokens.id_token).email ?? '';
 
-if (write) {
-  const path = join(ROOT, 'google-live.local.json');
-  writeFileSync(
-    path,
-    `${JSON.stringify({ email, refreshToken: tokens.refresh_token }, null, 2)}\n`,
-    {
-      mode: 0o600,
-    },
-  );
-  console.error(`wrote ${path}`);
-}
-
-console.log(`
-Live test account: ${email}
-Scopes: ${granted.join(' ')}
-
-Set the repository secrets (GOOGLE_DESKTOP_CLIENT_ID/SECRET already exist):
-
-  gh secret set GOOGLE_LIVE_EMAIL --body '${email}'
-  gh secret set GOOGLE_LIVE_REFRESH_TOKEN --body '${tokens.refresh_token}'
-
-Update the 1Password item, which local runs read before google-live.local.json
-(signed in as a member who can write its vault):
-
-  op item edit '${process.env['GOOGLE_LIVE_OP_ITEM'] || 'Maytide Google live'}' --vault '${process.env['GOOGLE_LIVE_OP_VAULT'] || '<vault>'}' 'GOOGLE_LIVE_EMAIL[text]=${email}' 'GOOGLE_LIVE_REFRESH_TOKEN[password]=${tokens.refresh_token}'
-`);
+writeFileSync(path, `${JSON.stringify({ email, refreshToken: tokens.refresh_token }, null, 2)}\n`, {
+  mode: 0o600,
+});
+console.log(
+  `Wrote ${path} for ${email}. Check this address before copying the grant to 1Password.`,
+);

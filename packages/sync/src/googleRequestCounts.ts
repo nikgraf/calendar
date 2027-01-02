@@ -5,8 +5,8 @@ import { Clock, Effect, Layer } from 'effect';
 
 /**
  * Keeps how many answers Google gave this device, per API and per day of
- * Google's, so the diagnostics can say what one install costs of the
- * request limits every install shares (docs/architecture.md → Sync
+ * Google's, so the diagnostics can show how much of the project's
+ * request quota one install uses (docs/architecture.md → Sync
  * engine). One row is written with every answer: a pass asks tens of
  * times, never thousands, and a count kept in memory would lose the day
  * of an app that was closed. A count that cannot be written is logged and

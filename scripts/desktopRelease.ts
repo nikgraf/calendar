@@ -43,7 +43,7 @@ export const zipName = (variant: 'beta' | 'production', version: string): string
 
 /**
  * How many commits a Beta's version counts: main's, up to where HEAD
- * leaves it. A manual run builds a branch, and counting the branch's own
+ * leaves it. For a local branch build, counting the branch's own
  * commits too would number it above main's next Betas, so the build
  * would take none of them until main caught up. `git` runs a git command
  * and gives its output, or nothing when it fails (no origin/main: then

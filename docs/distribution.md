@@ -49,7 +49,7 @@ access run separately.
 
 - **Production:** only production may be marked **latest**. Rerun a failed job to recover an interrupted draft. Never roll the feed back. Keep platform names out of ZIP filenames so the 0.1.0 test builds are never offered an app with another bundle ID.
 - **Beta:** each desktop change on `main` updates one prerelease. Upload the ZIP before replacing the feed. Retain the two newest ZIPs for downloads in progress. Read the build commit from the notes, not the fixed `beta` tag.
-- **Manual build:** Actions → CI → Run workflow makes a signed `desktop-beta` artifact without publishing. For local builds, run `pnpm --filter @calendar/desktop package:app` or `pnpm --filter @calendar/desktop make` for a ZIP. Prefix either command with `MAYTIDE_VARIANT=beta` for Beta.
+- **Manual build:** Actions → CI → Run workflow on `main` makes a signed `desktop-beta` artifact without publishing. For local builds, run `pnpm --filter @calendar/desktop package:app` or `pnpm --filter @calendar/desktop make` for a ZIP. Prefix either command with `MAYTIDE_VARIANT=beta` for Beta.
 
 The [updater](../apps/desktop/electron/updater/) checks about a minute after
 launch, hourly and on wake. Downloads install on quit or via **Restart**. For a
@@ -64,13 +64,17 @@ before raising the minimum. See [updater behavior](platform-notes.md#electron).
 
 Set these repository Actions secrets before building:
 
-| Secret                                                     | Value                                                                                  |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `MACOS_CERTIFICATE_P12`                                    | Base64-encoded Developer ID Application certificate and private key exported as `.p12` |
-| `MACOS_CERTIFICATE_PASSWORD`                               | Password used for that export                                                          |
-| `APPLE_SIGNING_IDENTITY`                                   | Full signing identity from `security find-identity -v -p codesigning`                  |
-| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`              | Developer email, app-specific password and team ID                                     |
-| `GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET` | Desktop OAuth client for sign-in. CI writes `apps/desktop/google-oauth.json`.          |
+| Secret                                        | Value                                                                                  |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `MACOS_CERTIFICATE_P12`                       | Base64-encoded Developer ID Application certificate and private key exported as `.p12` |
+| `MACOS_CERTIFICATE_PASSWORD`                  | Password used for that export                                                          |
+| `APPLE_SIGNING_IDENTITY`                      | Full signing identity from `security find-identity -v -p codesigning`                  |
+| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | Developer email, app-specific password and team ID                                     |
+
+Signed Beta and release builds also need `MAYTIDE_GOOGLE_DESKTOP_CLIENT_ID`
+and `MAYTIDE_GOOGLE_DESKTOP_CLIENT_SECRET` in the **production** GitHub
+environment. CI writes them to `apps/desktop/google-oauth.json`. Run manual
+signed builds from `main`. See [Google credential setup](google-credentials.md).
 
 Verify the app extracted from the final ZIP, not an earlier build. CI checks
 signatures, notarization, stapling, bundle metadata, the embedded OAuth
@@ -184,9 +188,15 @@ installed it before rebuilding. See [native startup problems](platform-notes.md#
 
 ## Google's verification
 
-Every install signs in through one Google Cloud project, `maytide`. Its state
-is in the console under **Google Auth Platform**; what Google asks for is in
-its [verification requirements](https://support.google.com/cloud/answer/13464321).
+The Mac and iPhone releases use the Google Cloud project `maytide`. Maytide
+Dev on iOS and the [nightly live tests](google-sync-and-testing.md#live-google-suite)
+use `maytide-dev`. Its OAuth audience is External and In production as of
+2027-01-02. It has not been submitted for verification. This avoids
+[Testing's seven-day expiry](https://developers.google.com/identity/protocols/oauth2#expiration)
+for new grants and removes the test-user allowlist. Keep the dev client
+out of releases. Before a release, [check both sign-in flows](google-credentials.md#before-a-release).
+See **Google Auth Platform** in the production project for the status of
+[Google's verification requirements](https://support.google.com/cloud/answer/13464321).
 
 As read off on 2026-12-28: in production, External, not verified. On
 2026-12-29 the branding read as verified and published, and the scope review,
@@ -229,11 +239,18 @@ following fields for one or more requested scopes: demo video").
   the iPhone's sheet shows only the host. Both apps send `prompt=consent`;
   try one sign-in with the recording's account first to see that the whole
   screen comes up for an account that signed in before.
-- **Clients:** the same steps suggest deleting clients that are not ready for
-  production from the project under review, and a project of its own for
-  testing. The project's three clients are the Mac's, the iPhone's and the
-  iPhone's development build's. Open, Nik's call before submitting: move the
-  development client to its own project, or leave it as the same app.
+- **Clients.** Rebuild the iOS development app when its client ID changes.
+  The native callback scheme comes from that ID. Existing refresh tokens
+  belong to the previous client. After installing the rebuilt Maytide Dev,
+  use **Settings → Add Google Account** for each existing test address,
+  even if the app hasn't asked you to sign in again. Choosing the same
+  address updates the account in place. Use a dedicated test account.
+  Metro serves the client ID from the checkout, while the installed app
+  registers the callback scheme. Keep them on the same version. Switching
+  back across the change requires the matching build and another sign-in.
+  Retire the old client in `maytide` only after active dev checkouts and
+  builds have migrated and sync works. Check the client list against the
+  recording before submitting.
 - **The minimum scope** is what the review checks. If it asks for less than
   `calendar`, the answer is `calendar.events`, `calendar.calendars` and
   `calendar.calendarlist` together, which #565 passed over for one permission.

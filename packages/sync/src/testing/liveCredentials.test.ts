@@ -57,6 +57,49 @@ const fixture = (opItem: Record<string, string> | 'missing', vaults = ['Only vau
 };
 
 describe('readLiveCredentials', () => {
+  it('does not suggest local files when the production item is missing', () => {
+    const { cli, root } = fixture('missing');
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      const creds = readLiveCredentials(
+        { GOOGLE_LIVE_OP_CLI: cli, GOOGLE_LIVE_TARGET: 'production' },
+        root,
+      );
+      expect(creds.refreshToken).toBeUndefined();
+      expect(stderr.mock.calls[0]?.[0]).not.toContain('local files');
+    } finally {
+      stderr.mockRestore();
+    }
+  });
+
+  it('uses the production item only by explicit selection and never fills it from dev files', () => {
+    const { calls, cli, root } = fixture({ GOOGLE_DESKTOP_CLIENT_ID: '426564754331-example' });
+    const env = { GOOGLE_LIVE_OP_CLI: cli, GOOGLE_LIVE_TARGET: 'production' };
+    expect(readLiveCredentials(env, root)).toEqual({
+      clientId: '426564754331-example',
+      clientSecret: undefined,
+      email: undefined,
+      refreshToken: undefined,
+    });
+    expect(calls()[1]).toContain('Maytide Google live — Production');
+  });
+
+  it('rejects a production desktop client on a default local run and vice versa', () => {
+    const { root } = fixture(VALUES);
+    expect(() =>
+      readLiveCredentials({ GOOGLE_DESKTOP_CLIENT_ID: '426564754331-prod' }, root),
+    ).toThrow(/GOOGLE_LIVE_TARGET/);
+    expect(() =>
+      readLiveCredentials(
+        { GOOGLE_DESKTOP_CLIENT_ID: '689118880398-dev', GOOGLE_LIVE_TARGET: 'production' },
+        root,
+      ),
+    ).toThrow(/GOOGLE_LIVE_TARGET/);
+    expect(() => readLiveCredentials({ GOOGLE_LIVE_TARGET: 'oops' }, root)).toThrow(
+      /GOOGLE_LIVE_TARGET/,
+    );
+  });
+
   it('takes 1Password over the local files', () => {
     const { calls, cli, root } = fixture(VALUES);
     expect(readLiveCredentials({ GOOGLE_LIVE_OP_CLI: cli }, root)).toEqual({
@@ -67,7 +110,7 @@ describe('readLiveCredentials', () => {
     });
     expect(calls()).toEqual([
       'vault list --format json',
-      'item get Maytide Google live --vault Only vault --format json --reveal',
+      'item get Maytide Google live — Development --vault Only vault --format json --reveal',
     ]);
   });
 
@@ -83,7 +126,7 @@ describe('readLiveCredentials', () => {
       ).toMatchObject({ email: 'env@example.com', refreshToken: 'op-refresh' });
       expect(stderr.mock.calls.map(([text]) => String(text))).toEqual([
         'live Google: GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET, ' +
-          'GOOGLE_LIVE_REFRESH_TOKEN from 1Password item "Maytide Google live" (vault "Only vault")\n',
+          'GOOGLE_LIVE_REFRESH_TOKEN from 1Password item "Maytide Google live — Development" (vault "Only vault")\n',
       ]);
     } finally {
       stderr.mockRestore();
@@ -151,7 +194,7 @@ describe('readLiveCredentials', () => {
       ),
     ).toMatchObject({ email: 'op@example.com' });
     expect(named.calls()).toEqual([
-      'item get Maytide Google live --vault Two --format json --reveal',
+      'item get Maytide Google live — Development --vault Two --format json --reveal',
     ]);
   });
 });

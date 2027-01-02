@@ -3,12 +3,13 @@
  * calendars and task lists, the "other device" edits a test makes behind the
  * app's back, and the sweep that removes what a crashed run left behind.
  *
- * Effect-free and free of workspace imports on purpose: Node 24 runs this
- * file as-is (type stripping), so the iOS sidecar
+ * Only import modules Node 24 can run by stripping types. The iOS sidecar
  * (`scripts/google-live-scratch.ts`) shares it with the Effect wrapper
  * `OtherDevice` (`otherDevice.ts`), which sends the same calls over the
  * app's own HttpClient so they reach the fake Google under `pnpm test`.
  */
+
+import { requireLiveScopes } from '@calendar/google/oauth/liveScopes';
 
 const CALENDAR_BASE = 'https://www.googleapis.com/calendar/v3';
 const TASKS_BASE = 'https://tasks.googleapis.com/tasks/v1';
@@ -183,17 +184,17 @@ export const mintAccessToken = async (oauth: LiveOAuth): Promise<string> => {
     throw new LiveScratchError(response.status, text, TOKEN_ENDPOINT);
   }
   const parsed: unknown = JSON.parse(text);
-  const access_token =
-    typeof parsed === 'object' &&
-    parsed !== null &&
-    'access_token' in parsed &&
-    typeof parsed.access_token === 'string'
-      ? parsed.access_token
-      : undefined;
-  if (!access_token) {
-    throw new LiveScratchError(response.status, text, TOKEN_ENDPOINT);
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    !('access_token' in parsed) ||
+    typeof parsed.access_token !== 'string' ||
+    !parsed.access_token
+  ) {
+    throw new LiveScratchError(response.status, 'Missing access token', TOKEN_ENDPOINT);
   }
-  return access_token;
+  requireLiveScopes('scope' in parsed ? parsed.scope : undefined);
+  return parsed.access_token;
 };
 
 const isRateLimited = (error: unknown): boolean =>
@@ -219,7 +220,7 @@ const request = async <A>(
   if (!response.ok) {
     throw new LiveScratchError(response.status, text, url);
   }
-  // eslint-disable-next-line typescript/no-unsafe-type-assertion -- a test-only client of Google's REST JSON, free of Effect and workspace imports by design (so no Schema): each caller names the shape Google documents for its endpoint.
+  // eslint-disable-next-line typescript/no-unsafe-type-assertion -- a test-only client of Google's REST JSON, kept free of Effect so Node can run it directly. Each caller names the documented response shape.
   return (text ? JSON.parse(text) : undefined) as A;
 };
 
@@ -388,8 +389,7 @@ export const sweep = async (
       (signedInAs === undefined
         ? 'Google names no address for the live refresh token'
         : 'the live refresh token does not sign in as GOOGLE_LIVE_EMAIL') +
-        ': nothing was deleted. Mint both again, signed in as the live test account ' +
-        '(`node scripts/google-live-token.mjs --write`).',
+        ': nothing was deleted. Renew the grant for the test account following docs/google-credentials.md.',
     );
   }
   const cutoff = (options.now ?? Date.now()) - options.maxAgeMs;

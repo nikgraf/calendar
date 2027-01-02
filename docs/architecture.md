@@ -154,8 +154,8 @@ invitation answers run their pass and wait for it.
 A pass must stop writing if its account was removed while a request was pending.
 
 A pass sends every queued change and reads Apple's stores, but asks Google
-only for what is due ([pacing.ts](../packages/sync/src/pacing.ts)). Every
-install shares one Google Cloud project and its request limits, so a quiet
+only for what is due ([pacing.ts](../packages/sync/src/pacing.ts)). Installs
+using the same Google Cloud project share its request limits, so a quiet
 scope is asked less often:
 
 | Scope                                         | Soonest    | Latest     |

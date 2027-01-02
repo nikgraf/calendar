@@ -5,7 +5,7 @@ import {
   makeScratchRuntime,
   scratchName,
 } from '@calendar/sync/testing/liveGoogle';
-import { LiveScratchError } from '@calendar/sync/testing/liveScratchRest';
+import { LiveScratchError, mintAccessToken } from '@calendar/sync/testing/liveScratchRest';
 import { OtherDevice, type OtherDeviceShape } from '@calendar/sync/testing/otherDevice';
 import { Effect, type ManagedRuntime } from 'effect';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
@@ -130,6 +130,8 @@ describe.skipIf(!LIVE)('Google live (real account)', { retry: 0, timeout: 120_00
 
   beforeAll(async () => {
     config = liveGoogleConfigFromEnv();
+    // Verify the actual grant before the sweep. The in-app seed assumes all scopes.
+    await mintAccessToken(config);
     runtime = makeScratchRuntime(config);
     calendarName = scratchName(config, 'desktop');
     listName = scratchName(config, 'desktop-tasks');
