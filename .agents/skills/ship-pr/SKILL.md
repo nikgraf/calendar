@@ -161,10 +161,12 @@ differences:
   the script cannot see it. A type, a mapping or a re-export is a reason.
 - "**Not covered:**" says what the model leaves out, written before the
   first round.
-- Changed wording counts as changed code in `sync`, `db` and `google`: the
-  queue finds waiting changes by their error text. So it does in the Mac's
+- Changed wording owes the check in `sync`, `db` and `google`, where the
+  queue finds waiting changes by their error text, and in the Mac's
   `commandLink.ts` (a shell script) and `loopbackFlow.ts` (what the sign-in
   asks for). Elsewhere it takes a reason.
+- Once a file is checked, any later change but a comment needs a new check,
+  wording too: a text can be a query, a script or a policy.
 - The label `skip-protocol-check` waives it where there is no order to
   model, such as a mechanical edit or a new read-only query. Only Nik sets
   it: ask him, with the reason.

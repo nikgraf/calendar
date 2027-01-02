@@ -332,7 +332,11 @@ export interface CodeCheck {
   readonly code: string;
   /** Where that code lives. */
   readonly directories: RegExp;
-  /** Where changed wording counts as changed code; nowhere when left out. */
+  /**
+   * Where changed wording alone owes the check; nowhere when left out. Once
+   * a check with such files has run, changed wording in any file ages it: a
+   * text can be a query, a script or a policy.
+   */
   readonly exactWording?: RegExp;
   readonly heading: RegExp;
   /** How a sentence names the changed lines that no reason exempts. */
@@ -350,7 +354,7 @@ export interface CodeCheck {
 
 const NOT_APP_CODE = /\.(?:test|e2e|live)\.tsx?$|\/(?:e2e|live|testing)\/|Fixture\.ts$|\.d\.ts$/;
 
-/** Whether changed wording counts as changed code in this file. */
+/** Whether changed wording alone owes the check in this file. */
 const isExact = (check: CodeCheck, file: string): boolean =>
   check.exactWording?.test(file) ?? false;
 
@@ -553,13 +557,9 @@ export const filesToCheck = (check: CodeCheck, files: ReadonlyArray<ChangedFile>
 };
 
 /** Whether a file's code changed between two versions of it: comments and line breaks aside, and wording where the check allows. */
-export const codeChanged = (
-  check: CodeCheck,
-  file: string,
-  before: string,
-  after: string,
-): boolean => {
-  const read = (text: string): string => shape(isExact(check, file), text.split('\n').map(codeOf));
+export const codeChanged = (check: CodeCheck, before: string, after: string): boolean => {
+  const read = (text: string): string =>
+    shape(check.exactWording !== undefined, text.split('\n').map(codeOf));
   return read(before) !== read(after);
 };
 
