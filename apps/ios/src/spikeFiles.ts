@@ -24,8 +24,9 @@ const remove = (entry: CacheEntry): void => {
 };
 
 /**
- * Deletes what the removed Model Spike and Speech Spike pages left in the
- * caches, which nothing in the app reads or frees any more: a model file
+ * Deletes what the Model Spike and Speech Spike pages left in the caches of
+ * a production app, which had them until #639: nothing in it reads or
+ * frees those files any more. They are a model file
  * of 834 MB or more, the recordings, the reports, and the speech model
  * only Speech Spike could fetch (Parakeet v3, in FluidAudio's folder for
  * it beside dictation's own models).

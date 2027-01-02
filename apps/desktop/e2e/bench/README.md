@@ -275,8 +275,9 @@ rules that keep them so:
 - Nothing prints a blind case by the back door. The tag line counts the
   open cases only (a tag with one blind case would give its outcome
   away), a selection (`MODEL_BENCH_CASES`) leaves the blind cases out
-  for the same reason, and a rescore counts the ones it left alone
-  instead of naming them.
+  for the same reason, a rescore counts the ones it left alone instead
+  of naming them, and the iPhone's measurement page, which shows every
+  phrase with its answer, is given the open cases only.
 - A review round neither opens nor quotes a blind case (a file under
   `blind/`, or a case with the flag), even when a commit under review
   adds it: the author reads its findings and writes the next briefs.

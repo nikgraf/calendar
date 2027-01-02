@@ -1,6 +1,11 @@
 import { buildTunedCapturePrompt, tunedAnswerShape } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
-import { MAX_ANSWER_TOKENS, type OpenModelContext, openLanguageModel } from './openModel.ts';
+import {
+  MAX_ANSWER_TOKENS,
+  type OpenModelCall,
+  type OpenModelContext,
+  openLanguageModel,
+} from './openModel.ts';
 
 const SCHEMA = {
   additionalProperties: false,
@@ -15,6 +20,9 @@ const noop = (): void => undefined;
 
 const contextWith = (completion: Completion): OpenModelContext => ({
   completion,
+  gpu: false,
+  model: { desc: 'test', nParams: 0, size: 0 },
+  reasonNoGPU: '',
   release: async () => undefined,
   stopCompletion: async () => undefined,
 });
@@ -112,17 +120,44 @@ describe('openLanguageModel', () => {
     expect(await ask()).toEqual({ title: 'Lunch' });
   });
 
-  it('says why when a call gives no answer', async () => {
-    const answers = [{ text: '{"title":"Din' }, { content: '  ' }];
-    const model = openLanguageModel(contextWith(async () => answers.shift() ?? {}));
+  it('gives each call’s numbers, and the reason when a call gives no answer', async () => {
+    const calls: Array<OpenModelCall> = [];
+    const answers = [
+      {
+        text: '{"title":"Dinner"}',
+        // 430 prompt tokens, 30 of them read: the other 400 were kept from the call before.
+        timings: { predicted_ms: 500, predicted_n: 20, prompt_ms: 100, prompt_n: 30 },
+        tokens_evaluated: 430,
+      },
+      { text: '{"title":"Din' },
+      { content: '  ' },
+    ];
+    const model = openLanguageModel(
+      contextWith(async () => answers.shift() ?? {}),
+      (call) => calls.push(call),
+    );
     const ask = () => model.generateJson({ jsonSchema: SCHEMA, prompt: 'Phrase: Dinner' });
-    // Cut off at the cap, the answer is no JSON.
+    expect(await ask()).toEqual({ title: 'Dinner' });
+    // Cut off at the cap, the answer is no JSON: the caller gets the error, the count gets why.
     await expect(ask()).rejects.toThrow('The answer is not JSON (13 characters): {"title":"Din');
     await expect(ask()).rejects.toThrow('The model returned an empty response.');
+    expect(calls[0]).toEqual({
+      answerMs: 500,
+      answerTokens: 20,
+      promptMs: 100,
+      promptTokens: 430,
+      readTokens: 30,
+    });
+    expect(calls[1]?.error).toBe('The answer is not JSON (13 characters): {"title":"Din');
+    expect(calls[2]).toMatchObject({
+      answerTokens: 0,
+      error: 'The model returned an empty response.',
+    });
   });
 
   it('starts no call once it is cancelled, the queued ones included', async () => {
     const started: Array<string> = [];
+    const calls: Array<OpenModelCall> = [];
     let cancelled = false;
     let release: () => void = noop;
     const first = new Promise<void>((resolve) => {
@@ -135,6 +170,7 @@ describe('openLanguageModel', () => {
         await first;
         return { text: '{"title":"x"}' };
       }),
+      (call) => calls.push(call),
       () => cancelled,
     );
     // As the pipeline asks: who is invited, and beside it the extraction.
@@ -151,6 +187,11 @@ describe('openLanguageModel', () => {
     );
     // The runtime was asked once: nothing new goes to the GPU after the cut.
     expect(started).toEqual(['people']);
+    expect(calls.map((call) => call.error)).toEqual([
+      undefined,
+      'The run was cut short.',
+      'The run was cut short.',
+    ]);
   });
 
   it('answers one call at a time, though the pipeline asks side by side', async () => {

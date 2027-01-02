@@ -1,11 +1,15 @@
 import { useBackendMutations } from '@calendar/app-state';
 import { useState } from 'react';
+import { loadParakeet } from '../../../modules/maytide-speech/index.ts';
+import { loadOpenModelRuntime } from '../../openModel.ts';
 import { ActionRow, Footer, NavRow, Section, SettingsPage } from '../GroupedList.tsx';
 
 /**
  * Advanced: the location cache, as on the Mac, then troubleshooting a
  * build — Diagnostics and PR Preview. The settings file has its own page
- * (SettingsFilePage).
+ * (SettingsFilePage). Model Spike and Speech Spike, for measuring a
+ * model on a device, are in the development app alone: a production bundle
+ * (TestFlight, the App Store) has neither page.
  */
 export function AdvancedPage() {
   const { clearLocationCache } = useBackendMutations();
@@ -57,6 +61,20 @@ export function AdvancedPage() {
           title="Diagnostics"
         />
         <NavRow href="/settings/pr-preview" testID="settings-row-pr-preview" title="PR Preview" />
+        {__DEV__ && loadOpenModelRuntime() ? (
+          <NavRow
+            href="/settings/model-spike"
+            testID="settings-row-model-spike"
+            title="Model Spike"
+          />
+        ) : null}
+        {__DEV__ && loadParakeet() ? (
+          <NavRow
+            href="/settings/speech-spike"
+            testID="settings-row-speech-spike"
+            title="Speech Spike"
+          />
+        ) : null}
       </Section>
     </SettingsPage>
   );

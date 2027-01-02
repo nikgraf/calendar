@@ -127,7 +127,7 @@ export const createAssistantModel = ({
     if (context === undefined || asking === undefined) {
       loading = undefined;
       context = loaded;
-      asking = openLanguageModel(loaded, () => away);
+      asking = openLanguageModel(loaded, undefined, () => away);
     }
     return { answer: asking, loaded: context };
   };

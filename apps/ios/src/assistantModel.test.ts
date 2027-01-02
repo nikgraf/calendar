@@ -18,6 +18,9 @@ const fakeRuntime = () => {
       log.push('answer');
       return { content: '{"kind":"event","title":"Lunch"}' };
     },
+    gpu: true,
+    model: { desc: 'fake', nParams: 1, size: 1 },
+    reasonNoGPU: '',
     release: async () => {
       log.push('release');
     },

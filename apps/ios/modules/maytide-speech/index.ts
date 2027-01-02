@@ -29,11 +29,10 @@ export interface ParakeetRead {
 }
 
 /**
- * The models the Speech Spike page can load: Parakeet's by FluidAudio's
- * names, and Cohere Transcribe 2.0 Nano on a binary that has it
- * (`parakeetRecogniser`).
+ * The models the Speech Spike page loads: dictation's two. The native side
+ * also knows `v3`, which Parakeet Ultra replaced.
  */
-export type ParakeetVersion = 'cohere' | 'ultra' | 'v3';
+export type ParakeetVersion = 'cohere' | 'ultra';
 
 /** One file, as the Speech Spike page's Parakeet heard it. */
 export interface ParakeetHeard extends ParakeetRead {

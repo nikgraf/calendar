@@ -389,12 +389,6 @@ The first three items wait on others, so they start first.
       payload: rewrite it on restore if the pull-converges gap ever shows
       up.
 
-- [ ] With the next change to the iOS native code, take out what only the
-      removed Model Spike and Speech Spike pages called: `parakeetSpike*`
-      in `maytide-speech`, the `spike*` functions and `spikeHolds` in
-      `packages/ai/swift/ParakeetBridge.swift`, and `keepAwake` in
-      `maytide-process-memory`. On its own it is not worth the new builds.
-
 ## Upstream issues to file (unranked)
 
 - [ ] File an Expo issue (worked around here; not filed yet): under SDK
