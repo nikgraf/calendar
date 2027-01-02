@@ -140,7 +140,7 @@ These choices still shape Maytide. For how they work, see the
   the hook check's rules, plus a line on what the model leaves out. Nik waives
   it with `skip-protocol-check`. Rejected: leaving it to the author. Open: the
   script sees that a check is reported, not that it was a good one.
-- **It covers agent access and the Mac's main process too** (2027-01-02, #NUM).
+- **It covers agent access and the Mac's main process too** (2027-01-02, #644).
   A lost step there loses a sign-in or settings, or lets an agent do more than
   it was allowed. The download and dictation files of `packages/ai` count as
   well. Left out: packages with next to no order of events, and Swift, which
