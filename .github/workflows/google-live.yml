@@ -3,7 +3,7 @@ name: Google live
 # The suites that talk to Google itself, signed in as the dedicated live
 # test account (docs/google-sync-and-testing.md, "Live Google suite"):
 # the Node engine suite, the desktop e2e spec and the iOS Maestro flows.
-# Nightly — but only when main moved since the last completed run — and
+# Nightly — but only when main moved since the last completed nightly — and
 # on demand: the Actions tab, or the `google-live` label on a PR. One run
 # at a time (one account); each run names its scratch calendars and lists
 # after itself and sweeps what older runs left behind.
@@ -11,6 +11,13 @@ on:
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      target:
+        description: Google project (production is for release checks on main)
+        type: choice
+        required: true
+        default: development
+        options: [development, production]
   pull_request:
     types: [labeled, synchronize, reopened]
 
@@ -47,20 +54,19 @@ jobs:
     timeout-minutes: 5
     outputs:
       run: ${{ steps.decide.outputs.run }}
+      target: ${{ steps.target.outputs.name }}
     steps:
-      - name: Require the live secrets
-        # Red rather than green-while-testing-nothing (the reminders job's rule).
+      - id: target
+        name: Select the live Google environment
         env:
-          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
-          GOOGLE_LIVE_EMAIL: ${{ secrets.GOOGLE_LIVE_EMAIL }}
-          GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_LIVE_REFRESH_TOKEN }}
+          TARGET: ${{ inputs.target }}
         run: |
-          missing=""
-          for name in GOOGLE_DESKTOP_CLIENT_ID GOOGLE_LIVE_EMAIL GOOGLE_LIVE_REFRESH_TOKEN; do
-            [ -n "${!name}" ] || missing="$missing $name"
-          done
-          if [ -n "$missing" ]; then
-            echo "::error::missing repository secrets:$missing — see docs/google-sync-and-testing.md (Live Google suite)"
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || [ "$TARGET" = development ]; then
+            echo 'name=development' >> "$GITHUB_OUTPUT"
+          elif [ "$TARGET" = production ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+            echo 'name=production' >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Run the production release check from main."
             exit 1
           fi
       - id: decide
@@ -95,11 +101,11 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # The sha the last finished nightly (or manual) run tested. A
+          # A manual production check must never cause a dev skip. A
           # skipped night still completes at the same sha, so the next one
           # compares against the right commit.
           last=$(gh run list --repo "$REPO" --workflow google-live.yml --branch main \
-            --status completed --json headSha,conclusion --limit 30 \
+            --event schedule --status completed --json headSha,conclusion --limit 30 \
             --jq '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].headSha // empty') || last=""
           echo "last tested: ${last:-none}; now: ${{ github.sha }}"
           if [ "$last" = "${{ github.sha }}" ]; then
@@ -112,17 +118,35 @@ jobs:
   live-node:
     name: Engine over the real API (Node)
     needs: decide
+    environment: &live-environment
+      name: ${{ needs.decide.outputs.target }}
+      deployment: false
     if: needs.decide.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
       GOOGLE_LIVE: 1
+      GOOGLE_LIVE_TARGET: ${{ needs.decide.outputs.target }}
       GOOGLE_LIVE_RUN_TAG: gh-${{ github.run_id }}-${{ github.run_attempt }}
-      GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
-      GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
-      GOOGLE_LIVE_EMAIL: ${{ secrets.GOOGLE_LIVE_EMAIL }}
-      GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_LIVE_REFRESH_TOKEN }}
+      GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.MAYTIDE_GOOGLE_DESKTOP_CLIENT_ID }}
+      GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.MAYTIDE_GOOGLE_DESKTOP_CLIENT_SECRET }}
+      GOOGLE_LIVE_EMAIL: ${{ secrets.MAYTIDE_GOOGLE_LIVE_EMAIL }}
+      GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.MAYTIDE_GOOGLE_LIVE_REFRESH_TOKEN }}
     steps:
+      - &check-credentials
+        id: credentials
+        name: Check the four environment secrets and Google project before any writes
+        run: |
+          for name in GOOGLE_DESKTOP_CLIENT_ID GOOGLE_DESKTOP_CLIENT_SECRET GOOGLE_LIVE_EMAIL GOOGLE_LIVE_REFRESH_TOKEN; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing MAYTIDE_$name in $GOOGLE_LIVE_TARGET. See docs/google-sync-and-testing.md."
+              exit 1
+            fi
+          done
+          case "$GOOGLE_LIVE_TARGET:$GOOGLE_DESKTOP_CLIENT_ID" in
+            development:689118880398-*.apps.googleusercontent.com|production:426564754331-*.apps.googleusercontent.com) ;;
+            *) echo "::error::Wrong OAuth project for $GOOGLE_LIVE_TARGET." ; exit 1 ;;
+          esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -136,6 +160,7 @@ jobs:
       - run: pnpm exec vp test run
 
   live-desktop:
+    environment: *live-environment
     name: Desktop e2e over the real API (Electron, CDP)
     needs: [decide, live-node]
     # After the Node suite (it fails fast on a dead token), but not gated
@@ -145,12 +170,14 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 25
     env:
+      GOOGLE_LIVE_TARGET: ${{ needs.decide.outputs.target }}
       GOOGLE_LIVE_RUN_TAG: gh-${{ github.run_id }}-${{ github.run_attempt }}
-      GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
-      GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
-      GOOGLE_LIVE_EMAIL: ${{ secrets.GOOGLE_LIVE_EMAIL }}
-      GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_LIVE_REFRESH_TOKEN }}
+      GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.MAYTIDE_GOOGLE_DESKTOP_CLIENT_ID }}
+      GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.MAYTIDE_GOOGLE_DESKTOP_CLIENT_SECRET }}
+      GOOGLE_LIVE_EMAIL: ${{ secrets.MAYTIDE_GOOGLE_LIVE_EMAIL }}
+      GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.MAYTIDE_GOOGLE_LIVE_REFRESH_TOKEN }}
     steps:
+      - *check-credentials
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -170,7 +197,7 @@ jobs:
         # The app log in each dump should never hold a token: verified
         # rather than assumed, as for the iOS reports.
         id: redact
-        if: failure()
+        if: failure() && steps.credentials.outcome == 'success'
         run: node scripts/redact-live-reports.ts apps/desktop/e2e-artifacts
       - name: Upload e2e diagnostics
         if: failure() && steps.redact.outcome == 'success'
@@ -182,6 +209,7 @@ jobs:
           if-no-files-found: ignore
 
   live-ios:
+    environment: *live-environment
     name: iOS e2e over the real API (Maestro)
     needs: [decide, live-node]
     if: ${{ !cancelled() && needs.decide.outputs.run == 'true' }}
@@ -193,6 +221,7 @@ jobs:
     # live invocations once more each (up to 240 s of driver wait apiece).
     timeout-minutes: 75
     env:
+      GOOGLE_LIVE_TARGET: ${{ needs.decide.outputs.target }}
       CI: 1
       EXPO_NO_TELEMETRY: 1
       # The dev variant, as in ci.yml's ios-e2e-shards.
@@ -208,11 +237,12 @@ jobs:
       # the runner not up (run 40997493433).
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
       GOOGLE_LIVE_RUN_TAG: gh-${{ github.run_id }}-${{ github.run_attempt }}
-      GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
-      GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
-      GOOGLE_LIVE_EMAIL: ${{ secrets.GOOGLE_LIVE_EMAIL }}
-      GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_LIVE_REFRESH_TOKEN }}
+      GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.MAYTIDE_GOOGLE_DESKTOP_CLIENT_ID }}
+      GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.MAYTIDE_GOOGLE_DESKTOP_CLIENT_SECRET }}
+      GOOGLE_LIVE_EMAIL: ${{ secrets.MAYTIDE_GOOGLE_LIVE_EMAIL }}
+      GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.MAYTIDE_GOOGLE_LIVE_REFRESH_TOKEN }}
     steps:
+      - *check-credentials
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # First, in the background, as in ci.yml's ios-e2e-shards: the boot overlaps
       # the install and the dev client fetch. Booting and installing in one
@@ -289,10 +319,10 @@ jobs:
           # in as the live account, refreshed with the desktop OAuth client,
           # polling every 30 s so a flow can watch a pull land.
           EXPO_PUBLIC_CALENDAR_GOOGLE: live
-          EXPO_PUBLIC_CALENDAR_GOOGLE_LIVE_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
-          EXPO_PUBLIC_CALENDAR_GOOGLE_LIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
-          EXPO_PUBLIC_CALENDAR_GOOGLE_LIVE_EMAIL: ${{ secrets.GOOGLE_LIVE_EMAIL }}
-          EXPO_PUBLIC_CALENDAR_GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_LIVE_REFRESH_TOKEN }}
+          EXPO_PUBLIC_CALENDAR_GOOGLE_LIVE_CLIENT_ID: ${{ secrets.MAYTIDE_GOOGLE_DESKTOP_CLIENT_ID }}
+          EXPO_PUBLIC_CALENDAR_GOOGLE_LIVE_CLIENT_SECRET: ${{ secrets.MAYTIDE_GOOGLE_DESKTOP_CLIENT_SECRET }}
+          EXPO_PUBLIC_CALENDAR_GOOGLE_LIVE_EMAIL: ${{ secrets.MAYTIDE_GOOGLE_LIVE_EMAIL }}
+          EXPO_PUBLIC_CALENDAR_GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.MAYTIDE_GOOGLE_LIVE_REFRESH_TOKEN }}
           EXPO_PUBLIC_CALENDAR_SYNC_INTERVAL_MS: '30000'
           # No Getting started card over the calendar the live flows read.
           EXPO_PUBLIC_CALENDAR_ONBOARDING: 'off'
@@ -361,10 +391,10 @@ jobs:
             e2e/live/flows/04-live-tasks.yaml \
             e2e/live/flows/05-live-pull.yaml
       - name: Delete this run's scratch calendar and list
-        if: always()
+        if: always() && steps.credentials.outcome == 'success'
         run: node scripts/google-live-scratch.ts teardown
       - name: Wait for a simulator crash report
-        if: failure()
+        if: failure() && steps.credentials.outcome == 'success'
         run: |
           for _ in $(seq 1 24); do
             ls ~/Library/Logs/DiagnosticReports/Maytide*.ips >/dev/null 2>&1 && break
@@ -387,10 +417,10 @@ jobs:
         # covers the job log, not artifact files. The upload
         # only runs if this step verified the files clean.
         id: redact
-        if: failure()
+        if: failure() && steps.credentials.outcome == 'success'
         env:
-          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
-          GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_LIVE_REFRESH_TOKEN }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.MAYTIDE_GOOGLE_DESKTOP_CLIENT_SECRET }}
+          GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.MAYTIDE_GOOGLE_LIVE_REFRESH_TOKEN }}
         run: |
           node scripts/redact-live-reports.ts ~/.maestro/tests "$RUNNER_TEMP/metro.log" \
             ~/Library/Logs/DiagnosticReports/Maytide*.ips

@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url';
  * service account is configured: `OP_SERVICE_ACCOUNT_TOKEN` with the `op`
  * CLI on PATH, or `GOOGLE_LIVE_OP_CLI` naming a wrapper that signs `op` in
  * itself (a machine that keeps the token in its Keychain). The item is
- * `GOOGLE_LIVE_OP_ITEM` (default
- * {@link DEFAULT_OP_ITEM}) in `GOOGLE_LIVE_OP_VAULT`, or in the one vault
+ * `GOOGLE_LIVE_OP_ITEM` (by default the item's development or production
+ * name) in `GOOGLE_LIVE_OP_VAULT`, or in the one vault
  * the service account sees; its fields are named like the environment
  * variables. A failed lookup is reported on stderr and falls through to
  * the local files. See docs/google-sync-and-testing.md.
@@ -27,8 +27,6 @@ interface LiveCredentials {
   readonly email?: string | undefined;
   readonly refreshToken?: string | undefined;
 }
-
-const DEFAULT_OP_ITEM = 'Maytide Google live';
 
 const FIELDS = {
   clientId: 'GOOGLE_DESKTOP_CLIENT_ID',
@@ -99,7 +97,11 @@ const onePasswordValues = (env: Env, wanted: ReadonlyArray<Key>): LiveCredential
     return {};
   }
   const op = opCli(env);
-  const item = env['GOOGLE_LIVE_OP_ITEM'] || DEFAULT_OP_ITEM;
+  const item =
+    env['GOOGLE_LIVE_OP_ITEM'] ||
+    (env['GOOGLE_LIVE_TARGET'] === 'production'
+      ? 'Maytide Google live — Production'
+      : 'Maytide Google live — Development');
   try {
     const vault = env['GOOGLE_LIVE_OP_VAULT'] || onlyVault(op);
     const byLabel = valuesByLabel(
@@ -140,13 +142,18 @@ const onlyVault = (op: (args: ReadonlyArray<string>) => string): string => {
 
 /** Environment, then 1Password, then the local files under `root`, per value. */
 export const readLiveCredentials = (env: Env, root: string): LiveCredentials => {
+  const target = env['GOOGLE_LIVE_TARGET'] || 'development';
+  if (target !== 'development' && target !== 'production') {
+    throw new Error('GOOGLE_LIVE_TARGET must be development or production');
+  }
   const fromEnv = Object.fromEntries(
     Object.entries(FIELDS).map(([key, name]) => [key, env[name] || undefined]),
   ) as LiveCredentials;
   const wanted = KEYS.filter((key) => !fromEnv[key]);
   const fromOp = wanted.length === 0 ? {} : onePasswordValues(env, wanted);
-  const live = readJson(join(root, 'google-live.local.json'));
-  const oauth = readJson(join(root, 'apps/desktop/google-oauth.local.json'));
+  const live = target === 'production' ? {} : readJson(join(root, 'google-live.local.json'));
+  const oauth =
+    target === 'production' ? {} : readJson(join(root, 'apps/desktop/google-oauth.local.json'));
   const fromFiles: LiveCredentials = {
     clientId: oauth['clientId'],
     clientSecret: oauth['clientSecret'],
@@ -155,8 +162,12 @@ export const readLiveCredentials = (env: Env, root: string): LiveCredentials => 
   };
   const pick = (key: Key): string | undefined =>
     fromEnv[key] || fromOp[key] || fromFiles[key] || undefined;
+  const clientId = pick('clientId');
+  if (clientId && clientId.startsWith('426564754331-') !== (target === 'production')) {
+    throw new Error('Google desktop client does not match GOOGLE_LIVE_TARGET');
+  }
   return {
-    clientId: pick('clientId'),
+    clientId,
     clientSecret: pick('clientSecret'),
     email: pick('email'),
     refreshToken: pick('refreshToken'),

@@ -3,12 +3,13 @@
  * calendars and task lists, the "other device" edits a test makes behind the
  * app's back, and the sweep that removes what a crashed run left behind.
  *
- * Effect-free and free of workspace imports on purpose: Node 24 runs this
- * file as-is (type stripping), so the iOS sidecar
+ * Only import modules Node 24 can run by stripping types. The iOS sidecar
  * (`scripts/google-live-scratch.ts`) shares it with the Effect wrapper
  * `OtherDevice` (`otherDevice.ts`), which sends the same calls over the
  * app's own HttpClient so they reach the fake Google under `pnpm test`.
  */
+
+import { requireLiveScopes } from '@calendar/google/oauth/liveScopes';
 
 const CALENDAR_BASE = 'https://www.googleapis.com/calendar/v3';
 const TASKS_BASE = 'https://tasks.googleapis.com/tasks/v1';
@@ -183,17 +184,17 @@ export const mintAccessToken = async (oauth: LiveOAuth): Promise<string> => {
     throw new LiveScratchError(response.status, text, TOKEN_ENDPOINT);
   }
   const parsed: unknown = JSON.parse(text);
-  const access_token =
-    typeof parsed === 'object' &&
-    parsed !== null &&
-    'access_token' in parsed &&
-    typeof parsed.access_token === 'string'
-      ? parsed.access_token
-      : undefined;
-  if (!access_token) {
-    throw new LiveScratchError(response.status, text, TOKEN_ENDPOINT);
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    !('access_token' in parsed) ||
+    typeof parsed.access_token !== 'string' ||
+    !parsed.access_token
+  ) {
+    throw new LiveScratchError(response.status, 'Missing access token', TOKEN_ENDPOINT);
   }
-  return access_token;
+  requireLiveScopes('scope' in parsed ? parsed.scope : undefined);
+  return parsed.access_token;
 };
 
 const isRateLimited = (error: unknown): boolean =>

@@ -7,11 +7,13 @@ These choices still shape Maytide. For how they work, see the
 
 ## Product and distribution
 
-- **Separate Google sign-in for Maytide Dev on iOS** (2027-01-01, #640).
-  Use `maytide-dev` so the production verification covers release clients.
-  Keep the live tests on their desktop grant because Testing would require
-  consent every week. The previous iOS development client can be retired
-  once active checkouts and builds have moved and sync has been verified.
+- **Separate Google projects for development and releases** (2027-01-02, #640).
+  Use `maytide-dev` for dev sign-in and nightly tests. Publish its OAuth
+  audience without submitting verification so a grant lasts beyond a week.
+  This removes the test-user allowlist. Keep `maytide` for signed builds
+  and explicit release checks. Reusing the release grant in nightly tests
+  would hide development configuration errors. Retire the old iOS dev
+  client after active checkouts and builds have moved and sync works.
 - **VAT included in both price estimates** (2026-12-31, #626).
   Show about €40 for Mac and €20 for iPhone, including VAT, alongside
   each download so visitors can see the expected total. Both imprints

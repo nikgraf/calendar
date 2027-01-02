@@ -55,7 +55,8 @@ with Xcode 27 instead, run `pnpm ios`.
 1. In Google Cloud, enable the Calendar, Tasks and People APIs. People provides contact suggestions.
 2. Set the OAuth audience to External, choose Testing and add your test users.
    Use the [scopes requested by the apps](packages/google/src/oauth/scopes.ts).
-3. Create a **Desktop app** OAuth client. Set `GOOGLE_DESKTOP_CLIENT_ID` and
+3. For Maytide development, use the [development client](docs/google-credentials.md).
+   For your own Google project, create a **Desktop app** OAuth client. Set `GOOGLE_DESKTOP_CLIENT_ID` and
    `GOOGLE_DESKTOP_CLIENT_SECRET`, or create the ignored file
    `apps/desktop/google-oauth.local.json`:
 

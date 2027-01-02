@@ -603,6 +603,9 @@ jobs:
   # e2e — merge protection already required it on the PR.
   desktop-build:
     name: macOS ${{ matrix.variant }} build (signed + notarized)
+    environment:
+      name: production
+      deployment: false
     needs: [gate, changes]
     if: needs.changes.outputs.variants != '' && needs.changes.outputs.variants != '[]'
     strategy:
@@ -629,8 +632,8 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
-          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.MAYTIDE_GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.MAYTIDE_GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: |
           missing=0
           for name in APPLE_ID APPLE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_TEAM_ID \
@@ -641,6 +644,10 @@ jobs:
               missing=1
             fi
           done
+          if [[ "$GOOGLE_DESKTOP_CLIENT_ID" != 426564754331-*.apps.googleusercontent.com ]]; then
+            echo "::error::Signed Mac builds require the maytide desktop client."
+            exit 1
+          fi
           exit "$missing"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -717,8 +724,8 @@ jobs:
       # gitignored and read by loadOAuthConfig as its last source.
       - name: Embed the desktop OAuth client config
         env:
-          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
-          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.MAYTIDE_GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.MAYTIDE_GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: |
           jq -n --arg id "$GOOGLE_DESKTOP_CLIENT_ID" --arg secret "$GOOGLE_DESKTOP_CLIENT_SECRET" \
             '{clientId: $id, clientSecret: $secret}' \

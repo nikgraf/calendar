@@ -64,13 +64,17 @@ before raising the minimum. See [updater behavior](platform-notes.md#electron).
 
 Set these repository Actions secrets before building:
 
-| Secret                                                     | Value                                                                                  |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `MACOS_CERTIFICATE_P12`                                    | Base64-encoded Developer ID Application certificate and private key exported as `.p12` |
-| `MACOS_CERTIFICATE_PASSWORD`                               | Password used for that export                                                          |
-| `APPLE_SIGNING_IDENTITY`                                   | Full signing identity from `security find-identity -v -p codesigning`                  |
-| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`              | Developer email, app-specific password and team ID                                     |
-| `GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET` | Desktop OAuth client for sign-in. CI writes `apps/desktop/google-oauth.json`.          |
+| Secret                                        | Value                                                                                  |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `MACOS_CERTIFICATE_P12`                       | Base64-encoded Developer ID Application certificate and private key exported as `.p12` |
+| `MACOS_CERTIFICATE_PASSWORD`                  | Password used for that export                                                          |
+| `APPLE_SIGNING_IDENTITY`                      | Full signing identity from `security find-identity -v -p codesigning`                  |
+| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | Developer email, app-specific password and team ID                                     |
+
+Signed Beta and release builds also need `MAYTIDE_GOOGLE_DESKTOP_CLIENT_ID`
+and `MAYTIDE_GOOGLE_DESKTOP_CLIENT_SECRET` in the **production** GitHub
+environment. CI writes them to `apps/desktop/google-oauth.json`. Run manual
+signed builds from `main`. See [Google credential setup](google-credentials.md).
 
 Verify the app extracted from the final ZIP, not an earlier build. CI checks
 signatures, notarization, stapling, bundle metadata, the embedded OAuth
@@ -185,10 +189,12 @@ installed it before rebuilding. See [native startup problems](platform-notes.md#
 ## Google's verification
 
 The Mac and iPhone releases use the Google Cloud project `maytide`. Maytide
-Dev on iOS signs in through `maytide-dev`, which is in Testing. For the
-scopes Maytide requests, [refresh tokens expire after seven days](https://developers.google.com/identity/protocols/oauth2#expiration)
-in Testing. The [live Google suite](google-sync-and-testing.md#live-google-suite)
-uses its own test account with desktop credentials on both platforms.
+Dev on iOS and the [nightly live tests](google-sync-and-testing.md#live-google-suite)
+use `maytide-dev`. Its OAuth audience is External and In production as of
+2027-01-02. It has not been submitted for verification. This avoids
+[Testing's seven-day expiry](https://developers.google.com/identity/protocols/oauth2#expiration)
+for new grants and removes the test-user allowlist. Keep the dev client
+out of releases. Before a release, [check both sign-in flows](google-credentials.md#before-a-release).
 See **Google Auth Platform** in the production project for the status of
 [Google's verification requirements](https://support.google.com/cloud/answer/13464321).
 
@@ -238,7 +244,7 @@ following fields for one or more requested scopes: demo video").
   belong to the previous client. After installing the rebuilt Maytide Dev,
   use **Settings → Add Google Account** for each existing test address,
   even if the app hasn't asked you to sign in again. Choosing the same
-  address updates the account in place. Use a test user in `maytide-dev`.
+  address updates the account in place. Use a dedicated test account.
   Metro serves the client ID from the checkout, while the installed app
   registers the callback scheme. Keep them on the same version. Switching
   back across the change requires the matching build and another sign-in.
