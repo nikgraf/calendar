@@ -266,6 +266,10 @@ export const createSpeechSpikeStore = (deps: SpeechSpikeDeps) => {
       await deps.assistant?.release();
       // And dictation's Parakeet, loaded as a phrase started or after its download.
       await parakeet.release();
+      // Cut while they went: nothing loads for a run that is over, least of all in the background.
+      if (cut !== undefined) {
+        throw new Error(cut);
+      }
       watch = memoryWatch(deps.memory);
       const before = watch.sample()?.footprint;
       let afterAssistant: number | undefined;

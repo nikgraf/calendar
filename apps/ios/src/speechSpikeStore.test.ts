@@ -285,6 +285,23 @@ describe('createSpeechSpikeStore', () => {
     expect(store.getState().notice).toBe('The page left the screen.');
   });
 
+  it('loads no model at all once the page left while the last one was let go', async () => {
+    const { log, store } = setup({
+      assistant: {
+        load: async () => {
+          log.push('assistant');
+        },
+        release: async () => {
+          store.interrupt();
+        },
+      },
+    });
+    await store.run();
+    expect(log).not.toContain('assistant');
+    expect(log.some((line) => line.startsWith('load '))).toBe(false);
+    expect(store.getState().notice).toBe('The page left the screen.');
+  });
+
   it('runs nothing where another model cannot be let go first, and says why', async () => {
     const { log, store } = setup({
       assistant: {
