@@ -4,8 +4,8 @@ name: PR complete
 # short opening, the "What changes for the user" section first, the steps
 # to try it, one entry right after the decisions for each review finding
 # left unfixed, the tests collapsed, the hook check when React code
-# changed, the protocol check when sync code changed, both review stages with an outcome on every listed finding,
-# a screenshot or reason per affected platform, and a decisions record
+# changed, the protocol check when the services outside it changed, both
+# review stages with an outcome on every listed finding, a screenshot or reason per affected platform, and a decisions record
 # citing the PR number or branch, or a reason to omit the record
 # (scripts/prComplete.ts, .agents/skills/ship-pr/SKILL.md). Nik merges a
 # green PR that looks done, so what is owed has to show here, not as a

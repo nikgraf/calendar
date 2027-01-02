@@ -101,9 +101,10 @@ section.
 **Against the reviews:** what the review rounds found in this code that the check missed, or nothing.
 
 <!--
-Owed when the PR touches packages/sync/src, packages/db/src or
-packages/google/src (.agents/skills/ship-pr/SKILL.md, step 5a), by the hook
-check's rules. Other PRs drop the section.
+Owed when the PR touches packages/{sync,db,google,agent}/src,
+apps/desktop/electron or the model and dictation services in packages/ai/src
+(.agents/skills/ship-pr/SKILL.md, step 5a), by the hook check's rules. Other
+PRs drop the section.
 -->
 
 ## After review (Claude Opus 5.5, xhigh)

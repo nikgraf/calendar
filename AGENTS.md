@@ -19,8 +19,8 @@ Use the [ship-pr skill](.agents/skills/ship-pr/SKILL.md) for every PR. Use one
 `todo/<slug>` branch per task from `origin/main`; a T3 Code thread keeps the
 branch it came with. Check every new or changed hook with the
 [verify-hook skill](.agents/skills/verify-hook/SKILL.md). Check changes to
-sync, the database and Google requests, and any other code outside React where
-event order matters, with the [verify-protocol skill](.agents/skills/verify-protocol/SKILL.md)
+sync, the database, Google requests, agent access and the Mac's main process,
+and any other code outside React where event order matters, with the [verify-protocol skill](.agents/skills/verify-protocol/SKILL.md)
 before review. Run the review rounds (Claude Opus, then Codex), include
 screenshots and wait for green CI. Nik merges.
 

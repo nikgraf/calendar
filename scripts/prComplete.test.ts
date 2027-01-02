@@ -1077,6 +1077,32 @@ describe('the files the protocol check answers for', () => {
     '-    sql.withTransaction(',
     '+      UPDATE pending_ops SET state = 1 WHERE id = ${id}',
     '+  const due = Date.now() > at;',
+    "-  server.once('close', finish);",
+    '-    child.kill();',
+    '+  controller.abort();',
+    '+  return new Promise((resolve) => {',
+    '+    renameSync(draft, path);',
+    '-    socket.destroy();',
+    '-    server.close(finish);',
+    '+    server.listen(0);',
+    '-  store.subscribe(follow);',
+    '+    unsubscribe();',
+    '-    app.quit();',
+    '+    process.exit(1);',
+    '+  const child = spawn(path, args);',
+    '+    setImmediate(drain);',
+    '-    request.cancel();',
+    '+    appendFileSync(path, line);',
+    '+  const file = createWriteStream(path);',
+    '+  symlinkSync(from, to);',
+    '-  ipcMain.removeHandler(channel);',
+    '-  child.off(event, heard);',
+    '-  emitter.removeListener(event, heard);',
+    '+    rmSync(path);',
+    '+    unlinkSync(path);',
+    '+    writeFileSync(path, text);',
+    '+    session.end();',
+    '+  return Effect.callback((resume) => {',
   ])('finds the order of events in "%s"', (line) => {
     expect(sorted(line)).toEqual({ other: [], stateful: [engine] });
   });
@@ -1103,11 +1129,31 @@ describe('the files the protocol check answers for', () => {
     });
   });
 
-  it('answers for the queue and the requests to Google, not for tests, fakes or other packages', () => {
+  it('lets changed wording pass with a reason outside sync', () => {
+    const [before, after] = ['It failed.', 'Try again.'].map(
+      (words) => `yield* Effect.fail(new Refused({ reason: '${words}' }));`,
+    );
+    const reworded = `-${String(before)}\n+${String(after)}`;
+    const gateway = 'packages/agent/src/gateway.ts';
+    expect(sorted(reworded)).toEqual({ other: [], stateful: [engine] });
+    expect(sorted(reworded, gateway)).toEqual({ other: [gateway], stateful: [] });
+  });
+
+  it("counts the administrator's shell script as code, not as wording", () => {
+    const link = 'apps/desktop/electron/agent/commandLink.ts';
+    const [before, after] = [`'/bin/rm -f "$link"',`, `'/bin/rm -rf "$dir"',`];
+    expect(sorted(`-${before}\n+${after}`, link)).toEqual({ other: [], stateful: [link] });
+    expect(codeChanged(PROTOCOL_CHECK, before, after)).toBe(true);
+  });
+
+  it('answers for the services outside React, not for tests, fakes or other packages', () => {
     const step = '+    yield* save(row);';
     for (const file of [
       'packages/db/src/pendingOpRepo.ts',
       'packages/google/src/oauth/tokenManager.ts',
+      'packages/agent/src/gateway.ts',
+      'packages/ai/src/parakeetStore.ts',
+      'apps/desktop/electron/auth/loopbackFlow.ts',
     ]) {
       expect(sorted(step, file)).toEqual({ other: [], stateful: [file] });
     }
@@ -1117,6 +1163,11 @@ describe('the files the protocol check answers for', () => {
       'packages/sync/src/live/support.ts',
       'packages/core/src/types.ts',
       'packages/app-state/src/askThread.ts',
+      'packages/agent/src/testing/harness.ts',
+      'packages/ai/src/searchDates.ts',
+      'apps/desktop/electron/microphoneFixture.ts',
+      'apps/desktop/renderer/App.tsx',
+      'apps/desktop/scripts/dev.ts',
     ]) {
       expect(sorted(step, file)).toEqual({ other: [], stateful: [] });
     }
@@ -1145,7 +1196,7 @@ ${gaps}
     expect(missingProtocol(section)).toEqual([]);
     expect(missingProtocol('')).toEqual([
       `The order of events changed: "## Protocol check" needs a **Checked** line naming ${engine} (.agents/skills/verify-protocol/SKILL.md).`,
-      `Sync code changed: "## Protocol check" needs a **Checked** line, or "**Not checked** \`file\`: <why>", naming ${rows}.`,
+      `Code outside React changed: "## Protocol check" needs a **Checked** line, or "**Not checked** \`file\`: <why>", naming ${rows}.`,
     ]);
   });
 
@@ -1218,6 +1269,12 @@ describe('codeChanged', () => {
     expect(codeChanged(PROTOCOL_CHECK, code, code.replace('// Lands once.', '// Once.'))).toBe(
       false,
     );
+  });
+
+  it('wants a new check for any text that changes after the protocol check', () => {
+    const policy = `const CSP = ["connect-src 'self'"];`;
+    expect(codeChanged(PROTOCOL_CHECK, policy, policy.replace('self', 'none'))).toBe(true);
+    expect(codeChanged(PROTOCOL_CHECK, code, code.replace('It failed.', 'Try again.'))).toBe(true);
   });
 
   it('sees a changed condition and a line that moved', () => {
