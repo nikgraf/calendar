@@ -220,7 +220,7 @@ const request = async <A>(
   if (!response.ok) {
     throw new LiveScratchError(response.status, text, url);
   }
-  // eslint-disable-next-line typescript/no-unsafe-type-assertion -- a test-only client of Google's REST JSON, free of Effect and workspace imports by design (so no Schema): each caller names the shape Google documents for its endpoint.
+  // eslint-disable-next-line typescript/no-unsafe-type-assertion -- a test-only client of Google's REST JSON, kept free of Effect so Node can run it directly. Each caller names the documented response shape.
   return (text ? JSON.parse(text) : undefined) as A;
 };
 

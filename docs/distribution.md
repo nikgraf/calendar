@@ -49,7 +49,7 @@ access run separately.
 
 - **Production:** only production may be marked **latest**. Rerun a failed job to recover an interrupted draft. Never roll the feed back. Keep platform names out of ZIP filenames so the 0.1.0 test builds are never offered an app with another bundle ID.
 - **Beta:** each desktop change on `main` updates one prerelease. Upload the ZIP before replacing the feed. Retain the two newest ZIPs for downloads in progress. Read the build commit from the notes, not the fixed `beta` tag.
-- **Manual build:** Actions → CI → Run workflow makes a signed `desktop-beta` artifact without publishing. For local builds, run `pnpm --filter @calendar/desktop package:app` or `pnpm --filter @calendar/desktop make` for a ZIP. Prefix either command with `MAYTIDE_VARIANT=beta` for Beta.
+- **Manual build:** Actions → CI → Run workflow on `main` makes a signed `desktop-beta` artifact without publishing. For local builds, run `pnpm --filter @calendar/desktop package:app` or `pnpm --filter @calendar/desktop make` for a ZIP. Prefix either command with `MAYTIDE_VARIANT=beta` for Beta.
 
 The [updater](../apps/desktop/electron/updater/) checks about a minute after
 launch, hourly and on wake. Downloads install on quit or via **Restart**. For a
