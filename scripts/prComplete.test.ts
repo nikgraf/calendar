@@ -1102,6 +1102,7 @@ describe('the files the protocol check answers for', () => {
     '+    unlinkSync(path);',
     '+    writeFileSync(path, text);',
     '+    session.end();',
+    '+  return Effect.callback((resume) => {',
   ])('finds the order of events in "%s"', (line) => {
     expect(sorted(line)).toEqual({ other: [], stateful: [engine] });
   });
@@ -1136,6 +1137,22 @@ describe('the files the protocol check answers for', () => {
     const gateway = 'packages/agent/src/gateway.ts';
     expect(sorted(reworded)).toEqual({ other: [], stateful: [engine] });
     expect(sorted(reworded, gateway)).toEqual({ other: [gateway], stateful: [] });
+  });
+
+  it("counts the administrator's shell script as code, not as wording", () => {
+    const link = 'apps/desktop/electron/agent/commandLink.ts';
+    const [before, after] = [`'/bin/rm -f "$link"',`, `'/bin/rm -rf "$dir"',`];
+    expect(sorted(`-${before}\n+${after}`, link)).toEqual({ other: [], stateful: [link] });
+    expect(codeChanged(PROTOCOL_CHECK, link, before, after)).toBe(true);
+    const signIn = 'apps/desktop/electron/auth/loopbackFlow.ts';
+    expect(
+      codeChanged(
+        PROTOCOL_CHECK,
+        signIn,
+        "prompt: 'consent select_account',",
+        "prompt: 'consent',",
+      ),
+    ).toBe(true);
   });
 
   it('answers for the services outside React, not for tests, fakes or other packages', () => {

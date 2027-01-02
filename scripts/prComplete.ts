@@ -384,8 +384,9 @@ const ORDER_LOGIC: ReadonlyArray<RegExp> = [
   /\.(?:abort|cancel|close|destroy|end|exit|handle|kill|listen|off|on|once|quit|relaunch|remove\w*Listeners?|removeHandler|subscribe)\(/,
   /\b(?:createWriteStream|execFile|fork|spawn|unsubscribe)\(/,
   /\bnew Promise\b/,
+  /\/bin\/(?:chmod|chown|cp|ln|mkdir|mv|rm)\b/,
   /\b(?:appendFile|copyFile|rename|rm|symlink|unlink|writeFile)(?:Sync)?\(/,
-  /\bEffect\.(?:acquire|addFinalizer|all\b|andThen|asVoid|cached|catch|ensuring|flatMap|forEach|fork|forever|ignore|interrupt|match\w*Effect|on|orElse|promise|race|repeat|retry|run|scoped|sleep|suspend|tap|timeout|tryPromise|uninterruptible|zip)/,
+  /\bEffect\.(?:acquire|addFinalizer|all\b|andThen|asVoid|callback|cached|catch|ensuring|flatMap|forEach|fork|forever|ignore|interrupt|match\w*Effect|on|orElse|promise|race|repeat|retry|run|scoped|sleep|suspend|tap|timeout|tryPromise|uninterruptible|zip)/,
   /\b(?:Clock|Deferred|Fiber|FiberMap|FiberSet|Latch|PubSub|Queue|Ref|Schedule|Semaphore|Stream|SubscriptionRef|SynchronizedRef)\.[a-z]/,
   /\bDate\.now\(/,
   /\bwithTransaction\b/,
@@ -417,8 +418,10 @@ export const PROTOCOL_CHECK: CodeCheck = {
   code: 'Code outside React',
   directories:
     /^(?:packages\/(?:agent|db|google|sync)\/src\/|packages\/ai\/src\/(?:parakeetStore|phraseEnd|phraseReader|served)\.ts$|apps\/desktop\/electron\/)/,
-  // The queue finds waiting changes by their error text.
-  exactWording: /^packages\/(?:db|google|sync)\//,
+  // The queue finds waiting changes by their error text. The Mac's files hold
+  // a shell script run as administrator and what the sign-in asks Google for.
+  exactWording:
+    /^(?:packages\/(?:db|google|sync)\/|apps\/desktop\/electron\/(?:agent\/commandLink|auth\/loopbackFlow)\.ts$)/,
   heading: /^Protocol check\b/i,
   logic: 'The order of events',
   name: 'protocol check',
