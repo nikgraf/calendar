@@ -56,6 +56,32 @@ body {
   outline-color: var(--on-primary);
 }
 
+[popovertarget='site-language']::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1.5px) rotate(45deg);
+}
+[popovertarget='site-language']:has(+ :popover-open)::after {
+  transform: translateY(1.5px) rotate(225deg);
+}
+
+/* Older browsers center the popover. */
+@supports (top: anchor(bottom)) {
+  [popovertarget='site-language'] {
+    anchor-name: --site-language;
+  }
+  #site-language {
+    position-anchor: --site-language;
+    inset: auto;
+    top: calc(anchor(bottom) + 4px);
+    right: anchor(right);
+    margin: 0;
+  }
+}
+
 /* The footer's scheme switch: hidden without the script, which it needs. */
 :root:not([data-theme-choice]) .theme-switch {
   display: none;

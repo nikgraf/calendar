@@ -978,6 +978,11 @@ These choices still shape Maytide. For how they work, see the
 
 ## Brand and website
 
+- **Website language menu** (2027-01-01, #641). Show the current language
+  as EN or DE and put both full names in the menu. A single destination
+  code leaves the active language unclear. Showing both codes or keeping
+  the globe and full name takes more space beside Download. Switching
+  takes one extra click and still opens the matching page without scripts.
 - **Other accounts on the website** (2026-12-31, #629). A home page section
   and a page in both languages say what works with Outlook, Exchange and
   CalDAV through Apple Calendar, limits included, so nobody finds out about
