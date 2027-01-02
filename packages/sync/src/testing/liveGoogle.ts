@@ -23,7 +23,7 @@ export { type LiveEvent } from './liveScratchRest.ts';
  * TokenManager's refresh like a real sign-in that aged.
  *
  * Config comes from the environment (CI secrets), then the 1Password
- * item, then the gitignored `google-live.local.json` written by
+ * item, then (only in development) the gitignored `google-live.local.json` written by
  * `scripts/google-live-token.mjs` (`liveCredentials.ts`). See
  * docs/google-sync-and-testing.md.
  */
@@ -41,12 +41,10 @@ export interface LiveGoogleConfig {
 
 const SETUP_HINT =
   'the live Google suite needs GOOGLE_LIVE_REFRESH_TOKEN, GOOGLE_LIVE_EMAIL and ' +
-  'GOOGLE_DESKTOP_CLIENT_ID (or the 1Password item, or google-live.local.json + ' +
-  'apps/desktop/google-oauth.local.json): ' +
-  'run `node scripts/google-live-token.mjs --write` once — see docs/google-sync-and-testing.md';
+  'GOOGLE_DESKTOP_CLIENT_ID. Check the selected environment or 1Password item in docs/google-credentials.md.';
 
 /**
- * Environment first, then 1Password, then the two gitignored local files. Throws with the
+ * Environment first, then 1Password, then development files. Throws with the
  * setup hint when anything is missing: a live file that silently skipped
  * would report green while testing nothing.
  */

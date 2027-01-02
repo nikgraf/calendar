@@ -57,6 +57,21 @@ const fixture = (opItem: Record<string, string> | 'missing', vaults = ['Only vau
 };
 
 describe('readLiveCredentials', () => {
+  it('does not suggest local files when the production item is missing', () => {
+    const { cli, root } = fixture('missing');
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      const creds = readLiveCredentials(
+        { GOOGLE_LIVE_OP_CLI: cli, GOOGLE_LIVE_TARGET: 'production' },
+        root,
+      );
+      expect(creds.refreshToken).toBeUndefined();
+      expect(stderr.mock.calls[0]?.[0]).not.toContain('local files');
+    } finally {
+      stderr.mockRestore();
+    }
+  });
+
   it('uses the production item only by explicit selection and never fills it from dev files', () => {
     const { calls, cli, root } = fixture({ GOOGLE_DESKTOP_CLIENT_ID: '426564754331-example' });
     const env = { GOOGLE_LIVE_OP_CLI: cli, GOOGLE_LIVE_TARGET: 'production' };

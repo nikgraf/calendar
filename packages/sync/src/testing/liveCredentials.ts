@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * Where the live Google suites find the test account: each value from the
- * environment (CI's secrets), then the 1Password item, then the two
+ * environment (CI's secrets), then the 1Password item. Only development
+ * falls back to the two
  * gitignored local files (`google-live.local.json`,
  * `apps/desktop/google-oauth.local.json`). No Effect and no package
  * imports, so `scripts/google-live-scratch.ts` runs it as-is under Node.
@@ -17,8 +18,7 @@ import { fileURLToPath } from 'node:url';
  * `GOOGLE_LIVE_OP_ITEM` (by default the item's development or production
  * name) in `GOOGLE_LIVE_OP_VAULT`, or in the one vault
  * the service account sees; its fields are named like the environment
- * variables. A failed lookup is reported on stderr and falls through to
- * the local files. See docs/google-sync-and-testing.md.
+ * variables. A failed lookup is reported on stderr. See docs/google-credentials.md.
  */
 
 interface LiveCredentials {
@@ -121,7 +121,7 @@ const onePasswordValues = (env: Env, wanted: ReadonlyArray<Key>): LiveCredential
         ? (error as Error & { stderr?: string }).stderr?.trim() || error.message
         : 'unknown failure';
     process.stderr.write(
-      `live Google: 1Password item "${item}" not read (${detail}); trying the local files\n`,
+      `live Google: 1Password item "${item}" not read (${detail}). See docs/google-credentials.md.\n`,
     );
     return {};
   }
@@ -140,7 +140,7 @@ const onlyVault = (op: (args: ReadonlyArray<string>) => string): string => {
   return name;
 };
 
-/** Environment, then 1Password, then the local files under `root`, per value. */
+/** Environment, then 1Password, then development files under `root`, per value. */
 export const readLiveCredentials = (env: Env, root: string): LiveCredentials => {
   const target = env['GOOGLE_LIVE_TARGET'] || 'development';
   if (target !== 'development' && target !== 'production') {

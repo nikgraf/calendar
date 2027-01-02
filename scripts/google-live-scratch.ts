@@ -14,7 +14,7 @@
  *
  * Config: GOOGLE_LIVE_REFRESH_TOKEN, GOOGLE_LIVE_EMAIL,
  * GOOGLE_DESKTOP_CLIENT_ID[/SECRET], optional GOOGLE_LIVE_RUN_TAG — or
- * the 1Password item, or the gitignored google-live.local.json +
+ * the 1Password item, or in development the gitignored google-live.local.json +
  * apps/desktop/google-oauth.local.json (liveCredentials.ts).
  * Node 24 runs this file as-is (type stripping); it shares
  * packages/sync/src/testing/liveScratchRest.ts with the Node and desktop
@@ -71,9 +71,8 @@ const config = () => {
   const { clientId, clientSecret, email, refreshToken } = liveCredentials();
   if (!refreshToken || !email || !clientId) {
     console.error(
-      'missing GOOGLE_LIVE_REFRESH_TOKEN / GOOGLE_LIVE_EMAIL / GOOGLE_DESKTOP_CLIENT_ID ' +
-        '(or the 1Password item, or google-live.local.json + apps/desktop/google-oauth.local.json); ' +
-        'run `node scripts/google-live-token.mjs --write` once',
+      'missing GOOGLE_LIVE_REFRESH_TOKEN / GOOGLE_LIVE_EMAIL / GOOGLE_DESKTOP_CLIENT_ID. ' +
+        'Check the selected environment or 1Password item in docs/google-credentials.md.',
     );
     process.exit(2);
   }

@@ -196,7 +196,7 @@ export const bootstrap = (
       return yield* Effect.die(
         new Error(
           `the live account is '${account?.status}' after the first pass — the refresh token ` +
-            'no longer works; mint a new one with `node scripts/google-live-token.mjs --write`',
+            'no longer works. Renew the selected grant following docs/google-credentials.md.',
         ),
       );
     }

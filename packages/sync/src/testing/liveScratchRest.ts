@@ -389,8 +389,7 @@ export const sweep = async (
       (signedInAs === undefined
         ? 'Google names no address for the live refresh token'
         : 'the live refresh token does not sign in as GOOGLE_LIVE_EMAIL') +
-        ': nothing was deleted. Mint both again, signed in as the live test account ' +
-        '(`node scripts/google-live-token.mjs --write`).',
+        ': nothing was deleted. Renew the grant for the test account following docs/google-credentials.md.',
     );
   }
   const cutoff = (options.now ?? Date.now()) - options.maxAgeMs;

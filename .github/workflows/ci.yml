@@ -640,7 +640,11 @@ jobs:
                       GOOGLE_DESKTOP_CLIENT_ID GOOGLE_DESKTOP_CLIENT_SECRET \
                       MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD; do
             if [ -z "${!name}" ]; then
-              echo "::error::secret ${name} is not set (see docs/distribution.md)"
+              if [[ "$name" == GOOGLE_* ]]; then
+                echo "::error::Missing MAYTIDE_$name in the production environment. See docs/google-credentials.md."
+              else
+                echo "::error::secret ${name} is not set (see docs/distribution.md)"
+              fi
               missing=1
             fi
           done
