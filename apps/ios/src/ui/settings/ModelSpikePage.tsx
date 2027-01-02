@@ -87,7 +87,13 @@ const benchCases = () => {
 
 const CASES = benchCases();
 const probe = loadProcessMemoryModule();
-const store = createSpikeStore({
+
+// One store for as long as the JavaScript lives: Fast Refresh evaluates this module again, and a
+// new store would load a second model beside the one the old store still lets go.
+const kept = globalThis as typeof globalThis & {
+  maytideModelSpike?: ReturnType<typeof createSpikeStore>;
+};
+kept.maytideModelSpike ??= createSpikeStore({
   cases: CASES,
   files: deviceFiles(),
   keepAwake: (on) => probe?.keepAwake(on),
@@ -100,6 +106,7 @@ const store = createSpikeStore({
   // The real one, whatever the bundle's fixture switch says: this page measures it.
   today: () => Temporal.Now.plainDateISO(SPIKE_TIME_ZONE).toString(),
 });
+const store = kept.maytideModelSpike;
 
 const SHORT_RUN = 20;
 

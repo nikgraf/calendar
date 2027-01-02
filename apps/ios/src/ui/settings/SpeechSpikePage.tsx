@@ -113,7 +113,13 @@ const parakeetPort = (): ParakeetPort | undefined => {
 };
 
 const probe = loadProcessMemoryModule();
-const store = createSpeechSpikeStore({
+
+// One store for as long as the JavaScript lives: Fast Refresh evaluates this module again, and a
+// new store would start a run that the old one's end takes the engine from.
+const kept = globalThis as typeof globalThis & {
+  maytideSpeechSpike?: ReturnType<typeof createSpeechSpikeStore>;
+};
+kept.maytideSpeechSpike ??= createSpeechSpikeStore({
   assistant: { load: loadAssistantModel, release: releaseAssistantModel },
   clips: SPIKE_CLIPS,
   files: deviceFiles(),
@@ -125,6 +131,7 @@ const store = createSpeechSpikeStore({
   platform: `${Platform.OS} ${String(Platform.Version)}`,
   simulator: probe?.isSimulator() ?? false,
 });
+const store = kept.maytideSpeechSpike;
 
 const megabytes = (bytes: number | undefined): string =>
   bytes === undefined ? '–' : `${String(Math.round(bytes / 1_000_000))} MB`;
