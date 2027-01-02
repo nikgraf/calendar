@@ -88,6 +88,9 @@ describe('runGoogleSignIn', () => {
     const flow = await start();
     const page = await flow.callback({ code: 'the-code', state: flow.state });
     expect(page).toContain('Signed in');
+    // The icon is on the page itself: nothing answers a second request.
+    const icon = /src="data:image\/svg\+xml;base64,([^"]+)"/.exec(page)?.[1] ?? '';
+    expect(Buffer.from(icon, 'base64').toString()).toContain('<svg');
     expect(Exit.isSuccess(await flow.outcome)).toBe(true);
 
     const failing = await start(() => Effect.fail(signInRefused('invalid_grant')));
@@ -134,9 +137,11 @@ describe('runGoogleSignIn', () => {
 
   it("says what Google's page answered when it is no code", async () => {
     const refused = await start();
-    await refused.callback({ error: 'server_error', state: refused.state });
+    // The page quotes what it was sent, as text.
+    const page = await refused.callback({ error: '<b>server_error', state: refused.state });
+    expect(page).toContain('Google returned &#60;b&#62;server_error.');
     expect(failureOf(await refused.outcome).message).toBe(
-      "Google didn't accept the sign-in (server_error). Try again.",
+      "Google didn't accept the sign-in (<b>server_error). Try again.",
     );
 
     const empty = await start();

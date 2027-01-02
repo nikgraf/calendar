@@ -15,23 +15,24 @@ import { Cause, Deferred, Effect, Exit, Schema } from 'effect';
 const AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 
 import { googleScopes } from '@calendar/google';
+import { closingPage, type ClosingMessage } from './closingPage.ts';
 
-const escapeHtml = (text: string): string =>
-  text.replaceAll(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
-
-/** The page the browser tab shows once the sign-in's outcome is known. */
-const closingPage = (message: string): string => `<!doctype html><meta charset="utf-8">
-<title>Maytide</title>
-<body style="font-family: system-ui; display: grid; place-items: center; height: 90vh">
-  <p>${escapeHtml(message)}</p>
-  <script>setTimeout(() => window.close(), 1500)</script>
-</body>`;
-
-const SIGNED_IN = 'Signed in — you can close this tab and return to Maytide.';
-const CANCELLED = 'Sign-in cancelled — you can close this tab.';
-const FOREIGN =
-  'This answer does not belong to the sign-in Maytide started. You can close this tab.';
-const failed = (why: string) => `Sign-in failed: ${why}. Return to Maytide and try again.`;
+const SIGNED_IN: ClosingMessage = {
+  text: 'You can close this tab and return to Maytide.',
+  title: 'Signed in',
+};
+const CANCELLED: ClosingMessage = {
+  text: 'You can close this tab.',
+  title: 'Sign-in cancelled',
+};
+const FOREIGN: ClosingMessage = {
+  text: 'This answer does not belong to the sign-in Maytide started. You can close this tab.',
+  title: 'Sign-in not recognized',
+};
+const failed = (why: string): ClosingMessage => ({
+  text: `${why}. Return to Maytide and try again.`,
+  title: 'Sign-in failed',
+});
 
 const FLOW_TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -43,7 +44,7 @@ const isCancelled = (exit: Exit.Exit<unknown, unknown>): boolean =>
 
 /** Google's answer on the loopback, held open until the outcome is known. */
 interface Callback {
-  readonly answer: (message: string) => void;
+  readonly answer: (message: ClosingMessage) => void;
   readonly code: string;
   readonly redirectUri: string;
 }
@@ -122,7 +123,7 @@ export const runGoogleSignIn = (
             response.writeHead(404).end();
             return;
           }
-          const answer = (message: string, status = 200) => {
+          const answer = (message: ClosingMessage, status = 200) => {
             response
               .writeHead(status, { 'content-type': 'text/html; charset=utf-8' })
               .end(closingPage(message));
@@ -238,7 +239,7 @@ export const runGoogleSignIn = (
               ? SIGNED_IN
               : isCancelled(exit)
                 ? CANCELLED
-                : failed('the sign-in could not be completed'),
+                : failed('The sign-in could not be completed'),
           );
         }),
       ),
