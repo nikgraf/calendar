@@ -978,6 +978,12 @@ These choices still shape Maytide. For how they work, see the
 
 ## Brand and website
 
+- **The browser page after a Google sign-in** (2027-01-01, #643). It shows
+  the app icon, a title and one line, in the app's colors, for every
+  outcome. Rejected: a check mark that leads with the outcome, the message
+  on an enlarged calendar page, and the message as an event in a day view,
+  which needs the person's clock and hour format. It uses the system font:
+  embedding Inter would add 350 KB to a page seen for a moment.
 - **Website language menu** (2027-01-01, #641). Show the current language
   as EN or DE and put both full names in the menu. A single destination
   code leaves the active language unclear. Showing both codes or keeping
