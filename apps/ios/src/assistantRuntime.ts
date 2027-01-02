@@ -39,6 +39,7 @@ import { type AssistantModel, createAssistantModel } from './assistantModel.ts';
 import { fixtureModel, modelFixture } from './model.ts';
 import { modelChoice, serverKey, subscribeModelChoice, useModelChoice } from './modelChoice.ts';
 import { loadOpenModelRuntime } from './openModel.ts';
+import { removeSpikeFiles } from './spikeFiles.ts';
 
 /**
  * The Assistant on this device: its own model's download
@@ -398,7 +399,7 @@ export const runAssistantModelAction = (action: 'download' | 'mobile' | 'retry')
 
 /**
  * Puts the Assistant's model in the app's memory by asking it one small
- * question, for the Speech Spike page, which reads the memory with both
+ * question, for the Speech Spike page (development), which reads the memory with both
  * models in. Rejects where the model is not here.
  */
 export const loadAssistantModel = async (): Promise<void> => {
@@ -434,6 +435,11 @@ export const startAssistantModel = (): void => {
     return;
   }
   current.started = true;
+  // The development app still has the pages, and their files with them.
+  const fs = __DEV__ ? undefined : loadFiles();
+  if (fs !== undefined) {
+    removeSpikeFiles({ cache: fs.Paths.cache.uri, Directory: fs.Directory });
+  }
   const appState = loadAppState();
   const begin = () => {
     void current.download.boot();

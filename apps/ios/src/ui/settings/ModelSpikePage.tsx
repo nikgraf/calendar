@@ -2,9 +2,10 @@ import { Temporal } from '@calendar/core';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import { loadProcessMemoryModule } from '../../../modules/maytide-process-memory/index.ts';
+import { releaseAssistantModel } from '../../assistantRuntime.ts';
 import { describeAnswer, SPIKE_MODELS, SPIKE_TIME_ZONE, summarize } from '../../modelSpike.ts';
-import { SPIKE_CASES } from '../../modelSpikeCases.ts';
-import { createSpikeStore, type SpikeFiles, type SpikeStore } from '../../modelSpikeStore.ts';
+import { spikeCasesOf } from '../../modelSpikeCases.ts';
+import { createSpikeStore, type SpikeFiles } from '../../modelSpikeStore.ts';
 import { loadOpenModelRuntime } from '../../openModel.ts';
 import { ActionRow, Footer, Row, Section, SettingsPage } from '../GroupedList.tsx';
 import { type ThemeColors, useStyles } from '../theme.ts';
@@ -78,38 +79,33 @@ const deviceFiles = (): SpikeFiles | undefined => {
   };
 };
 
-/**
- * The store, made once for as long as the JavaScript lives, with the
- * listener that tells it the app left the screen. Both outlive the page:
- * a run goes on when the page is left. And both outlive this module: with
- * Metro attached, a Fast Refresh evaluates it again, and a fresh store
- * would know nothing of the gigabytes the old one loaded, so the next
- * Load would hold two models.
- */
-const makeStore = (): SpikeStore => {
-  const probe = loadProcessMemoryModule();
-  const made = createSpikeStore({
-    cases: SPIKE_CASES,
-    files: deviceFiles(),
-    keepAwake: (on) => probe?.keepAwake(on),
-    memory: () => probe?.read(),
-    now: Date.now,
-    platform: `${Platform.OS} ${String(Platform.Version)}`,
-    runtime: loadOpenModelRuntime(),
-    simulator: probe?.isSimulator() ?? false,
-    // The real one, whatever the bundle's fixture switch says: this page measures it.
-    today: () => Temporal.Now.plainDateISO(SPIKE_TIME_ZONE).toString(),
-  });
-  AppState.addEventListener('change', (state) => {
-    if (state !== 'active') {
-      made.interrupt();
-    }
-  });
-  return made;
+/** The bench's cases themselves. Metro reads them from the desktop's folder; only a development bundle has them. */
+const benchCases = () => {
+  const files = require.context('../../../../desktop/e2e/bench/cases', false, /\.json$/);
+  return spikeCasesOf(Object.fromEntries(files.keys().map((path) => [path, files(path)])));
 };
 
-const kept = globalThis as typeof globalThis & { maytideModelSpike?: SpikeStore };
-kept.maytideModelSpike ??= makeStore();
+const CASES = benchCases();
+const probe = loadProcessMemoryModule();
+
+// One store for as long as the JavaScript lives: Fast Refresh evaluates this module again, and a
+// new store would load a second model beside the one the old store still lets go.
+const kept = globalThis as typeof globalThis & {
+  maytideModelSpike?: ReturnType<typeof createSpikeStore>;
+};
+kept.maytideModelSpike ??= createSpikeStore({
+  cases: CASES,
+  files: deviceFiles(),
+  keepAwake: (on) => probe?.keepAwake(on),
+  memory: () => probe?.read(),
+  now: Date.now,
+  platform: `${Platform.OS} ${String(Platform.Version)}`,
+  releaseAssistant: releaseAssistantModel,
+  runtime: loadOpenModelRuntime(),
+  simulator: probe?.isSimulator() ?? false,
+  // The real one, whatever the bundle's fixture switch says: this page measures it.
+  today: () => Temporal.Now.plainDateISO(SPIKE_TIME_ZONE).toString(),
+});
 const store = kept.maytideModelSpike;
 
 const SHORT_RUN = 20;
@@ -122,10 +118,9 @@ const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
  * Measures the Assistant's model (and others trained for it) on this
  * device: fetch a model file, load it into the app, send the model bench's
  * first phrases through the Assistant's tuned path, and read the time, the
- * tokens per second and the memory. The report it shares is scored on the Mac with the bench's
- * checks (`apps/desktop/e2e/bench/phoneReport.ts`). For internal
- * measuring only: the page is listed where the binary has the runtime
- * (both variants). Nothing it does touches the calendar.
+ * tokens per second and the memory. Development only. Closing the page
+ * lets the model go. Until it has, a question to the Assistant would load
+ * a second one. Nothing here touches the calendar.
  */
 export function ModelSpikePage() {
   const styles = useStyles(makeStyles);
@@ -134,9 +129,18 @@ export function ModelSpikePage() {
     store.getState,
   );
 
-  // What is here before any button: the stored files, the memory now.
   useEffect(() => {
+    // What is here before any button: the stored files, the memory now.
     store.refresh();
+    const leaving = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        store.interrupt();
+      }
+    });
+    return () => {
+      leaving.remove();
+      void store.leave();
+    };
   }, []);
 
   const busy = step.kind !== 'idle' && step.kind !== 'loaded';
@@ -155,8 +159,8 @@ export function ModelSpikePage() {
         footer={
           <>
             <Footer>
-              Measures the Assistant’s model inside this app on the model bench’s first phrases. For
-              internal testing: nothing here reads or changes the calendar.
+              Measures the Assistant’s model inside this app on the model bench’s first phrases.
+              Nothing here reads or changes the calendar.
             </Footer>
             {notice ? (
               <Footer selectable testID="model-spike-notice" tone="danger">
@@ -189,11 +193,7 @@ export function ModelSpikePage() {
         const downloading = step.kind === 'downloading' && step.model.file === model.file;
         const loading = step.kind === 'loading' && step.model.file === model.file;
         return (
-          <Section
-            footer={`${model.url}\n${model.licence}. File by ${model.quantizedBy}.`}
-            header={model.name}
-            key={model.file}
-          >
+          <Section footer={model.url} header={model.name} key={model.file}>
             <Row
               testID={`model-spike-file-${model.file}`}
               title="File"
@@ -241,20 +241,14 @@ export function ModelSpikePage() {
 
       {loaded ? (
         <Section
-          footer="Keep the app open during a run: when the app leaves the screen the run stops and the model is unloaded."
+          footer="Stay on this page during a run: leaving it stops the run and unloads the model."
           header={`Loaded: ${loaded.model.name}`}
         >
-          <Row title="Model" value={loaded.engine.description} />
+          <Row title="Model" value={loaded.context.model.desc} />
           <Row
             testID="model-spike-gpu"
             title="GPU"
-            value={
-              loaded.engine.gpu === undefined
-                ? 'Not the app’s to know'
-                : loaded.engine.gpu
-                  ? 'Yes'
-                  : `No (${loaded.engine.reasonNoGpu || 'unknown'})`
-            }
+            value={loaded.context.gpu ? 'Yes' : `No (${loaded.context.reasonNoGPU || 'unknown'})`}
           />
           <Row testID="model-spike-load-time" title="Time to Load" value={seconds(loaded.loadMs)} />
           {loaded.memory ? (
@@ -276,9 +270,9 @@ export function ModelSpikePage() {
                 title={`Run ${String(SHORT_RUN)} Phrases`}
               />
               <ActionRow
-                onPress={() => void store.run(SPIKE_CASES.length)}
+                onPress={() => void store.run(CASES.length)}
                 testID="model-spike-run-all"
-                title={`Run All ${String(SPIKE_CASES.length)} Phrases`}
+                title={`Run All ${String(CASES.length)} Phrases`}
               />
               <ActionRow onPress={() => void store.unload()} title="Unload" tone="destructive" />
             </>

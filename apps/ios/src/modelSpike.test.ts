@@ -11,9 +11,9 @@ import {
 import type { OpenModelCall } from './openModel.ts';
 
 const CASES = [
-  { id: 'dinner', lang: 'en' as const, text: 'Dinner with Teo on Friday at 7pm' },
-  { id: 'dentist', lang: 'en' as const, text: 'Dentist on Friday at 9am' },
-  { id: 'lunch', lang: 'en' as const, text: 'Lunch on Friday at 1pm' },
+  { id: 'dinner', text: 'Dinner with Teo on Friday at 7pm' },
+  { id: 'dentist', text: 'Dentist on Friday at 9am' },
+  { id: 'lunch', text: 'Lunch on Friday at 1pm' },
 ];
 
 /** A call that read 100 of its 400 prompt tokens: the other 300 were kept from the call before. */
@@ -108,7 +108,6 @@ describe('runSpike', () => {
         {
           calendars: ['Work', 'Family'],
           id: 'named',
-          lang: 'en',
           lists: ['Reminders', 'Shopping'],
           text: 'Offsite on Friday at 9am in my work calendar',
         },

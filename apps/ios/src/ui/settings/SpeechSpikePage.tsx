@@ -1,23 +1,15 @@
-import { Effect } from 'effect';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import { loadParakeet, type ParakeetVersion } from '../../../modules/maytide-speech/index.ts';
 import { loadProcessMemoryModule } from '../../../modules/maytide-process-memory/index.ts';
 import { loadAssistantModel, releaseAssistantModel } from '../../assistantRuntime.ts';
-import { backendClient } from '../../backend.ts';
 import { holdParakeetForSpike } from '../../parakeetRuntime.ts';
-import { llamaHolder } from '../../llamaOwner.ts';
 import { SPIKE_CLIPS, SPIKE_PEOPLE, SPIKE_PLACES } from '../../speechSpikeClips.ts';
 import {
   type ClipFiles,
   createSpeechSpikeStore,
-  hasPeople,
-  hasPlaces,
   type ParakeetPort,
   type SpeechSpikeReport,
-  type SpeechSpikeStore,
-  withPeople,
-  withPlaces,
 } from '../../speechSpikeStore.ts';
 import {
   ActionRow,
@@ -39,16 +31,9 @@ const VERSIONS: ReadonlyArray<{
   readonly size: string;
   readonly version: ParakeetVersion;
 }> = [
-  { name: 'Parakeet Ultra', size: '613 MB', version: 'ultra' },
-  { name: 'Parakeet TDT 0.6B v3', size: '470 MB', version: 'v3' },
   { name: 'Cohere Transcribe 2.0 Nano', size: '510 MB', version: 'cohere' },
+  { name: 'Parakeet Ultra', size: '613 MB', version: 'ultra' },
 ];
-
-/** The models this binary can load: Cohere only where it was built with it. */
-const versions = () =>
-  loadParakeet()?.parakeetRecogniser === undefined
-    ? VERSIONS.filter((each) => each.version !== 'cohere')
-    : VERSIONS;
 
 /** Native modules lazily and inside a try, as on the Model Spike page. */
 const loadNative = () => {
@@ -98,9 +83,6 @@ const deviceFiles = (): ClipFiles | undefined => {
   };
 };
 
-/** The device's people, as `deviceNames` last read them: they ask for a closer match, as in dictation. */
-let devicePeople: ReadonlyArray<string> = [];
-
 const parakeetPort = (): ParakeetPort | undefined => {
   const native = loadParakeet();
   if (native === undefined) {
@@ -113,11 +95,10 @@ const parakeetPort = (): ParakeetPort | undefined => {
         onProgress(fraction),
       );
       try {
-        const people = new Set([...SPIKE_PEOPLE, ...devicePeople]);
         return await native.parakeetSpikeLoad(
           version,
           vocabulary,
-          vocabulary.filter((name) => people.has(name)),
+          vocabulary.filter((name) => SPIKE_PEOPLE.includes(name)),
         );
       } finally {
         listening.remove();
@@ -131,49 +112,25 @@ const parakeetPort = (): ParakeetPort | undefined => {
   };
 };
 
-/** Made once for as long as the JavaScript lives, as the Model Spike page's store is. */
-const makeStore = (): SpeechSpikeStore => {
-  const probe = loadProcessMemoryModule();
-  const made = createSpeechSpikeStore({
-    assistant: {
-      load: loadAssistantModel,
-      release: async () => {
-        // A model Model Spike left loaded stays across pages, and its memory would read as the speech model's.
-        if (llamaHolder() === 'spike') {
-          throw new Error(
-            'Model Spike holds a model: unload it there first, so this run measures the speech model.',
-          );
-        }
-        await releaseAssistantModel();
-      },
-    },
-    clips: SPIKE_CLIPS,
-    deviceNames: async () => {
-      const names = await Effect.runPromise(backendClient.dictationVocabulary());
-      devicePeople = names.people;
-      return [...names.people, ...names.places];
-    },
-    files: deviceFiles(),
-    keepAwake: (on) => probe?.keepAwake(on),
-    memory: () => probe?.read(),
-    now: Date.now,
-    parakeet: parakeetPort(),
-    people: SPIKE_PEOPLE,
-    places: SPIKE_PLACES,
-    platform: `${Platform.OS} ${String(Platform.Version)}`,
-    simulator: probe?.isSimulator() ?? false,
-  });
-  AppState.addEventListener('change', (state) => {
-    if (state !== 'active') {
-      made.interrupt();
-    }
-  });
-  AppState.addEventListener('memoryWarning', () => made.memoryWarning());
-  return made;
-};
+const probe = loadProcessMemoryModule();
 
-const kept = globalThis as typeof globalThis & { maytideSpeechSpike?: SpeechSpikeStore };
-kept.maytideSpeechSpike ??= makeStore();
+// One store for as long as the JavaScript lives: Fast Refresh evaluates this module again, and a
+// new store would start a run that the old one's end takes the engine from.
+const kept = globalThis as typeof globalThis & {
+  maytideSpeechSpike?: ReturnType<typeof createSpeechSpikeStore>;
+};
+kept.maytideSpeechSpike ??= createSpeechSpikeStore({
+  assistant: { load: loadAssistantModel, release: releaseAssistantModel },
+  clips: SPIKE_CLIPS,
+  files: deviceFiles(),
+  keepAwake: (on) => probe?.keepAwake(on),
+  memory: () => probe?.read(),
+  names: [...SPIKE_PEOPLE, ...SPIKE_PLACES],
+  now: Date.now,
+  parakeet: parakeetPort(),
+  platform: `${Platform.OS} ${String(Platform.Version)}`,
+  simulator: probe?.isSimulator() ?? false,
+});
 const store = kept.maytideSpeechSpike;
 
 const megabytes = (bytes: number | undefined): string =>
@@ -211,12 +168,11 @@ function GroupScores({ scores }: { scores: SpeechSpikeReport['scores'] }) {
 }
 
 /**
- * Measures Parakeet (FluidAudio's Core ML port) inside this app on Nik's
- * recordings: fetch the clips, load the Assistant's model beside it if
- * asked, load Parakeet, transcribe every clip and score it against the
- * sheet, reading the app's memory throughout. For internal measuring
- * only, listed where the binary has the module: a run takes dictation's
- * Parakeet over until it ends (`holdParakeetForSpike`), and nothing here
+ * Measures a speech model (Cohere or Parakeet, FluidAudio's Core ML ports)
+ * inside this app on Nik's recordings: fetch the clips, load the
+ * Assistant's model beside it if asked, load the speech model, transcribe every clip and score it against the
+ * sheet, reading the app's memory throughout. Development
+ * only. A run takes dictation's engine over until it ends (`holdParakeetForSpike`), and nothing here
  * touches the calendar.
  */
 export function SpeechSpikePage() {
@@ -228,6 +184,17 @@ export function SpeechSpikePage() {
 
   useEffect(() => {
     store.readMemory();
+    const leaving = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        store.interrupt();
+      }
+    });
+    const warnings = AppState.addEventListener('memoryWarning', () => store.memoryWarning());
+    return () => {
+      leaving.remove();
+      warnings.remove();
+      store.interrupt();
+    };
   }, []);
 
   const idle = step.kind === 'idle';
@@ -250,8 +217,8 @@ export function SpeechSpikePage() {
             <Footer>
               Measures the speech model chosen below inside this app on Nik’s recordings, fetched
               once from the repository. The first load fetches the model from Hugging Face and
-              prepares it for this iPhone, which takes minutes. For internal testing: a run takes
-              over dictation’s speech model until it ends.
+              prepares it for this iPhone, which takes minutes. A run takes over dictation’s speech
+              model until it ends.
             </Footer>
             {notice ? (
               <Footer selectable testID="speech-spike-notice" tone="danger">
@@ -262,7 +229,7 @@ export function SpeechSpikePage() {
         }
         header="Model"
       >
-        {versions().map((each) => (
+        {VERSIONS.map((each) => (
           <CheckRow
             checked={options.version === each.version}
             disabled={!idle}
@@ -275,25 +242,9 @@ export function SpeechSpikePage() {
         ))}
         <SwitchRow
           disabled={!idle}
-          onValueChange={(on) =>
-            store.setOptions({ vocabulary: withPeople(options.vocabulary, on) })
-          }
-          title="The People as Vocabulary"
-          value={hasPeople(options.vocabulary)}
-        />
-        <SwitchRow
-          disabled={!idle}
-          onValueChange={(on) =>
-            store.setOptions({ vocabulary: withPlaces(options.vocabulary, on) })
-          }
-          title="The Places as Vocabulary"
-          value={hasPlaces(options.vocabulary)}
-        />
-        <SwitchRow
-          disabled={!idle}
-          onValueChange={(device) => store.setOptions({ device })}
-          title="This iPhone’s Names and Places"
-          value={options.device}
+          onValueChange={(names) => store.setOptions({ names })}
+          title="People and Places as Vocabulary"
+          value={options.names}
         />
         <SwitchRow
           disabled={!idle}

@@ -4,8 +4,6 @@ import {
   createSpeechSpikeStore,
   type ParakeetPort,
   type SpeechSpikeDeps,
-  withPeople,
-  withPlaces,
 } from './speechSpikeStore.ts';
 
 const CLIPS: ReadonlyArray<SpikeClip> = [
@@ -80,10 +78,9 @@ const setup = (over: Partial<SpeechSpikeDeps> = {}) => {
     },
     keepAwake: (on) => log.push(`awake ${String(on)}`),
     memory: () => ({ available: 3000 - footprint, footprint, physical: 8000 }),
+    names: ['Jörg Hofstätter', 'Karlsplatz'],
     now: () => Date.parse('2026-11-23T17:00:00Z'),
     parakeet,
-    people: ['Jörg Hofstätter', 'Sarah'],
-    places: ['Karlsplatz'],
     platform: 'ios 27.2',
     simulator: false,
     ...over,
@@ -131,7 +128,7 @@ describe('createSpeechSpikeStore', () => {
       // Dictation's Parakeet goes too: the baseline is the app without either model.
       'release',
       'assistant',
-      'load ultra [Jörg Hofstätter, Sarah]',
+      'load cohere [Jörg Hofstätter, Karlsplatz]',
       'transcribe file:///places/place-en-07.m4a',
       'transcribe file:///turns/turn-16.m4a',
       'release',
@@ -158,46 +155,23 @@ describe('createSpeechSpikeStore', () => {
     expect(report?.scores.turns.people).toEqual({ named: 1, right: 0 });
     expect(report?.scores.turns.wordErrorRate).toBeCloseTo(1 / 3);
     expect(report?.rows.map((row) => row.id)).toEqual(['place-en-07', 'turn-16']);
+    expect(report?.vocabularyTerms).toBe(2);
     expect(report?.timing).toEqual({ medianMs: 40, p90Ms: 40 });
 
     await store.share();
-    expect(log.at(-1)).toBe('share speech-spike-ultra-20261123T170000.json true');
+    expect(log.at(-1)).toBe('share speech-spike-cohere-20261123T170000.json true');
   });
 
   it('loads Parakeet alone and with no vocabulary when asked', async () => {
     const { log, store } = setup();
-    store.setOptions({ beside: false, version: 'v3', vocabulary: 'none' });
+    store.setOptions({ beside: false, names: false, version: 'ultra' });
     await store.run();
     expect(log).not.toContain('assistant');
     // A model an earlier run (or the Assistant) loaded goes first: "alone" means alone.
     expect(log).toContain('release assistant');
-    expect(log.indexOf('release assistant')).toBeLessThan(log.indexOf('load v3 []'));
-    expect(log).toContain('load v3 []');
+    expect(log.indexOf('release assistant')).toBeLessThan(log.indexOf('load ultra []'));
+    expect(log).toContain('load ultra []');
     expect(store.getState().report?.memory.afterAssistant).toBeUndefined();
-  });
-
-  it('gives Parakeet the places, alone or after the people, when asked', async () => {
-    const { log, store } = setup();
-    store.setOptions({ beside: false, vocabulary: withPlaces('none', true) });
-    await store.run();
-    store.setOptions({ vocabulary: withPeople(store.getState().options.vocabulary, true) });
-    await store.run();
-    expect(log.filter((line) => line.startsWith('load'))).toEqual([
-      'load ultra [Karlsplatz]',
-      'load ultra [Jörg Hofstätter, Sarah, Karlsplatz]',
-    ]);
-    expect(store.getState().report?.options.vocabulary).toBe('peopleAndPlaces');
-    expect(store.getState().report?.vocabularyTerms).toBe(3);
-    expect(withPeople('peopleAndPlaces', false)).toBe('places');
-    expect(withPlaces('places', false)).toBe('none');
-  });
-
-  it('adds this iPhone’s own names when asked, and counts them', async () => {
-    const { log, store } = setup({ deviceNames: async () => ['Café Prückel', 'Anna Weber'] });
-    store.setOptions({ beside: false, device: true, vocabulary: 'none' });
-    await store.run();
-    expect(log).toContain('load ultra [Café Prückel, Anna Weber]');
-    expect(store.getState().report?.vocabularyTerms).toBe(2);
   });
 
   it('keeps what it measured when the app leaves the screen mid-run', async () => {
@@ -213,7 +187,7 @@ describe('createSpeechSpikeStore', () => {
     await store.run();
     unsubscribe();
     const { report } = store.getState();
-    expect(report?.cut).toBe('The app left the screen.');
+    expect(report?.cut).toBe('The page left the screen.');
     expect(report?.rows.map((row) => row.id)).toEqual(['place-en-07']);
     // The turns never ran: no score, not a perfect one.
     expect(report?.scores.turns).toEqual({
@@ -236,7 +210,7 @@ describe('createSpeechSpikeStore', () => {
       },
     });
     await store.run();
-    expect(store.getState().notice).toBe('The app left the screen.');
+    expect(store.getState().notice).toBe('The page left the screen.');
     expect(store.getState().step).toEqual({ kind: 'idle' });
   });
 
@@ -246,7 +220,7 @@ describe('createSpeechSpikeStore', () => {
       await store.run();
       const { report } = store.getState();
       expect(report?.rows.map((row) => row.id)).toEqual(['place-en-07']);
-      expect(report?.cut).toBe('The app left the screen.');
+      expect(report?.cut).toBe('The page left the screen.');
     }
   });
 
@@ -264,7 +238,7 @@ describe('createSpeechSpikeStore', () => {
       },
     });
     await store.run();
-    expect(store.getState().notice).toBe('The app left the screen.');
+    expect(store.getState().notice).toBe('The page left the screen.');
   });
 
   it('reads no memory of a model it let go before the run', async () => {
@@ -308,7 +282,24 @@ describe('createSpeechSpikeStore', () => {
     });
     await store.run();
     expect(log.some((line) => line.startsWith('load '))).toBe(false);
-    expect(store.getState().notice).toBe('The app left the screen.');
+    expect(store.getState().notice).toBe('The page left the screen.');
+  });
+
+  it('loads no model at all once the page left while the last one was let go', async () => {
+    const { log, store } = setup({
+      assistant: {
+        load: async () => {
+          log.push('assistant');
+        },
+        release: async () => {
+          store.interrupt();
+        },
+      },
+    });
+    await store.run();
+    expect(log).not.toContain('assistant');
+    expect(log.some((line) => line.startsWith('load '))).toBe(false);
+    expect(store.getState().notice).toBe('The page left the screen.');
   });
 
   it('runs nothing where another model cannot be let go first, and says why', async () => {
@@ -316,16 +307,14 @@ describe('createSpeechSpikeStore', () => {
       assistant: {
         load: async () => {},
         release: async () => {
-          throw new Error(
-            'Model Spike holds a model: unload it there first, so this run measures Parakeet.',
-          );
+          throw new Error('The model would not go.');
         },
       },
     });
     store.setOptions({ beside: false });
     await store.run();
     expect(log.some((line) => line.startsWith('load '))).toBe(false);
-    expect(store.getState().notice).toMatch(/^Model Spike holds a model/u);
+    expect(store.getState().notice).toBe('The model would not go.');
     expect(store.getState().report).toBeUndefined();
   });
 

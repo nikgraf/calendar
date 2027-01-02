@@ -8,9 +8,7 @@ const [LFM] = SPIKE_MODELS as [SpikeModel];
 const OTHER: SpikeModel = {
   bytes: 1_280_835_840,
   file: 'tuned-Q4_K_M.gguf',
-  licence: 'Apache-2.0',
   name: 'Tuned Q4',
-  quantizedBy: 'this project',
   url: 'http://mac.local:8091/tuned-Q4_K_M.gguf',
 };
 
@@ -21,8 +19,8 @@ const completions = (log: ReadonlyArray<string>): number =>
   log.filter((line) => line === 'completion').length;
 
 const CASES = [
-  { id: 'dinner', lang: 'en' as const, text: 'Dinner with Teo on Friday at 7pm' },
-  { id: 'dentist', lang: 'en' as const, text: 'Dentist on Friday at 9am' },
+  { id: 'dinner', text: 'Dinner with Teo on Friday at 7pm' },
+  { id: 'dentist', text: 'Dentist on Friday at 9am' },
 ];
 
 /** Holds a context's answers back from the `from`-th call on, until `wait` is released. */
@@ -115,6 +113,9 @@ const device = (over: Partial<SpikeDeps> = {}, gate?: Gate) => {
       return time;
     },
     platform: 'ios 27.1',
+    releaseAssistant: async () => {
+      log.push('assistant released');
+    },
     runtime,
     simulator: true,
     today: () => '2026-11-11',
@@ -166,6 +167,8 @@ describe('createSpikeStore', () => {
       },
     });
     expect(log).toEqual([
+      // Two models would not fit: the Assistant's goes before this one loads.
+      'assistant released',
       `init file:///documents/model-spike/${LFM.file} gpu layers 99`,
       'awake true',
       'completion',
@@ -253,12 +256,12 @@ describe('createSpikeStore', () => {
     await store.run(2);
     expect(store.getState()).toMatchObject({
       notice:
-        'The run stopped after 1 of 2 phrases because the app left the screen, and the model was unloaded. Load it again to run.',
+        'The run stopped after 1 of 2 phrases because the page left the screen, and the model was unloaded. Load it again to run.',
       // The phrase that was cut short is left out; the one before it is still there to read and share.
       report: { asked: 2, rows: [{ id: 'dinner' }], summary: { turns: 1 } },
       step: { kind: 'idle' },
     });
-    expect(log.slice(1)).toEqual([
+    expect(log.slice(2)).toEqual([
       'awake true',
       'completion',
       'completion',
@@ -286,8 +289,8 @@ describe('createSpikeStore', () => {
     const { log, store } = device(
       {
         cases: [
-          { id: 'invite', lang: 'en', text: 'Lunch tomorrow at noon, invite Tom Baker' },
-          { id: 'dinner', lang: 'en', text: 'Dinner with Teo on Friday at 7pm' },
+          { id: 'invite', text: 'Lunch tomorrow at noon, invite Tom Baker' },
+          { id: 'dinner', text: 'Dinner with Teo on Friday at 7pm' },
         ],
       },
       gate,
@@ -371,12 +374,35 @@ describe('createSpikeStore', () => {
     expect(log).toEqual(['released']);
     expect(store.getState()).toMatchObject({
       notice:
-        'The app left the screen while the model was loading, so it was unloaded again. Load it once more and stay on the page.',
+        'The page left the screen while the model was loading, so it was unloaded again. Load it once more and stay on the page.',
       step: { kind: 'idle' },
     });
     // The next load is its own: nothing of the interruption is left over.
     await store.load(LFM);
     expect(store.getState().step.kind).toBe('loaded');
+  });
+
+  it('leaves nothing in memory once the page closed', async () => {
+    const { log, store } = device();
+    await store.load(LFM);
+    await store.leave();
+    expect(log.at(-1)).toBe('released');
+    expect(store.getState().step).toEqual({ kind: 'idle' });
+
+    // Mid-run: the phrase under way is cut short, and the model goes with it.
+    await store.load(LFM);
+    const run = store.run(2);
+    await store.leave();
+    await run;
+    expect(log.slice(-2)).toEqual(['awake false', 'released']);
+    expect(store.getState().step).toEqual({ kind: 'idle' });
+
+    // While it loads: it goes as soon as it is there.
+    const load = store.load(LFM);
+    await store.leave();
+    await load;
+    expect(log.at(-1)).toBe('released');
+    expect(store.getState().step).toEqual({ kind: 'idle' });
   });
 
   it('lets the screen lock again and keeps the model when a run throws', async () => {

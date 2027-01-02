@@ -837,6 +837,15 @@ These choices still shape Maytide. For how they work, see the
   none of the 16 languages only Parakeet reads, so the offer is Cohere today.
   Rejected: Whisper large-v3-turbo (59, six times as slow), the best of three
   readings, an offer that reads the device's language apart from dictation's.
+- **The iPhone's measuring pages are in the development app alone**
+  (2027-01-01, #639). Model Spike and Speech Spike time a model and read its
+  memory on a device, for the next model we try; they have no place in a
+  build people buy. A production bundle leaves the pages' code out, so
+  TestFlight, which ships what the App Store does, has neither. Rejected:
+  removing them, which leaves no way to measure a model on an iPhone; a hidden
+  switch in production, which ships 3,000 lines nobody opens. Gone with it:
+  scoring a phone's answers on the Mac, since a model file answers the same on
+  both, and Parakeet v3, which Ultra replaced.
 - **A closed field sends no more words** (2026-12-23, #518). A field that goes
   drops what was said into it and not sent yet, also while it is still read:
   on the Mac, words left behind in Ask opened the editor over the search.

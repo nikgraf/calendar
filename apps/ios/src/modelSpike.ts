@@ -7,12 +7,13 @@ import type { OpenModelCall } from './openModel.ts';
  * The measurement behind Settings › Advanced › Model Spike: the bench's
  * first phrases through the Assistant's tuned path (`tunedTurn`, the
  * code the app and the bench share) on a model loaded into the app,
- * timed, and written as a report the Mac scores with the bench's checks
- * (`apps/desktop/e2e/bench/phoneReport.ts`).
+ * timed, and written as a report. It measures speed and memory: a model
+ * file answers the same on the Mac, where the bench scores it
+ * (`apps/desktop/e2e/bench/README.md`).
  * Everything here is pure or takes what it calls, so it runs in a test.
  */
 
-/** The zone the bench runs in: the phone's answers are scored against the same days. */
+/** The zone the bench runs in: the phone reads each phrase against the same days. */
 export const SPIKE_TIME_ZONE = 'Europe/Vienna';
 
 /** A model file the page can fetch. Sizes are the files' own, read from the host on 2026-11-11. */
@@ -20,10 +21,7 @@ export interface SpikeModel {
   readonly bytes: number;
   /** The name it is stored under in the app's documents. */
   readonly file: string;
-  readonly licence: string;
   readonly name: string;
-  /** Who made the file, where that is not the model's maker. */
-  readonly quantizedBy: string;
   readonly url: string;
 }
 
@@ -56,16 +54,7 @@ export const tunedModels = (value: string | undefined): ReadonlyArray<SpikeModel
     if (!file.endsWith('.gguf')) {
       return [];
     }
-    return [
-      {
-        bytes,
-        file,
-        licence: 'The base model’s licence',
-        name,
-        quantizedBy: 'this project, on the Mac that serves it',
-        url,
-      },
-    ];
+    return [{ bytes, file, name, url }];
   });
 };
 
@@ -78,9 +67,7 @@ export const SPIKE_MODELS: ReadonlyArray<SpikeModel> = [
   {
     bytes: PUBLISHED_MODEL.bytes,
     file: PUBLISHED_MODEL.file,
-    licence: 'Apache-2.0',
     name: `Maytide Assistant ${PUBLISHED_MODEL.version}`,
-    quantizedBy: 'this project (nikgraf/calendar-models)',
     url: PUBLISHED_MODEL.url,
   },
   // Metro inlines EXPO_PUBLIC_* at bundle time: unset, the page lists the published model alone.
@@ -257,15 +244,14 @@ export interface SpikeMemory {
 
 /**
  * One run, as the file the page shares. `rows` hold the pipeline's results
- * untouched, so the Mac can put them through the bench's checks; `today`
- * and `timeZone` are what the phrases were read against. It names no
+ * untouched; `today` and `timeZone` are what the phrases were read against. It names no
  * commit: the page cannot tell which JavaScript it runs.
  */
 export interface SpikeReport {
   /** How many phrases the run was asked for; `rows` has fewer when it was stopped. */
   readonly asked: number;
-  /** Whether the runtime put the model on the GPU (undefined in reports from before 2026-11-13, Apple's model). */
-  readonly gpu: boolean | undefined;
+  /** Whether the runtime put the model on the GPU. */
+  readonly gpu: boolean;
   readonly loadMs: number;
   readonly memory: SpikeMemory | undefined;
   readonly model: SpikeModel;

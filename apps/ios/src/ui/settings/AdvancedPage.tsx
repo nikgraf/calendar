@@ -7,10 +7,9 @@ import { ActionRow, Footer, NavRow, Section, SettingsPage } from '../GroupedList
 /**
  * Advanced: the location cache, as on the Mac, then troubleshooting a
  * build — Diagnostics and PR Preview. The settings file has its own page
- * (SettingsFilePage). Model Spike is listed where the binary can run a
- * model of its own: both variants since llama.rn is linked in both, so a
- * TestFlight build measures too, as PR Preview loads a pull request there.
- * Speech Spike likewise where the binary has Parakeet (`maytide-speech`).
+ * (SettingsFilePage). Model Spike and Speech Spike, for measuring a
+ * model on a device, are in the development app alone: a production bundle
+ * (TestFlight, the App Store) has neither page.
  */
 export function AdvancedPage() {
   const { clearLocationCache } = useBackendMutations();
@@ -62,14 +61,14 @@ export function AdvancedPage() {
           title="Diagnostics"
         />
         <NavRow href="/settings/pr-preview" testID="settings-row-pr-preview" title="PR Preview" />
-        {loadOpenModelRuntime() ? (
+        {__DEV__ && loadOpenModelRuntime() ? (
           <NavRow
             href="/settings/model-spike"
             testID="settings-row-model-spike"
             title="Model Spike"
           />
         ) : null}
-        {loadParakeet() ? (
+        {__DEV__ && loadParakeet() ? (
           <NavRow
             href="/settings/speech-spike"
             testID="settings-row-speech-spike"

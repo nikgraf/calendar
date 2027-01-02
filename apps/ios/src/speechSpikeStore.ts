@@ -42,22 +42,15 @@ export interface SpeechSpikeDeps {
     | { readonly load: () => Promise<void>; readonly release: () => Promise<void> }
     | undefined;
   readonly clips: ReadonlyArray<SpikeClip>;
-  /**
-   * The names dictation's Parakeet listens for on this iPhone (its
-   * calendar's people and places, its contacts), when they are asked for.
-   */
-  readonly deviceNames?: () => Promise<ReadonlyArray<string>>;
   /** Undefined on a binary without the file system module. */
   readonly files: ClipFiles | undefined;
   readonly keepAwake: (on: boolean) => void;
   readonly memory: () => DeviceMemory | undefined;
+  /** The people and places the clips name, the vocabulary when it is asked for. */
+  readonly names: ReadonlyArray<string>;
   readonly now: () => number;
   /** Undefined on a binary built without Parakeet. */
   readonly parakeet: ParakeetPort | undefined;
-  /** The people's names, the vocabulary when they are asked for. */
-  readonly people: ReadonlyArray<string>;
-  /** The places' names, the vocabulary when they are asked for. */
-  readonly places: ReadonlyArray<string>;
   /** `ios 27.1`, for the report. */
   readonly platform: string;
   /** A simulator runs the app: its timings and memory are the Mac's. */
@@ -67,31 +60,10 @@ export interface SpeechSpikeDeps {
 export interface SpeechSpikeOptions {
   /** Load the Assistant's model first, so the memory read is of both. */
   readonly beside: boolean;
-  /** This iPhone's own names on top of the clips' (as dictation lists them): how the rescoring grows with them. */
-  readonly device: boolean;
+  /** The clips' people and places as its vocabulary, as dictation gives the user's own. */
+  readonly names: boolean;
   readonly version: ParakeetVersion;
-  readonly vocabulary: SpikeVocabulary;
 }
-
-/** The names Parakeet's spotter is given: the people, the places, both or none. */
-export type SpikeVocabulary = 'none' | 'people' | 'peopleAndPlaces' | 'places';
-
-const vocabularyOf = (people: boolean, places: boolean): SpikeVocabulary =>
-  people ? (places ? 'peopleAndPlaces' : 'people') : places ? 'places' : 'none';
-
-/** The vocabulary with the people's names on or off, the places kept as they are. */
-export const withPeople = (vocabulary: SpikeVocabulary, on: boolean): SpikeVocabulary =>
-  vocabularyOf(on, hasPlaces(vocabulary));
-
-/** The vocabulary with the places' names on or off, the people kept as they are. */
-export const withPlaces = (vocabulary: SpikeVocabulary, on: boolean): SpikeVocabulary =>
-  vocabularyOf(hasPeople(vocabulary), on);
-
-export const hasPeople = (vocabulary: SpikeVocabulary): boolean =>
-  vocabulary === 'people' || vocabulary === 'peopleAndPlaces';
-
-export const hasPlaces = (vocabulary: SpikeVocabulary): boolean =>
-  vocabulary === 'places' || vocabulary === 'peopleAndPlaces';
 
 export interface SpeechSpikeRow extends Omit<ParakeetHeard, 'raw'> {
   readonly group: SpikeClip['group'];
@@ -112,7 +84,7 @@ export interface RunMemory {
 }
 
 export interface SpeechSpikeReport {
-  /** The app left the screen, or a clip failed, before every clip ran. */
+  /** The page left the screen, or a clip failed, before every clip ran. */
   readonly cut?: string;
   readonly loadMs: number;
   readonly memory: RunMemory;
@@ -202,7 +174,7 @@ export const createSpeechSpikeStore = (deps: SpeechSpikeDeps) => {
   let state: SpeechSpikeState = {
     memory: undefined,
     notice: undefined,
-    options: { beside: true, device: false, version: 'ultra', vocabulary: 'people' },
+    options: { beside: true, names: true, version: 'cohere' },
     report: undefined,
     step: { kind: 'idle' },
   };
@@ -294,6 +266,10 @@ export const createSpeechSpikeStore = (deps: SpeechSpikeDeps) => {
       await deps.assistant?.release();
       // And dictation's Parakeet, loaded as a phrase started or after its download.
       await parakeet.release();
+      // Cut while they went: nothing loads for a run that is over, least of all in the background.
+      if (cut !== undefined) {
+        throw new Error(cut);
+      }
       watch = memoryWatch(deps.memory);
       const before = watch.sample()?.footprint;
       let afterAssistant: number | undefined;
@@ -310,11 +286,7 @@ export const createSpeechSpikeStore = (deps: SpeechSpikeDeps) => {
         throw new Error(cut);
       }
       set({ step: { fraction: 0, kind: 'loading' } });
-      const terms = [
-        ...(hasPeople(options.vocabulary) ? deps.people : []),
-        ...(hasPlaces(options.vocabulary) ? deps.places : []),
-        ...(options.device ? ((await deps.deviceNames?.()) ?? []) : []),
-      ];
+      const terms = options.names ? deps.names : [];
       const { loadMs } = await parakeet.load(options.version, terms, (fraction) =>
         set({ step: { fraction, kind: 'loading' } }),
       );
@@ -359,10 +331,10 @@ export const createSpeechSpikeStore = (deps: SpeechSpikeDeps) => {
 
   return {
     getState: (): SpeechSpikeState => state,
-    /** The app left the screen: the run stops after the clip under way, and keeps what it measured. */
+    /** The page left the screen: the run stops after the clip under way, and keeps what it measured. */
     interrupt: (): void => {
       if (state.step.kind !== 'idle') {
-        cut = 'The app left the screen.';
+        cut = 'The page left the screen.';
         fetching?.abort();
       }
     },
@@ -402,5 +374,3 @@ export const createSpeechSpikeStore = (deps: SpeechSpikeDeps) => {
     },
   };
 };
-
-export type SpeechSpikeStore = ReturnType<typeof createSpeechSpikeStore>;

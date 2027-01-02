@@ -9,9 +9,12 @@ import {
   summarize,
 } from './modelSpike.ts';
 import type { SpikeCase } from './modelSpikeCases.ts';
-import { letGoLlama, takeLlama } from './llamaOwner.ts';
-import { loadOpenModel, type OpenModelRuntime } from './openModel.ts';
-import { fileEngine, type SpikeEngine } from './spikeEngine.ts';
+import {
+  loadOpenModel,
+  openLanguageModel,
+  type OpenModelContext,
+  type OpenModelRuntime,
+} from './openModel.ts';
 
 /**
  * The Model Spike page's state and what its buttons do, kept apart from
@@ -64,6 +67,8 @@ export interface SpikeDeps {
   readonly now: () => number;
   /** `ios 27.1`, for the report. */
   readonly platform: string;
+  /** Takes the Assistant's own model out of memory. */
+  readonly releaseAssistant: () => Promise<void>;
   /** Undefined on a binary built without llama.rn. */
   readonly runtime: OpenModelRuntime | undefined;
   /** A simulator runs the app: its timings are not a phone's. */
@@ -74,7 +79,7 @@ export interface SpikeDeps {
 
 /** A model in memory, and what it took to get it there. */
 export interface LoadedModel {
-  readonly engine: SpikeEngine;
+  readonly context: OpenModelContext;
   readonly footprintBefore: number;
   readonly loadMs: number;
   readonly memory: DeviceMemory | undefined;
@@ -111,9 +116,9 @@ export interface SpikeState {
 }
 
 /** Takes a model out of memory; what went wrong, if anything. */
-const release = async (engine: SpikeEngine): Promise<string | undefined> => {
+const release = async (context: OpenModelContext): Promise<string | undefined> => {
   try {
-    await engine.release();
+    await context.release();
     return undefined;
   } catch (error) {
     return `Unloading failed: ${errorMessage(error)}`;
@@ -123,10 +128,10 @@ const release = async (engine: SpikeEngine): Promise<string | undefined> => {
 export const createSpikeStore = (deps: SpikeDeps) => {
   const listeners = new Set<() => void>();
   let stopRun = false;
-  // The app left the screen mid-run: the phrase under way is cut short and the model unloaded.
+  // The page left the screen mid-run: the phrase under way is cut short and the model unloaded.
   let interrupted = false;
   let stopping: ReturnType<typeof setInterval> | undefined;
-  // The app left the screen while a model was loading: it is unloaded as soon as it is there.
+  // The page left the screen while a model was loading: it is unloaded as soon as it is there.
   let leftWhileLoading = false;
   let download: AbortController | undefined;
 
@@ -153,24 +158,46 @@ export const createSpikeStore = (deps: SpikeDeps) => {
     }
   };
 
-  /** The Assistant asks for the runtime: a model that sits loaded is unloaded; one being loaded or measured stays. */
-  const letGoOfIdle = async (): Promise<boolean> => {
-    if (state.step.kind === 'idle') {
-      return true;
+  /**
+   * The app left the screen. iOS ends an app that asks the GPU for work
+   * in the background, and a refused command leaves the context unable
+   * to compute again, so a run does not go on: the phrase under way is
+   * cut short and left out, and the model is unloaded once the run has
+   * wound down. A model that is still loading is unloaded once it is
+   * there. A model that is loaded and idle stays. iOS tells of leaving
+   * twice (inactive, then background): the second time changes nothing.
+   */
+  const interrupt = (): void => {
+    if (state.step.kind === 'loading') {
+      leftWhileLoading = true;
+      return;
     }
+    if (state.step.kind !== 'running' || interrupted) {
+      return;
+    }
+    interrupted = true;
+    stopRun = true;
+    const { context } = state.step.loaded;
+    // Whatever the stop answers or throws, the run winds down: a phrase that is not cut short runs out.
+    const stop = async () => {
+      await context.stopCompletion();
+    };
+    const stopNow = () => {
+      void stop().catch(() => undefined);
+    };
+    stopNow();
+    stopping = setInterval(stopNow, STOP_AGAIN_MS);
+  };
+
+  /** Takes the model out of memory. The step says so while it does: nothing runs on a context on its way out. */
+  const unload = async (): Promise<void> => {
     if (state.step.kind !== 'loaded') {
-      return false;
+      return;
     }
     const { loaded } = state.step;
     set({ step: { kind: 'unloading', model: loaded.model } });
-    const failure = await release(loaded.engine);
-    letGoLlama('spike');
-    set({
-      memory: deps.memory(),
-      notice: failure ?? 'The Assistant needed the model runtime, so this model was unloaded.',
-      step: { kind: 'idle' },
-    });
-    return true;
+    const notice = await release(loaded.context);
+    set({ memory: deps.memory(), notice, step: { kind: 'idle' } });
   };
 
   return {
@@ -205,6 +232,8 @@ export const createSpikeStore = (deps: SpikeDeps) => {
 
     getState: (): SpikeState => state,
 
+    interrupt,
+
     /** Loads a stored model into memory, timed, with the memory read before and after. */
     load: async (model: SpikeModel): Promise<void> => {
       const { files, runtime } = deps;
@@ -216,9 +245,9 @@ export const createSpikeStore = (deps: SpikeDeps) => {
       const footprintBefore = deps.memory()?.footprint ?? 0;
       const started = deps.now();
       try {
-        // The Assistant's model goes first: two loaded models would not fit.
-        // The Assistant takes the runtime back from a model that sits loaded here.
-        await takeLlama('spike', letGoOfIdle);
+        // Two loaded models would not fit. Nothing keeps the Assistant from loading its
+        // own beside this one (asked while this page is open, or still letting go).
+        await deps.releaseAssistant();
         const context = await loadOpenModel(runtime, {
           onProgress: (percent) => set({ step: { kind: 'loading', model, percent } }),
           path: files.pathOf(model),
@@ -227,13 +256,12 @@ export const createSpikeStore = (deps: SpikeDeps) => {
           // A load computes on the GPU too (its warm-up). Whether iOS refused that cannot be told
           // from here, and a refused command leaves the context unable to compute: it is not kept.
           set({ step: { kind: 'unloading', model } });
-          const failure = await release(fileEngine(context));
-          letGoLlama('spike');
+          const failure = await release(context);
           set({
             memory: deps.memory(),
             notice:
               failure ??
-              'The app left the screen while the model was loading, so it was unloaded again. Load it once more and stay on the page.',
+              'The page left the screen while the model was loading, so it was unloaded again. Load it once more and stay on the page.',
             step: { kind: 'idle' },
           });
           return;
@@ -244,7 +272,7 @@ export const createSpikeStore = (deps: SpikeDeps) => {
           step: {
             kind: 'loaded',
             loaded: {
-              engine: fileEngine(context),
+              context,
               footprintBefore,
               loadMs: deps.now() - started,
               memory,
@@ -253,7 +281,6 @@ export const createSpikeStore = (deps: SpikeDeps) => {
           },
         });
       } catch (error) {
-        letGoLlama('spike');
         set({ notice: `Loading failed: ${errorMessage(error)}`, step: { kind: 'idle' } });
       }
     },
@@ -263,35 +290,10 @@ export const createSpikeStore = (deps: SpikeDeps) => {
       set({ memory: deps.memory(), stored: storedNow() });
     },
 
-    /**
-     * The app left the screen. iOS ends an app that asks the GPU for work
-     * in the background, and a refused command leaves the context unable
-     * to compute again, so a run does not go on: the phrase under way is
-     * cut short and left out, and the model is unloaded once the run has
-     * wound down. A model that is still loading is unloaded once it is
-     * there. A model that is loaded and idle stays. iOS tells of leaving
-     * twice (inactive, then background): the second time changes nothing.
-     */
-    interrupt: (): void => {
-      if (state.step.kind === 'loading') {
-        leftWhileLoading = true;
-        return;
-      }
-      if (state.step.kind !== 'running' || interrupted) {
-        return;
-      }
-      interrupted = true;
-      stopRun = true;
-      const { engine } = state.step.loaded;
-      // Whatever the stop answers or throws, the run winds down: a phrase that is not cut short runs out.
-      const stop = async () => {
-        await engine.stop();
-      };
-      const stopNow = () => {
-        void stop().catch(() => undefined);
-      };
-      stopNow();
-      stopping = setInterval(stopNow, STOP_AGAIN_MS);
+    /** The page closed: the model goes, one still loading or answering as soon as it can. A download goes on. */
+    leave: async (): Promise<void> => {
+      interrupt();
+      await unload();
     },
 
     removeModel: (model: SpikeModel): void => {
@@ -333,7 +335,7 @@ export const createSpikeStore = (deps: SpikeDeps) => {
         rows = await runSpike({
           cases,
           discarded: () => interrupted,
-          modelFor: (onCall) => loaded.engine.modelFor(onCall, () => interrupted),
+          modelFor: (onCall) => openLanguageModel(loaded.context, onCall, () => interrupted),
           now: deps.now,
           onRow: (_row, all) => {
             sample();
@@ -352,7 +354,7 @@ export const createSpikeStore = (deps: SpikeDeps) => {
       }
       const report: SpikeReport = {
         asked: cases.length,
-        gpu: loaded.engine.gpu,
+        gpu: loaded.context.gpu,
         loadMs: loaded.loadMs,
         memory: loaded.memory && {
           availableLoaded: loaded.memory.available,
@@ -362,9 +364,9 @@ export const createSpikeStore = (deps: SpikeDeps) => {
           physical: loaded.memory.physical,
         },
         model: loaded.model,
-        modelDescription: loaded.engine.description,
+        modelDescription: loaded.context.model.desc,
         platform: deps.platform,
-        reasonNoGpu: loaded.engine.reasonNoGpu,
+        reasonNoGpu: loaded.context.reasonNoGPU,
         rows,
         simulator: deps.simulator,
         summary: summarize(rows),
@@ -378,13 +380,12 @@ export const createSpikeStore = (deps: SpikeDeps) => {
       }
       // Nothing may compute on this context again: out it goes. The report of the phrases before the cut stays.
       set({ report, step: { kind: 'unloading', model: loaded.model } });
-      const unloadFailure = await release(loaded.engine);
-      letGoLlama('spike');
+      const unloadFailure = await release(loaded.context);
       set({
         memory: deps.memory(),
         notice:
           unloadFailure ??
-          `The run stopped after ${String(rows.length)} of ${String(cases.length)} phrases because the app left the screen, and the model was unloaded. Load it again to run.`,
+          `The run stopped after ${String(rows.length)} of ${String(cases.length)} phrases because the page left the screen, and the model was unloaded. Load it again to run.`,
         step: { kind: 'idle' },
       });
     },
@@ -422,18 +423,6 @@ export const createSpikeStore = (deps: SpikeDeps) => {
       };
     },
 
-    /** Takes the model out of memory. The step says so while it does: nothing runs on a context on its way out. */
-    unload: async (): Promise<void> => {
-      if (state.step.kind !== 'loaded') {
-        return;
-      }
-      const { loaded } = state.step;
-      set({ step: { kind: 'unloading', model: loaded.model } });
-      const notice = await release(loaded.engine);
-      letGoLlama('spike');
-      set({ memory: deps.memory(), notice, step: { kind: 'idle' } });
-    },
+    unload,
   };
 };
-
-export type SpikeStore = ReturnType<typeof createSpikeStore>;

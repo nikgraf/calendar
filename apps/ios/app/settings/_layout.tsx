@@ -75,8 +75,10 @@ export default function SettingsLayout() {
             <Stack.Screen name="assistant" options={{ title: 'Assistant' }} />
             <Stack.Screen name="diagnostics" options={{ title: 'Diagnostics' }} />
             <Stack.Screen name="pr-preview" options={{ title: 'PR Preview' }} />
-            <Stack.Screen name="model-spike" options={{ title: 'Model Spike' }} />
-            <Stack.Screen name="speech-spike" options={{ title: 'Speech Spike' }} />
+            <Stack.Protected guard={__DEV__}>
+              <Stack.Screen name="model-spike" options={{ title: 'Model Spike' }} />
+              <Stack.Screen name="speech-spike" options={{ title: 'Speech Spike' }} />
+            </Stack.Protected>
           </Stack>
         </NotificationSettingsProvider>
         <NoticeStack offset={insets.bottom + NOTICE_GAP} />

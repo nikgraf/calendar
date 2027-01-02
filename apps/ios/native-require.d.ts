@@ -15,6 +15,19 @@ declare namespace NodeJS {
     (path: 'expo-sharing'): typeof import('expo-sharing');
     (path: 'expo-task-manager'): typeof import('expo-task-manager');
     (path: 'react-native'): typeof import('react-native');
+    // The pages only a development bundle has (app/settings/*-spike.tsx).
+    (
+      path: '../../src/ui/settings/ModelSpikePage.tsx',
+    ): typeof import('./src/ui/settings/ModelSpikePage.tsx');
+    (
+      path: '../../src/ui/settings/SpeechSpikePage.tsx',
+    ): typeof import('./src/ui/settings/SpeechSpikePage.tsx');
+    /** Every file of a folder whose path matches, as Metro bundles it. */
+    context: (
+      folder: string,
+      deep: boolean,
+      matching: RegExp,
+    ) => { (path: string): unknown; readonly keys: () => ReadonlyArray<string> };
   }
 }
 
