@@ -232,6 +232,8 @@ export const createSpikeStore = (deps: SpikeDeps) => {
 
     getState: (): SpikeState => state,
 
+    interrupt,
+
     /** Loads a stored model into memory, timed, with the memory read before and after. */
     load: async (model: SpikeModel): Promise<void> => {
       const { files, runtime } = deps;
@@ -243,8 +245,8 @@ export const createSpikeStore = (deps: SpikeDeps) => {
       const footprintBefore = deps.memory()?.footprint ?? 0;
       const started = deps.now();
       try {
-        // Two loaded models would not fit. The Assistant loads its own again when it
-        // is next asked, which is after this page closed and let its model go (`leave`).
+        // Two loaded models would not fit. Nothing keeps the Assistant from loading its
+        // own beside this one (asked while this page is open, or still letting go).
         await deps.releaseAssistant();
         const context = await loadOpenModel(runtime, {
           onProgress: (percent) => set({ step: { kind: 'loading', model, percent } }),
@@ -284,13 +286,11 @@ export const createSpikeStore = (deps: SpikeDeps) => {
     },
 
     /** What the page shows before any button: the files that are here, the memory now. */
-    interrupt,
-
     refresh: (): void => {
       set({ memory: deps.memory(), stored: storedNow() });
     },
 
-    /** The page closed: nothing stays in memory. A download goes on. */
+    /** The page closed: the model goes, one still loading or answering as soon as it can. A download goes on. */
     leave: async (): Promise<void> => {
       interrupt();
       await unload();

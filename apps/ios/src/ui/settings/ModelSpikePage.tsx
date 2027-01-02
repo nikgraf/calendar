@@ -112,8 +112,8 @@ const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
  * device: fetch a model file, load it into the app, send the model bench's
  * first phrases through the Assistant's tuned path, and read the time, the
  * tokens per second and the memory. Development only. Closing the page
- * lets the model go, so the Assistant never has to share the memory with
- * it. Nothing here touches the calendar.
+ * lets the model go. Until it has, a question to the Assistant would load
+ * a second one. Nothing here touches the calendar.
  */
 export function ModelSpikePage() {
   const styles = useStyles(makeStyles);
